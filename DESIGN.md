@@ -98,7 +98,7 @@ A check script greps `sim/` for forbidden tokens and fails on any hit. It runs b
 
 **The simulation knows nothing about pixels.** All sim positions are in *tile units*. A tile is 1.0 × 1.0. An ant at `Vector2(12.5, 30.0)` is halfway across tile column 12, on row 30.
 
-**Terrain is finer than a tile.** Each tile is `cells_per_tile` × `cells_per_tile` terrain cells (4 to start). Cells are the resolution of digging and of the outline ants crawl on, so tunnels can curve and slope instead of stepping in tile-sized blocks. Everything else — speeds, map sizes, and later the scent grid and distance field — stays in tiles, which keeps those grids small enough for GDScript on the phone.
+**Terrain is finer than a tile.** Each tile is `cells_per_tile` × `cells_per_tile` terrain cells (8 to start: 4 left visible facets on curves). Cells are the resolution of digging and of the outline ants crawl on, so tunnels can curve and slope instead of stepping in tile-sized blocks. Everything else — speeds, map sizes, and later the scent grid and distance field — stays in tiles, which keeps those grids small enough for GDScript on the phone.
 
 The presentation layer owns the tile→pixel mapping via `TILE_RENDER_SIZE` in presentation config. The confirmed 16px tile size is a **presentation default**, not a simulation constant.
 
@@ -202,7 +202,7 @@ Fixed, and documented because changing it changes behaviour:
 
 ### 4.1 Structure
 
-- Terrain grid of cells, `cells_per_tile` to a tile edge: 150 × 80 tiles for the nest scene is 600 × 320 cells at 4. Configurable.
+- Terrain grid of cells, `cells_per_tile` to a tile edge: 150 × 80 tiles for the nest scene is 1200 × 640 cells at 8. Configurable.
 - Each cell: `material` enum, `dig_progress` float 0.0–1.0.
 - Materials: `SOIL` (diggable), `ROCK` (undiggable), `OPEN` (air), `SPOIL_PILE` (open, but contains hauled dirt awaiting removal).
 - Outside the grid counts as `ROCK`: the map edge is a wall an ant can crawl along but never dig through or leave by.

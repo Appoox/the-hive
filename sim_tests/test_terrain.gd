@@ -54,9 +54,12 @@ func test_shipped_map_loads_with_shipped_tuning():
 	assert_not_null(terrain)
 	if terrain == null:
 		return
-	assert_eq(terrain.cells_per_tile, 4)
-	assert_eq(terrain.width, 240)
-	assert_eq(terrain.height, 128)
+	# The map is 60 x 32 tiles. The cell count follows whatever cells_per_tile
+	# is tuned to, so the test does not break each time it is tuned.
+	var n := int(tuning["terrain"]["cells_per_tile"])
+	assert_eq(terrain.cells_per_tile, n)
+	assert_eq(terrain.width, 60 * n)
+	assert_eq(terrain.height, 32 * n)
 
 
 func test_size_is_in_cells():
