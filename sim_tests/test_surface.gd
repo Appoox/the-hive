@@ -1,0 +1,125 @@
+extends GutTest
+# Surface tests: the outline ants crawl on, traced from the terrain's smoothed
+# solidity. Four cells per tile throughout.
+# Vector2 is 32-bit float in Godot, so positions are compared to within 1e-6.
+
+const TUNING := {"cells_per_tile": 4, "dig_time_base": 2.0, "dig_depth_multiplier": 0.5}
+
+# 4 x 2 tiles: open above y = 1, soil below. A flat floor at y = 1.
+const FLOOR_MAP := {"width_tiles": 4, "height_tiles": 2,
+	"chambers": [{"centre_x": 2, "floor_y": 1.0, "width": 20, "height": 10}]}
+# 4 x 2 tiles: soil above y = 1, open below. A flat ceiling at y = 1.
+const CEILING_MAP := {"width_tiles": 4, "height_tiles": 2,
+	"tunnels": [{"width": 2, "points": [[-2, 2], [6, 2]]}]}
+# 6 x 6 tiles of open chamber with a round soil pillar in the middle.
+const PILLAR_MAP := {"width_tiles": 6, "height_tiles": 6,
+	"chambers": [{"centre_x": 3, "floor_y": 6.5, "width": 40, "height": 40}],
+	"pillars": [{"centre": [3, 3], "radius": [1, 1]}]}
+
+
+func _terrain(map: Dictionary) -> Terrain:
+	return Terrain.from_dict(map, TUNING)
+
+
+# --- Segments ---------------------------------------------------------------
+
+func test_air_and_solid_squares_have_no_outline():
+	var terrain := _terrain(FLOOR_MAP)
+	assert_eq(Surface.segments_in(terrain, Vector2i(4, 0)).size(), 0, "all air")
+	assert_eq(Surface.segments_in(terrain, Vector2i(4, 6)).size(), 0, "all soil")
+
+
+func test_flat_floor_lies_on_the_cell_boundary_and_points_right():
+	var terrain := _terrain(FLOOR_MAP)
+	# Square (4, 3) sits between open row 3 and soil row 4.
+	var segments := Surface.segments_in(terrain, Vector2i(4, 3))
+	assert_eq(segments.size(), 1)
+	var segment := segments[0]
+	assert_almost_eq(segment.from, Vector2(1.125, 1.0), Vector2(1e-6, 1e-6))
+	assert_almost_eq(segment.to, Vector2(1.375, 1.0), Vector2(1e-6, 1e-6))
+	assert_eq(segment.from_edge, Surface.Edge.LEFT)
+	assert_eq(segment.to_edge, Surface.Edge.RIGHT)
+	assert_almost_eq(segment.normal(), Vector2(0, -1), Vector2(1e-6, 1e-6), "floor normal points up")
+
+
+func test_ceiling_points_left_so_solid_stays_on_the_right():
+	var terrain := _terrain(CEILING_MAP)
+	var segments := Surface.segments_in(terrain, Vector2i(4, 3))
+	assert_eq(segments.size(), 1)
+	assert_almost_eq(segments[0].direction(), Vector2(-1, 0), Vector2(1e-6, 1e-6))
+	assert_almost_eq(segments[0].normal(), Vector2(0, 1), Vector2(1e-6, 1e-6), "ceiling normal points down")
+
+
+func test_segments_join_exactly_from_square_to_square():
+	var terrain := _terrain(FLOOR_MAP)
+	var square := Vector2i(4, 3)
+	var segment := Surface.segments_in(terrain, square)[0]
+	for step in range(5):
+		var next := Surface.next_segment(terrain, square, segment, true)
+		assert_false(next.is_empty(), "the floor carries on")
+		var following: Surface.Segment = Surface.segments_in(terrain, next["square"])[next["index"]]
+		assert_eq(following.from, segment.to, "no gap between pieces")
+		square = next["square"]
+		segment = following
+	assert_eq(square, Vector2i(9, 3), "five squares further right")
+
+
+func test_going_backwards_retraces_the_same_pieces():
+	var terrain := _terrain(FLOOR_MAP)
+	var square := Vector2i(4, 3)
+	var segment := Surface.segments_in(terrain, square)[0]
+	var forward := Surface.next_segment(terrain, square, segment, true)
+	var forward_segment: Surface.Segment = Surface.segments_in(terrain, forward["square"])[forward["index"]]
+	var back := Surface.next_segment(terrain, forward["square"], forward_segment, false)
+	assert_eq(back, {"square": square, "index": 0})
+
+
+func test_outline_round_a_pillar_is_a_closed_loop_facing_outwards():
+	var terrain := _terrain(PILLAR_MAP)
+	var start := Surface.nearest(terrain, Vector2(3, 1.5))
+	assert_false(start.is_empty())
+	var square: Vector2i = start["square"]
+	var index: int = start["index"]
+	var pillar_centre := Vector2(3, 3)
+	var steps := 0
+	while steps < 1000:
+		var segment: Surface.Segment = Surface.segments_in(terrain, square)[index]
+		var middle := (segment.from + segment.to) * 0.5
+		assert_gt(segment.normal().dot(middle - pillar_centre), 0.0, "normal points away from the pillar")
+		var next := Surface.next_segment(terrain, square, segment, true)
+		assert_false(next.is_empty())
+		square = next["square"]
+		index = next["index"]
+		steps += 1
+		if square == start["square"] and index == start["index"]:
+			break
+	assert_lt(steps, 1000, "the loop closes")
+	assert_gt(steps, 20, "and goes all the way round")
+
+
+# --- Nearest point ----------------------------------------------------------
+
+func test_nearest_point_from_the_air_drops_onto_the_floor():
+	var terrain := _terrain(FLOOR_MAP)
+	# 0.4 tiles above the floor, so nearer the floor than the map's top edge.
+	var found := Surface.nearest(terrain, Vector2(1.6, 0.6))
+	assert_almost_eq(found["point"], Vector2(1.6, 1.0), Vector2(1e-6, 1e-6))
+	assert_almost_eq(found["distance"], 0.4, 1e-6)
+
+
+func test_nearest_point_on_the_surface_is_itself():
+	var terrain := _terrain(FLOOR_MAP)
+	var found := Surface.nearest(terrain, Vector2(2.3, 1.0))
+	assert_almost_eq(found["distance"], 0.0, 1e-6)
+
+
+func test_map_edge_is_part_of_the_outline():
+	var terrain := _terrain({"width_tiles": 2, "height_tiles": 2,
+		"chambers": [{"centre_x": 1, "floor_y": 2.5, "width": 10, "height": 10}]})
+	var found := Surface.nearest(terrain, Vector2(0.7, 1.0))
+	assert_almost_eq(found["point"], Vector2(0.0, 1.0), Vector2(1e-6, 1e-6), "the left edge of the map")
+
+
+func test_solid_terrain_has_no_outline():
+	var terrain := _terrain({"width_tiles": 2, "height_tiles": 2})
+	assert_eq(Surface.nearest(terrain, Vector2(1, 1)), {})

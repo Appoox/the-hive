@@ -1,0 +1,207 @@
+# sim/surface.gd
+# The outline ants crawl on (DESIGN.md §6.1): the line where the terrain's
+# smoothed solidity (Terrain.density_at) crosses one half, traced with
+# marching squares.
+#
+# Smoothing first is what gives slopes: raw cells would give stair-steps. The
+# outline is never stored. Each square's piece is worked out from the terrain
+# when asked for, so digging changes it with nothing to keep in sync.
+#
+# A square sits between four cell centres: square (i, j) has cell (i, j) at its
+# top left, (i+1, j) top right, (i+1, j+1) bottom right and (i, j+1) bottom
+# left. Every piece of outline is a straight Segment inside one square,
+# pointing so that solid ground is on its right. Following the pointing
+# direction therefore goes round a solid shape the same way everywhere, which
+# is what lets an ant keep "going the way it was going" around corners.
+class_name Surface
+extends RefCounted
+
+# Solid above this density, open below. Densities are k/9, never exactly 0.5.
+const LEVEL := 0.5
+
+# A square's edges, numbered clockwise on screen (y grows down). Edge k runs
+# from corner k to corner k+1, corners being numbered the same way from the
+# top left.
+enum Edge { TOP, RIGHT, BOTTOM, LEFT }
+
+# The square across each edge.
+const EDGE_STEP: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+# Corner offsets from a square's top-left cell, in corner order.
+const CORNER_STEP: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
+
+
+# One straight piece of outline, from `from` to `to` in tiles, with solid
+# ground on its right.
+class Segment:
+	var from: Vector2
+	var to: Vector2
+	var from_edge: int
+	var to_edge: int
+
+	func _init(start: Vector2, end: Vector2, start_edge: int, end_edge: int) -> void:
+		from = start
+		to = end
+		from_edge = start_edge
+		to_edge = end_edge
+
+	func direction() -> Vector2:
+		return (to - from).normalized()
+
+	# Out of the ground, into the air: the left of the pointing direction,
+	# since the ground is on the right. On screen (y down), left of (1, 0) is
+	# (0, -1).
+	func normal() -> Vector2:
+		var d := direction()
+		return Vector2(d.y, -d.x)
+
+	func length() -> float:
+		return from.distance_to(to)
+
+	func closest_point(p: Vector2) -> Vector2:
+		var along := to - from
+		var length_squared := along.length_squared()
+		if length_squared == 0.0:
+			return from
+		return from + along * clampf((p - from).dot(along) / length_squared, 0.0, 1.0)
+
+
+# The outline pieces inside one square: none, one, or two where the outline
+# passes between diagonal corners. Always in the same order for the same
+# terrain, so a piece can be named by its index.
+static func segments_in(terrain: Terrain, square: Vector2i) -> Array[Segment]:
+	var segments: Array[Segment] = []
+	var values: Array[float] = []
+	var solid: Array[bool] = []
+	for k in range(4):
+		var value := terrain.density_at(square + CORNER_STEP[k])
+		values.append(value)
+		solid.append(value > LEVEL)
+
+	# Where the outline crosses each edge, or null where it does not.
+	var crossings: Array = []
+	var crossed: Array[int] = []
+	for edge in range(4):
+		if solid[edge] == solid[(edge + 1) % 4]:
+			crossings.append(null)
+		else:
+			crossings.append(_crossing(terrain, square, values, edge))
+			crossed.append(edge)
+
+	if crossed.size() == 2:
+		# One piece. Solid ground goes on its right.
+		var solid_centre := Vector2.ZERO
+		var solid_count := 0
+		for k in range(4):
+			if solid[k]:
+				solid_centre += _corner_position(terrain, square, k)
+				solid_count += 1
+		solid_centre /= solid_count
+		segments.append(_pointed(crossings[crossed[0]], crossings[crossed[1]], crossed[0], crossed[1], solid_centre, true))
+	elif crossed.size() == 4:
+		# Two diagonal corners solid, two open. The middle of the square decides
+		# which pair the outline joins up: if the middle is solid, the outline
+		# cuts off the two open corners; if not, the two solid ones. An exact
+		# half counts as open, like LEVEL itself.
+		var middle_solid := (values[0] + values[1] + values[2] + values[3]) / 4.0 > LEVEL
+		for k in range(4):
+			if solid[k] != middle_solid:
+				# Corner k is cut off by the edges either side of it.
+				var before := (k + 3) % 4
+				segments.append(_pointed(crossings[before], crossings[k], before, k,
+						_corner_position(terrain, square, k), solid[k]))
+	return segments
+
+
+# The piece of outline that carries on from the end of `segment` (or from its
+# start, going backwards) into the next square. Returns {"square", "index"},
+# or {} if there is none, which a closed outline never produces.
+static func next_segment(terrain: Terrain, square: Vector2i, segment: Segment, forward: bool) -> Dictionary:
+	var edge := segment.to_edge if forward else segment.from_edge
+	var point := segment.to if forward else segment.from
+	var neighbour := square + EDGE_STEP[edge]
+	var opposite := (edge + 2) % 4
+	var candidates := segments_in(terrain, neighbour)
+	for index in range(candidates.size()):
+		var candidate := candidates[index]
+		# Both squares work out the shared crossing from the same two cells in
+		# the same order (_crossing), so the points match exactly.
+		if forward and candidate.from_edge == opposite and candidate.from == point:
+			return {"square": neighbour, "index": index}
+		if not forward and candidate.to_edge == opposite and candidate.to == point:
+			return {"square": neighbour, "index": index}
+	return {}
+
+
+# The closest point on the outline to `pos`. Returns {"square", "index",
+# "point", "distance"}, or {} if the terrain has no outline at all. Searches
+# outward in rings of squares and stops once no further ring could be closer.
+# Ties go to the first found, in a fixed scan order, so the result is
+# deterministic.
+static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
+	var cell_size := 1.0 / terrain.cells_per_tile
+	var centre := _square_at(terrain, pos)
+	var best := {}
+	var last_ring := maxi(terrain.width, terrain.height) + 2
+	for ring in range(last_ring + 1):
+		for dy in range(-ring, ring + 1):
+			for dx in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var square := centre + Vector2i(dx, dy)
+				if not _square_can_have_outline(terrain, square):
+					continue
+				var segments := segments_in(terrain, square)
+				for index in range(segments.size()):
+					var point := segments[index].closest_point(pos)
+					var distance := point.distance_to(pos)
+					if best.is_empty() or distance < best["distance"]:
+						best = {"square": square, "index": index, "point": point, "distance": distance}
+		# Every square in the next ring is at least `ring` cells away.
+		if not best.is_empty() and best["distance"] <= ring * cell_size:
+			break
+	return best
+
+
+# The square whose corners surround `pos`. Squares sit half a cell off the cell
+# grid, because their corners are cell centres.
+static func _square_at(terrain: Terrain, pos: Vector2) -> Vector2i:
+	var n := terrain.cells_per_tile
+	return Vector2i(floori(pos.x * n - 0.5), floori(pos.y * n - 0.5))
+
+
+# Squares wholly outside the grid have four solid corners and so no outline.
+static func _square_can_have_outline(terrain: Terrain, square: Vector2i) -> bool:
+	return square.x >= -1 and square.y >= -1 and square.x < terrain.width and square.y < terrain.height
+
+
+static func _corner_position(terrain: Terrain, square: Vector2i, corner: int) -> Vector2:
+	return terrain.cell_centre(square + CORNER_STEP[corner])
+
+
+# Where the outline crosses an edge, by linear interpolation of density. Always
+# interpolated from the edge's left or top corner, whichever square is asking,
+# so neighbouring squares get bit-identical points for the edge they share.
+static func _crossing(terrain: Terrain, square: Vector2i, values: Array[float], edge: int) -> Vector2:
+	var a := edge
+	var b := (edge + 1) % 4
+	# Top runs left to right already; bottom runs right to left, so swap it.
+	# Right runs top to bottom already; left runs bottom to top, so swap it.
+	if edge == Edge.BOTTOM or edge == Edge.LEFT:
+		var swap := a
+		a = b
+		b = swap
+	var start := _corner_position(terrain, square, a)
+	var end := _corner_position(terrain, square, b)
+	var t := (LEVEL - values[a]) / (values[b] - values[a])
+	return start + (end - start) * t
+
+
+# A segment between two crossings, pointed so `reference` is on its right when
+# `reference_is_solid`, and on its left otherwise.
+static func _pointed(p: Vector2, q: Vector2, p_edge: int, q_edge: int, reference: Vector2, reference_is_solid: bool) -> Segment:
+	var d := q - p
+	var right := Vector2(-d.y, d.x)
+	var on_right := (reference - (p + q) * 0.5).dot(right) > 0.0
+	if on_right == reference_is_solid:
+		return Segment.new(p, q, p_edge, q_edge)
+	return Segment.new(q, p, q_edge, p_edge)

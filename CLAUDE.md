@@ -167,4 +167,6 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 2 — Android export pipeline. Touch reaches the engine on device.
 - [x] Item 1 — Project setup (skeleton, README, `.gitignore`, GUT)
 - [x] Item 3 — Local check script (`tools/check.sh` + pre-commit hook)
-- [ ] Items 4–13
+- [x] Item 4 — `sim/terrain.gd` and the hand-made tunnel map
+- [x] Item 9 — `game/` tile renderer (pulled forward; `game/nest_view/nest_view.tscn`, run with F6)
+- [ ] Items 5–8, 10–13

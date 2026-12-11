@@ -1,0 +1,262 @@
+extends GutTest
+# Terrain tests (DESIGN.md §15 item 4): loading, map edges, solidity, density,
+# and depth-scaled digging in cells and bites.
+
+# Round numbers that are exact in binary, so dig timings can be asserted
+# exactly rather than within a tolerance. Deliberately not data/tuning.json:
+# these tests pin behaviour, and tuning values are meant to move.
+const TUNING := {"cells_per_tile": 4, "dig_time_base": 2.0, "dig_depth_multiplier": 0.5}
+
+const SHIPPED_MAP_PATH := "res://data/maps/handmade_colony.json"
+const SHIPPED_TUNING_PATH := "res://data/tuning.json"
+
+const SOIL := Terrain.TileMaterial.SOIL
+const ROCK := Terrain.TileMaterial.ROCK
+const OPEN := Terrain.TileMaterial.OPEN
+const SPOIL_PILE := Terrain.TileMaterial.SPOIL_PILE
+
+# 2 x 2 tiles (8 x 8 cells) of soil.
+const SOIL_MAP := {"width_tiles": 2, "height_tiles": 2}
+# 2 x 2 tiles, all open: one dome bigger than the map.
+const OPEN_MAP := {"width_tiles": 2, "height_tiles": 2,
+	"chambers": [{"centre_x": 1, "floor_y": 2.5, "width": 10, "height": 10}]}
+# 4 x 2 tiles: open above y = 1, soil below, rock in the lower right.
+const FLOOR_MAP := {"width_tiles": 4, "height_tiles": 2,
+	"chambers": [{"centre_x": 2, "floor_y": 1.0, "width": 20, "height": 10}],
+	"rocks": [{"centre": [3.5, 1.5], "radius": [0.4, 0.4]}]}
+
+
+# sim/ never reads files, so parsing happens here, the way game/ will do it.
+func _load_json(path: String) -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_true(parsed is Dictionary, "%s should parse to a JSON object" % path)
+	return parsed if parsed is Dictionary else {}
+
+
+func _terrain(map: Dictionary) -> Terrain:
+	return Terrain.from_dict(map, TUNING)
+
+
+# Digs in half-second steps, the largest step that divides every dig time used
+# here, and returns how many steps it took to finish the cell (-1 if never).
+func _steps_to_dig(terrain: Terrain, cell: Vector2i, max_steps: int) -> int:
+	for step in range(1, max_steps + 1):
+		if terrain.apply_dig(cell, 0.5):
+			return step
+	return -1
+
+
+# --- Loading ----------------------------------------------------------------
+
+func test_shipped_map_loads_with_shipped_tuning():
+	var tuning := _load_json(SHIPPED_TUNING_PATH)
+	var terrain := Terrain.from_dict(_load_json(SHIPPED_MAP_PATH), tuning.get("terrain", {}))
+	assert_not_null(terrain)
+	if terrain == null:
+		return
+	assert_eq(terrain.cells_per_tile, 4)
+	assert_eq(terrain.width, 240)
+	assert_eq(terrain.height, 128)
+
+
+func test_size_is_in_cells():
+	var terrain := _terrain({"width_tiles": 3, "height_tiles": 2})
+	assert_eq(terrain.width, 12)
+	assert_eq(terrain.height, 8)
+
+
+func test_new_terrain_has_no_dig_progress():
+	var terrain := _terrain(SOIL_MAP)
+	assert_eq(terrain.dig_progress_at(Vector2i(0, 0)), 0.0)
+	assert_eq(terrain.dig_progress_at(Vector2i(7, 7)), 0.0)
+
+
+func test_snapshot_is_a_copy():
+	var terrain := _terrain(SOIL_MAP)
+	var snapshot := terrain.materials_snapshot()
+	snapshot[0] = OPEN
+	assert_eq(terrain.material_at(Vector2i(0, 0)), SOIL)
+
+
+# --- Rejecting malformed input ----------------------------------------------
+
+func test_malformed_map_is_rejected():
+	assert_null(_terrain({"height_tiles": 2}))
+	assert_push_error("\"width_tiles\" and \"height_tiles\"")
+
+
+func test_missing_tuning_key_is_rejected():
+	assert_null(Terrain.from_dict(SOIL_MAP, {"cells_per_tile": 4, "dig_time_base": 2.0}))
+	assert_push_error("missing \"dig_depth_multiplier\"")
+
+
+func test_fractional_cells_per_tile_is_rejected():
+	assert_null(Terrain.from_dict(SOIL_MAP, {"cells_per_tile": 2.5, "dig_time_base": 2.0, "dig_depth_multiplier": 0.5}))
+	assert_push_error("cells_per_tile must be a whole number")
+
+
+func test_zero_cells_per_tile_is_rejected():
+	assert_null(Terrain.from_dict(SOIL_MAP, {"cells_per_tile": 0, "dig_time_base": 2.0, "dig_depth_multiplier": 0.5}))
+	assert_push_error("cells_per_tile must be a whole number")
+
+
+func test_zero_dig_time_base_is_rejected():
+	assert_null(Terrain.from_dict(SOIL_MAP, {"cells_per_tile": 4, "dig_time_base": 0.0, "dig_depth_multiplier": 0.5}))
+	assert_push_error("dig_time_base must be above 0")
+
+
+func test_negative_depth_multiplier_is_rejected():
+	assert_null(Terrain.from_dict(SOIL_MAP, {"cells_per_tile": 4, "dig_time_base": 2.0, "dig_depth_multiplier": -0.1}))
+	assert_push_error("dig_depth_multiplier must not be negative")
+
+
+# --- Positions --------------------------------------------------------------
+
+func test_cell_at_floors_tile_space_positions_to_cells():
+	var terrain := _terrain(SOIL_MAP)
+	assert_eq(terrain.cell_at(Vector2(0.0, 0.0)), Vector2i(0, 0))
+	assert_eq(terrain.cell_at(Vector2(0.3, 1.0)), Vector2i(1, 4))
+	assert_eq(terrain.cell_at(Vector2(-0.1, 0.24)), Vector2i(-1, 0))
+
+
+func test_cell_centre_is_in_tiles():
+	var terrain := _terrain(SOIL_MAP)
+	assert_eq(terrain.cell_centre(Vector2i(0, 0)), Vector2(0.125, 0.125))
+	assert_eq(terrain.cell_centre(Vector2i(5, 2)), Vector2(1.375, 0.625))
+
+
+# --- Edges and solidity -----------------------------------------------------
+
+func test_outside_the_grid_is_rock():
+	var terrain := _terrain(OPEN_MAP)
+	for cell in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(8, 0), Vector2i(0, 8), Vector2i(-5, 9)]:
+		assert_false(terrain.in_bounds(cell), "%s is outside" % cell)
+		assert_eq(terrain.material_at(cell), ROCK, "%s is rock" % cell)
+		assert_true(terrain.is_solid(cell), "%s is solid" % cell)
+		assert_false(terrain.is_diggable(cell), "%s is not diggable" % cell)
+
+
+func test_soil_and_rock_are_solid_open_is_not():
+	var terrain := _terrain(FLOOR_MAP)
+	assert_eq(terrain.material_at(Vector2i(1, 6)), SOIL)
+	assert_true(terrain.is_solid(Vector2i(1, 6)))
+	assert_eq(terrain.material_at(Vector2i(14, 6)), ROCK)
+	assert_true(terrain.is_solid(Vector2i(14, 6)))
+	assert_eq(terrain.material_at(Vector2i(1, 1)), OPEN)
+	assert_false(terrain.is_solid(Vector2i(1, 1)))
+
+
+func test_spoil_pile_is_not_solid():
+	var terrain := _terrain(SOIL_MAP)
+	_steps_to_dig(terrain, Vector2i(0, 0), 100)
+	assert_eq(terrain.material_at(Vector2i(0, 0)), SPOIL_PILE)
+	assert_false(terrain.is_solid(Vector2i(0, 0)))
+
+
+func test_only_soil_is_diggable():
+	var terrain := _terrain(FLOOR_MAP)
+	assert_true(terrain.is_diggable(Vector2i(1, 6)))
+	assert_false(terrain.is_diggable(Vector2i(14, 6)))
+	assert_false(terrain.is_diggable(Vector2i(1, 1)))
+
+
+# --- Density ----------------------------------------------------------------
+
+func test_density_is_the_solid_fraction_of_the_3x3_block():
+	var terrain := _terrain(FLOOR_MAP)
+	assert_eq(terrain.density_at(Vector2i(2, 1)), 0.0, "open air")
+	assert_eq(terrain.density_at(Vector2i(2, 6)), 1.0, "solid soil")
+	# Rows 0-3 are open and rows 4-7 soil: the last open row sees one solid
+	# row, the first soil row sees two.
+	assert_almost_eq(terrain.density_at(Vector2i(2, 3)), 3.0 / 9.0, 1e-9)
+	assert_almost_eq(terrain.density_at(Vector2i(2, 4)), 6.0 / 9.0, 1e-9)
+
+
+func test_density_counts_outside_the_grid_as_solid():
+	var terrain := _terrain(OPEN_MAP)
+	assert_almost_eq(terrain.density_at(Vector2i(0, 0)), 5.0 / 9.0, 1e-9, "corner: five outside cells")
+	assert_almost_eq(terrain.density_at(Vector2i(3, 0)), 3.0 / 9.0, 1e-9, "top edge: three outside cells")
+
+
+# --- Digging ----------------------------------------------------------------
+
+func test_depth_is_in_tiles():
+	var terrain := _terrain(SOIL_MAP)
+	assert_eq(terrain.depth_of(Vector2i(0, 0)), 0.0)
+	assert_eq(terrain.depth_of(Vector2i(0, 4)), 1.0)
+
+
+func test_depth_zero_takes_the_base_dig_time():
+	var terrain := _terrain(SOIL_MAP)
+	var cell := Vector2i(0, 0)
+	assert_eq(terrain.dig_time_at(cell), 2.0)
+	# 2.0 seconds in 0.5 second steps: done on the 4th step, not before.
+	assert_eq(_steps_to_dig(terrain, cell, 100), 4)
+
+
+func test_dig_time_scales_with_depth():
+	var terrain := _terrain({"width_tiles": 1, "height_tiles": 3})
+	var cell := Vector2i(0, 8)
+	# Row 8 is 2 tiles deep: 2.0 * (1.0 + 2 * 0.5) = 4.0 seconds, 8 steps.
+	assert_eq(terrain.dig_time_at(cell), 4.0)
+	assert_eq(_steps_to_dig(terrain, cell, 100), 8)
+
+
+func test_progress_accumulates_between_calls():
+	var terrain := _terrain(SOIL_MAP)
+	var cell := Vector2i(0, 0)
+	assert_false(terrain.apply_dig(cell, 0.5))
+	assert_eq(terrain.dig_progress_at(cell), 0.25)
+	assert_false(terrain.apply_dig(cell, 1.0))
+	assert_eq(terrain.dig_progress_at(cell), 0.75)
+	assert_eq(terrain.material_at(cell), SOIL)
+
+
+func test_finished_cell_becomes_spoil_and_reports_once():
+	var terrain := _terrain(SOIL_MAP)
+	var cell := Vector2i(0, 0)
+	assert_true(terrain.apply_dig(cell, 2.0))
+	assert_eq(terrain.material_at(cell), SPOIL_PILE)
+	assert_eq(terrain.dig_progress_at(cell), 0.0)
+	assert_false(terrain.apply_dig(cell, 2.0), "a finished cell cannot finish again")
+	assert_eq(terrain.material_at(cell), SPOIL_PILE)
+
+
+func test_rock_open_and_outside_ignore_digging():
+	var terrain := _terrain(FLOOR_MAP)
+	for cell in [Vector2i(14, 6), Vector2i(1, 1), Vector2i(-1, 0)]:
+		assert_false(terrain.apply_dig(cell, 100.0), "%s cannot be dug" % cell)
+		assert_eq(terrain.dig_progress_at(cell), 0.0)
+	assert_eq(terrain.material_at(Vector2i(14, 6)), ROCK)
+	assert_eq(terrain.material_at(Vector2i(1, 1)), OPEN)
+
+
+func test_non_positive_seconds_do_nothing():
+	var terrain := _terrain(SOIL_MAP)
+	var cell := Vector2i(0, 0)
+	assert_false(terrain.apply_dig(cell, 0.0))
+	assert_false(terrain.apply_dig(cell, -1.0))
+	assert_eq(terrain.dig_progress_at(cell), 0.0)
+
+
+func test_bite_digs_every_soil_cell_within_its_radius():
+	var terrain := _terrain(SOIL_MAP)
+	# Centre (1, 0.5), radius 0.3 tiles: the cell centres at x 0.875 and 1.125
+	# on rows 0.375 and 0.625 are within it; nothing else is. Those rows are
+	# 0.25 and 0.5 tiles deep, so they take 2.25 and 2.5 seconds.
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 1.0), [])
+	var opened := terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 2.0)
+	assert_eq(opened, [Vector2i(3, 1), Vector2i(4, 1), Vector2i(3, 2), Vector2i(4, 2)], "row-major order")
+	for cell in opened:
+		assert_eq(terrain.material_at(cell), SPOIL_PILE)
+	assert_eq(terrain.material_at(Vector2i(2, 1)), SOIL, "just outside the bite")
+	assert_eq(terrain.material_at(Vector2i(3, 0)), SOIL, "just outside the bite")
+
+
+func test_bite_leaves_rock():
+	var terrain := _terrain(FLOOR_MAP)
+	var opened := terrain.apply_bite(Vector2(3.5, 1.5), 0.6, 100.0)
+	for cell in opened:
+		assert_ne(cell, Vector2i(14, 6), "the rock cell is never opened")
+	assert_eq(terrain.material_at(Vector2i(14, 6)), ROCK)
+	assert_gt(opened.size(), 0, "the soil around the rock is dug")

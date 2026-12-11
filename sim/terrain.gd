@@ -1,0 +1,192 @@
+# sim/terrain.gd
+# The nest's terrain grid: what each cell is made of, and how far it has been dug.
+#
+# Pure data plus queries (DESIGN.md §4). Positions are in tile units, as
+# everywhere in the sim; each tile is cells_per_tile x cells_per_tile terrain
+# cells, so digging and the outline ants crawl on are finer than a tile.
+# Cell (x, y) covers the square from x/N to (x+1)/N and y/N to (y+1)/N in tile
+# units, N being cells_per_tile. y grows downward, matching Godot's screen
+# space so game/ only has to scale. Row 0 is the top of the nest map, and a
+# cell's depth is its distance below that edge, in tiles.
+class_name Terrain
+extends RefCounted
+
+# Named TileMaterial rather than Material, which is a Godot class.
+enum TileMaterial {
+	SOIL,        # Diggable.
+	ROCK,        # Never diggable.
+	OPEN,        # Air.
+	SPOIL_PILE,  # Open, holding dug dirt that is waiting to be hauled away.
+}
+
+# The keys this class reads from the "terrain" section of data/tuning.json.
+const TUNING_KEYS: Array[String] = ["cells_per_tile", "dig_time_base", "dig_depth_multiplier"]
+
+# Terrain cells along one edge of a tile.
+var cells_per_tile: int = 0
+# The grid's size in cells, not tiles.
+var width: int = 0
+var height: int = 0
+
+# Seconds for a cell to dig through at depth 0, and how much each tile of
+# depth adds.
+var _dig_time_base: float = 0.0
+var _dig_depth_multiplier: float = 0.0
+
+# One entry per cell, indexed y * width + x. Flat packed arrays keep the grid
+# compact and give it one fixed iteration order, which determinism needs.
+var _materials: PackedByteArray = PackedByteArray()
+# Float64 to match GDScript's float, so progress is not rounded on every store.
+var _dig_progress: PackedFloat64Array = PackedFloat64Array()
+
+
+# Builds a terrain from an already-parsed map and the "terrain" tuning section.
+# sim/ never reads files (CLAUDE.md hard rule 1), so the caller does the
+# FileAccess and JSON parsing. Returns null after push_error if either
+# dictionary is malformed: a broken map should stop loudly, not half-load.
+# The map is described in shapes; MapShapes turns it into cells.
+static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
+	for key in TUNING_KEYS:
+		if not terrain_tuning.has(key):
+			push_error("Terrain: tuning is missing \"%s\"." % key)
+			return null
+	var cells := float(terrain_tuning["cells_per_tile"])
+	var dig_time_base := float(terrain_tuning["dig_time_base"])
+	var dig_depth_multiplier := float(terrain_tuning["dig_depth_multiplier"])
+	# JSON numbers arrive as floats, so a whole number is checked for rather
+	# than an int type.
+	if cells < 1.0 or cells != floorf(cells):
+		push_error("Terrain: cells_per_tile must be a whole number of at least 1, got %s." % cells)
+		return null
+	# A zero base would divide by zero in apply_dig; a negative multiplier
+	# would make deep soil faster to dig than shallow soil.
+	if dig_time_base <= 0.0:
+		push_error("Terrain: dig_time_base must be above 0, got %s." % dig_time_base)
+		return null
+	if dig_depth_multiplier < 0.0:
+		push_error("Terrain: dig_depth_multiplier must not be negative, got %s." % dig_depth_multiplier)
+		return null
+
+	var raster := MapShapes.rasterize(map, int(cells))
+	if raster.is_empty():
+		return null  # MapShapes has already reported why.
+
+	var terrain := Terrain.new()
+	terrain.cells_per_tile = int(cells)
+	terrain.width = raster["width"]
+	terrain.height = raster["height"]
+	terrain._dig_time_base = dig_time_base
+	terrain._dig_depth_multiplier = dig_depth_multiplier
+	terrain._materials = raster["materials"]
+	terrain._dig_progress.resize(terrain.width * terrain.height)
+	terrain._dig_progress.fill(0.0)
+	return terrain
+
+
+# The cell containing a tile-space position. Floors, so a point exactly on the
+# line between two cells belongs to the one with the larger index. Ants sit on
+# surfaces, so movement must find their surface through Surface, not by this.
+func cell_at(pos: Vector2) -> Vector2i:
+	return Vector2i(floori(pos.x * cells_per_tile), floori(pos.y * cells_per_tile))
+
+
+# The centre of a cell, in tiles.
+func cell_centre(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) / float(cells_per_tile)
+
+
+func in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
+
+
+# Everything outside the grid is ROCK: solid and never diggable, so the map
+# edge is a wall an ant can crawl along but never dig through or leave by.
+func material_at(cell: Vector2i) -> TileMaterial:
+	if not in_bounds(cell):
+		return TileMaterial.ROCK
+	return _materials[_index(cell)] as TileMaterial
+
+
+# Solid cells are what ants cling to. SPOIL_PILE is not solid: spoil does not
+# block movement (DESIGN.md §4.3).
+func is_solid(cell: Vector2i) -> bool:
+	var material := material_at(cell)
+	return material == TileMaterial.SOIL or material == TileMaterial.ROCK
+
+
+func is_diggable(cell: Vector2i) -> bool:
+	return material_at(cell) == TileMaterial.SOIL
+
+
+# How solid the neighbourhood of a cell is: the fraction of the 3x3 block of
+# cells around it that is solid, outside the grid counting as solid. This
+# smoothed field, not the raw cells, is what Surface traces: averaging turns
+# stair-steps into slopes. Its values are k/9, so never exactly one half.
+func density_at(cell: Vector2i) -> float:
+	var solid := 0
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if is_solid(cell + Vector2i(dx, dy)):
+				solid += 1
+	return solid / 9.0
+
+
+# How far a cell has been dug, from 0.0 to just under 1.0. A cell that reaches
+# 1.0 stops being SOIL, so this reads 0.0 for every other material.
+func dig_progress_at(cell: Vector2i) -> float:
+	if not in_bounds(cell):
+		return 0.0
+	return _dig_progress[_index(cell)]
+
+
+# How far below the top of the map a cell is, in tiles.
+func depth_of(cell: Vector2i) -> float:
+	return float(cell.y) / cells_per_tile
+
+
+# Seconds to dig through one cell at this depth. Deeper soil is denser, so
+# there is no hard floor; digging just becomes uneconomic (DESIGN.md §4.2).
+func dig_time_at(cell: Vector2i) -> float:
+	return _dig_time_base * (1.0 + depth_of(cell) * _dig_depth_multiplier)
+
+
+# Adds `seconds` of digging to a cell. Returns true only on the call that
+# finishes it: the cell then becomes SPOIL_PILE, because every dug cell leaves
+# spoil (DESIGN.md §4.2), and its progress resets. Anything that is not SOIL
+# ignores digging and returns false, as does a non-positive `seconds`.
+func apply_dig(cell: Vector2i, seconds: float) -> bool:
+	if seconds <= 0.0 or not is_diggable(cell):
+		return false
+	var i := _index(cell)
+	_dig_progress[i] += seconds / dig_time_at(cell)
+	if _dig_progress[i] < 1.0:
+		return false
+	_materials[i] = TileMaterial.SPOIL_PILE
+	_dig_progress[i] = 0.0
+	return true
+
+
+# A round bite: adds `seconds` of digging to every cell whose centre lies
+# within `radius` tiles of `centre`. The cells dig in parallel, so a bite takes
+# about one cell's dig time. Returns the cells this call finished, in row-major
+# order, so the caller knows what changed.
+func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2i]:
+	var opened: Array[Vector2i] = []
+	var low := cell_at(centre - Vector2(radius, radius))
+	var high := cell_at(centre + Vector2(radius, radius))
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, y)
+			if cell_centre(cell).distance_to(centre) <= radius and apply_dig(cell, seconds):
+				opened.append(cell)
+	return opened
+
+
+# A copy of every cell's material, indexed y * width + x, for presentation to
+# draw from without reaching into the sim's arrays.
+func materials_snapshot() -> PackedByteArray:
+	return _materials.duplicate()
+
+
+func _index(cell: Vector2i) -> int:
+	return cell.y * width + cell.x

@@ -1,0 +1,247 @@
+extends GutTest
+# Movement and Ant tests (DESIGN.md §6.1, §15 items 5, 6 and 8): crawling on
+# the outline, corners, the keep-going rule, turning round, the body swinging
+# round corners, digging under the feet, re-attaching, and determinism.
+# Vector2 is 32-bit float in Godot, so positions are compared to within 1e-4.
+
+const DT := 0.05  # one tick at 20 Hz
+# Round numbers so timings are easy to reason about: 1 tile per second,
+# turning round (PI radians) takes 1 second, a 90 degree swing 0.5 seconds.
+const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0}
+const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3}
+
+# 8 x 4 tiles: open above y = 2, soil below. A flat floor at y = 2, the map's
+# edges as walls and ceiling.
+const FLOOR_MAP := {"width_tiles": 8, "height_tiles": 4,
+	"chambers": [{"centre_x": 4, "floor_y": 2.0, "width": 40, "height": 10}]}
+# 12 x 5 tiles: a floor at y = 2 that steps down to y = 3 at x = 4, for an
+# outside (convex) corner at the top of the step.
+const STEP_MAP := {"width_tiles": 12, "height_tiles": 5,
+	"chambers": [{"centre_x": 6, "floor_y": 2.0, "width": 40, "height": 10},
+		{"centre_x": 8, "floor_y": 3.0, "width": 8, "height": 3}]}
+
+var terrain: Terrain
+var movement: Movement
+
+
+func _setup(map: Dictionary) -> void:
+	terrain = Terrain.from_dict(map, TERRAIN_TUNING)
+	movement = Movement.from_dict(MOVEMENT_TUNING, TERRAIN_TUNING)
+
+
+func _ant_at(pos: Vector2) -> Ant:
+	var ant := Ant.new(1)
+	assert_true(movement.place(ant, terrain, pos), "the ant finds a surface")
+	return ant
+
+
+func _ticks(ant: Ant, count: int) -> void:
+	for i in range(count):
+		movement.step(ant, terrain, DT)
+
+
+func _distance_to_surface(ant: Ant) -> float:
+	return Surface.nearest(terrain, ant.position)["distance"]
+
+
+# --- Placing ----------------------------------------------------------------
+
+func test_place_puts_the_ant_on_the_nearest_surface():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 1.6))
+	assert_almost_eq(ant.position, Vector2(3.0, 2.0), Vector2(1e-4, 1e-4))
+	assert_almost_eq(ant.normal, Vector2(0, -1), Vector2(1e-4, 1e-4))
+	assert_eq(ant.display_normal, ant.normal, "the body starts settled")
+
+
+func test_place_fails_without_any_surface():
+	_setup({"width_tiles": 2, "height_tiles": 2})
+	assert_false(movement.place(Ant.new(1), terrain, Vector2(1, 1)))
+
+
+# --- Crawling ---------------------------------------------------------------
+
+func test_crawls_at_crawl_speed_along_a_floor():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(2.0, 2.0))
+	ant.move_intent = Vector2(1, 0)
+	_ticks(ant, 20)
+	assert_almost_eq(ant.position, Vector2(3.0, 2.0), Vector2(1e-4, 1e-4), "one second at one tile per second")
+
+
+func test_a_shorter_drag_crawls_slower():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(2.0, 2.0))
+	ant.move_intent = Vector2(0.5, 0)
+	_ticks(ant, 20)
+	assert_almost_eq(ant.position.x, 2.5, 1e-4)
+
+
+func test_no_drag_no_movement():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(2.0, 2.0))
+	_ticks(ant, 20)
+	assert_almost_eq(ant.position, Vector2(2.0, 2.0), Vector2(1e-4, 1e-4))
+
+
+func test_an_outside_corner_is_crossed_without_leaving_the_surface():
+	_setup(STEP_MAP)
+	var ant := _ant_at(Vector2(1.0, 2.0))
+	ant.move_intent = Vector2(1, 0)
+	var saw_the_wall := false
+	for i in range(120):
+		movement.step(ant, terrain, DT)
+		assert_lt(_distance_to_surface(ant), 1e-4, "still on the surface at tick %d" % i)
+		if ant.normal.x > 0.9:
+			saw_the_wall = true
+	assert_true(saw_the_wall, "went down the face of the step")
+	assert_almost_eq(ant.position.y, 3.0, 1e-4, "on the lower floor")
+	assert_gt(ant.position.x, 5.0)
+	assert_almost_eq(ant.normal, Vector2(0, -1), Vector2(1e-4, 1e-4))
+
+
+# --- Keep going -------------------------------------------------------------
+
+func test_a_perpendicular_drag_keeps_the_ant_going():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(2.0, 2.0))
+	ant.move_intent = Vector2(0, -1)  # straight up, off a floor
+	_ticks(ant, 20)
+	assert_almost_eq(ant.position.x, 3.0, 1e-4, "kept going the way it faced")
+
+
+func test_dragging_into_a_wall_climbs_it():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(6.0, 2.0))
+	ant.move_intent = Vector2(1, 0)
+	var climbed := false
+	for i in range(100):
+		movement.step(ant, terrain, DT)
+		assert_lt(_distance_to_surface(ant), 1e-4, "still on the surface at tick %d" % i)
+		if ant.position.y < 1.0:
+			climbed = true
+			break
+	assert_true(climbed, "went up the map's right edge")
+	assert_almost_eq(ant.position.x, 8.0, 1e-4, "on the wall")
+
+
+func test_dragging_along_a_ceiling_crawls_along_it():
+	_setup({"width_tiles": 8, "height_tiles": 4,
+		"tunnels": [{"width": 2, "points": [[-2, 3], [10, 3]]}]})
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	assert_almost_eq(ant.normal, Vector2(0, 1), Vector2(1e-4, 1e-4), "on the ceiling")
+	ant.move_intent = Vector2(1, 0)
+	_ticks(ant, 40)  # one second to turn round, then one second of crawling
+	assert_almost_eq(ant.position, Vector2(4.0, 2.0), Vector2(1e-3, 1e-3))
+
+
+# --- Turning round ----------------------------------------------------------
+
+func test_reversing_turns_on_the_spot_before_crawling():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.move_intent = Vector2(-1, 0)
+	_ticks(ant, 19)
+	assert_almost_eq(ant.position.x, 3.0, 1e-4, "still turning after 0.95 s")
+	assert_gt(ant.facing(), -1.0, "not yet fully round")
+	_ticks(ant, 21)
+	assert_eq(ant.facing(), -1.0, "fully round")
+	assert_lt(ant.position.x, 3.0, "then crawls back")
+
+
+# --- The body ---------------------------------------------------------------
+
+func test_the_body_swings_ninety_degrees_in_corner_ease():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.display_normal = Vector2(1, 0)  # 90 degrees off the floor's normal
+	_ticks(ant, 5)  # a quarter second: half of corner_ease
+	assert_almost_eq(ant.display_normal.angle_to(ant.normal), -PI / 4.0, 1e-4, "half way round")
+	_ticks(ant, 5)
+	assert_almost_eq(ant.display_normal, ant.normal, Vector2(1e-6, 1e-6), "round after corner_ease")
+	_ticks(ant, 1)
+	assert_eq(ant.display_normal, ant.normal, "and snapped exactly onto it, despite float rounding")
+
+
+# --- Digging ----------------------------------------------------------------
+
+func test_digging_under_the_feet_sinks_the_ant_into_its_hole():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	var below := terrain.cell_at(Vector2(3.0, 2.1))
+	ant.dig_intent = true
+	_ticks(ant, 25)  # dig_time_base is 1 second
+	assert_false(terrain.is_solid(below), "the ground under its feet is gone")
+	assert_gt(ant.position.y, 2.2, "the ant went down into the hole")
+	assert_lt(_distance_to_surface(ant), 1e-4, "and is on the hole's surface")
+
+
+func test_holding_dig_tunnels_straight_down_not_a_crater():
+	# Six tiles tall, so there is room to go down.
+	_setup({"width_tiles": 8, "height_tiles": 6,
+		"chambers": [{"centre_x": 4, "floor_y": 2.0, "width": 40, "height": 10}]})
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.dig_intent = true
+	_ticks(ant, 100)  # five seconds: several bites
+	assert_gt(ant.position.y, 4.0, "two tiles down after several bites")
+	assert_almost_eq(ant.position.x, 3.0, 0.3, "straight down, not wandering round a crater")
+
+
+func test_digging_needs_the_ant_to_stand_still():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.dig_intent = true
+	ant.move_intent = Vector2(1, 0)
+	_ticks(ant, 40)
+	assert_almost_eq(ant.position.y, 2.0, 1e-4, "crawled along the floor instead")
+
+
+func test_an_ant_whose_ground_is_dug_away_re_attaches():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	terrain.apply_bite(Vector2(3.0, 2.5), 0.6, 100.0)  # someone else digs it out
+	movement.step(ant, terrain, DT)
+	assert_true(ant.is_on_surface())
+	assert_lt(_distance_to_surface(ant), 1e-4)
+
+
+# --- Determinism ------------------------------------------------------------
+
+func test_the_same_drags_give_bit_identical_results():
+	var finals := []
+	for run in range(2):
+		_setup(STEP_MAP)
+		var ant := _ant_at(Vector2(1.0, 2.0))
+		for i in range(200):
+			# A fixed script of drags: right, a wiggle, back, a dig.
+			if i < 80:
+				ant.move_intent = Vector2(1, 0)
+			elif i < 100:
+				ant.move_intent = Vector2(0.3, -1)
+			elif i < 150:
+				ant.move_intent = Vector2(-1, 0.2)
+			else:
+				ant.move_intent = Vector2.ZERO
+				ant.dig_intent = true
+			movement.step(ant, terrain, DT)
+		finals.append([ant.position, ant.square, ant.segment_index, ant.normal, ant.display_normal, ant.heading])
+	assert_eq(finals[0], finals[1])
+
+
+# --- Tuning -----------------------------------------------------------------
+
+func test_missing_tuning_is_rejected():
+	assert_null(Movement.from_dict({"crawl_speed": 1.0}, TERRAIN_TUNING))
+	assert_push_error("missing \"turn_rate\"")
+
+
+func test_a_ninety_degree_deadzone_is_rejected():
+	var tuning := MOVEMENT_TUNING.duplicate()
+	tuning["perpendicular_deadzone_deg"] = 90.0
+	assert_null(Movement.from_dict(tuning, TERRAIN_TUNING))
+	assert_push_error("perpendicular_deadzone_deg must be from 0 to under 90")
+
+
+func test_shipped_tuning_is_accepted():
+	var tuning = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	assert_not_null(Movement.from_dict(tuning["movement"], tuning["terrain"]))

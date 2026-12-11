@@ -1,0 +1,123 @@
+# game/terrain_renderer.gd
+# Draws a sim Terrain as a cross-section through the soil (DESIGN.md §15 item 9,
+# §11.3), using game/terrain.gdshader.
+#
+# The tile-to-pixel mapping lives here, on the presentation side: the sim
+# works in tiles of 1.0 x 1.0 and never sees a pixel (CLAUDE.md hard rule 4).
+# Shared by any view that shows terrain, so it sits in game/ rather than in
+# nest_view/.
+class_name TerrainRenderer
+extends Node2D
+
+const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
+
+var terrain: Terrain
+# Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
+var tile_render_size: float = 0.0
+# The area to paint, in this node's local pixels. The owning view sets it to
+# the whole visible screen, so sky and soil beyond the map edges are drawn too.
+var cover_rect := Rect2()
+
+var _material := ShaderMaterial.new()
+var _texture: ImageTexture
+
+
+func _init() -> void:
+	_material.shader = TERRAIN_SHADER
+	material = _material
+
+
+# The map's size in pixels, so the owning view can place it.
+func pixel_size() -> Vector2:
+	if terrain == null:
+		return Vector2.ZERO
+	return Vector2(terrain.width, terrain.height) / float(terrain.cells_per_tile) * tile_render_size
+
+
+# Colours and look values for the shader, keyed by uniform name.
+func set_look(look: Dictionary) -> void:
+	for uniform_name in look:
+		_material.set_shader_parameter(uniform_name, look[uniform_name])
+
+
+# Where the entrance mound goes, in tiles from the map's left edge.
+func set_entrance_x(entrance_x_tiles: float) -> void:
+	_material.set_shader_parameter("entrance_x_px", entrance_x_tiles * tile_render_size)
+
+
+# Rebuilds the terrain texture from the sim's current state.
+func rebuild() -> void:
+	var width := terrain.width
+	var height := terrain.height
+	var materials := terrain.materials_snapshot()
+
+	# Per-cell flags with a one-cell border all round. The border is solid
+	# rock: the sim's rule for outside the grid (Terrain.material_at).
+	var padded_width := width + 2
+	var padded_height := height + 2
+	var solid := PackedByteArray()
+	var rock := PackedByteArray()
+	var spoil := PackedByteArray()
+	solid.resize(padded_width * padded_height)
+	rock.resize(padded_width * padded_height)
+	spoil.resize(padded_width * padded_height)
+	solid.fill(1)
+	rock.fill(1)
+	spoil.fill(0)
+	for y in range(height):
+		for x in range(width):
+			var material_here := materials[y * width + x]
+			var i := (y + 1) * padded_width + (x + 1)
+			solid[i] = 1 if material_here == Terrain.TileMaterial.SOIL or material_here == Terrain.TileMaterial.ROCK else 0
+			rock[i] = 1 if material_here == Terrain.TileMaterial.ROCK else 0
+			spoil[i] = 1 if material_here == Terrain.TileMaterial.SPOIL_PILE else 0
+
+	# 3x3 counts, the same neighbourhood as Terrain.density_at, so the edge
+	# drawn here is the outline the sim's ants walk. Summed in two passes,
+	# across then down, because nine lookups per cell is slow in GDScript.
+	var solid_across := _sum_across(solid, padded_width, padded_height)
+	var rock_across := _sum_across(rock, padded_width, padded_height)
+	var spoil_across := _sum_across(spoil, padded_width, padded_height)
+	var data := PackedByteArray()
+	data.resize(width * height * 4)
+	for y in range(height):
+		for x in range(width):
+			var centre := (y + 1) * padded_width + (x + 1)
+			var k := (y * width + x) * 4
+			data[k] = _to_byte(solid_across[centre - padded_width] + solid_across[centre] + solid_across[centre + padded_width])
+			data[k + 1] = _to_byte(rock_across[centre - padded_width] + rock_across[centre] + rock_across[centre + padded_width])
+			data[k + 2] = _to_byte(spoil_across[centre - padded_width] + spoil_across[centre] + spoil_across[centre + padded_width])
+			data[k + 3] = 255
+
+	var image := Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
+	if _texture == null or _texture.get_size() != Vector2(width, height):
+		_texture = ImageTexture.create_from_image(image)
+	else:
+		_texture.update(image)
+	_material.set_shader_parameter("terrain_data", _texture)
+	_material.set_shader_parameter("map_size_px", pixel_size())
+	queue_redraw()
+
+
+# One quad over the whole cover rect; the shader does the drawing.
+func _draw() -> void:
+	draw_rect(cover_rect, Color.WHITE)
+
+
+# Each cell's value plus its left and right neighbours. Edge columns are left
+# at zero; they are only the solid border and are never read as a centre.
+static func _sum_across(flags: PackedByteArray, padded_width: int, padded_height: int) -> PackedByteArray:
+	var sums := PackedByteArray()
+	sums.resize(flags.size())
+	sums.fill(0)
+	for y in range(padded_height):
+		var row := y * padded_width
+		for x in range(1, padded_width - 1):
+			sums[row + x] = flags[row + x - 1] + flags[row + x] + flags[row + x + 1]
+	return sums
+
+
+# A 3x3 count (0 to 9) as a texture byte. Counts are never 4.5, so the shader's
+# 0.5 threshold always falls between two counts, as the sim's does.
+static func _to_byte(count: int) -> int:
+	return roundi(count * 255.0 / 9.0)

@@ -1,0 +1,124 @@
+// game/terrain.gdshader
+// Draws the nest as a cross-section through the soil (DESIGN.md §11.3):
+// grainy soil darkening with depth, a darker band of packed earth around every
+// cavity, air lighter than the soil so near-black ants stay readable, rounded
+// rocks, and a strip of sky with the entrance mound above ground level.
+//
+// The terrain arrives as a texture with one texel per terrain cell, holding the
+// same 3x3-smoothed densities the sim traces its outline from (R: solid,
+// G: rock, B: spoil). Linear filtering interpolates them between cell centres,
+// so the 0.5 level drawn here follows the outline ants crawl on.
+shader_type canvas_item;
+
+uniform sampler2D terrain_data : filter_linear, repeat_disable;
+uniform vec2 map_size_px = vec2(1.0);
+uniform float entrance_x_px = 0.0;
+
+uniform vec4 sky_colour : source_color;
+uniform vec4 soil_colour : source_color;       // at ground level
+uniform vec4 soil_deep_colour : source_color;  // at the bottom of the map
+uniform vec4 open_colour : source_color;       // air at ground level
+uniform vec4 open_deep_colour : source_color;  // air at the bottom of the map
+uniform vec4 rim_colour : source_color;
+uniform vec4 rock_colour : source_color;
+uniform vec4 rock_edge_colour : source_color;
+uniform vec4 spoil_colour : source_color;
+// How far into the soil the packed-earth band reaches, in density (0 to 0.5).
+uniform float rim_width = 0.2;
+uniform float grain_strength = 0.18;
+uniform float clump_strength = 0.22;
+
+// Look constants in pixels: fine grain a pixel or two across, clumps a few
+// tiles across, a slight wave along the ground, and the mound's size. Art, not
+// feel or balance, so they live here rather than in tuning.json.
+const float GRAIN_SCALE_PX = 1.6;
+const float CLUMP_SCALE_PX = 60.0;
+const float GROUND_WAVE_PX = 4.0;
+const float GROUND_WAVE_LENGTH_PX = 300.0;
+const float MOUND_WIDTH_PX = 80.0;
+const float MOUND_HEIGHT_PX = 18.0;
+
+varying vec2 local_px;
+
+void vertex() {
+	local_px = VERTEX;
+}
+
+// A hash without sin(): sin-based hashes break up on mobile GPUs at large
+// coordinates.
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// Three octaves, normalised back to 0..1.
+float fbm(vec2 p) {
+	float total = 0.0;
+	float amplitude = 0.5;
+	for (int i = 0; i < 3; i++) {
+		total += value_noise(p) * amplitude;
+		p *= 2.03;
+		amplitude *= 0.5;
+	}
+	return total / 0.875;
+}
+
+void fragment() {
+	vec2 p = local_px;
+
+	// Ground level is the map's top edge, with a gentle wave and the mound
+	// heaped around the entrance. Above it is sky.
+	float wave = GROUND_WAVE_PX * (0.5 + 0.5 * sin(p.x / GROUND_WAVE_LENGTH_PX * 6.2831853));
+	float dx = (p.x - entrance_x_px) / MOUND_WIDTH_PX;
+	float mound = MOUND_HEIGHT_PX * pow(max(1.0 - dx * dx, 0.0), 2.0);
+	float ground = -wave - mound;
+
+	// Densities come from the texture inside the map. Anywhere else is solid
+	// soil, matching the sim's rule that outside the grid is solid.
+	vec2 uv = p / map_size_px;
+	vec3 density = vec3(1.0, 0.0, 0.0);
+	if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+		density = texture(terrain_data, uv).rgb;
+	}
+	float depth = clamp(p.y / map_size_px.y, 0.0, 1.0);
+
+	// Soil darkens with depth and is broken up by clumps and fine grain.
+	float clumps = (fbm(p / CLUMP_SCALE_PX) - 0.5) * clump_strength;
+	float grain = (hash(floor(p / GRAIN_SCALE_PX)) - 0.5) * grain_strength;
+	vec3 soil = mix(soil_colour.rgb, soil_deep_colour.rgb, depth) * (1.0 + clumps + grain);
+	// Packed earth: soil just inside a cavity's edge is darker.
+	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
+	soil = mix(soil, rim_colour.rgb, packed * 0.85);
+
+	// Rock, with a darker edge, inside solid ground only.
+	float rock_aa = max(fwidth(density.g), 1e-4);
+	float rock = smoothstep(0.5 - rock_aa, 0.5 + rock_aa, density.g);
+	float rock_edge = 1.0 - smoothstep(0.5, 0.62, density.g);
+	vec3 stone = mix(rock_colour.rgb, rock_edge_colour.rgb, rock_edge) * (1.0 + grain * 0.5);
+	soil = mix(soil, stone, rock);
+
+	// Air, with loose dug dirt where there is spoil.
+	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
+	float spoil = smoothstep(0.45, 0.6, density.b);
+	air = mix(air, spoil_colour.rgb * (1.0 + grain * 1.5), spoil * 0.7);
+
+	// Antialiased edge between air and ground at the outline (density 0.5).
+	float aa = max(fwidth(density.r), 1e-4);
+	float solid = smoothstep(0.5 - aa, 0.5 + aa, density.r);
+	vec3 colour = mix(air, soil, solid);
+
+	// Sky above ground level, with a soft horizon.
+	float sky = 1.0 - smoothstep(ground - 0.75, ground + 0.75, p.y);
+	colour = mix(colour, sky_colour.rgb, sky);
+
+	COLOR = vec4(colour, 1.0);
+}

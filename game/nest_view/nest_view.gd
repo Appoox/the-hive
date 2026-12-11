@@ -1,0 +1,92 @@
+# game/nest_view/nest_view.gd
+# The nest scene's root. Loads the map and tuning, builds the sim Terrain, and
+# shows it through a TerrainRenderer created in code (scenes are mounting
+# points, CLAUDE.md Godot file rule 1).
+#
+# Not the main scene yet: open nest_view.tscn and press F6 (Run Current Scene).
+# main.tscn stays the deploy sanity check until you say to replace it.
+extends Node2D
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+
+# Placeholder colours (DESIGN.md §11.3: coloured shapes, no final art), for the
+# cross-section look. Exported so they can be changed in the Inspector on this
+# scene's root node. Air is lighter than soil because ants are near-black.
+@export var sky_colour := Color(0.725, 0.78, 0.76)
+@export var soil_colour := Color(0.42, 0.27, 0.157)
+@export var soil_deep_colour := Color(0.149, 0.094, 0.055)
+@export var open_colour := Color(0.72, 0.57, 0.37)
+@export var open_deep_colour := Color(0.416, 0.298, 0.188)
+@export var rim_colour := Color(0.12, 0.078, 0.043)
+@export var rock_colour := Color(0.365, 0.337, 0.314)
+@export var rock_edge_colour := Color(0.231, 0.212, 0.192)
+@export var spoil_colour := Color(0.54, 0.415, 0.275)
+# How far the packed-earth band reaches into the soil, and how strong the soil
+# texture is. Look, not feel.
+@export_range(0.0, 0.5) var rim_width := 0.2
+@export_range(0.0, 1.0) var grain_strength := 0.18
+@export_range(0.0, 1.0) var clump_strength := 0.22
+
+var terrain: Terrain
+var _terrain_renderer: TerrainRenderer
+
+
+func _ready() -> void:
+	var tuning := _load_json(TUNING_PATH)
+	var map := _load_json(MAP_PATH)
+
+	# sim/ reads no files, so this side parses them. The "terrain" section is
+	# passed through to the sim unread; "presentation" is the only section
+	# game/ uses itself.
+	terrain = Terrain.from_dict(map, tuning.get("terrain", {}))
+	if terrain == null:
+		return  # from_dict has already reported why.
+	var presentation: Dictionary = tuning.get("presentation", {})
+
+	_terrain_renderer = TerrainRenderer.new()
+	_terrain_renderer.terrain = terrain
+	_terrain_renderer.tile_render_size = float(presentation["tile_render_size"])
+	_terrain_renderer.set_look({
+		"sky_colour": sky_colour,
+		"soil_colour": soil_colour,
+		"soil_deep_colour": soil_deep_colour,
+		"open_colour": open_colour,
+		"open_deep_colour": open_deep_colour,
+		"rim_colour": rim_colour,
+		"rock_colour": rock_colour,
+		"rock_edge_colour": rock_edge_colour,
+		"spoil_colour": spoil_colour,
+		"rim_width": rim_width,
+		"grain_strength": grain_strength,
+		"clump_strength": clump_strength,
+	})
+	# The map file's entrance_x only places the mound; the sim ignores it.
+	_terrain_renderer.set_entrance_x(float(map.get("entrance_x", -1000.0)))
+	add_child(_terrain_renderer)
+	_terrain_renderer.rebuild()
+
+	# With the "expand" stretch aspect the visible width changes with the
+	# screen (wider on the phone than on desktop), so re-centre on every resize.
+	get_viewport().size_changed.connect(_centre_map)
+	_centre_map()
+
+
+# Centres the map across the visible area and stands it on the bottom edge, so
+# any height left over shows as sky above ground level. Placement only: zoom
+# and following the ant belong to camera_controller.gd, which does not exist
+# yet.
+func _centre_map() -> void:
+	var screen := get_viewport_rect().size
+	var map_size := _terrain_renderer.pixel_size()
+	_terrain_renderer.position = Vector2((screen.x - map_size.x) * 0.5, screen.y - map_size.y)
+	_terrain_renderer.cover_rect = Rect2(-_terrain_renderer.position, screen)
+	_terrain_renderer.queue_redraw()
+
+
+func _load_json(path: String) -> Dictionary:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		push_error("NestView: %s did not parse to a JSON object." % path)
+		return {}
+	return parsed

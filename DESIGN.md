@@ -98,6 +98,8 @@ A check script greps `sim/` for forbidden tokens and fails on any hit. It runs b
 
 **The simulation knows nothing about pixels.** All sim positions are in *tile units*. A tile is 1.0 × 1.0. An ant at `Vector2(12.5, 30.0)` is halfway across tile column 12, on row 30.
 
+**Terrain is finer than a tile.** Each tile is `cells_per_tile` × `cells_per_tile` terrain cells (4 to start). Cells are the resolution of digging and of the outline ants crawl on, so tunnels can curve and slope instead of stepping in tile-sized blocks. Everything else — speeds, map sizes, and later the scent grid and distance field — stays in tiles, which keeps those grids small enough for GDScript on the phone.
+
 The presentation layer owns the tile→pixel mapping via `TILE_RENDER_SIZE` in presentation config. The confirmed 16px tile size is a **presentation default**, not a simulation constant.
 
 Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay zoom roughly 30–40 tiles are visible across the screen, and an ant reads at approximately 2mm on the OnePlus 12 in landscape — the readability floor established in Q80. If on-device testing says that's too small, the fix is zoom, not a re-authoring of assets. This is the main reason for vector art.
@@ -200,18 +202,22 @@ Fixed, and documented because changing it changes behaviour:
 
 ### 4.1 Structure
 
-- Tile grid, 150 × 80 tiles for the nest scene. Configurable.
-- Each tile: `material` enum, `dig_progress` float 0.0–1.0.
+- Terrain grid of cells, `cells_per_tile` to a tile edge: 150 × 80 tiles for the nest scene is 600 × 320 cells at 4. Configurable.
+- Each cell: `material` enum, `dig_progress` float 0.0–1.0.
 - Materials: `SOIL` (diggable), `ROCK` (undiggable), `OPEN` (air), `SPOIL_PILE` (open, but contains hauled dirt awaiting removal).
+- Outside the grid counts as `ROCK`: the map edge is a wall an ant can crawl along but never dig through or leave by.
+- Hand-made maps are authored as shapes, in tiles — chambers (flat floor, domed ceiling), tunnels (a smooth curve through points, with a width), pillars and rocks (ellipses) — and turned into cells on load (`sim/map_shapes.gd`). At several cells per tile a cell-by-cell map is too big to draw by hand.
 
 ### 4.2 Digging
 
-Digging is gradual, not instantaneous. A digging ant accumulates `dig_progress` on the target tile; at 1.0 the tile becomes `OPEN` and drops a spoil pile.
+Digging is gradual, not instantaneous. A digging ant takes a **round bite under its feet**: every `SOIL` cell within `dig_bite_radius` tiles of a point just below the surface accumulates `dig_progress`, all in parallel; at 1.0 a cell becomes a spoil pile (`SPOIL_PILE`, open). `dig_time_base` is therefore the seconds for a bite to dig through at depth 0. Standing on a floor digs down; standing on a wall digs sideways.
+
+Once a bite opens, the digging ant re-attaches at the far side of the bite, not at the hole's rim: it sinks into its own hole, so held digging makes a shaft in the direction it stands rather than a crater.
 
 **Dig time scales with depth.** Deeper soil is denser:
 
 ```
-dig_time = dig_time_base * (1.0 + depth * dig_depth_multiplier)
+dig_time = dig_time_base * (1.0 + depth * dig_depth_multiplier)   # depth in tiles below the top of the map
 ```
 
 This is the bedrock mechanism. There is no hard floor — digging simply becomes uneconomic. Soft boundary, no new systems, and it reads as bedrock without being a wall.
@@ -318,14 +324,18 @@ Ants adhere absolutely to surfaces. There is no gravity, no falling, no jumping.
 
 This removes an entire class of physics bugs and touch-input problems, and it is biologically correct.
 
+**The surface is a smoothed outline.** Each cell's density is the solid fraction of the 3 × 3 block of cells around it; the surface is where density crosses one half, traced with marching squares (`sim/surface.gd`). Smoothing turns stair-steps into slopes at any angle, and flat floors and ceilings still land exactly on cell boundaries. The cost: a feature thinner than two cells disappears from the outline. Each piece of outline points so that solid ground is on its right, so following it goes round a shape the same way everywhere.
+
 An ant's state is:
-- `position: Vector2` — continuous, in tile units, constrained to lie on the boundary of the solid tile set
+- `position: Vector2` — continuous, in tile units, constrained to lie on the outline
 - `normal: Vector2` — the outward normal of the surface it is standing on
-- `facing: float` — direction along the surface tangent
+- `facing: float` — direction along the surface tangent: ±1 when settled, passing through 0 while turning round
 
-Movement steps along the surface tangent. At a **convex** corner the ant wraps around the outside; at a **concave** corner it turns into the join. Both cases interpolate the normal over `corner_ease` seconds so it reads as a curve rather than a snap.
+**Control.** The player's drag is a direction (its length scales speed up to `crawl_speed`). The ant crawls whichever way along the surface agrees with it. A drag within `perpendicular_deadzone_deg` of perpendicular to the surface agrees with neither, so the ant **keeps going the way it was going**: drag into a wall and it climbs; drag up a wall and it carries on across the ceiling. Reversing is a turn on the spot at `turn_rate` (radians per second) before it crawls.
 
-If a terrain change removes the surface an ant is standing on, it re-attaches to the nearest adjacent solid tile.
+Movement steps along the outline. At a **convex** corner the ant wraps around the outside; at a **concave** corner it turns into the join. It never stops at a corner: the normal changes at once, and the drawn body's normal swings after it at 90° per `corner_ease` seconds so it reads as a curve rather than a snap.
+
+If a terrain change removes the surface an ant is standing on, it re-attaches to the nearest point on the outline. (Its own digging is the exception, §4.2.)
 
 ### 6.2 No physics bodies
 
@@ -529,6 +539,7 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
 - **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. At 12 pixels long nobody can see a walk cycle anyway.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
+- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky with a mound over the entrance above ground level. Domed chambers with flat floors, winding sloped tunnels. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
 ### 11.4 Audio
 
@@ -607,15 +618,15 @@ Ordered. Each item should be a separate commit or small series.
 1. **Project setup.** `4.7.2.stable` pinned in README. Git repo, `LICENSE: TBD`. Directory skeleton per §2.5. `.gitignore` per §2.7. GUT installed under `addons/`. `CLAUDE.md`, `NOT_IN_V1.md`, `data/tuning.json` already in place.
 2. ✅ **Android export pipeline.** Done. JDK 17, command-line SDK, debug keystore, `arm64-v8a` preset, Compatibility renderer, one-click deploy to the OnePlus 12. `main.tscn` + `main.gd` draw an orange square that follows touch — this is the deploy sanity check, kept until items 9–11 replace it. Baseline tagged `v0.0-pipeline`.
 3. **Local check script.** `tools/check.sh`: the `sim/` boundary grep, and a headless GUT run that passes with zero tests. Installed as a git pre-commit hook. Hosted CI is deferred.
-4. **`sim/terrain.gd`.** Tile grid, materials, `dig_progress`, solidity queries. Hand-authored test map loaded from JSON.
-5. **`sim/movement.gd`.** Surface adhesion: position on the solid-set boundary, normal, facing, tangent stepping, convex and concave corner handling with `corner_ease` interpolation.
+4. **`sim/terrain.gd`.** Terrain grid in cells (`cells_per_tile` to a tile edge), materials, `dig_progress`, solidity and density queries, round dig bites. Hand-authored map loaded from JSON, described as shapes (§4.1).
+5. **`sim/movement.gd`.** Surface adhesion on the smoothed outline (§6.1): position on the outline, normal, facing, the keep-going direction rule, turning on the spot, convex and concave corners with the body swinging over `corner_ease`, digging under the feet.
 6. **`sim/ant.gd`.** Minimal: one ant, position, normal, facing, movement intent, dig intent.
 7. **`sim/world.gd`.** The 20 Hz fixed tick loop, seeded RNG, event list.
 8. **`sim_tests/`.** First real tests: an ant traverses a convex corner without leaving the surface; an ant on a dug-away tile re-attaches; the tick is deterministic across two runs with the same seed.
-9. **`game/` tile renderer.** Tiles drawn from terrain state. Placeholder colours.
+9. **`game/` terrain renderer.** The cross-section look (§11.3) drawn from terrain state. Placeholder colours.
 10. **`game/` ant renderer.** Rigid shape rotated to normal, interpolated between ticks.
 11. **`game/input/`.** Drag-toward-direction → movement intent. Contextual dig.
-12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `surface_stick_force`, `corner_ease`, `dig_time_base`. Live, on device.
+12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `perpendicular_deadzone_deg`, `corner_ease`, `dig_time_base`, `dig_bite_radius`. Live, on device. (`cells_per_tile` needs the map rebuilt, so it is a reload, not a slider.)
 13. **Deploy and play.** Spend at least two days doing nothing but moving sliders with your thumb.
 
 **The question v0.1 answers is not "does the code work."** It is *does crawling along a tunnel ceiling with one thumb feel like being an ant.* If the answer is no, that is worth knowing after two weeks rather than after six months.
@@ -633,6 +644,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Air pockets and the distance field** (§4.7) — the consequence of Q125 was never worked through. Unreachable open tiles need explicit handling.
 - **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong.
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
+- **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
+- **A digging ant sinks into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
 
 ---
 
