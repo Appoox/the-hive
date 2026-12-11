@@ -169,4 +169,6 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 3 — Local check script (`tools/check.sh` + pre-commit hook)
 - [x] Item 4 — `sim/terrain.gd` and the hand-made tunnel map
 - [x] Item 9 — `game/` tile renderer (pulled forward; `game/nest_view/nest_view.tscn`, run with F6)
-- [ ] Items 5–8, 10–13
+- [x] Item 5 — `sim/movement.gd`, crawling the smoothed outline (`sim/surface.gd`)
+- [x] Item 6 — `sim/ant.gd`
+- [ ] Items 7, 8, 10–13
