@@ -171,4 +171,6 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 9 — `game/` tile renderer (pulled forward; `game/nest_view/nest_view.tscn`, run with F6)
 - [x] Item 5 — `sim/movement.gd`, crawling the smoothed outline (`sim/surface.gd`)
 - [x] Item 6 — `sim/ant.gd`
-- [ ] Items 7, 8, 10–13
+- [x] Item 7 — `sim/world.gd` (with `scene_sim.gd`, nest only; `rng.gd`; `sim_event.gd`; `tick_input.gd`)
+- [x] Item 8 — first real tests; same-seed determinism in `sim_tests/test_world.gd`
+- [ ] Items 10–13
