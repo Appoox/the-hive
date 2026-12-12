@@ -196,6 +196,20 @@ func test_digging_needs_the_ant_to_stand_still():
 	assert_almost_eq(ant.position.y, 2.0, 1e-4, "crawled along the floor instead")
 
 
+func test_step_reports_each_bite_it_opens():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.dig_intent = true
+	var reports := []
+	for i in range(25):  # one bite takes dig_time_base, 1 second: 20 ticks
+		var dug := movement.step(ant, terrain, DT)
+		if not dug.is_empty():
+			reports.append(dug)
+	assert_eq(reports.size(), 1, "only the tick that opened the bite reports it")
+	assert_almost_eq(reports[0]["centre"], Vector2(3.0, 2.3), Vector2(1e-4, 1e-4),
+		"centred a bite radius into the floor, under where the ant stood")
+
+
 func test_an_ant_whose_ground_is_dug_away_re_attaches():
 	_setup(FLOOR_MAP)
 	var ant := _ant_at(Vector2(3.0, 2.0))

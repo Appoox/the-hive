@@ -87,21 +87,27 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 
 
 # Advances one ant by one tick of `dt` seconds.
-func step(ant: Ant, terrain: Terrain, dt: float) -> void:
+#
+# Returns what its digging opened this tick: {} if nothing, otherwise
+# {"centre": Vector2}, the centre of the bite in tiles. Movement knows nothing
+# of scenes or events; the caller turns this into a TILE_DUG event.
+func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if not _stay_on_surface(ant, terrain):
-		return
+		return {}
 	var intent := ant.move_intent.limit_length(1.0)
 	var strength := intent.length()
 	if strength > 0.0:
 		_choose_direction(ant, terrain, intent / strength)
 	var turned := _turn(ant, dt)
+	var dug := {}
 	if strength > 0.0:
 		if turned:
 			_crawl(ant, terrain, crawl_speed * strength * dt)
 	elif ant.dig_intent:
 		# Digging is the standing-still action (DESIGN.md §11.1).
-		_dig(ant, terrain, dt)
+		dug = _dig(ant, terrain, dt)
 	_swing_body(ant, dt)
+	return dug
 
 
 # Faces the ant whichever way along the surface agrees with the drag. A drag
@@ -149,18 +155,21 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float) -> void:
 
 # Takes a bite out of the ground under the ant's feet: a disc touching the
 # surface at the ant and reaching into the ground along the normal. Standing on
-# a floor digs down; on a wall, sideways.
-func _dig(ant: Ant, terrain: Terrain, dt: float) -> void:
+# a floor digs down; on a wall, sideways. Returns {} unless the bite opened
+# cells this tick, then {"centre": the bite's centre}, as step() describes.
+func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var into_ground := -ant.normal
-	var opened := terrain.apply_bite(ant.position + into_ground * dig_bite_radius, dig_bite_radius, dt)
+	var centre := ant.position + into_ground * dig_bite_radius
+	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
 	if opened.is_empty():
-		return
+		return {}
 	# The ant goes down into its own hole: it re-attaches nearest the far side
 	# of the bite rather than nearest where it stood, which would be the hole's
 	# rim. Sinking is what turns held digging into a tunnel, not a crater.
 	var found := Surface.nearest(terrain, ant.position + into_ground * dig_bite_radius * 2.0)
 	if not found.is_empty():
 		_attach(ant, terrain, found)
+	return {"centre": centre}
 
 
 # Keeps the ant on its piece of outline. If the ground under it has changed,
