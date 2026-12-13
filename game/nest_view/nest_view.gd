@@ -1,6 +1,7 @@
 # game/nest_view/nest_view.gd
-# The nest scene's root. Loads the map and tuning, builds the sim Terrain, and
-# shows it through a TerrainRenderer created in code (scenes are mounting
+# The nest scene's root. Loads the map and tuning, builds the sim World through
+# a WorldDriver that also ticks it (DESIGN.md §3.1), and shows the World's nest
+# Terrain through a TerrainRenderer created in code (scenes are mounting
 # points, CLAUDE.md Godot file rule 1).
 #
 # Not the main scene yet: open nest_view.tscn and press F6 (Run Current Scene).
@@ -29,6 +30,7 @@ const TUNING_PATH := "res://data/tuning.json"
 @export_range(0.0, 1.0) var clump_strength := 0.22
 
 var terrain: Terrain
+var _driver: WorldDriver
 var _terrain_renderer: TerrainRenderer
 
 
@@ -36,12 +38,14 @@ func _ready() -> void:
 	var tuning := _load_json(TUNING_PATH)
 	var map := _load_json(MAP_PATH)
 
-	# sim/ reads no files, so this side parses them. The "terrain" section is
-	# passed through to the sim unread; "presentation" is the only section
-	# game/ uses itself.
-	terrain = Terrain.from_dict(map, tuning.get("terrain", {}))
-	if terrain == null:
-		return  # from_dict has already reported why.
+	# sim/ reads no files, so this side parses them. The sim's sections
+	# ("sim", "terrain", "movement") are passed through to the World unread;
+	# "presentation" is the only section game/ uses itself.
+	_driver = WorldDriver.new()
+	add_child(_driver)
+	if not _driver.start(map, tuning):
+		return  # World.from_dict has already reported why.
+	terrain = _driver.scene(SceneSim.SceneId.NEST).terrain
 	var presentation: Dictionary = tuning.get("presentation", {})
 
 	_terrain_renderer = TerrainRenderer.new()
