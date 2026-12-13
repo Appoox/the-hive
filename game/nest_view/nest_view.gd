@@ -28,10 +28,15 @@ const TUNING_PATH := "res://data/tuning.json"
 @export_range(0.0, 0.5) var rim_width := 0.2
 @export_range(0.0, 1.0) var grain_strength := 0.18
 @export_range(0.0, 1.0) var clump_strength := 0.22
+# The ant (DESIGN.md §11.3: a near-black silhouette). Its length in tiles:
+# 0.75 is the 12 px ant on a 16 px tile that §2.4 and §11.3 describe.
+@export_range(0.1, 3.0) var ant_length_tiles := 0.75
+@export var ant_colour := Color(0.07, 0.05, 0.04)
 
 var terrain: Terrain
 var _driver: WorldDriver
 var _terrain_renderer: TerrainRenderer
+var _ant_renderer: AntRenderer
 
 
 func _ready() -> void:
@@ -70,6 +75,15 @@ func _ready() -> void:
 	add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
 
+	_ant_renderer = AntRenderer.new()
+	_ant_renderer.driver = _driver
+	_ant_renderer.scene_sim = _driver.scene(SceneSim.SceneId.NEST)
+	_ant_renderer.tile_render_size = _terrain_renderer.tile_render_size
+	_ant_renderer.body_length = ant_length_tiles
+	_ant_renderer.colour = ant_colour
+	# Added after the terrain, so ants are drawn over it.
+	add_child(_ant_renderer)
+
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-centre on every resize.
 	get_viewport().size_changed.connect(_centre_map)
@@ -86,6 +100,9 @@ func _centre_map() -> void:
 	_terrain_renderer.position = Vector2((screen.x - map_size.x) * 0.5, screen.y - map_size.y)
 	_terrain_renderer.cover_rect = Rect2(-_terrain_renderer.position, screen)
 	_terrain_renderer.queue_redraw()
+	# Ants are drawn in the same tile-to-pixel space as the terrain, so they
+	# share its origin.
+	_ant_renderer.position = _terrain_renderer.position
 
 
 func _load_json(path: String) -> Dictionary:
