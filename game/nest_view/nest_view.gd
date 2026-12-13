@@ -32,6 +32,15 @@ const TUNING_PATH := "res://data/tuning.json"
 # 0.75 is the 12 px ant on a 16 px tile that §2.4 and §11.3 describe.
 @export_range(0.1, 3.0) var ant_length_tiles := 0.75
 @export var ant_colour := Color(0.07, 0.05, 0.04)
+# The two-frame leg flicker and the body bob (DESIGN.md §11.3). The legs
+# switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
+# body rises by up to bob_height tiles between switches, in proportion to
+# speed, and reaches the full height at bob_full_speed tiles per second. That
+# is set by hand to crawl_speed's starting value, because game/ may read only
+# the "presentation" section of tuning.json.
+@export_range(0.0, 2.0) var leg_flicker_stride := 0.3
+@export_range(0.0, 0.5) var bob_height := 0.04
+@export_range(0.1, 20.0) var bob_full_speed := 4.0
 
 var terrain: Terrain
 var _driver: WorldDriver
@@ -81,6 +90,9 @@ func _ready() -> void:
 	_ant_renderer.tile_render_size = _terrain_renderer.tile_render_size
 	_ant_renderer.body_length = ant_length_tiles
 	_ant_renderer.colour = ant_colour
+	_ant_renderer.leg_flicker_stride = leg_flicker_stride
+	_ant_renderer.bob_height = bob_height
+	_ant_renderer.bob_full_speed = bob_full_speed
 	# Added after the terrain, so ants are drawn over it.
 	add_child(_ant_renderer)
 

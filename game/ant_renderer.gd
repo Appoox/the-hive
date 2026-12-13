@@ -25,18 +25,25 @@ const BODY_PARTS: Array[Array] = [
 	[-0.07, 0.28, 0.04, 0.035],  # waist
 	[-0.27, 0.31, 0.21, 0.13],   # abdomen
 ]
-# Legs as [hip x, hip height, knee x, knee height, foot x]; feet are on the
-# ground. The knees rise above the body, so the legs read as bent legs rather
-# than sticks under it. Three on the near side, then three on the far side,
-# lower and set apart from the near ones, so all six show in silhouette.
+# Legs as [hip x, hip height, knee x, knee height, foot x, tripod]; feet are on
+# the ground. The knees rise above the body, so the legs read as bent legs
+# rather than sticks under it. Three on the near side, then three on the far
+# side, lower and set apart from the near ones, so all six show in silhouette.
+#
+# Tripod is 0 or 1: an ant walks on two alternating tripods, front and hind of
+# one side with the middle of the other. In each of the two leg frames, one
+# tripod's feet reach forward and the other's back (DESIGN.md §11.3).
 const LEGS: Array[Array] = [
-	[0.20, 0.24, 0.34, 0.42, 0.50],    # near front
-	[0.11, 0.24, 0.06, 0.42, 0.02],    # near middle
-	[0.02, 0.24, -0.16, 0.42, -0.40],  # near hind
-	[0.18, 0.24, 0.30, 0.38, 0.40],    # far front
-	[0.09, 0.24, 0.12, 0.38, 0.14],    # far middle
-	[0.00, 0.24, -0.20, 0.38, -0.48],  # far hind
+	[0.20, 0.24, 0.34, 0.42, 0.50, 0],    # near front
+	[0.11, 0.24, 0.06, 0.42, 0.02, 1],    # near middle
+	[0.02, 0.24, -0.16, 0.42, -0.40, 0],  # near hind
+	[0.18, 0.24, 0.30, 0.38, 0.40, 1],    # far front
+	[0.09, 0.24, 0.12, 0.38, 0.14, 0],    # far middle
+	[0.00, 0.24, -0.20, 0.38, -0.48, 1],  # far hind
 ]
+# How far a foot moves between the two leg frames, in body lengths. Knees move
+# half as far.
+const STEP_SHIFT := 0.06
 # Antennae as [base x, base height, elbow x, elbow height, tip x, tip height]:
 # bent at the elbow, as an ant's are.
 const ANTENNAE: Array[Array] = [
@@ -59,9 +66,40 @@ var tile_render_size: float = 0.0
 # The ant's length in tiles, and its colour: the owning view's exports.
 var body_length: float = 0.0
 var colour := Color.BLACK
+# The leg flicker and the bob, also the owning view's exports: tiles crawled
+# per leg frame, the bob's full height in tiles, and the speed in tiles per
+# second at which the bob reaches it. A stride of 0 turns both off.
+var leg_flicker_stride: float = 0.0
+var bob_height: float = 0.0
+var bob_full_speed: float = 1.0
 
 # A unit circle, built once and scaled into each body part.
 var _circle := PackedVector2Array()
+# How far each ant has crawled and how fast, as drawn, by ant id. Presentation
+# state only: it drives the leg flicker and the bob, never the sim.
+var _gaits: Dictionary[int, Gait] = {}
+# This frame's ants, worked out in _process and drawn in _draw.
+var _drawn: Array[DrawnAnt] = []
+
+
+class Gait:
+	var last_position: Vector2
+	var distance := 0.0  # tiles crawled
+	var speed := 0.0     # tiles per second
+
+	func _init(start: Vector2) -> void:
+		last_position = start
+
+
+class DrawnAnt:
+	var pose: AntPose
+	var leg_frame: int  # 0 or 1
+	var lift: float     # the bob, in tiles
+
+	func _init(ant_pose: AntPose, frame: int, lift_tiles: float) -> void:
+		pose = ant_pose
+		leg_frame = frame
+		lift = lift_tiles
 
 
 func _init() -> void:
@@ -69,22 +107,61 @@ func _init() -> void:
 		_circle.append(Vector2.from_angle(TAU * i / ELLIPSE_POINTS))
 
 
-# Ants move every tick and are blended every frame, so the drawing is out of
-# date every frame.
-func _process(_delta: float) -> void:
+# Works out each ant's pose, leg frame and bob for this frame. Ants move every
+# tick and are blended every frame, so the drawing is out of date every frame.
+#
+# Distance and speed are measured on the drawn, blended position, which moves
+# evenly from frame to frame, rather than on the sim's, which jumps once a
+# tick.
+func _process(delta: float) -> void:
+	_drawn.clear()
+	if scene_sim == null:
+		return
+	var fraction := Engine.get_physics_interpolation_fraction()
+	# Rebuilt each frame, so an ant that has gone leaves nothing behind.
+	var gaits: Dictionary[int, Gait] = {}
+	for ant in scene_sim.ants:
+		var pose := _blended_pose(ant, fraction)
+		var gait: Gait = _gaits.get(ant.id)
+		if gait == null:
+			gait = Gait.new(pose.position)
+		var moved := gait.last_position.distance_to(pose.position)
+		gait.distance += moved
+		gait.speed = moved / delta if delta > 0.0 else 0.0
+		gait.last_position = pose.position
+		gaits[ant.id] = gait
+		_drawn.append(DrawnAnt.new(pose, _leg_frame(gait), _lift(gait)))
+	_gaits = gaits
 	queue_redraw()
 
 
 func _draw() -> void:
-	if scene_sim == null:
-		return
 	var length_px := body_length * tile_render_size
 	if length_px <= 0.0:
 		return
-	var fraction := Engine.get_physics_interpolation_fraction()
-	for ant in scene_sim.ants:
-		_draw_ant(_blended_pose(ant, fraction), length_px)
+	for drawn in _drawn:
+		_draw_ant(drawn, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# The legs switch frame every leg_flicker_stride tiles crawled, so they
+# flicker faster the faster the ant goes, and hold still when it stops.
+func _leg_frame(gait: Gait) -> int:
+	if leg_flicker_stride <= 0.0:
+		return 0
+	return posmod(floori(gait.distance / leg_flicker_stride), 2)
+
+
+# The body rises and settles once per leg frame, low as the feet switch and
+# highest between, so the bob keeps time with the legs. Its height scales
+# with speed (DESIGN.md §11.3), so a slow crawl barely bobs and a standing ant
+# not at all.
+func _lift(gait: Gait) -> float:
+	if leg_flicker_stride <= 0.0 or bob_full_speed <= 0.0:
+		return 0.0
+	var step := fposmod(gait.distance, leg_flicker_stride) / leg_flicker_stride
+	var speed_share := clampf(gait.speed / bob_full_speed, 0.0, 1.0)
+	return bob_height * speed_share * sin(PI * step)
 
 
 # The ant as drawn this frame: blended from its pose just before the latest
@@ -99,7 +176,8 @@ func _blended_pose(ant: Ant, fraction: float) -> AntPose:
 	return previous.blended_to(current, fraction)
 
 
-func _draw_ant(pose: AntPose, length_px: float) -> void:
+func _draw_ant(drawn: DrawnAnt, length_px: float) -> void:
+	var pose := drawn.pose
 	# Local space has the ant's feet at the origin, +x the way along the
 	# surface it faces and -y away from the ground (screen y grows downward),
 	# in pixels. Turning screen-up onto the normal makes +x the outline's own
@@ -113,22 +191,27 @@ func _draw_ant(pose: AntPose, length_px: float) -> void:
 	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, 1.0))
 	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
 	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
+	# The bob, in body lengths. Everything above the ground rises with it; the
+	# feet stay planted, so the legs stretch.
+	var lift := drawn.lift / body_length
 	for leg in LEGS:
+		# In each leg frame one tripod reaches forward and the other back.
+		var reach: float = STEP_SHIFT if leg[5] == drawn.leg_frame else -STEP_SHIFT
 		var leg_points := PackedVector2Array([
-			_point(leg[0], leg[1], length_px),
-			_point(leg[2], leg[3], length_px),
-			_point(leg[4], 0.0, length_px),
+			_point(leg[0], leg[1] + lift, length_px),
+			_point(leg[2] + reach * 0.5, leg[3] + lift, length_px),
+			_point(leg[4] + reach, 0.0, length_px),
 		])
 		draw_polyline(leg_points, colour, leg_width, true)
 	for antenna in ANTENNAE:
 		var antenna_points := PackedVector2Array([
-			_point(antenna[0], antenna[1], length_px),
-			_point(antenna[2], antenna[3], length_px),
-			_point(antenna[4], antenna[5], length_px),
+			_point(antenna[0], antenna[1] + lift, length_px),
+			_point(antenna[2], antenna[3] + lift, length_px),
+			_point(antenna[4], antenna[5] + lift, length_px),
 		])
 		draw_polyline(antenna_points, colour, antenna_width, true)
 	for part in BODY_PARTS:
-		var outline := _ellipse(_point(part[0], part[1], length_px), Vector2(part[2], part[3]) * length_px)
+		var outline := _ellipse(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px)
 		draw_colored_polygon(outline, colour)
 		# Filled polygons are not antialiased. A hairline antialiased edge on
 		# top stops small, turning shapes from shimmering.
