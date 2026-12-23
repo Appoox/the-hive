@@ -28,10 +28,11 @@ uniform float rim_width = 0.2;
 uniform float grain_strength = 0.18;
 uniform float clump_strength = 0.22;
 
-// Look constants in pixels: fine grain a pixel or two across, clumps a few
-// tiles across, a slight wave along the ground, and the mound's size. Art, not
-// feel or balance, so they live here rather than in tuning.json.
-const float GRAIN_SCALE_PX = 1.6;
+// Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
+// a few tiles across, a slight wave along the ground, and the mound's size. Art,
+// not feel or balance, so they live here rather than in tuning.json.
+const float GRAIN_SCALE_PX = 2.0;
+const float FINE_GRAIN_SCALE_PX = 0.85;
 const float CLUMP_SCALE_PX = 60.0;
 const float GROUND_WAVE_PX = 4.0;
 const float GROUND_WAVE_LENGTH_PX = 300.0;
@@ -72,6 +73,16 @@ float fbm(vec2 p) {
 	return total / 0.875;
 }
 
+// Fine grain, around zero and mostly within -0.5 to 0.5. Smooth noise at two
+// sizes: one flat random shade per square, which is cheaper, shows as blocks
+// once the camera zooms in.
+float soil_grain(vec2 p) {
+	float noise = value_noise(p / GRAIN_SCALE_PX) * 0.55 + value_noise(p / FINE_GRAIN_SCALE_PX + 31.7) * 0.45;
+	// Smoothing and mixing pull the noise in toward its middle. 1.9 spreads it
+	// back out to the contrast of flat random squares.
+	return (noise - 0.5) * 1.9;
+}
+
 void fragment() {
 	vec2 p = local_px;
 
@@ -93,7 +104,7 @@ void fragment() {
 
 	// Soil darkens with depth and is broken up by clumps and fine grain.
 	float clumps = (fbm(p / CLUMP_SCALE_PX) - 0.5) * clump_strength;
-	float grain = (hash(floor(p / GRAIN_SCALE_PX)) - 0.5) * grain_strength;
+	float grain = soil_grain(p) * grain_strength;
 	vec3 soil = mix(soil_colour.rgb, soil_deep_colour.rgb, depth) * (1.0 + clumps + grain);
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
