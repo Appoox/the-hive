@@ -142,6 +142,11 @@ res://
     tuning.json
     maps/                   #   Hand-made maps
   tools/                    # Debug overlay, spawner, time controls, scenario loader
+    tuning_overlay.gd       #   Sliders to move while the game runs (§12)
+    touch_control.gd        #   What the tools' own buttons and sliders are built on
+    touch_button.gd
+    touch_slider.gd
+    check.sh                #   The local check (§2.3)
   assets/
 ```
 
@@ -189,7 +194,7 @@ Requirements:
 - **Stable iteration order.** Iterate arrays, never dictionaries or sets, anywhere order affects outcome.
 - **Seed is displayed on screen** in debug builds and settable via the debug overlay.
 
-A bug report becomes `seed 8471, tick 3300` rather than an anecdote. A full run replay is a seed plus an input log — a few kilobytes.
+A bug report becomes `seed 8471, tick 3300` rather than an anecdote. A full run replay is a seed plus an input log — a few kilobytes. A run in which a slider of the tuning overlay (§12) was moved is the exception: it is no longer its seed and inputs alone.
 
 ### 3.3 Tick order
 
@@ -205,7 +210,7 @@ Fixed, and documented because changing it changes behaviour:
 8. Check fail conditions
 9. Emit accumulated events
 
-Digging is in step 6 rather than step 3 because the digging ant sinks into its own hole on the tick the hole opens (§4.2). To be revisited at v0.2, when many ants dig.
+Digging is in step 6 rather than step 3 because the digging ant starts down into its own hole on the tick the hole opens (§4.2). To be revisited at v0.2, when many ants dig.
 
 ---
 
@@ -225,9 +230,13 @@ Digging is gradual, not instantaneous. A digging ant takes a **round bite under 
 
 **A bite opens whole.** Its cells are not all done at once, since deeper ones take longer, so each waits at 1.0 until the last is done. Then all of them become spoil piles (`SPOIL_PILE`, open) on the same tick. If each opened by itself, the ant would sink into a half-open bite and come out facing the wrong way.
 
-Once a bite opens, the digging ant re-attaches at the far side of the bite, not at the hole's rim: it sinks into its own hole, so held digging makes a shaft in the direction it stands rather than a crater.
+**Bites overlap.** `dig_bite_overlap` of a bite's width lies behind the ant's feet, over the hole the last bite left. Without that, a tunnel is pinched in wherever two bites meet. The cost is that each bite gets that much less far.
 
-**A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 45°: from 48° a tunnel dug along under a floor can break through its own roof, and from 60° the ant only scrapes a groove.
+**Then the ant crawls into the hole**, at `crawl_speed`: across to the hole's wall behind it, because going on the way it faces takes it down that one head first, and along the wall to the far side of the bite. It digs on from there, so held digging makes a shaft rather than a crater. It goes all the way in even if the thumb lifts meanwhile, because from half way down the wall the next dig would go into the wall. A drag takes it elsewhere.
+
+**A held dig goes straight on.** Unless it is aimed, each bite goes the same way as the last, not straight into the piece of outline the ant came out on. That can face a little off, and a tunnel that went by it would wander.
+
+**A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 35°: from 39° a tunnel dug along under a flat floor has holes in its roof.
 
 **Dig time scales with depth.** Deeper soil is denser:
 
@@ -567,13 +576,15 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the 15 values that crawling and digging by thumb depend on; a new tunable gets its slider in the same change. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Time controls** — pause, 0.25×, 4×
 - **Spawner** — drop an ant, larva, worm, or food anywhere
 - **Seed field** — settable, and the current seed always displayed
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
-Tools live in-build behind a debug flag, on by default until ship.
+Tools live in-build behind a debug flag, on by default until ship: `debug_tools`, on the nest view's root node.
+
+Words are fine here: "no text anywhere" (NOT_IN_V1 #25) is about the game, not its tools.
 
 The reason this comes first: game design demands a tuning loop measured in seconds. If every iteration requires a code change, tuning silently stops happening and the game feels like a first draft forever.
 
@@ -642,7 +653,7 @@ Ordered. Each item should be a separate commit or small series.
 9. **`game/` terrain renderer.** The cross-section look (§11.3) drawn from terrain state. Placeholder colours.
 10. **`game/` ant renderer.** Rigid shape rotated to normal, interpolated between ticks.
 11. **`game/input/`.** Drag-toward-direction → movement intent. Contextual dig.
-12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `perpendicular_deadzone_deg`, `corner_ease`, `dig_time_base`, `dig_bite_radius`. Live, on device. (`cells_per_tile` needs the map rebuilt, so it is a reload, not a slider.)
+12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `perpendicular_deadzone_deg`, `corner_ease`, `dig_time_base`, `dig_bite_radius`, and to what later items added: `dig_bite_overlap`, `dig_aim_limit_deg`, the five `input` values, `default_zoom` and `camera_smoothing`. Live, on device. (`cells_per_tile` needs the map rebuilt, so it is a reload, not a slider.)
 13. **Deploy and play.** Spend at least two days doing nothing but moving sliders with your thumb.
 
 **The question v0.1 answers is not "does the code work."** It is *does crawling along a tunnel ceiling with one thumb feel like being an ant.* If the answer is no, that is worth knowing after two weeks rather than after six months.
@@ -661,7 +672,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong.
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
-- **A digging ant sinks into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
+- **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
 
 ---
 
