@@ -256,6 +256,32 @@ func test_bite_digs_every_soil_cell_within_its_radius():
 	assert_eq(terrain.material_at(Vector2i(3, 0)), SOIL, "just outside the bite")
 
 
+func test_a_bite_opens_whole_when_its_deepest_cell_is_done():
+	var terrain := _terrain(SOIL_MAP)
+	# The same bite as above, whose rows take 2.25 and 2.5 seconds. After 2.3
+	# the upper row is done but waits for the lower.
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 2.3), [], "the upper row does not open on its own")
+	assert_eq(terrain.material_at(Vector2i(3, 1)), SOIL)
+	assert_eq(terrain.dig_progress_at(Vector2i(3, 1)), 1.0, "done, and waiting")
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 0.3).size(), 4, "all four cells together")
+	assert_eq(terrain.dig_progress_at(Vector2i(3, 1)), 0.0, "progress resets once open")
+
+
+func test_a_bite_opens_whole_over_part_dug_ground():
+	var terrain := _terrain(SOIL_MAP)
+	assert_false(terrain.apply_dig(Vector2i(3, 1), 2.2), "nearly dug already")
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 1.0), [], "it waits for the other three")
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 1.6).size(), 4)
+
+
+func test_a_bite_ignores_non_positive_seconds():
+	var terrain := _terrain(SOIL_MAP)
+	terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 2.3)  # one row done and waiting
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 0.0), [])
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, -1.0), [])
+	assert_eq(terrain.dig_progress_at(Vector2i(3, 1)), 1.0)
+
+
 func test_bite_leaves_rock():
 	var terrain := _terrain(FLOOR_MAP)
 	var opened := terrain.apply_bite(Vector2(3.5, 1.5), 0.6, 100.0)

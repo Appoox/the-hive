@@ -131,8 +131,9 @@ func density_at(cell: Vector2i) -> float:
 	return solid / 9.0
 
 
-# How far a cell has been dug, from 0.0 to just under 1.0. A cell that reaches
-# 1.0 stops being SOIL, so this reads 0.0 for every other material.
+# How far a cell has been dug, from 0.0 to 1.0. A cell at 1.0 is still SOIL only
+# while it waits for the rest of its bite (apply_bite); once open it is another
+# material, and this reads 0.0 for every material but SOIL.
 func dig_progress_at(cell: Vector2i) -> float:
 	if not in_bounds(cell):
 		return 0.0
@@ -157,12 +158,9 @@ func dig_time_at(cell: Vector2i) -> float:
 func apply_dig(cell: Vector2i, seconds: float) -> bool:
 	if seconds <= 0.0 or not is_diggable(cell):
 		return false
-	var i := _index(cell)
-	_dig_progress[i] += seconds / dig_time_at(cell)
-	if _dig_progress[i] < 1.0:
+	if not _add_progress(cell, seconds):
 		return false
-	_materials[i] = TileMaterial.SPOIL_PILE
-	_dig_progress[i] = 0.0
+	_open(cell)
 	return true
 
 
@@ -170,22 +168,54 @@ func apply_dig(cell: Vector2i, seconds: float) -> bool:
 # within `radius` tiles of `centre`. The cells dig in parallel, so a bite takes
 # about one cell's dig time. Returns the cells this call finished, in row-major
 # order, so the caller knows what changed.
+#
+# The bite opens whole, on the call that finishes its last cell; until then this
+# returns none, and cells done sooner wait at full progress. They are not all
+# done at once, because deeper cells take longer and some may have been part-dug
+# before. If each opened by itself, the digging ant (Movement._dig) would sink
+# into a half-open bite: digging sideways or up, it came out facing another way,
+# or on the far side of ground it had not dug.
 func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2i]:
-	var opened: Array[Vector2i] = []
+	if seconds <= 0.0:
+		return []
+	var bite: Array[Vector2i] = []
+	var all_done := true
 	var low := cell_at(centre - Vector2(radius, radius))
 	var high := cell_at(centre + Vector2(radius, radius))
 	for y in range(low.y, high.y + 1):
 		for x in range(low.x, high.x + 1):
 			var cell := Vector2i(x, y)
-			if cell_centre(cell).distance_to(centre) <= radius and apply_dig(cell, seconds):
-				opened.append(cell)
-	return opened
+			if cell_centre(cell).distance_to(centre) > radius or not is_diggable(cell):
+				continue
+			bite.append(cell)
+			if not _add_progress(cell, seconds):
+				all_done = false
+	if not all_done:
+		return []
+	for cell in bite:
+		_open(cell)
+	return bite
 
 
 # A copy of every cell's material, indexed y * width + x, for presentation to
 # draw from without reaching into the sim's arrays.
 func materials_snapshot() -> PackedByteArray:
 	return _materials.duplicate()
+
+
+# Digs a SOIL cell for `seconds`, up to a progress of 1.0. Returns whether it
+# is fully dug. It stays SOIL; opening it is the caller's decision.
+func _add_progress(cell: Vector2i, seconds: float) -> bool:
+	var i := _index(cell)
+	_dig_progress[i] = minf(_dig_progress[i] + seconds / dig_time_at(cell), 1.0)
+	return _dig_progress[i] >= 1.0
+
+
+# Turns a dug-through cell into spoil and clears its progress.
+func _open(cell: Vector2i) -> void:
+	var i := _index(cell)
+	_materials[i] = TileMaterial.SPOIL_PILE
+	_dig_progress[i] = 0.0
 
 
 func _index(cell: Vector2i) -> int:

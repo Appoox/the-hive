@@ -187,6 +187,34 @@ func test_holding_dig_tunnels_straight_down_not_a_crater():
 	assert_almost_eq(ant.position.x, 3.0, 0.3, "straight down, not wandering round a crater")
 
 
+func test_digging_tunnels_straight_in_from_a_surface_facing_any_way():
+	# The shipped starting values, with depth scaling on: it makes the cells
+	# of one bite take different times, most of all from top to bottom, so
+	# digging sideways or up is where a bite that opened piecemeal would show.
+	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6}
+	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
+	for degrees in range(0, 360, 30):
+		# A straight corridor 3 tiles wide, with the ant on the wall that faces
+		# back along `inward`: 0 digs right, 90 down, 180 left, 270 up.
+		var inward := Vector2.from_angle(deg_to_rad(degrees))
+		var ends := [Vector2(12, 12) - inward.orthogonal() * 7.0, Vector2(12, 12) + inward.orthogonal() * 7.0]
+		terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 24, "tunnels": [
+			{"width": 3.0, "points": [[ends[0].x, ends[0].y], [ends[1].x, ends[1].y]]}]}, tuning)
+		var ant := _ant_at(Vector2(12, 12) + inward * 1.5)
+		var start := ant.position
+		ant.dig_intent = true
+		for i in range(300):  # 15 seconds: four or five bites
+			var before := ant.position
+			if not movement.step(ant, terrain, DT).is_empty():
+				# It sank as the bite opened. The way it went must be open, or it
+				# passed through the ground.
+				var middle := terrain.cell_at((before + ant.position) * 0.5)
+				assert_false(terrain.is_solid(middle), "digging toward %d degrees: open behind the ant" % degrees)
+		var dug := ant.position - start
+		assert_gt(dug.dot(inward), 4.0, "digging toward %d degrees: at least four tiles in" % degrees)
+		assert_lt(absf(rad_to_deg(dug.angle_to(inward))), 15.0, "digging toward %d degrees: straight in" % degrees)
+
+
 func test_digging_needs_the_ant_to_stand_still():
 	_setup(FLOOR_MAP)
 	var ant := _ant_at(Vector2(3.0, 2.0))
