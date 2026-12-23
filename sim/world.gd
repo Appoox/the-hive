@@ -41,9 +41,9 @@ var _next_ant_id := 0
 # Builds a world from the parsed nest map and the whole parsed tuning.json.
 # sim/ never reads files (CLAUDE.md hard rule 1), so game/ or a test parses
 # them and passes them in; this reads the "sim", "terrain" and "movement"
-# sections, never "presentation". The map's "ant_start" is where the ant
-# starts, in tiles: it is put on the surface nearest that point. Returns null
-# after push_error if anything is missing or malformed.
+# sections, never "presentation" or "input". The map's "ant_start" is where the
+# ant starts, in tiles: it is put on the surface nearest that point. Returns
+# null after push_error if anything is missing or malformed.
 static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	var sim_tuning: Dictionary = tuning.get("sim", {})
 	for key in SIM_KEYS:

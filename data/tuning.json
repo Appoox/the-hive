@@ -92,8 +92,15 @@
     "alarm_response_radius": 20.0
   },
 
+  "input": {
+    "_comment": "How one thumb on the screen steers the possessed ant (DESIGN.md §11.1). Dragging is a floating stick centred where the thumb landed: within drag_deadzone of the centre it does not steer, and from there speed grows until it reaches crawl_speed at full_speed_drag. A thumb that stays within drag_deadzone for dig_hold_time seconds digs instead. Distances are in design pixels, 1080 to the height of the screen: about 15 to a millimetre on the OnePlus 12.",
+    "full_speed_drag": 120.0,
+    "drag_deadzone": 15.0,
+    "dig_hold_time": 0.25
+  },
+
   "presentation": {
-    "_comment": "The only section game/ may read. sim/ must never touch this. tile_render_size is the tile-to-pixel mapping at 1x zoom, in design pixels at 1920x1080.",
+    "_comment": "game/ may read only this section and input. sim/ must never touch either. tile_render_size is the tile-to-pixel mapping at 1x zoom, in design pixels at 1920x1080.",
     "tile_render_size": 32.0,
     "default_zoom": 1.5,
     "min_zoom": 0.5,

@@ -36,8 +36,8 @@ const TUNING_PATH := "res://data/tuning.json"
 # switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
 # body rises by up to bob_height tiles between switches, in proportion to
 # speed, and reaches the full height at bob_full_speed tiles per second. That
-# is set by hand to crawl_speed's starting value, because game/ may read only
-# the "presentation" section of tuning.json.
+# is set by hand to crawl_speed's starting value, because game/ may not read
+# the "movement" section of tuning.json.
 @export_range(0.0, 2.0) var leg_flicker_stride := 0.3
 @export_range(0.0, 0.5) var bob_height := 0.04
 @export_range(0.1, 20.0) var bob_full_speed := 4.0
@@ -54,13 +54,14 @@ func _ready() -> void:
 
 	# sim/ reads no files, so this side parses them. The sim's sections
 	# ("sim", "terrain", "movement") are passed through to the World unread;
-	# "presentation" is the only section game/ uses itself.
+	# "presentation" and "input" are the only sections game/ uses itself.
 	_driver = WorldDriver.new()
 	add_child(_driver)
 	if not _driver.start(map, tuning):
 		return  # World.from_dict has already reported why.
 	terrain = _driver.scene(SceneSim.SceneId.NEST).terrain
 	var presentation: Dictionary = tuning.get("presentation", {})
+	var input_tuning: Dictionary = tuning.get("input", {})
 
 	_terrain_renderer = TerrainRenderer.new()
 	_terrain_renderer.terrain = terrain
@@ -96,6 +97,13 @@ func _ready() -> void:
 	_ant_renderer.bob_full_speed = bob_full_speed
 	# Added after the terrain, so ants are drawn over it.
 	add_child(_ant_renderer)
+
+	var thumb_input := ThumbInput.new()
+	thumb_input.driver = _driver
+	thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
+	thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
+	thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
+	add_child(thumb_input)
 
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-centre on every resize.

@@ -14,8 +14,9 @@ extends Node
 signal events_drained(events: Array[SimEvent])
 
 var world: World
-# What the possessed ant is told to do on every tick. Always empty until input
-# exists (§15 item 11), so for now the ant stands still.
+# What the possessed ant is told to do on every tick. ThumbInput
+# (game/input/thumb_input.gd) replaces it whenever the thumb changes what it
+# says; until a thumb lands it is empty, and the ant stands still.
 var input := TickInput.new()
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
