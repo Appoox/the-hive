@@ -1,0 +1,308 @@
+# tools/tuning_overlay.gd
+# Sliders for the values in tuning.json that can only be judged by feel
+# (DESIGN.md §12, §15 item 12), for one thumb to move while the other plays. A
+# button in the top left corner opens and closes them.
+#
+# A change is in force at once, and this device remembers it. tuning.json itself
+# is packed inside the app, where nothing can write to it, so Copy puts the
+# changed values on the clipboard as they would be written there, and Reset goes
+# back to the file's.
+class_name TuningOverlay
+extends CanvasLayer
+
+# The sliders, by the section of tuning.json their values are in: key, lowest,
+# highest, step and unit. The ranges say what is worth trying, not what is
+# valid: the World checks its own values however they reach it.
+#
+# Not here: values nothing uses yet, and those that need a new World or a new
+# picture of the terrain, such as cells_per_tile.
+const SLIDERS := {
+	"movement": [
+		["crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
+		["turn_rate", 2.0, 30.0, 0.5, " rad/s"],
+		["perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
+		["corner_ease", 0.0, 0.6, 0.01, " s"],
+	],
+	"terrain": [
+		["dig_time_base", 0.2, 5.0, 0.1, " s"],
+		["dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
+		["dig_bite_overlap", 0.0, 0.6, 0.05, ""],
+		["dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
+	],
+	"input": [
+		["full_speed_drag", 30.0, 300.0, 5.0, " px"],
+		["drag_deadzone", 0.0, 60.0, 1.0, " px"],
+		["dig_hold_time", 0.05, 0.8, 0.05, " s"],
+		["dig_aim_distance", 0.0, 120.0, 5.0, " px"],
+		["dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
+	],
+	"presentation": [
+		["default_zoom", 1.0, 8.0, 0.1, "x"],
+		["camera_smoothing", 0.0, 0.6, 0.01, " s"],
+	],
+}
+
+# Where this device remembers the changed values: by section and key, each with
+# the value tuning.json had for it at the time.
+const MEMORY_PATH := "user://tuning_overlay.json"
+
+# Sizes in design pixels, about 15 to a millimetre on the OnePlus 12, where the
+# panel covers the left third of the screen.
+const PANEL_WIDTH := 790.0
+const MARGIN := 30.0
+const GAP := 16
+const BUTTON_SIZE := Vector2(130.0, 90.0)
+const ROW_HEIGHT := 150.0
+const PANEL_COLOUR := Color(0.05, 0.04, 0.03, 0.8)
+# Seconds for which a button says something other than its name after a tap, and
+# for which a Reset waits to be confirmed.
+const NOTICE_TIME := 2.0
+
+# The parsed tuning.json. Set by the owning view before this enters the tree,
+# and never changed here.
+var file_tuning: Dictionary
+# Puts a whole tuning in force, given one like file_tuning, and returns whether
+# it was taken. Set by the owning view too. A callable rather than a signal
+# because of that answer: a value that is refused must not be shown as in force.
+var apply: Callable
+
+# The tuning in force: the file's, with the sliders' values in place.
+var _tuning: Dictionary
+# The sliders of each section, and what holds them and picks them.
+var _sliders: Dictionary[String, Array] = {}
+var _pages: Dictionary[String, VBoxContainer] = {}
+var _tabs: Dictionary[String, TouchButton] = {}
+var _corner_button: TouchButton
+var _panel: PanelContainer
+var _panel_box: StyleBoxFlat
+var _copy_button: TouchButton
+var _reset_button: TouchButton
+var _notice_timer: Timer
+# Whether Reset has been tapped once and now asks to be sure.
+var _is_reset_waiting := false
+
+
+func _ready() -> void:
+	_tuning = file_tuning.duplicate(true)
+	_build_panel()
+	_corner_button = _new_button("Tune", _toggle_panel)
+	_corner_button.size = BUTTON_SIZE
+	add_child(_corner_button)  # After the panel, so it stays on top as Close.
+	_notice_timer = Timer.new()
+	_notice_timer.one_shot = true
+	_notice_timer.timeout.connect(_end_notice)
+	add_child(_notice_timer)
+
+	_show_page(SLIDERS.keys()[0])
+	get_viewport().size_changed.connect(_fit_to_screen)
+	_fit_to_screen()
+	_recall()
+	_mark_changes()
+
+
+# --- The panel --------------------------------------------------------------
+
+func _build_panel() -> void:
+	_panel_box = StyleBoxFlat.new()
+	_panel_box.bg_color = PANEL_COLOUR
+	_panel_box.set_content_margin_all(MARGIN)
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override("panel", _panel_box)
+	_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	_panel.gui_input.connect(_keep_press)
+	_panel.visible = false
+	add_child(_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", GAP)
+	_panel.add_child(column)
+
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_END
+	top.add_theme_constant_override("separation", GAP)
+	column.add_child(top)
+	_copy_button = _new_button("Copy", _copy)
+	top.add_child(_copy_button)
+	_reset_button = _new_button("Reset", _reset)
+	top.add_child(_reset_button)
+
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", GAP)
+	column.add_child(tab_row)
+	for section: String in SLIDERS:
+		var tab := _new_button(section, _show_page.bind(section))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_row.add_child(tab)
+		_tabs[section] = tab
+
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 0)
+		column.add_child(page)
+		_pages[section] = page
+		_sliders[section] = []
+		for spec: Array in SLIDERS[section]:
+			var slider := _new_slider(section, spec)
+			page.add_child(slider)
+			_sliders[section].append(slider)
+
+
+func _new_button(text: String, on_tap: Callable) -> TouchButton:
+	var button := TouchButton.new()
+	button.text = text
+	button.custom_minimum_size = BUTTON_SIZE
+	button.tapped.connect(on_tap)
+	return button
+
+
+func _new_slider(section: String, spec: Array) -> TouchSlider:
+	var slider := TouchSlider.new()
+	slider.value_name = spec[0]
+	slider.file_value = file_tuning[section][spec[0]]
+	slider.value = slider.file_value
+	# Stretched if need be, so that the file's value is always on the track.
+	slider.lowest = minf(spec[1], slider.file_value)
+	slider.highest = maxf(spec[2], slider.file_value)
+	slider.step = spec[3]
+	slider.unit = spec[4]
+	slider.custom_minimum_size.y = ROW_HEIGHT
+	slider.asked.connect(_change.bind(section, slider))
+	slider.let_go.connect(_remember)
+	return slider
+
+
+# Keeps a finger that lands on the panel but on none of its controls from
+# steering the ant. Anything else goes on to the game: a drag that started there
+# may wander over the panel.
+func _keep_press(event: InputEvent) -> void:
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
+		_panel.accept_event()
+
+
+# On a phone held sideways the hole for its camera can be at the left edge, so
+# everything starts to the right of that.
+func _fit_to_screen() -> void:
+	var inset := 0.0
+	if OS.has_feature("mobile"):
+		# Given in the screen's own pixels.
+		var design_pixels := get_viewport().get_visible_rect().size.x / DisplayServer.window_get_size().x
+		inset = DisplayServer.get_display_safe_area().position.x * design_pixels
+	_corner_button.position = Vector2(inset + MARGIN, MARGIN)
+	_panel_box.content_margin_left = inset + MARGIN
+	_panel.custom_minimum_size.x = inset + PANEL_WIDTH
+
+
+func _toggle_panel() -> void:
+	_panel.visible = not _panel.visible
+	_corner_button.text = "Close" if _panel.visible else "Tune"
+	_end_notice()
+
+
+func _show_page(section: String) -> void:
+	for other in _pages:
+		_pages[other].visible = other == section
+		_tabs[other].is_chosen = other == section
+
+
+# --- Values -----------------------------------------------------------------
+
+# Puts one value in force, unless whatever uses it refuses it.
+func _change(new_value: float, section: String, slider: TouchSlider) -> void:
+	var values: Dictionary = _tuning[section]
+	var old_value: float = values[slider.value_name]
+	values[slider.value_name] = new_value
+	if not apply.call(_tuning):
+		values[slider.value_name] = old_value
+		return
+	slider.value = new_value
+	_mark_changes()
+
+
+# Shows where values differ from tuning.json, even while the panel is closed: a
+# value left changed long ago should not be mistaken for the file's.
+func _mark_changes() -> void:
+	var changes := _changes()
+	for section in _tabs:
+		_tabs[section].is_marked = changes.has(section)
+	_corner_button.is_marked = not changes.is_empty()
+	_copy_button.is_enabled = not changes.is_empty()
+	_reset_button.is_enabled = not changes.is_empty()
+
+
+# The values that differ from tuning.json, laid out as they are there.
+func _changes() -> Dictionary:
+	var changes := {}
+	for section in _sliders:
+		for slider: TouchSlider in _sliders[section]:
+			if slider.value != slider.file_value:
+				changes.get_or_add(section, {})[slider.value_name] = slider.value
+	return changes
+
+
+func _copy() -> void:
+	DisplayServer.clipboard_set(JSON.stringify(_changes(), "  ", false))
+	_end_notice()
+	_copy_button.text = "Copied"
+	_notice_timer.start(NOTICE_TIME)
+
+
+# Takes a second tap, because there is no way back.
+func _reset() -> void:
+	if not _is_reset_waiting:
+		_end_notice()
+		_is_reset_waiting = true
+		_reset_button.text = "Sure?"
+		_notice_timer.start(NOTICE_TIME)
+		return
+	_end_notice()
+	_tuning = file_tuning.duplicate(true)
+	apply.call(_tuning)  # Never refused: the game started on these.
+	for section in _sliders:
+		for slider: TouchSlider in _sliders[section]:
+			slider.value = slider.file_value
+	_mark_changes()
+	_remember()
+
+
+func _end_notice() -> void:
+	_notice_timer.stop()
+	_copy_button.text = "Copy"
+	_reset_button.text = "Reset"
+	_is_reset_waiting = false
+
+
+# --- Memory -----------------------------------------------------------------
+
+func _remember() -> void:
+	var memory := {}
+	for section in _sliders:
+		for slider: TouchSlider in _sliders[section]:
+			if slider.value != slider.file_value:
+				memory.get_or_add(section, {})[slider.value_name] = {
+					"value": slider.value,
+					"file_value": slider.file_value,
+				}
+	var file := FileAccess.open(MEMORY_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("TuningOverlay: cannot write %s: %s." % [MEMORY_PATH, error_string(FileAccess.get_open_error())])
+		return
+	file.store_string(JSON.stringify(memory, "  ", false))
+
+
+# Puts the values remembered on this device back in force. One whose value in
+# tuning.json has changed since is forgotten instead: the file is newer.
+func _recall() -> void:
+	if not FileAccess.file_exists(MEMORY_PATH):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MEMORY_PATH))
+	# Not a dictionary if the app was stopped half way through writing it.
+	var memory: Dictionary = parsed if parsed is Dictionary else {}
+	for section in _sliders:
+		for slider: TouchSlider in _sliders[section]:
+			var remembered = memory.get(section, {}).get(slider.value_name)
+			if not remembered is Dictionary or remembered["file_value"] != slider.file_value:
+				continue
+			# The range may have changed too, in a newer version of this overlay.
+			if remembered["value"] >= slider.lowest and remembered["value"] <= slider.highest:
+				_change(remembered["value"], section, slider)
+	_remember()

@@ -1,5 +1,5 @@
 {
-  "_comment": "Starting values only. Every one of these is a guess calibrated to the constraints in DESIGN.md. The v0.2 milestone exists to find out which are wrong. All values are exposed as sliders in the debug tuning overlay and hot-reload without a rebuild.",
+  "_comment": "Starting values only. Every one of these is a guess calibrated to the constraints in DESIGN.md. The v0.2 milestone exists to find out which are wrong. The ones in use that can only be judged by feel are sliders in the debug tuning overlay (tools/tuning_overlay.gd); its Copy button gives those that were changed in this file's layout, to be put back in here.",
 
   "sim": {
     "_comment": "Core loop. Changing tick_hz changes behaviour, not just smoothness — every rate below is per real second and derived from it.",

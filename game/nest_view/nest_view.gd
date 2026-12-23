@@ -46,11 +46,15 @@ const TUNING_PATH := "res://data/tuning.json"
 # A digging ant works on the spot: its legs and body move as if it were crawling
 # at this many tiles per second. 0 keeps it still.
 @export_range(0.0, 20.0) var dig_work_speed := 2.0
+# The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
+# on tuning.json alone.
+@export var debug_tools := true
 
 var terrain: Terrain
 var _driver: WorldDriver
 var _terrain_renderer: TerrainRenderer
 var _ant_renderer: AntRenderer
+var _thumb_input: ThumbInput
 var _camera: CameraController
 
 
@@ -67,7 +71,6 @@ func _ready() -> void:
 		return  # World.from_dict has already reported why.
 	terrain = _driver.scene(SceneSim.SceneId.NEST).terrain
 	var presentation: Dictionary = tuning.get("presentation", {})
-	var input_tuning: Dictionary = tuning.get("input", {})
 
 	_terrain_renderer = TerrainRenderer.new()
 	_terrain_renderer.terrain = terrain
@@ -106,28 +109,53 @@ func _ready() -> void:
 	# Added after the terrain, so ants are drawn over it.
 	add_child(_ant_renderer)
 
-	var thumb_input := ThumbInput.new()
-	thumb_input.driver = _driver
-	thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
-	thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
-	thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
-	thumb_input.dig_aim_distance = float(input_tuning["dig_aim_distance"])
-	thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
-	add_child(thumb_input)
-
+	_thumb_input = ThumbInput.new()
+	_thumb_input.driver = _driver
 	_camera = CameraController.new()
 	_camera.driver = _driver
 	_camera.ant_id = _driver.world.possessed_id
 	_camera.tile_render_size = _terrain_renderer.tile_render_size
 	_camera.map_size = _terrain_renderer.pixel_size()
-	_camera.smoothing = float(presentation["camera_smoothing"])
-	_camera.zoom = Vector2.ONE * float(presentation["default_zoom"])
+	# Before they enter the tree: where the camera starts depends on its zoom.
+	_use_tuning(tuning)
+	add_child(_thumb_input)
 	add_child(_camera)
 
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-fit on every resize.
 	get_viewport().size_changed.connect(_cover_view)
 	_cover_view()
+
+	# Last, because it may change the tuning as soon as it is there: it
+	# remembers what its sliders were set to before.
+	if debug_tools:
+		var overlay := TuningOverlay.new()
+		overlay.file_tuning = tuning
+		overlay.apply = _change_tuning
+		add_child(overlay)
+
+
+# Takes the values that game/ uses itself and that can change while it runs.
+func _use_tuning(tuning: Dictionary) -> void:
+	var input_tuning: Dictionary = tuning.get("input", {})
+	_thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
+	_thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
+	_thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
+	_thumb_input.dig_aim_distance = float(input_tuning["dig_aim_distance"])
+	_thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
+	var presentation: Dictionary = tuning.get("presentation", {})
+	_camera.smoothing = float(presentation["camera_smoothing"])
+	_camera.zoom = Vector2.ONE * float(presentation["default_zoom"])
+
+
+# Puts a whole new tuning in force while the game runs. Returns whether it is:
+# if the World refuses it, nothing changes on this side either.
+func _change_tuning(tuning: Dictionary) -> bool:
+	if not _driver.retune(tuning):
+		return false
+	_use_tuning(tuning)
+	_cover_view()  # The zoom decides how much there is to cover.
+	return true
 
 
 # Shows what the sim reported since the last frame. Dug ground is the only

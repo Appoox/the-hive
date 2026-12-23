@@ -52,6 +52,18 @@ func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
 	return true
 
 
+# Gives the World new tuning while it runs, for the tuning overlay
+# (tools/tuning_overlay.gd). Returns false if the World refused it, and then
+# nothing has changed; it has already reported why.
+#
+# Events still waiting are handed on first. They were reported under the old
+# values, and showing them goes by the values in force: dug ground is redrawn as
+# far out as the World's dig_bite_radius.
+func retune(tuning: Dictionary) -> bool:
+	_hand_on_events()
+	return world.retune(tuning)
+
+
 # The scene with this id, or null if the world has none.
 func scene(scene_id: SceneSim.SceneId) -> SceneSim:
 	for scene_sim in world.scenes:
@@ -95,6 +107,10 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if world == null:
 		return
+	_hand_on_events()
+
+
+func _hand_on_events() -> void:
 	var events := world.drain_events()
 	if not events.is_empty():
 		events_drained.emit(events)
