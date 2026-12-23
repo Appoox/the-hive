@@ -9,9 +9,8 @@
 class_name WorldDriver
 extends Node
 
-# Every event the World reported since the last frame, oldest first. Nothing
-# listens yet: the first event, TILE_DUG, needs dig input (§15 item 11), and
-# how dug ground is redrawn is decided there.
+# Every event the World reported since the last frame, oldest first. The nest's
+# view listens, to redraw dug ground.
 signal events_drained(events: Array[SimEvent])
 
 var world: World

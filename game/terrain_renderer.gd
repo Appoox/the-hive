@@ -19,6 +19,9 @@ var tile_render_size: float = 0.0
 var cover_rect := Rect2()
 
 var _material := ShaderMaterial.new()
+# What the texture holds, one pixel per cell. Kept so that rebuild_around() can
+# change a few cells of it and leave the rest as they are.
+var _image: Image
 var _texture: ImageTexture
 
 
@@ -47,14 +50,47 @@ func set_entrance_x(entrance_x_tiles: float) -> void:
 
 # Rebuilds the terrain texture from the sim's current state.
 func rebuild() -> void:
-	var width := terrain.width
-	var height := terrain.height
+	_image = _smoothed(Rect2i(0, 0, terrain.width, terrain.height))
+	if _texture == null or _texture.get_size() != Vector2(_image.get_size()):
+		_texture = ImageTexture.create_from_image(_image)
+	else:
+		_texture.update(_image)
+	_material.set_shader_parameter("terrain_data", _texture)
+	_material.set_shader_parameter("map_size_px", pixel_size())
+	queue_redraw()
+
+
+# Brings the texture up to date after ground changed within `radius` tiles of
+# `centre`, as a dig bite does. rebuild() takes long enough over a whole map to
+# stutter, so this works out only the cells near the change. The result is the
+# same as rebuild() would give. Call rebuild() once first.
+func rebuild_around(centre: Vector2, radius: float) -> void:
+	var reach := Vector2(radius, radius)
+	var low := terrain.cell_at(centre - reach)
+	var high := terrain.cell_at(centre + reach)
+	# One cell further out than the change itself, because each cell's texel is
+	# a count over the 3x3 block around it.
+	var cells := Rect2i(low, high - low + Vector2i.ONE).grow(1)
+	cells = cells.intersection(Rect2i(0, 0, terrain.width, terrain.height))
+	if not cells.has_area():
+		return
+	_image.blit_rect(_smoothed(cells), Rect2i(Vector2i.ZERO, cells.size), cells.position)
+	_texture.update(_image)
+
+
+# The texels for a rectangle of cells, as an image of that size: how much of
+# the ground around each cell is solid (red), rock (green) and spoil (blue).
+func _smoothed(cells: Rect2i) -> Image:
+	var width := cells.size.x
+	var height := cells.size.y
 	var materials := terrain.materials_snapshot()
 
-	# Per-cell flags with a one-cell border all round. The border is solid
-	# rock: the sim's rule for outside the grid (Terrain.material_at).
-	var padded_width := width + 2
-	var padded_height := height + 2
+	# Per-cell flags with a one-cell border all round. Beyond the map's edge the
+	# border is solid rock: the sim's rule for outside the grid
+	# (Terrain.material_at).
+	var padded := cells.grow(1)
+	var padded_width := padded.size.x
+	var padded_height := padded.size.y
 	var solid := PackedByteArray()
 	var rock := PackedByteArray()
 	var spoil := PackedByteArray()
@@ -64,10 +100,11 @@ func rebuild() -> void:
 	solid.fill(1)
 	rock.fill(1)
 	spoil.fill(0)
-	for y in range(height):
-		for x in range(width):
-			var material_here := materials[y * width + x]
-			var i := (y + 1) * padded_width + (x + 1)
+	var on_map := padded.intersection(Rect2i(0, 0, terrain.width, terrain.height))
+	for y in range(on_map.position.y, on_map.end.y):
+		for x in range(on_map.position.x, on_map.end.x):
+			var material_here := materials[y * terrain.width + x]
+			var i := (y - padded.position.y) * padded_width + (x - padded.position.x)
 			solid[i] = 1 if material_here == Terrain.TileMaterial.SOIL or material_here == Terrain.TileMaterial.ROCK else 0
 			rock[i] = 1 if material_here == Terrain.TileMaterial.ROCK else 0
 			spoil[i] = 1 if material_here == Terrain.TileMaterial.SPOIL_PILE else 0
@@ -88,15 +125,7 @@ func rebuild() -> void:
 			data[k + 1] = _to_byte(rock_across[centre - padded_width] + rock_across[centre] + rock_across[centre + padded_width])
 			data[k + 2] = _to_byte(spoil_across[centre - padded_width] + spoil_across[centre] + spoil_across[centre + padded_width])
 			data[k + 3] = 255
-
-	var image := Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
-	if _texture == null or _texture.get_size() != Vector2(width, height):
-		_texture = ImageTexture.create_from_image(image)
-	else:
-		_texture.update(image)
-	_material.set_shader_parameter("terrain_data", _texture)
-	_material.set_shader_parameter("map_size_px", pixel_size())
-	queue_redraw()
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
 
 
 # One quad over the whole cover rect; the shader does the drawing.
@@ -105,7 +134,7 @@ func _draw() -> void:
 
 
 # Each cell's value plus its left and right neighbours. Edge columns are left
-# at zero; they are only the solid border and are never read as a centre.
+# at zero; they are only the border and are never read as a centre.
 static func _sum_across(flags: PackedByteArray, padded_width: int, padded_height: int) -> PackedByteArray:
 	var sums := PackedByteArray()
 	sums.resize(flags.size())

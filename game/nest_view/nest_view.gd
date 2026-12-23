@@ -83,6 +83,7 @@ func _ready() -> void:
 	_terrain_renderer.set_entrance_x(float(map.get("entrance_x", -1000.0)))
 	add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
+	_driver.events_drained.connect(_show_events)
 
 	_ant_renderer = AntRenderer.new()
 	_ant_renderer.driver = _driver
@@ -100,6 +101,14 @@ func _ready() -> void:
 	# screen (wider on the phone than on desktop), so re-centre on every resize.
 	get_viewport().size_changed.connect(_centre_map)
 	_centre_map()
+
+
+# Shows what the sim reported since the last frame. Dug ground is the only
+# thing reported so far (v0.1).
+func _show_events(events: Array[SimEvent]) -> void:
+	for event in events:
+		if event.type == SimEvent.Type.TILE_DUG and event.scene_id == SceneSim.SceneId.NEST:
+			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 
 
 # Centres the map across the visible area and stands it on the bottom edge, so
