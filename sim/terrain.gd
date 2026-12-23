@@ -39,6 +39,12 @@ var _materials: PackedByteArray = PackedByteArray()
 # Float64 to match GDScript's float, so progress is not rounded on every store.
 var _dig_progress: PackedFloat64Array = PackedFloat64Array()
 
+# The pieces of outline that Surface has worked out so far, by square. They are
+# Surface's to keep and to drop; they are here because they hold for this terrain
+# only. Looked up, never iterated: the order squares were asked for in must not
+# matter.
+var outline: Dictionary[Vector2i, Array] = {}
+
 
 # Builds a terrain from an already-parsed map and the "terrain" tuning section.
 # sim/ never reads files (CLAUDE.md hard rule 1), so the caller does the
@@ -255,6 +261,7 @@ func _open(cell: Vector2i) -> void:
 	var i := _index(cell)
 	_materials[i] = TileMaterial.SPOIL_PILE
 	_dig_progress[i] = 0.0
+	Surface.forget_around(self, cell)
 
 
 func _index(cell: Vector2i) -> int:

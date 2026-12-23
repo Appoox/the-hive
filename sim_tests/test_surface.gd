@@ -218,3 +218,39 @@ func test_where_the_outline_runs_along_a_direction():
 	assert_eq(Surface.where_it_runs(terrain, wall, Vector2(1, 0), 0.5, true), {}, "too far")
 	# The wall itself runs up, so there it is there already.
 	assert_eq(Surface.where_it_runs(terrain, wall, Vector2(0, -1), 2.0, true)["distance"], 0.0)
+
+
+# --- Kept pieces ------------------------------------------------------------
+
+# Every piece of outline on the map, square by square, as plain numbers.
+func _whole_outline(terrain: Terrain) -> Array:
+	var pieces := []
+	for y in range(-1, terrain.height):
+		for x in range(-1, terrain.width):
+			for segment in Surface.segments_in(terrain, Vector2i(x, y)):
+				pieces.append([x, y, segment.from, segment.to, segment.from_edge, segment.to_edge])
+	return pieces
+
+
+# Pieces are kept once they have been worked out. One terrain has all of its
+# outline kept before it is dug and its twin has none, so they agree only if
+# digging drops every piece it changes.
+func test_digging_leaves_no_outdated_piece_behind():
+	# On the pillar's right, left, top and lower right edges.
+	for cell: Vector2i in [Vector2i(15, 12), Vector2i(8, 11), Vector2i(12, 8), Vector2i(14, 14)]:
+		var asked_before := _terrain(PILLAR_MAP)
+		var before := _whole_outline(asked_before)
+		var twin := _terrain(PILLAR_MAP)
+		assert_true(asked_before.apply_dig(cell, 1000.0), "cell %s is soil, and is dug through" % cell)
+		assert_true(twin.apply_dig(cell, 1000.0))
+		assert_ne(_whole_outline(twin), before, "digging cell %s moves the outline" % cell)
+		assert_eq(_whole_outline(asked_before), _whole_outline(twin), "cell %s" % cell)
+
+
+func test_a_bite_leaves_no_outdated_piece_behind():
+	var asked_before := _terrain(PILLAR_MAP)
+	_whole_outline(asked_before)
+	var twin := _terrain(PILLAR_MAP)
+	assert_false(asked_before.apply_bite(Vector2(3.6, 3.0), 0.5, 1000.0).is_empty(), "the bite opens")
+	twin.apply_bite(Vector2(3.6, 3.0), 0.5, 1000.0)
+	assert_eq(_whole_outline(asked_before), _whole_outline(twin))

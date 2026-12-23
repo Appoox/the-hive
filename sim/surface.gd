@@ -4,8 +4,11 @@
 # marching squares.
 #
 # Smoothing first is what gives slopes: raw cells would give stair-steps. The
-# outline is never stored. Each square's piece is worked out from the terrain
-# when asked for, so digging changes it with nothing to keep in sync.
+# outline is never stored as a whole. Each square's piece is worked out from the
+# terrain when first asked for, and kept until digging changes the ground near it
+# (forget_around), so nothing else has to be kept in sync. Keeping it is what
+# makes a colony affordable: a crawling ant asks for about a dozen pieces a tick,
+# and nearly all of them have been asked for before.
 #
 # A square sits between four cell centres: square (i, j) has cell (i, j) at its
 # top left, (i+1, j) top right, (i+1, j+1) bottom right and (i, j+1) bottom
@@ -43,22 +46,26 @@ class Segment:
 	var to: Vector2
 	var from_edge: int
 	var to_edge: int
+	# Worked out once, because a piece is kept and asked for these on every tick.
+	var _direction: Vector2
+	var _normal: Vector2
 
 	func _init(start: Vector2, end: Vector2, start_edge: int, end_edge: int) -> void:
 		from = start
 		to = end
 		from_edge = start_edge
 		to_edge = end_edge
+		_direction = (to - from).normalized()
+		_normal = Vector2(_direction.y, -_direction.x)
 
 	func direction() -> Vector2:
-		return (to - from).normalized()
+		return _direction
 
 	# Out of the ground, into the air: the left of the pointing direction,
 	# since the ground is on the right. On screen (y down), left of (1, 0) is
 	# (0, -1).
 	func normal() -> Vector2:
-		var d := direction()
-		return Vector2(d.y, -d.x)
+		return _normal
 
 	func length() -> float:
 		return from.distance_to(to)
@@ -74,7 +81,31 @@ class Segment:
 # The outline pieces inside one square: none, one, or two where the outline
 # passes between diagonal corners. Always in the same order for the same
 # terrain, so a piece can be named by its index.
+#
+# The array is the kept one, not a copy: read it, never change it.
 static func segments_in(terrain: Terrain, square: Vector2i) -> Array[Segment]:
+	var kept = terrain.outline.get(square)
+	if kept != null:
+		return kept
+	var segments := _work_out(terrain, square)
+	terrain.outline[square] = segments
+	return segments
+
+
+# Drops the pieces kept around a cell that has just gone from solid to open.
+# Terrain calls this whenever that happens; the pieces are worked out afresh the
+# next time they are asked for.
+#
+# The cell counts in the density of every cell up to one away from it, and those
+# are the corners of the squares from two up and left of it to one down and right.
+static func forget_around(terrain: Terrain, cell: Vector2i) -> void:
+	for y in range(cell.y - 2, cell.y + 2):
+		for x in range(cell.x - 2, cell.x + 2):
+			terrain.outline.erase(Vector2i(x, y))
+
+
+# Traces the pieces of outline inside one square, as segments_in() returns them.
+static func _work_out(terrain: Terrain, square: Vector2i) -> Array[Segment]:
 	var segments: Array[Segment] = []
 	var values: Array[float] = []
 	var solid: Array[bool] = []
