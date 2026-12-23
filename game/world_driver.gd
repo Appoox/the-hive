@@ -22,8 +22,8 @@ var input := TickInput.new()
 # not the World's tick_hz; see start().
 var ticking := false
 
-# Each ant's pose as it was just before the latest tick, by ant id. Renderers
-# blend from these to the ants' current state (§3.1).
+# Each ant's pose as it was just before the latest tick, by ant id. drawn_pose
+# blends from these to the ants' current state (§3.1).
 var _previous_poses: Dictionary[int, AntPose] = {}
 
 
@@ -56,10 +56,19 @@ func scene(scene_id: SceneSim.SceneId) -> SceneSim:
 	return null
 
 
-# How an ant was posed just before the latest tick, or null if there has been
-# no tick since it appeared.
-func previous_pose(ant_id: int) -> AntPose:
-	return _previous_poses.get(ant_id)
+# An ant as drawn this frame: blended from its pose just before the latest
+# tick to its pose now, by how far this frame is through the next tick. The
+# drawing runs one tick behind the sim in exchange for smooth motion at any
+# frame rate (DESIGN.md §3.1).
+#
+# It is here, next to the poses it needs, because the ant's renderer and the
+# camera must agree to the pixel on where the ant is.
+func drawn_pose(ant: Ant) -> AntPose:
+	var current := AntPose.of(ant)
+	var previous: AntPose = _previous_poses.get(ant.id)
+	if previous == null:
+		return current  # No tick since it appeared.
+	return previous.blended_to(current, Engine.get_physics_interpolation_fraction())
 
 
 # Godot's delta is not passed on: the sim always advances by its own fixed
@@ -67,7 +76,7 @@ func previous_pose(ant_id: int) -> AntPose:
 func _physics_process(_delta: float) -> void:
 	if not ticking:
 		return
-	# Copied before the tick, so renderers can blend from the tick before.
+	# Copied before the tick, so drawn_pose can blend from the tick before.
 	# Rebuilt each time, so an ant that has gone leaves nothing behind.
 	_previous_poses.clear()
 	for scene_sim in world.scenes:

@@ -48,6 +48,7 @@ var terrain: Terrain
 var _driver: WorldDriver
 var _terrain_renderer: TerrainRenderer
 var _ant_renderer: AntRenderer
+var _camera: CameraController
 
 
 func _ready() -> void:
@@ -109,10 +110,19 @@ func _ready() -> void:
 	thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
 	add_child(thumb_input)
 
+	_camera = CameraController.new()
+	_camera.driver = _driver
+	_camera.ant_id = _driver.world.possessed_id
+	_camera.tile_render_size = _terrain_renderer.tile_render_size
+	_camera.map_size = _terrain_renderer.pixel_size()
+	_camera.smoothing = float(presentation["camera_smoothing"])
+	_camera.zoom = Vector2.ONE * float(presentation["default_zoom"])
+	add_child(_camera)
+
 	# With the "expand" stretch aspect the visible width changes with the
-	# screen (wider on the phone than on desktop), so re-centre on every resize.
-	get_viewport().size_changed.connect(_centre_map)
-	_centre_map()
+	# screen (wider on the phone than on desktop), so re-fit on every resize.
+	get_viewport().size_changed.connect(_cover_view)
+	_cover_view()
 
 
 # Shows what the sim reported since the last frame. Dug ground is the only
@@ -123,19 +133,14 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 
 
-# Centres the map across the visible area and stands it on the bottom edge, so
-# any height left over shows as sky above ground level. Placement only: zoom
-# and following the ant belong to camera_controller.gd, which does not exist
-# yet.
-func _centre_map() -> void:
-	var screen := get_viewport_rect().size
-	var map_size := _terrain_renderer.pixel_size()
-	_terrain_renderer.position = Vector2((screen.x - map_size.x) * 0.5, screen.y - map_size.y)
-	_terrain_renderer.cover_rect = Rect2(-_terrain_renderer.position, screen)
+# Paints the map and one whole view beyond it on every side. That is further
+# than the camera ever goes, so sky or soil always fills the screen without
+# following the camera about. The map's top left is at the origin; ants are
+# drawn in the same tile-to-pixel space as the terrain, so they share it.
+func _cover_view() -> void:
+	var view := _camera.view_size()
+	_terrain_renderer.cover_rect = Rect2(-view, _terrain_renderer.pixel_size() + view * 2.0)
 	_terrain_renderer.queue_redraw()
-	# Ants are drawn in the same tile-to-pixel space as the terrain, so they
-	# share its origin.
-	_ant_renderer.position = _terrain_renderer.position
 
 
 func _load_json(path: String) -> Dictionary:

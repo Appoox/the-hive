@@ -117,11 +117,10 @@ func _process(delta: float) -> void:
 	_drawn.clear()
 	if scene_sim == null:
 		return
-	var fraction := Engine.get_physics_interpolation_fraction()
 	# Rebuilt each frame, so an ant that has gone leaves nothing behind.
 	var gaits: Dictionary[int, Gait] = {}
 	for ant in scene_sim.ants:
-		var pose := _blended_pose(ant, fraction)
+		var pose := driver.drawn_pose(ant)
 		var gait: Gait = _gaits.get(ant.id)
 		if gait == null:
 			gait = Gait.new(pose.position)
@@ -136,11 +135,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var length_px := body_length * tile_render_size
+	# How much the camera magnifies this drawing. Ants are drawn at the size
+	# they have on screen, then scaled back down by this in _draw_ant.
+	var zoom := get_canvas_transform().get_scale().x
+	var length_px := body_length * tile_render_size * zoom
 	if length_px <= 0.0:
 		return
 	for drawn in _drawn:
-		_draw_ant(drawn, length_px)
+		_draw_ant(drawn, length_px, zoom)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -164,19 +166,7 @@ func _lift(gait: Gait) -> float:
 	return bob_height * speed_share * sin(PI * step)
 
 
-# The ant as drawn this frame: blended from its pose just before the latest
-# tick to its pose now, by how far this frame is through the next tick. The
-# drawing runs one tick behind the sim in exchange for smooth motion at any
-# frame rate (DESIGN.md §3.1).
-func _blended_pose(ant: Ant, fraction: float) -> AntPose:
-	var current := AntPose.of(ant)
-	var previous := driver.previous_pose(ant.id)
-	if previous == null:
-		return current
-	return previous.blended_to(current, fraction)
-
-
-func _draw_ant(drawn: DrawnAnt, length_px: float) -> void:
+func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 	var pose := drawn.pose
 	# Local space has the ant's feet at the origin, +x the way along the
 	# surface it faces and -y away from the ground (screen y grows downward),
@@ -187,8 +177,9 @@ func _draw_ant(drawn: DrawnAnt, length_px: float) -> void:
 	#
 	# Shapes are scaled to pixels here, not by the transform, because
 	# antialiased lines feather by about a pixel of their own local space: a
-	# transform scaled up to body size would blur every edge.
-	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, 1.0))
+	# transform scaled up to body size would blur every edge. The camera's zoom
+	# is such a scale too, so it is divided out here and is in length_px instead.
+	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, 1.0) / zoom)
 	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
 	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
 	# The bob, in body lengths. Everything above the ground rises with it; the

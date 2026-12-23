@@ -14,8 +14,8 @@ const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
 var terrain: Terrain
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
-# The area to paint, in this node's local pixels. The owning view sets it to
-# the whole visible screen, so sky and soil beyond the map edges are drawn too.
+# The area to paint, in this node's local pixels. The owning view makes it
+# larger than the map, so sky and soil beyond the map edges are drawn too.
 var cover_rect := Rect2()
 
 var _material := ShaderMaterial.new()
