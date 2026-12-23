@@ -8,11 +8,10 @@
   },
 
   "movement": {
-    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going. surface_stick_force is not used by the outline-walking movement (DESIGN.md §6.1); it is kept until the tuning overlay exists.",
+    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going.",
     "crawl_speed": 4.0,
     "turn_rate": 8.0,
     "perpendicular_deadzone_deg": 20.0,
-    "surface_stick_force": 400.0,
     "corner_ease": 0.15,
     "carry_speed_mult": 0.55,
     "carry_turn_penalty": 0.4,
