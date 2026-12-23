@@ -66,7 +66,7 @@ func _fingerprint(world: World) -> PackedByteArray:
 		for ant in scene.ants:
 			state.append([ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
 				ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
-				ant.digging, ant.bite_centre, ant.crossing, ant.hole_wall, ant.hole_distance])
+				ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.hole_wall, ant.hole_distance])
 		state.append(scene.terrain.materials_snapshot())
 		var progress := PackedFloat64Array()
 		for y in range(scene.terrain.height):

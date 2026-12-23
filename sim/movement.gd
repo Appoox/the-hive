@@ -126,6 +126,8 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if strength > 0.0 and not ant.crossing:
 		_choose_direction(ant, terrain, intent / strength)
 		ant.hole_distance = 0.0  # Wherever it was going, the drag decides now.
+	if strength > 0.0 or not ant.dig_intent:
+		ant.dig_direction = Vector2.ZERO  # The next dig starts afresh.
 	var turned := _turn(ant, dt)
 	var dug := {}
 	if ant.is_entering_hole():
@@ -204,6 +206,7 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
 	if opened.is_empty():
 		return {}
+	ant.dig_direction = direction
 	# The ant goes down into its own hole: to the surface nearest the far side of
 	# the bite rather than nearest where it stood, which would be the hole's rim.
 	# That is what turns held digging into a tunnel, not a crater.
@@ -241,7 +244,10 @@ func _enter_hole(ant: Ant, terrain: Terrain, distance: float) -> void:
 	ant.hole_distance -= along
 
 
-# The way the ant's next bite goes, as a unit vector.
+# The way the ant's next bite goes, as a unit vector. Unaimed, that is straight
+# into the ground, and then straight on for as long as the dig is held. Going by
+# the ground alone, each bite would take its direction from the one short piece
+# of outline the ant came out on, and a tunnel would wander.
 #
 # An aim may point anywhere, even up from a floor, where there is only air to
 # dig. So the bite goes toward it, but leans at most dig_aim_limit_deg from
@@ -250,9 +256,10 @@ func _enter_hole(ant: Ant, terrain: Terrain, distance: float) -> void:
 # tunnel bends to any aim, right back on itself if need be.
 func _bite_direction(ant: Ant) -> Vector2:
 	var into_ground := -ant.normal
-	if ant.dig_aim == Vector2.ZERO:
+	var aim := ant.dig_aim if ant.dig_aim != Vector2.ZERO else ant.dig_direction
+	if aim == Vector2.ZERO:
 		return into_ground
-	var aim := ant.dig_aim.normalized()
+	aim = aim.normalized()
 	if aim.dot(into_ground) >= aim_limit_cos:
 		return aim
 	# Along the surface, the way the ant faces (the outline keeps the ground on

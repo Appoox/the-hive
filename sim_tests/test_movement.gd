@@ -236,6 +236,45 @@ func test_digging_tunnels_straight_in_from_a_surface_facing_any_way():
 		assert_lt(absf(rad_to_deg(dug.angle_to(inward))), 15.0, "digging toward %d degrees: straight in" % degrees)
 
 
+func test_a_held_dig_carries_straight_on():
+	# From slopes that fall awkwardly on the cells, where the piece of outline at
+	# a hole's far end can face 15 degrees off the way the hole was dug.
+	for degrees in [20, 40, 110, 160, 205, 290, 335]:
+		var inward := Vector2.from_angle(deg_to_rad(degrees))
+		terrain = Terrain.from_dict(_corridor_map(inward), TUNNEL_TUNING)
+		movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+		var ant := _ant_at(Vector2(12, 12) + inward * 1.5)
+		var straight_in := -ant.normal
+		ant.dig_intent = true
+		var bites := 0
+		for i in range(1500):
+			# As the last tick of a bite begins, the ant stands where it dug from.
+			var feet := ant.position
+			if movement.step(ant, terrain, DT).is_empty():
+				continue
+			bites += 1
+			assert_almost_eq((ant.bite_centre - feet).normalized(), straight_in, Vector2(1e-3, 1e-3),
+				"from %d degrees, bite %d" % [degrees, bites])
+			if bites == 5:
+				break
+		assert_eq(bites, 5, "from %d degrees: all the bites opened" % degrees)
+
+
+func test_a_new_dig_starts_straight_into_the_ground_again():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.dig_aim = Vector2.from_angle(deg_to_rad(60.0))  # 30 degrees off straight down
+	_dig_bites(ant, 1)
+	ant.dig_intent = false
+	ant.dig_aim = Vector2.ZERO
+	_ticks(ant, 1)
+	var straight_in := -ant.normal
+	ant.dig_intent = true
+	_ticks(ant, 1)
+	assert_almost_eq((ant.bite_centre - ant.position).normalized(), straight_in, Vector2(1e-3, 1e-3),
+		"not on along the last dig's way")
+
+
 func test_bites_overlap_by_a_share_of_their_width():
 	# A quarter of a bite 0.6 tiles wide lies behind the ant's feet: the bite is
 	# centred half a radius in, and the ant comes out a radius beyond that.

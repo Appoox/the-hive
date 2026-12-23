@@ -39,6 +39,10 @@ var dig_aim := Vector2.ZERO
 # told to dig rock is not digging: nothing there gives way.
 var digging := false
 var bite_centre := Vector2.ZERO
+# The way its last bite went, as a unit vector, for as long as it goes on
+# digging; zero before the first. Set by Movement, so that a held dig carries
+# straight on.
+var dig_direction := Vector2.ZERO
 
 # Its way into the hole it has just dug (DESIGN.md §4.2). While `crossing`, the
 # ground has gone from under it and it is making for `hole_wall`, a place on the
