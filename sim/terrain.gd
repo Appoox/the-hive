@@ -156,6 +156,14 @@ func is_diggable(cell: Vector2i) -> bool:
 # stair-steps into slopes. Its values are k/9, so never exactly one half.
 func density_at(cell: Vector2i) -> float:
 	var solid := 0
+	if cell.x >= 1 and cell.y >= 1 and cell.x < width - 1 and cell.y < height - 1:
+		# The whole block is on the grid, so it can be read straight from the array.
+		# The outline of a whole nest takes several hundred thousand of these.
+		for row in range(_index(cell) - width - 1, _index(cell) + width, width):
+			for i in range(row, row + 3):
+				if _materials[i] == TileMaterial.SOIL or _materials[i] == TileMaterial.ROCK:
+					solid += 1
+		return solid / 9.0
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			if is_solid(cell + Vector2i(dx, dy)):
