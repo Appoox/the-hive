@@ -180,13 +180,15 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 	# in pixels. Turning screen-up onto the normal makes +x the outline's own
 	# direction, because the outline keeps the ground on its right
 	# (sim/surface.gd). An x scale of `facing` then flips the drawing to face
-	# the other way, squashing it through zero width while the ant turns round.
+	# the other way, squashing it through zero width while the ant turns round. A
+	# y scale of `height` does the same for an ant that rolls over on its way to a
+	# surface that faces its own.
 	#
 	# Shapes are scaled to pixels here, not by the transform, because
 	# antialiased lines feather by about a pixel of their own local space: a
 	# transform scaled up to body size would blur every edge. The camera's zoom
 	# is such a scale too, so it is divided out here and is in length_px instead.
-	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, 1.0) / zoom)
+	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, pose.height) / zoom)
 	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
 	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
 	# The bob, in body lengths. Everything above the ground rises with it; the
