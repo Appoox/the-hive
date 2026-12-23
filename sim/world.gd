@@ -112,6 +112,35 @@ func tick(input: TickInput) -> void:
 	tick_count += 1
 
 
+# Takes new values from a whole parsed tuning.json, for the debug tuning overlay
+# (DESIGN.md §12). Call it between ticks: they are in force from the next one.
+# They are checked as from_dict() checks them, and taken all together or, after
+# push_error, not at all. Returns which.
+#
+# What the world was built from stays as it is: the tick rate, the seed and the
+# terrain grid. A change to one of those takes a new world, and is refused here
+# rather than quietly ignored.
+#
+# From then on the run is no longer its seed and inputs alone (DESIGN.md §3.2).
+func retune(tuning: Dictionary) -> bool:
+	var sim_tuning: Dictionary = tuning.get("sim", {})
+	if float(sim_tuning.get("tick_hz", tick_hz)) != tick_hz \
+			or float(sim_tuning.get("default_seed", world_seed)) != world_seed:
+		push_error("World: tick_hz and default_seed cannot change while the world runs.")
+		return false
+	var terrain_tuning: Dictionary = tuning.get("terrain", {})
+	var movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
+	if movement == null:
+		return false  # Movement has already reported why.
+	# Every scene's terrain is given the same values, so if one refuses them the
+	# first does, before anything has changed.
+	for scene in scenes:
+		if not scene.terrain.retune(terrain_tuning):
+			return false  # Terrain has already reported why.
+	_movement = movement
+	return true
+
+
 # Every event since the last drain, oldest first; the list is then empty.
 # game/ calls this once per frame (CLAUDE.md hard rule 2). Between two drains
 # there may be no ticks or several, since frames and ticks run at different

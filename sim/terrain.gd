@@ -46,10 +46,45 @@ var _dig_progress: PackedFloat64Array = PackedFloat64Array()
 # dictionary is malformed: a broken map should stop loudly, not half-load.
 # The map is described in shapes; MapShapes turns it into cells.
 static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
+	if not _is_tuning_valid(terrain_tuning):
+		return null
+	var raster := MapShapes.rasterize(map, int(terrain_tuning["cells_per_tile"]))
+	if raster.is_empty():
+		return null  # MapShapes has already reported why.
+
+	var terrain := Terrain.new()
+	terrain.cells_per_tile = int(terrain_tuning["cells_per_tile"])
+	terrain.width = raster["width"]
+	terrain.height = raster["height"]
+	terrain._materials = raster["materials"]
+	terrain._dig_progress.resize(terrain.width * terrain.height)
+	terrain._dig_progress.fill(0.0)
+	terrain._set_dig_times(terrain_tuning)
+	return terrain
+
+
+# Takes new dig times while the terrain stands (World.retune). Digging already
+# done keeps its share, because progress is stored as one. Refuses, after
+# push_error and changing nothing, values that from_dict() would refuse, and a
+# change of cells_per_tile: that is the grid itself, so it takes a new terrain.
+# Returns whether the values were taken.
+func retune(terrain_tuning: Dictionary) -> bool:
+	if not _is_tuning_valid(terrain_tuning):
+		return false
+	if int(terrain_tuning["cells_per_tile"]) != cells_per_tile:
+		push_error("Terrain: cells_per_tile cannot change while the terrain stands.")
+		return false
+	_set_dig_times(terrain_tuning)
+	return true
+
+
+# Whether the values this class reads are all there and in range. Reports what
+# is not.
+static func _is_tuning_valid(terrain_tuning: Dictionary) -> bool:
 	for key in TUNING_KEYS:
 		if not terrain_tuning.has(key):
 			push_error("Terrain: tuning is missing \"%s\"." % key)
-			return null
+			return false
 	var cells := float(terrain_tuning["cells_per_tile"])
 	var dig_time_base := float(terrain_tuning["dig_time_base"])
 	var dig_depth_multiplier := float(terrain_tuning["dig_depth_multiplier"])
@@ -57,30 +92,21 @@ static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
 	# than an int type.
 	if cells < 1.0 or cells != floorf(cells):
 		push_error("Terrain: cells_per_tile must be a whole number of at least 1, got %s." % cells)
-		return null
+		return false
 	# A zero base would divide by zero in apply_dig; a negative multiplier
 	# would make deep soil faster to dig than shallow soil.
 	if dig_time_base <= 0.0:
 		push_error("Terrain: dig_time_base must be above 0, got %s." % dig_time_base)
-		return null
+		return false
 	if dig_depth_multiplier < 0.0:
 		push_error("Terrain: dig_depth_multiplier must not be negative, got %s." % dig_depth_multiplier)
-		return null
+		return false
+	return true
 
-	var raster := MapShapes.rasterize(map, int(cells))
-	if raster.is_empty():
-		return null  # MapShapes has already reported why.
 
-	var terrain := Terrain.new()
-	terrain.cells_per_tile = int(cells)
-	terrain.width = raster["width"]
-	terrain.height = raster["height"]
-	terrain._dig_time_base = dig_time_base
-	terrain._dig_depth_multiplier = dig_depth_multiplier
-	terrain._materials = raster["materials"]
-	terrain._dig_progress.resize(terrain.width * terrain.height)
-	terrain._dig_progress.fill(0.0)
-	return terrain
+func _set_dig_times(terrain_tuning: Dictionary) -> void:
+	_dig_time_base = float(terrain_tuning["dig_time_base"])
+	_dig_depth_multiplier = float(terrain_tuning["dig_depth_multiplier"])
 
 
 # The cell containing a tile-space position. Floors, so a point exactly on the

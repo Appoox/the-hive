@@ -1,7 +1,8 @@
 extends GutTest
 # World tests (DESIGN.md §3, §15 items 7 and 8): building a world from the map
-# and tuning, the tick, input reaching the possessed ant, TILE_DUG events, and
-# determinism: the same seed and inputs give a byte-identical world.
+# and tuning, the tick, input reaching the possessed ant, TILE_DUG events, new
+# tuning between ticks, and determinism: the same seed and inputs give a
+# byte-identical world.
 
 const SHIPPED_MAP_PATH := "res://data/maps/handmade_colony.json"
 const SHIPPED_TUNING_PATH := "res://data/tuning.json"
@@ -200,6 +201,77 @@ func test_draining_empties_the_list():
 		world.tick(TickInput.new(Vector2.ZERO, true))
 	assert_eq(world.drain_events().size(), 1)
 	assert_eq(world.drain_events().size(), 0, "already drained")
+
+
+# --- New tuning between ticks ------------------------------------------------
+
+# A copy of TUNING with one value changed.
+func _tuned(section: String, key: String, value) -> Dictionary:
+	var tuning := TUNING.duplicate(true)
+	tuning[section][key] = value
+	return tuning
+
+
+func test_new_movement_values_are_in_force_from_the_next_tick():
+	var world := _world()
+	var ant := _possessed(world)
+	world.tick(TickInput.new(Vector2(1, 0)))
+	assert_almost_eq(ant.position.x, 1.05, 1e-4)
+	assert_true(world.retune(_tuned("movement", "crawl_speed", 2.0)))
+	assert_almost_eq(ant.position.x, 1.05, 1e-4, "retuning moves nothing by itself")
+	world.tick(TickInput.new(Vector2(1, 0)))
+	assert_almost_eq(ant.position.x, 1.15, 1e-4, "2 tiles per second now")
+
+
+func test_a_new_dig_time_carries_on_a_dig_in_progress():
+	var world := _world()
+	for i in range(10):  # half of a one-second bite
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	assert_true(world.retune(_tuned("terrain", "dig_time_base", 4.0)))
+	for i in range(39):  # the other half takes two seconds, 40 ticks
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	assert_eq(world.drain_events().size(), 0, "not open yet")
+	for i in range(2):  # one to spare, for rounding
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	assert_eq(world.drain_events().size(), 1)
+
+
+func test_new_values_are_taken_all_together_or_not_at_all():
+	# Good values for both classes that check some, along with one bad one.
+	for bad in [["terrain", "dig_time_base", 0.0, "dig_time_base must be above 0"],
+			["terrain", "dig_bite_radius", 0.0, "dig_bite_radius must be above 0"],
+			["movement", "turn_rate", 0.0, "turn_rate must be above 0"]]:
+		var world := _world()
+		var tuning := _tuned("movement", "crawl_speed", 2.0)
+		tuning["terrain"]["dig_bite_radius"] = 0.5
+		tuning["terrain"]["dig_time_base"] = 3.0
+		tuning[bad[0]][bad[1]] = bad[2]
+		assert_false(world.retune(tuning), bad[1])
+		assert_push_error(bad[3])
+		world.tick(TickInput.new(Vector2(1, 0)))
+		assert_almost_eq(_possessed(world).position.x, 1.05, 1e-4, "still 1 tile per second")
+		assert_eq(world.dig_bite_radius(), 0.3)
+		assert_eq(world.scenes[0].terrain.dig_time_at(Vector2i.ZERO), 1.0)
+
+
+func test_what_the_world_was_built_from_cannot_be_retuned():
+	for change in [["sim", "tick_hz", 30, "tick_hz and default_seed cannot change"],
+			["sim", "default_seed", 1, "tick_hz and default_seed cannot change"],
+			["terrain", "cells_per_tile", 8, "cells_per_tile cannot change"]]:
+		var world := _world()
+		assert_false(world.retune(_tuned(change[0], change[1], change[2])), change[1])
+		assert_push_error(change[3])
+		assert_eq(world.tick_hz, 20)
+
+
+func test_retuning_to_the_same_values_changes_nothing():
+	var first := _world()
+	var second := _world()
+	for input in _run():
+		first.tick(input)
+		assert_true(second.retune(TUNING))
+		second.tick(input)
+	assert_true(_fingerprint(first) == _fingerprint(second))
 
 
 # --- Determinism ------------------------------------------------------------
