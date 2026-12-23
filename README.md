@@ -45,6 +45,28 @@ rebuilds caches under `.godot/` but changes no tracked file. A cold run takes
 about ten seconds. Hosted CI is deferred; the same script will move onto a
 runner unchanged.
 
+## Playing colonies headless
+
+`tools/colony_run.gd` plays many colonies at once, much faster than real time,
+and prints how they went: ants, larvae, food and deaths over time, and which
+colonies died out. By default it plays 12 colonies for an hour each, which takes
+about a minute on four cores:
+
+```sh
+"$GODOT" --headless --path . -s res://tools/colony_run.gd
+```
+
+After `--` it takes other numbers for that run only, for anything in
+`data/tuning.json`, along with how many colonies to play, for how many minutes,
+and from which minute on no food grows back outside:
+
+```sh
+"$GODOT" --headless --path . -s res://tools/colony_run.gd -- colonies=8 minutes=120 famine=60 colony.egg_interval=40
+```
+
+After pulling changes, run `tools/check.sh` or open the editor once first:
+Godot finds new classes only then.
+
 ## After deleting or renaming a scene or script
 
 Delete `.godot/` and `android/build/` before the next Android export. A stale
