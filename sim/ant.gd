@@ -5,6 +5,10 @@
 class_name Ant
 extends RefCounted
 
+# What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
+# the workers that carry them.
+enum Carried { NOTHING, FOOD }
+
 var id: int
 
 # Where it is: a point on the terrain's outline (Surface), in tiles, and which
@@ -64,6 +68,9 @@ var followed_drag := Vector2.ZERO
 var followed_normal := Vector2(0, -1)
 # How long it has been turning to face a gap, in seconds.
 var facing_gap_time := 0.0
+
+# What it is carrying, which slows it down (Movement).
+var carried := Carried.NOTHING
 
 
 func _init(ant_id: int) -> void:

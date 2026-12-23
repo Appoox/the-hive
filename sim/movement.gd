@@ -11,6 +11,9 @@
 # the surface normal. An ant whose digging has just opened a hole crawls into it
 # before it does anything else, unless the player drags it elsewhere.
 #
+# An ant that finds its own way goes by a DistanceField instead of a drag
+# (follow). It turns, crawls and steps across just as a dragged one does.
+#
 # An ant never lets go of the surface to fall or jump, but it can reach across a
 # gap no wider than step_across_reach: to a surface that faces it, if the thumb
 # turns straight away from the one it is on (_step_across), or over a hole in
@@ -20,7 +23,7 @@ extends RefCounted
 
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
-	"step_across_reach"]
+	"step_across_reach", "carry_speed_mult", "carry_turn_penalty"]
 const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
@@ -51,6 +54,10 @@ var corner_ease: float
 var keep_going_below: float
 # The widest gap an ant steps across, in tiles. 0 keeps it on its surface.
 var step_across_reach: float
+# How much of its crawling speed and of its turn rate an ant has left while it
+# carries something, as shares of 1 (DESIGN.md §6.4).
+var carry_speed_share: float
+var carry_turn_share: float
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
 # How much of a bite's width lies behind the ant's feet, over the hole it came
@@ -78,6 +85,9 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	movement.turn_rate = float(movement_tuning["turn_rate"])
 	movement.corner_ease = float(movement_tuning["corner_ease"])
 	movement.step_across_reach = float(movement_tuning["step_across_reach"])
+	movement.carry_speed_share = float(movement_tuning["carry_speed_mult"])
+	var turn_penalty := float(movement_tuning["carry_turn_penalty"])
+	movement.carry_turn_share = 1.0 - turn_penalty
 	var deadzone := float(movement_tuning["perpendicular_deadzone_deg"])
 	movement.dig_bite_radius = float(terrain_tuning["dig_bite_radius"])
 	movement.dig_bite_overlap = float(terrain_tuning["dig_bite_overlap"])
@@ -98,6 +108,14 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 		return null
 	if movement.step_across_reach < 0.0:
 		push_error("Movement: step_across_reach must not be negative, got %s." % movement.step_across_reach)
+		return null
+	# At no speed, or no turning, an ant that picked something up would never get
+	# it home.
+	if movement.carry_speed_share <= 0.0 or movement.carry_speed_share > 1.0:
+		push_error("Movement: carry_speed_mult must be above 0 and at most 1, got %s." % movement.carry_speed_share)
+		return null
+	if turn_penalty < 0.0 or turn_penalty >= 1.0:
+		push_error("Movement: carry_turn_penalty must be from 0 to under 1, got %s." % turn_penalty)
 		return null
 	if movement.dig_bite_radius <= 0.0:
 		push_error("Movement: dig_bite_radius must be above 0, got %s." % movement.dig_bite_radius)
@@ -143,7 +161,7 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	ant.digging = false  # Until _dig finds soil to dig this tick.
 	# How far it can go this tick at full drag.
-	var distance := crawl_speed * dt
+	var distance := _full_speed(ant) * dt
 	var was_crossing := ant.crossing
 	if ant.crossing:
 		# Crossing its hole or a gap, it has nothing underfoot, and is on its way to
@@ -187,6 +205,64 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	return dug
 
 
+# Takes an ant one tick of `dt` seconds along the way `field` shows from wherever
+# it is (DESIGN.md §6.3), at full speed. Returns whether it is there: on the piece
+# of outline that `field` leads to.
+#
+# The field has chosen for every piece of outline, so there is no drag to read and
+# no gap to feel for. From a piece it does not reach, the ant stays where it is.
+func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool:
+	ant.digging = false
+	var distance := _full_speed(ant) * dt
+	if ant.crossing:
+		distance = _cross(ant, terrain, distance)
+	else:
+		_stay_on_surface(ant, terrain)
+	if ant.is_on_surface():
+		var way := field.way_from(ant.square, ant.segment_index)
+		if way == DistanceField.Way.ACROSS:
+			if _face_gap(ant, dt):
+				var landing := field.landing_from(ant.square, ant.segment_index)
+				# Where the way on from there is another step, it goes on the way it was
+				# going, as _place_across() explains.
+				landing["facing_sign"] = _facing_along(field.way_from(landing["square"], landing["index"]), -ant.facing_sign)
+				_set_off(ant, terrain, landing)
+				_cross(ant, terrain, distance)
+		elif way != DistanceField.Way.HERE:
+			ant.facing_gap_time = 0.0
+			ant.facing_sign = _facing_along(way, ant.facing_sign)
+			if _turn(ant, dt) and way != DistanceField.Way.NONE:
+				_crawl(ant, terrain, distance, Vector2.ZERO, field)
+	_swing_body(ant, dt)
+	return ant.is_on_surface() and field.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
+
+
+# How far an ant could crawl in the time it takes to face a gap, in tiles: what
+# stepping across costs it on top of the gap itself. DistanceField weighs that
+# against going round.
+func step_cost() -> float:
+	return PI / 2.0 / turn_rate * crawl_speed
+
+
+# How fast this ant crawls at full drag, and turns, with what it is carrying.
+func _full_speed(ant: Ant) -> float:
+	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0)
+
+
+func _turn_rate(ant: Ant) -> float:
+	return turn_rate * (carry_turn_share if ant.carried != Ant.Carried.NOTHING else 1.0)
+
+
+# The facing_sign that goes this way along the outline, or `otherwise` for a way
+# that does not go along it.
+func _facing_along(way: DistanceField.Way, otherwise: int) -> int:
+	if way == DistanceField.Way.FORWARD:
+		return 1
+	if way == DistanceField.Way.BACKWARD:
+		return -1
+	return otherwise
+
+
 # Faces the ant whichever way along the surface agrees with the drag. A drag
 # nearly perpendicular to the surface agrees with neither, so the ant keeps
 # going the way it was going: drag right into a wall and it climbs; drag up a
@@ -217,7 +293,7 @@ func _turn(ant: Ant, dt: float) -> bool:
 	var target := 0.0 if ant.facing_sign > 0 else PI
 	if ant.heading == target:
 		return true
-	ant.heading = move_toward(ant.heading, target, turn_rate * dt)
+	ant.heading = move_toward(ant.heading, target, _turn_rate(ant) * dt)
 	return false
 
 
@@ -227,7 +303,11 @@ func _turn(ant: Ant, dt: float) -> bool:
 #
 # `drag` is the way it is being dragged, if it is. Where the surface turns away
 # from that, or back against it, there may be a gap to step over.
-func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO) -> void:
+#
+# `field` is what it is following, if it is. It goes no further than the first
+# piece from which that leads another way, even mid-tick: running on past the
+# place to step across, it would only turn round and run past it again.
+func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO, field: DistanceField = null) -> void:
 	var forward := ant.facing_sign > 0
 	for i in range(MAX_PIECES_PER_TICK):
 		var segment := _segment(ant, terrain)
@@ -245,6 +325,8 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO) -
 		ant.segment_index = next["index"]
 		var onto := _segment(ant, terrain)
 		ant.normal = onto.normal()
+		if field != null and _facing_along(field.way_from(ant.square, ant.segment_index), 0) != ant.facing_sign:
+			return
 		var agreed := _agreement(drag, segment) * ant.facing_sign
 		var agrees := _agreement(drag, onto) * ant.facing_sign
 		if agrees < agreed and drag.dot(ant.normal) > 0.0 and _step_over(ant, terrain, drag, agrees < 0):
@@ -283,14 +365,21 @@ func _step_across(ant: Ant, terrain: Terrain, drag: Vector2, dt: float) -> bool:
 	if far_side.is_empty():
 		ant.facing_gap_time = 0.0
 		return false
-	# Facing the gap is a quarter turn, and a tick spent turning is not spent
-	# crawling (_turn). So a thumb that only sweeps past on its way round, to send
-	# the ant back, does not send it across.
-	ant.facing_gap_time += dt
-	if ant.facing_gap_time * turn_rate >= PI / 2.0:
+	if _face_gap(ant, dt):
 		_set_off(ant, terrain, _place_across(ant, terrain, drag, far_side))
-		_cross(ant, terrain, crawl_speed * dt)
+		_cross(ant, terrain, _full_speed(ant) * dt)
 	return true
+
+
+# Turns an ant toward a gap it is about to step across. Returns whether it now
+# faces it.
+#
+# Facing the gap is a quarter turn, and a tick spent turning is not spent
+# crawling (_turn). So a thumb that only sweeps past on its way round, to send
+# the ant back, does not send it across.
+func _face_gap(ant: Ant, dt: float) -> bool:
+	ant.facing_gap_time += dt
+	return ant.facing_gap_time * _turn_rate(ant) >= PI / 2.0
 
 
 # Whether a drag that points away from the ant's surface does so because the

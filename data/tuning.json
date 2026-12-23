@@ -8,7 +8,7 @@
   },
 
   "movement": {
-    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going, or, if it points away from the surface, takes it across to one that faces it within step_across_reach tiles. An ant also steps over a hole in its way that is no wider than that. The nest's tunnels are 1.25 tiles across; 0 keeps an ant on its surface.",
+    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going, or, if it points away from the surface, takes it across to one that faces it within step_across_reach tiles. An ant also steps over a hole in its way that is no wider than that. The nest's tunnels are 1.25 tiles across; 0 keeps an ant on its surface. An ant that carries something has carry_speed_mult of its crawl_speed left, and loses carry_turn_penalty of its turn_rate.",
     "crawl_speed": 5.2,
     "turn_rate": 11.5,
     "perpendicular_deadzone_deg": 20.0,
