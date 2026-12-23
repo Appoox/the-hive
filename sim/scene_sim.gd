@@ -47,9 +47,9 @@ func find_ant(ant_id: int) -> Ant:
 
 # DESIGN.md §3.3 step 6: moves every ant in id order, and reports each dig
 # bite that opened ground as a TILE_DUG event. Digging happens here rather than
-# in a terrain step (§3.3 step 3) because the digging ant sinks into its own
-# hole in the same tick; the order is to be revisited at v0.2, when many ants
-# dig.
+# in a terrain step (§3.3 step 3) because the digging ant starts down into its
+# own hole on the tick the hole opens; the order is to be revisited at v0.2, when
+# many ants dig.
 func update_ants(movement: Movement, dt: float, events: Array[SimEvent]) -> void:
 	for ant in ants:
 		var dug := movement.step(ant, terrain, dt)

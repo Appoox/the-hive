@@ -162,6 +162,36 @@ static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
 	return best
 
 
+# Where to step onto the outline from `pos` to get to `goal`, a place on it as
+# nearest() returns one, by crawling forward or backward: the closest place to
+# `pos` within the last `length` tiles of the way there. Returned as nearest()
+# does, plus "to_go": how many tiles of outline are left from there to `goal`.
+static func way_to(terrain: Terrain, goal: Dictionary, pos: Vector2, length: float, forward: bool) -> Dictionary:
+	var best := {"square": goal["square"], "index": goal["index"], "point": goal["point"],
+		"distance": pos.distance_to(goal["point"]), "to_go": 0.0}
+	# Followed from the goal backward, so whatever is found does lead there.
+	var square: Vector2i = goal["square"]
+	var index: int = goal["index"]
+	var end: Vector2 = goal["point"]
+	var way := 0.0
+	while way < length:
+		var segment := segments_in(terrain, square)[index]
+		var start := segment.from if forward else segment.to
+		var point := Segment.new(start, end, segment.from_edge, segment.to_edge).closest_point(pos)
+		var distance := point.distance_to(pos)
+		if distance < best["distance"]:
+			best = {"square": square, "index": index, "point": point, "distance": distance,
+				"to_go": way + point.distance_to(end)}
+		way += start.distance_to(end)
+		var before := next_segment(terrain, square, segment, not forward)
+		if before.is_empty():
+			break
+		square = before["square"]
+		index = before["index"]
+		end = start
+	return best
+
+
 # The square whose corners surround `pos`. Squares sit half a cell off the cell
 # grid, because their corners are cell centres.
 static func _square_at(terrain: Terrain, pos: Vector2) -> Vector2i:

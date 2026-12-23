@@ -123,3 +123,50 @@ func test_map_edge_is_part_of_the_outline():
 func test_solid_terrain_has_no_outline():
 	var terrain := _terrain({"width_tiles": 2, "height_tiles": 2})
 	assert_eq(Surface.nearest(terrain, Vector2(1, 1)), {})
+
+
+# --- The way to a place -----------------------------------------------------
+
+func test_the_way_along_a_floor_starts_right_under_the_feet():
+	# From above x = 1 to x = 3 on the floor, crawling right: down onto the floor,
+	# then two tiles along it.
+	var terrain := _terrain(FLOOR_MAP)
+	var goal := Surface.nearest(terrain, Vector2(3.0, 1.0))
+	var found := Surface.way_to(terrain, goal, Vector2(1.0, 0.5), 4.0, true)
+	assert_almost_eq(found["point"], Vector2(1.0, 1.0), Vector2(1e-6, 1e-6))
+	assert_almost_eq(found["distance"], 0.5, 1e-6)
+	assert_almost_eq(found["to_go"], 2.0, 1e-5)
+	var segment := Surface.segments_in(terrain, found["square"])[found["index"]]
+	assert_almost_eq(segment.closest_point(found["point"]), found["point"], Vector2(1e-6, 1e-6), "on the piece it names")
+
+
+func test_the_way_is_the_way_it_crawls():
+	# Crawling left, the way to x = 2 comes from the right, so from above x = 1
+	# nothing on it is nearer than x = 2 itself.
+	var terrain := _terrain(FLOOR_MAP)
+	var goal := Surface.nearest(terrain, Vector2(2.0, 1.0))
+	var found := Surface.way_to(terrain, goal, Vector2(1.0, 0.5), 0.5, false)
+	assert_almost_eq(found["point"], Vector2(2.0, 1.0), Vector2(1e-6, 1e-6))
+	assert_eq(found["to_go"], 0.0)
+	# From above x = 3 it is one tile along the floor.
+	found = Surface.way_to(terrain, goal, Vector2(3.0, 0.5), 4.0, false)
+	assert_almost_eq(found["point"], Vector2(3.0, 1.0), Vector2(1e-6, 1e-6))
+	assert_almost_eq(found["to_go"], 1.0, 1e-5)
+
+
+func test_the_way_looks_no_further_back_than_its_length():
+	var terrain := _terrain(FLOOR_MAP)
+	var goal := Surface.nearest(terrain, Vector2(3.0, 1.0))
+	var found := Surface.way_to(terrain, goal, Vector2(1.0, 0.5), 0.5, true)
+	# It stops at the end of the piece of outline that takes it past the length.
+	assert_almost_eq(found["to_go"], 0.625, 1e-5)
+
+
+func test_the_way_round_a_pillar_follows_it():
+	# From the pillar's right side over its top to its left, which is backward:
+	# forward goes round an outside shape clockwise (solid ground on the right).
+	var terrain := _terrain(PILLAR_MAP)
+	var goal := Surface.nearest(terrain, Vector2(1.5, 3.0))
+	var found := Surface.way_to(terrain, goal, Vector2(5.0, 3.0), PI * 1.2, false)
+	assert_almost_eq(found["point"], Vector2(4.0, 3.0), Vector2(0.1, 0.1))
+	assert_almost_eq(found["to_go"], PI, 0.3, "half way round a pillar of radius 1")

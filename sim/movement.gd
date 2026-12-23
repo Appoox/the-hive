@@ -8,7 +8,8 @@
 # Each tick, in order: stay on the surface (re-attaching if the ground under
 # the ant changed), pick a direction from the player's drag, finish any turn,
 # then crawl, or dig if standing still, and finally swing the drawn body toward
-# the surface normal.
+# the surface normal. An ant whose digging has just opened a hole crawls into it
+# before it does anything else, unless the player drags it elsewhere.
 class_name Movement
 extends RefCounted
 
@@ -104,6 +105,9 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 		return false
 	_attach(ant, terrain, found)
 	ant.display_normal = ant.normal
+	# Any hole it was on its way into is somewhere else now.
+	ant.crossing = false
+	ant.hole_distance = 0.0
 	return true
 
 
@@ -114,15 +118,23 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 # of scenes or events; the caller turns this into a TILE_DUG event.
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	ant.digging = false  # Until _dig finds soil to dig this tick.
-	if not _stay_on_surface(ant, terrain):
+	# Crossing its hole, it has nothing underfoot, and is on its way to the wall.
+	if not ant.crossing and not _stay_on_surface(ant, terrain):
 		return {}
 	var intent := ant.move_intent.limit_length(1.0)
 	var strength := intent.length()
-	if strength > 0.0:
+	if strength > 0.0 and not ant.crossing:
 		_choose_direction(ant, terrain, intent / strength)
+		ant.hole_distance = 0.0  # Wherever it was going, the drag decides now.
 	var turned := _turn(ant, dt)
 	var dug := {}
-	if strength > 0.0:
+	if ant.is_entering_hole():
+		# Whether or not it is still told to dig: the hole opening is when a thumb
+		# is likely to lift, and an ant left half way down the wall would next dig
+		# into the wall.
+		if turned:
+			_enter_hole(ant, terrain, crawl_speed * dt)
+	elif strength > 0.0:
 		if turned:
 			_crawl(ant, terrain, crawl_speed * strength * dt)
 	elif ant.dig_intent:
@@ -192,13 +204,41 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
 	if opened.is_empty():
 		return {}
-	# The ant goes down into its own hole: it re-attaches nearest the far side
-	# of the bite rather than nearest where it stood, which would be the hole's
-	# rim. Sinking is what turns held digging into a tunnel, not a crater.
-	var found := Surface.nearest(terrain, centre + direction * dig_bite_radius)
-	if not found.is_empty():
-		_attach(ant, terrain, found)
+	# The ant goes down into its own hole: to the surface nearest the far side of
+	# the bite rather than nearest where it stood, which would be the hole's rim.
+	# That is what turns held digging into a tunnel, not a crater.
+	var far_end := Surface.nearest(terrain, centre + direction * dig_bite_radius)
+	if not far_end.is_empty():
+		# It gets there along the wall behind it, because going on the way it
+		# faces takes it down that one head first. The wall reaches at most half
+		# way round the bite.
+		var wall := Surface.way_to(terrain, far_end, ant.position, PI * dig_bite_radius, ant.facing_sign > 0)
+		ant.crossing = true
+		ant.hole_wall = wall["point"]
+		ant.hole_distance = wall["to_go"]
+		ant.segment_index = -1
+		# The body starts turning to the wall as it reaches for it.
+		ant.normal = Surface.segments_in(terrain, wall["square"])[wall["index"]].normal()
 	return {"centre": centre}
+
+
+# Takes an ant `distance` tiles further into the hole it has just dug: straight
+# across to the wall it is making for, then along that to the hole's far end.
+func _enter_hole(ant: Ant, terrain: Terrain, distance: float) -> void:
+	if ant.crossing:
+		var gap := ant.position.distance_to(ant.hole_wall)
+		if distance < gap:
+			ant.position = ant.position.move_toward(ant.hole_wall, distance)
+			return
+		distance -= gap
+		ant.position = ant.hole_wall
+		ant.crossing = false
+		# Attaches it there, or nearby if the wall has been dug since.
+		if not _stay_on_surface(ant, terrain):
+			return
+	var along := minf(distance, ant.hole_distance)
+	_crawl(ant, terrain, along)
+	ant.hole_distance -= along
 
 
 # The way the ant's next bite goes, as a unit vector.

@@ -40,6 +40,14 @@ var dig_aim := Vector2.ZERO
 var digging := false
 var bite_centre := Vector2.ZERO
 
+# Its way into the hole it has just dug (DESIGN.md §4.2). While `crossing`, the
+# ground has gone from under it and it is making for `hole_wall`, a place on the
+# hole's wall. From there it is `hole_distance` tiles along the wall to the
+# hole's far end. Set and followed by Movement.
+var crossing := false
+var hole_wall := Vector2.ZERO
+var hole_distance := 0.0
+
 
 func _init(ant_id: int) -> void:
 	id = ant_id
@@ -53,3 +61,7 @@ func facing() -> float:
 
 func is_on_surface() -> bool:
 	return segment_index >= 0
+
+
+func is_entering_hole() -> bool:
+	return crossing or hole_distance > 0.0
