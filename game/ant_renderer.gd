@@ -72,11 +72,15 @@ var colour := Color.BLACK
 var leg_flicker_stride: float = 0.0
 var bob_height: float = 0.0
 var bob_full_speed: float = 1.0
+# The speed a digging ant's legs and body move at, on the spot: the same
+# flicker and bob as crawling at this many tiles per second. Another export.
+var dig_work_speed: float = 0.0
 
 # A unit circle, built once and scaled into each body part.
 var _circle := PackedVector2Array()
-# How far each ant has crawled and how fast, as drawn, by ant id. Presentation
-# state only: it drives the leg flicker and the bob, never the sim.
+# How far each ant has crawled and how fast, as drawn, by ant id, with digging
+# counted as crawling on the spot. Presentation state only: it drives the leg
+# flicker and the bob, never the sim.
 var _gaits: Dictionary[int, Gait] = {}
 # This frame's ants, worked out in _process and drawn in _draw.
 var _drawn: Array[DrawnAnt] = []
@@ -125,6 +129,8 @@ func _process(delta: float) -> void:
 		if gait == null:
 			gait = Gait.new(pose.position)
 		var moved := gait.last_position.distance_to(pose.position)
+		if ant.digging:
+			moved = maxf(moved, dig_work_speed * delta)
 		gait.distance += moved
 		gait.speed = moved / delta if delta > 0.0 else 0.0
 		gait.last_position = pose.position
@@ -147,7 +153,8 @@ func _draw() -> void:
 
 
 # The legs switch frame every leg_flicker_stride tiles crawled, so they
-# flicker faster the faster the ant goes, and hold still when it stops.
+# flicker faster the faster the ant goes, and hold still when it stops, unless
+# it is digging.
 func _leg_frame(gait: Gait) -> int:
 	if leg_flicker_stride <= 0.0:
 		return 0
@@ -157,7 +164,7 @@ func _leg_frame(gait: Gait) -> int:
 # The body rises and settles once per leg frame, low as the feet switch and
 # highest between, so the bob keeps time with the legs. Its height scales
 # with speed (DESIGN.md §11.3), so a slow crawl barely bobs and a standing ant
-# not at all.
+# not at all, unless it is digging.
 func _lift(gait: Gait) -> float:
 	if leg_flicker_stride <= 0.0 or bob_full_speed <= 0.0:
 		return 0.0

@@ -12,6 +12,10 @@ extends Node
 # Every event the World reported since the last frame, oldest first. The nest's
 # view listens, to redraw dug ground.
 signal events_drained(events: Array[SimEvent])
+# The World has just ticked. For showing state that changes on every tick, such
+# as soil coming loose under a dig: it is read straight from the sim, not
+# reported as events.
+signal ticked
 
 var world: World
 # What the possessed ant is told to do on every tick. ThumbInput
@@ -83,6 +87,7 @@ func _physics_process(_delta: float) -> void:
 		for ant in scene_sim.ants:
 			_previous_poses[ant.id] = AntPose.of(ant)
 	world.tick(input)
+	ticked.emit()
 
 
 # Draining once a frame, not once a tick: a frame can hold several ticks or

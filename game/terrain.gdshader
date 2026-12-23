@@ -7,7 +7,8 @@
 // The terrain arrives as a texture with one texel per terrain cell, holding the
 // same 3x3-smoothed densities the sim traces its outline from (R: solid,
 // G: rock, B: spoil). Linear filtering interpolates them between cell centres,
-// so the 0.5 level drawn here follows the outline ants crawl on.
+// so the 0.5 level drawn here follows the outline ants crawl on. A is how far
+// the cell has been dug, from 0 to 1.
 shader_type canvas_item;
 
 uniform sampler2D terrain_data : filter_linear, repeat_disable;
@@ -34,6 +35,8 @@ uniform float clump_strength = 0.22;
 const float GRAIN_SCALE_PX = 2.0;
 const float FINE_GRAIN_SCALE_PX = 0.85;
 const float CLUMP_SCALE_PX = 60.0;
+// The size of the crumbs that soil under a dig breaks into, against its grain.
+const float CRUMB_SCALE = 0.8;
 const float GROUND_WAVE_PX = 4.0;
 const float GROUND_WAVE_LENGTH_PX = 300.0;
 const float MOUND_WIDTH_PX = 80.0;
@@ -97,8 +100,11 @@ void fragment() {
 	// soil, matching the sim's rule that outside the grid is solid.
 	vec2 uv = p / map_size_px;
 	vec3 density = vec3(1.0, 0.0, 0.0);
+	float dug = 0.0;
 	if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-		density = texture(terrain_data, uv).rgb;
+		vec4 texel = texture(terrain_data, uv);
+		density = texel.rgb;
+		dug = texel.a;
 	}
 	float depth = clamp(p.y / map_size_px.y, 0.0, 1.0);
 
@@ -106,6 +112,16 @@ void fragment() {
 	float clumps = (fbm(p / CLUMP_SCALE_PX) - 0.5) * clump_strength;
 	float grain = soil_grain(p) * grain_strength;
 	vec3 soil = mix(soil_colour.rgb, soil_deep_colour.rgb, depth) * (1.0 + clumps + grain);
+	vec3 loose_dirt = spoil_colour.rgb * (1.0 + grain * 1.5);
+	// Soil being dug turns to loose dirt crumb by crumb: each crumb goes once the
+	// digging passes a level of its own, so more of them have gone the nearer the
+	// hole is to opening.
+	if (dug > 0.0) {
+		float level = clamp(soil_grain(p / CRUMB_SCALE) + 0.5, 0.0, 1.0);
+		// From 0.1 to 0.9, so that none has gone at 0 and all have at 1.
+		level = mix(0.1, 0.9, level);
+		soil = mix(soil, loose_dirt, smoothstep(level - 0.1, level + 0.1, dug));
+	}
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
 	soil = mix(soil, rim_colour.rgb, packed * 0.85);
@@ -120,7 +136,7 @@ void fragment() {
 	// Air, with loose dug dirt where there is spoil.
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
 	float spoil = smoothstep(0.45, 0.6, density.b);
-	air = mix(air, spoil_colour.rgb * (1.0 + grain * 1.5), spoil * 0.7);
+	air = mix(air, loose_dirt, spoil * 0.7);
 
 	// Antialiased edge between air and ground at the outline (density 0.5).
 	float aa = max(fwidth(density.r), 1e-4);

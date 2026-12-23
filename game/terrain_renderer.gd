@@ -61,9 +61,9 @@ func rebuild() -> void:
 
 
 # Brings the texture up to date after ground changed within `radius` tiles of
-# `centre`, as a dig bite does. rebuild() takes long enough over a whole map to
-# stutter, so this works out only the cells near the change. The result is the
-# same as rebuild() would give. Call rebuild() once first.
+# `centre`, as it does on every tick of a dig. rebuild() takes long enough over a
+# whole map to stutter, so this works out only the cells near the change. The
+# result is the same as rebuild() would give. Call rebuild() once first.
 func rebuild_around(centre: Vector2, radius: float) -> void:
 	var reach := Vector2(radius, radius)
 	var low := terrain.cell_at(centre - reach)
@@ -79,11 +79,13 @@ func rebuild_around(centre: Vector2, radius: float) -> void:
 
 
 # The texels for a rectangle of cells, as an image of that size: how much of
-# the ground around each cell is solid (red), rock (green) and spoil (blue).
+# the ground around each cell is solid (red), rock (green) and spoil (blue), and
+# how far the cell itself has been dug (alpha).
 func _smoothed(cells: Rect2i) -> Image:
 	var width := cells.size.x
 	var height := cells.size.y
 	var materials := terrain.materials_snapshot()
+	var dug := terrain.dig_progress_snapshot()
 
 	# Per-cell flags with a one-cell border all round. Beyond the map's edge the
 	# border is solid rock: the sim's rule for outside the grid
@@ -124,7 +126,7 @@ func _smoothed(cells: Rect2i) -> Image:
 			data[k] = _to_byte(solid_across[centre - padded_width] + solid_across[centre] + solid_across[centre + padded_width])
 			data[k + 1] = _to_byte(rock_across[centre - padded_width] + rock_across[centre] + rock_across[centre + padded_width])
 			data[k + 2] = _to_byte(spoil_across[centre - padded_width] + spoil_across[centre] + spoil_across[centre + padded_width])
-			data[k + 3] = 255
+			data[k + 3] = roundi(dug[(cells.position.y + y) * terrain.width + cells.position.x + x] * 255.0)
 	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
 
 
