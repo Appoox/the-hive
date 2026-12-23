@@ -1,0 +1,325 @@
+extends GutTest
+# World tests with a colony in it (DESIGN.md §3.3, §8, §13): how it starts, workers
+# crawling out and home with food, ants born and starved, the ways rebuilt once
+# after digging, and the same seed giving the same colony.
+
+const SHIPPED_MAP_PATH := "res://data/maps/handmade_colony.json"
+const SHIPPED_TUNING_PATH := "res://data/tuning.json"
+
+# Round numbers: 20 ticks to a second, 2 tiles crawled in one, half of that when
+# carrying. An ant eats 0.1 food a second. Nobody is born unless a test says so.
+const TUNING := {
+	"sim": {"tick_hz": 20, "default_seed": 8471},
+	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
+		"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5},
+	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
+		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
+	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 100, "egg_interval": 1000.0,
+		"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
+	"surface": {"food_source_count": 4, "food_per_source": 3, "food_respawn_interval": 10.0, "time_outside_min": 5.0,
+		"time_outside_max": 10.0},
+}
+# 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
+# brood is near its left end, the granary in the middle, and the way out up in its
+# right end.
+const NEST_MAP := {"width_tiles": 16, "height_tiles": 6,
+	"entrance": [12.5, 2.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8],
+	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}]}
+
+
+func _load_json(path: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+# A copy of TUNING with other values, given as {"section": {"key": value}}.
+func _tuned(changes: Dictionary) -> Dictionary:
+	var tuning := TUNING.duplicate(true)
+	for section: String in changes:
+		tuning[section].merge(changes[section], true)
+	return tuning
+
+
+func _world(changes := {}) -> World:
+	return World.colony_from_dict(NEST_MAP, _tuned(changes))
+
+
+# Runs the world for `seconds` and returns every event of it.
+func _run(world: World, seconds: float) -> Array[SimEvent]:
+	for i in range(roundi(seconds * world.tick_hz)):
+		world.tick(TickInput.new())
+	return world.drain_events()
+
+
+func _of_type(events: Array[SimEvent], type: SimEvent.Type) -> Array[SimEvent]:
+	return events.filter(func(event: SimEvent) -> bool: return event.type == type)
+
+
+# Events as plain values, so that two lists of them can be compared.
+func _as_data(events: Array[SimEvent]) -> Array:
+	return events.map(func(event: SimEvent) -> Array:
+		return [event.type, event.scene_id, event.position, event.subject_id])
+
+
+# --- The start ----------------------------------------------------------------
+
+func test_the_shipped_map_and_tuning_build_a_colony():
+	var tuning := _load_json(SHIPPED_TUNING_PATH)
+	var world := World.colony_from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
+	assert_not_null(world)
+	if world == null:
+		return
+	assert_eq(world.living_ants().size(), int(tuning["colony"]["starting_ants"]))
+	assert_eq(world.colony.larvae.size(), int(tuning["colony"]["starting_larvae"]))
+	assert_eq(world.colony.food, float(tuning["colony"]["starting_food"]))
+	assert_eq(world.possessed_id, -1, "nobody is possessed")
+
+
+func test_the_colony_starts_in_the_nursery_split_exactly_between_the_castes():
+	var world := _world()
+	var workers := 0
+	for ant in world.living_ants():
+		assert_almost_eq(ant.position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3))
+		if ant.caste == Ant.Caste.WORKER:
+			workers += 1
+			assert_eq(ant.state, Ant.State.FORAGING)
+		else:
+			assert_eq(ant.state, Ant.State.IDLE)
+	assert_eq(workers, 4, "of 5, at one soldier in five")
+
+
+func test_a_world_with_one_ant_has_no_colony():
+	var map := NEST_MAP.duplicate()
+	map["ant_start"] = [8.0, 3.8]
+	var world := World.from_dict(map, TUNING)
+	assert_null(world.colony)
+	assert_null(world.outside)
+	assert_eq(world.scenes[0].ways_built, 0, "and works out no ways for it")
+	assert_eq(_run(world, 60.0).size(), 0, "nobody is born and nobody starves")
+	assert_eq(world.living_ants().size(), 1)
+
+
+# --- Foraging -----------------------------------------------------------------
+
+func test_a_worker_crawls_out_is_gone_for_a_while_and_brings_a_crumb_home():
+	var world := _world({"colony": {"starting_ants": 1}})
+	var ant := world.living_ants()[0]
+	var nest := world.scenes[0]
+	var out := nest.way_out.distance_from(ant.square, ant.segment_index) / 2.0
+	_run(world, out - 0.5)
+	assert_eq(nest.ants.size(), 1, "still on its way")
+	_run(world, 1.0)
+	assert_eq(nest.ants.size(), 0, "out of the entrance")
+	assert_eq(world.outside.trips.size(), 1)
+	var food := world.colony.food
+	var events: Array[SimEvent] = []
+	var home_after := 0.0
+	while nest.ants.is_empty() and home_after < 11.0:
+		events.append_array(_run(world, 0.05))
+		home_after += 0.05
+	assert_between(home_after, 4.0, 10.0, "5 to 10 seconds, half a second of them gone already")
+	assert_eq(ant.state, Ant.State.RETURNING)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	assert_almost_eq(ant.position, nest.way_out.goal, Vector2(0.3, 0.3), "back in where it went out")
+	var home := nest.way_in.distance_from(ant.square, ant.segment_index) / 1.0
+	events.append_array(_run(world, home - 1.0))
+	assert_eq(_of_type(events, SimEvent.Type.FOOD_DEPOSITED).size(), 0, "carrying, it crawls at half speed")
+	events = _run(world, 2.0)
+	var deposits := _of_type(events, SimEvent.Type.FOOD_DEPOSITED)
+	assert_eq(deposits.size(), 1)
+	assert_almost_eq(deposits[0].position, Vector2(8.0, 4.0), Vector2(0.4, 1e-3), "in the granary")
+	assert_eq(deposits[0].subject_id, ant.id)
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	assert_eq(ant.state, Ant.State.FORAGING, "and off again")
+	assert_almost_eq(world.colony.food, food + 10.0 - 0.1 * (home_after + home + 1.0), 0.1)
+
+
+func test_a_worker_that_finds_nothing_comes_home_and_goes_out_again():
+	var world := _world({"colony": {"starting_ants": 1}, "surface": {"food_per_source": 0}})
+	var ant := world.living_ants()[0]
+	var trips := 0
+	var was_out := false
+	for i in range(1200):
+		world.tick(TickInput.new())
+		assert_eq(ant.carried, Ant.Carried.NOTHING)
+		var is_out := not world.outside.trips.is_empty()
+		if is_out and not was_out:
+			trips += 1
+		was_out = is_out
+	assert_gt(trips, 3, "in a minute")
+	assert_eq(_of_type(world.drain_events(), SimEvent.Type.FOOD_DEPOSITED).size(), 0)
+
+
+func test_soldiers_stay_where_they_are():
+	var world := _world({"colony": {"starting_ants": 1, "soldier_ratio_default": 1.0}})
+	var before := world.living_ants()[0].position
+	_run(world, 30.0)
+	assert_eq(world.living_ants()[0].position, before)
+
+
+# --- Births and deaths --------------------------------------------------------
+
+func test_a_larva_grows_up_into_an_ant_in_the_nursery():
+	var world := _world({"colony": {"starting_larvae": 1}})
+	var events := _run(world, 10.1)
+	var grown := _of_type(events, SimEvent.Type.LARVA_MATURED)
+	var born := _of_type(events, SimEvent.Type.ANT_BORN)
+	assert_eq(grown.size(), 1)
+	assert_eq(born.size(), 1)
+	assert_almost_eq(born[0].position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3))
+	assert_eq(world.living_ants().size(), 6)
+	assert_eq(born[0].subject_id, 5, "the sixth ant's id")
+	assert_not_null(world.find_ant(5))
+
+
+func test_ants_starve_wherever_they_are_and_then_the_colony_is_dead():
+	var world := _world({"colony": {"starting_food": 0, "starting_larvae": 1}, "surface": {"food_per_source": 0}})
+	var events := _run(world, 19.0)
+	assert_eq(_of_type(events, SimEvent.Type.ANT_DIED).size(), 0, "each can go 20 seconds at least")
+	assert_false(world.colony.is_dead)
+	events = _run(world, 22.0)
+	var deaths := _of_type(events, SimEvent.Type.ANT_DIED)
+	assert_eq(deaths.size(), 5)
+	var ids := []
+	var scenes := []
+	for death in deaths:
+		ids.append(death.subject_id)
+		scenes.append(death.scene_id)
+	ids.sort()
+	assert_eq(ids, [0, 1, 2, 3, 4], "each once")
+	assert_has(scenes, SceneSim.SceneId.NEST)
+	assert_has(scenes, SceneSim.SceneId.SURFACE)
+	assert_eq(world.living_ants().size(), 0)
+	assert_eq(_of_type(events, SimEvent.Type.LARVA_DIED).size(), 1)
+	assert_true(world.colony.is_dead)
+
+
+func test_a_dead_colony_stays_dead():
+	var world := _world({"colony": {"starting_food": 0}, "surface": {"food_per_source": 0}})
+	_run(world, 41.0)
+	assert_true(world.colony.is_dead)
+	# Even with food and a grown larva in the nest: nobody is left to be colony to.
+	world.colony.food = 100.0
+	world.colony.larvae.append(Colony.Larva.new(9))
+	assert_eq(_run(world, 30.0).size(), 0)
+	assert_true(world.colony.is_dead)
+
+
+func test_ten_workers_and_100_food_survive_5000_ticks():
+	# DESIGN.md §13, on the shipped nest and tuning but for these three.
+	var tuning := _load_json(SHIPPED_TUNING_PATH)
+	tuning["colony"].merge({"starting_ants": 10, "starting_food": 100, "soldier_ratio_default": 0.0}, true)
+	var world := World.colony_from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
+	for i in range(5000):
+		world.tick(TickInput.new())
+	assert_false(world.colony.is_dead)
+	assert_eq(_of_type(world.drain_events(), SimEvent.Type.ANT_DIED).size(), 0, "all of them")
+
+
+# --- The ways through the nest ------------------------------------------------
+
+func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
+	var world := _world()
+	var nest := world.scenes[0]
+	assert_eq(nest.ways_built, 1)
+	_run(world, 1.0)
+	assert_eq(nest.ways_built, 1, "nothing dug")
+	var opened := 0
+	for x in range(3, 13):
+		opened += nest.terrain.apply_bite(Vector2(x, 4.3), 0.4, 1000.0).size()
+	assert_gt(opened, 20)
+	world.tick(TickInput.new())
+	assert_eq(nest.ways_built, 2, "for %d cells in ten places" % opened)
+	world.tick(TickInput.new())
+	assert_eq(nest.ways_built, 2)
+
+
+func test_ants_take_a_way_that_was_just_dug():
+	# Two chambers, the entrance in the right one, and soil between them.
+	var map := {"width_tiles": 16, "height_tiles": 6, "entrance": [14.0, 3.8], "granary": [3.0, 3.8], "nursery": [3.0, 3.8],
+		"chambers": [{"centre_x": 4, "floor_y": 4.0, "width": 6, "height": 3},
+			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}]}
+	var world := World.colony_from_dict(map, _tuned({"colony": {"starting_ants": 1}}))
+	_run(world, 10.0)
+	assert_eq(world.outside.trips.size(), 0, "there is no way out")
+	for x in range(6, 11):
+		world.scenes[0].terrain.apply_bite(Vector2(x, 3.6), 0.7, 1000.0)
+	_run(world, 8.0)
+	assert_eq(world.outside.trips.size(), 1, "11 tiles at 2 tiles a second")
+
+
+# --- New tuning between ticks ---------------------------------------------------
+
+func test_a_living_colony_takes_new_values():
+	var world := _world()
+	assert_true(world.retune(_tuned({"colony": {"food_upkeep_per_ant": 0.4}})))
+	assert_eq(world.scenes[0].ways_built, 1, "nothing about the ways has changed")
+	var before := world.colony.food
+	_run(world, 1.0)
+	assert_almost_eq(before - world.colony.food, 5 * 0.4, 1e-6)
+	assert_true(world.retune(_tuned({"movement": {"step_across_reach": 0.5}})))
+	assert_eq(world.scenes[0].ways_built, 2, "but how far they step across is part of them")
+
+
+func test_new_values_are_taken_all_together_or_not_at_all():
+	for bad in [[{"colony": {"egg_interval": 0.0, "food_upkeep_per_ant": 0.4}}, "egg_interval must be above 0"],
+			[{"surface": {"food_source_count": 9}, "colony": {"food_upkeep_per_ant": 0.4}}, "food_source_count cannot change"],
+			[{"terrain": {"dig_time_base": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "dig_time_base must be above 0"]]:
+		var world := _world()
+		assert_false(world.retune(_tuned(bad[0])))
+		assert_push_error(bad[1])
+		var before := world.colony.food
+		_run(world, 1.0)
+		assert_almost_eq(before - world.colony.food, 5 * 0.1, 1e-6, "still as it was")
+
+
+# --- Determinism --------------------------------------------------------------
+
+func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
+	# A colony that goes through everything: births, hunger, and ants coming and
+	# going, with the tick order and every draw from the RNG in play.
+	var changes := {"colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2}}
+	var first := _world(changes)
+	var second := _world(changes)
+	for i in range(10000):
+		first.tick(TickInput.new())
+		second.tick(TickInput.new())
+	var events := first.drain_events()
+	for type in [SimEvent.Type.ANT_BORN, SimEvent.Type.ANT_DIED, SimEvent.Type.LARVA_DIED, SimEvent.Type.FOOD_DEPOSITED]:
+		assert_gt(_of_type(events, type).size(), 0, "%s happened" % SimEvent.Type.keys()[type])
+	assert_true(_as_data(events) == _as_data(second.drain_events()))
+	assert_false(first.colony.is_dead)
+	assert_true(Fingerprint.of(first) == Fingerprint.of(second))
+
+
+func test_another_seed_gives_another_colony():
+	var first := _world()
+	var second := _world({"sim": {"default_seed": 8472}})
+	for ant_id in range(5):
+		assert_ne(first.find_ant(ant_id).full_reserve, second.find_ant(ant_id).full_reserve)
+	assert_false(_as_data(_run(first, 60.0)) == _as_data(_run(second, 60.0)), "nor do their ants come and go alike")
+
+
+# --- Rejections ---------------------------------------------------------------
+
+func test_a_nest_without_a_place_for_the_colony_is_rejected():
+	for key in ["entrance", "granary", "nursery"]:
+		var map := NEST_MAP.duplicate()
+		map.erase(key)
+		assert_null(World.colony_from_dict(map, TUNING), key)
+		assert_push_error("needs \"%s\"" % key)
+
+
+func test_missing_sections_are_rejected():
+	for section in ["colony", "surface"]:
+		var tuning := TUNING.duplicate(true)
+		tuning.erase(section)
+		assert_null(World.colony_from_dict(NEST_MAP, tuning), section)
+		assert_push_error("tuning is missing")
+
+
+func test_a_map_with_no_surface_is_rejected():
+	var map := NEST_MAP.duplicate()
+	map.erase("chambers")
+	assert_null(World.colony_from_dict(map, TUNING))
+	assert_push_error("no surface to put the colony on")

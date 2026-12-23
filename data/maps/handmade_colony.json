@@ -1,9 +1,12 @@
 {
-  "_comment": "Hand-made v0.1 colony, a cross-section through the nest (DESIGN.md §15 item 4). All numbers are in tiles; the top edge of the map is ground level and y grows downward. Shapes are applied in order: everything starts as soil, then chambers and tunnels are carved out, pillars put soil back, and rocks go in last. Chambers have a flat floor at floor_y and a domed ceiling height tiles above it. Tunnels pass smoothly through their points. Rocks and pillars are ellipses. The entrance shaft stops one tile below ground: it stays sealed until the surface scene exists (v0.4). entrance_x is read only by the renderer, to place the mound. ant_start is where the v0.1 ant starts, in tiles: the sim puts it on the surface nearest that point, here the floor of the top chamber, where the entrance tunnel comes in.",
+  "_comment": "Hand-made v0.1 colony, a cross-section through the nest (DESIGN.md §15 item 4). All numbers are in tiles; the top edge of the map is ground level and y grows downward. Shapes are applied in order: everything starts as soil, then chambers and tunnels are carved out, pillars put soil back, and rocks go in last. Chambers have a flat floor at floor_y and a domed ceiling height tiles above it. Tunnels pass smoothly through their points. Rocks and pillars are ellipses. The entrance shaft stops one tile below ground: it stays sealed until the surface scene exists (v0.4). entrance_x is read only by the renderer, to place the mound. ant_start is where the v0.1 ant starts, in tiles: the sim puts it on the surface nearest that point, here the floor of the top chamber, where the entrance tunnel comes in. entrance, granary and nursery are where the v0.2 colony goes in and out, stores its food and has its brood, each put on the surface nearest that point too: the top of the entrance shaft, the top chamber and the chamber to the left of it.",
   "width_tiles": 60,
   "height_tiles": 32,
   "entrance_x": 47.03,
   "ant_start": [37.97, 6.3],
+  "entrance": [47.03, 1.7],
+  "granary": [37.97, 6.3],
+  "nursery": [18.75, 11.6],
   "chambers": [
     {"centre_x": 37.97, "floor_y": 6.62, "width": 10.31, "height": 3.0},
     {"centre_x": 18.75, "floor_y": 11.94, "width": 12.5, "height": 3.44},

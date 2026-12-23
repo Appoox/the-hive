@@ -31,6 +31,24 @@ const APART_MAP := {"width_tiles": 12, "height_tiles": 4,
 		{"centre_x": 9, "floor_y": 3.0, "width": 4, "height": 2}]}
 
 
+# The shipped nest, how ants move in it, the way to its entrance and every piece
+# of its outline. Finding all of those takes a second, so it is done once.
+var shipped: Terrain
+var shipped_movement: Movement
+var way_out: DistanceField
+var shipped_pieces: Array[Dictionary]
+
+
+func before_all():
+	var map := _load_json(SHIPPED_MAP_PATH)
+	var tuning := _load_json(SHIPPED_TUNING_PATH)
+	shipped = Terrain.from_dict(map, tuning["terrain"])
+	shipped_movement = Movement.from_dict(tuning["movement"], tuning["terrain"])
+	way_out = DistanceField.to(shipped, Vector2(map["entrance"][0], map["entrance"][1]),
+		shipped_movement.step_across_reach, shipped_movement.step_cost())
+	shipped_pieces = _all_pieces(shipped)
+
+
 func _terrain(map: Dictionary) -> Terrain:
 	return Terrain.from_dict(map, TERRAIN_TUNING)
 
@@ -135,35 +153,28 @@ func test_solid_ground_has_no_field():
 
 
 func test_everywhere_in_the_shipped_nest_leads_to_the_entrance():
-	var map := _load_json(SHIPPED_MAP_PATH)
-	var tuning := _load_json(SHIPPED_TUNING_PATH)
-	var terrain := Terrain.from_dict(map, tuning["terrain"])
-	var movement := Movement.from_dict(tuning["movement"], tuning["terrain"])
-	# The top of the entrance tunnel.
-	var field := DistanceField.to(terrain, Vector2(47.03, 1.7), movement.step_across_reach, movement.step_cost())
 	var stuck := 0
-	var pieces := _all_pieces(terrain)
-	for piece in pieces:
+	for piece in shipped_pieces:
 		# Followed piece by piece, every step of the way has to come nearer.
 		var square: Vector2i = piece["square"]
 		var index: int = piece["index"]
 		while true:
-			var way := field.way_from(square, index)
+			var way := way_out.way_from(square, index)
 			if way == DistanceField.Way.HERE:
 				break
 			var next := {}
 			if way == DistanceField.Way.ACROSS:
-				next = field.landing_from(square, index)
+				next = way_out.landing_from(square, index)
 			elif way != DistanceField.Way.NONE:
-				next = Surface.next_segment(terrain, square, Surface.segments_in(terrain, square)[index],
+				next = Surface.next_segment(shipped, square, Surface.segments_in(shipped, square)[index],
 					way == DistanceField.Way.FORWARD)
-			if next.is_empty() or field.distance_from(next["square"], next["index"]) >= field.distance_from(square, index):
+			if next.is_empty() or way_out.distance_from(next["square"], next["index"]) >= way_out.distance_from(square, index):
 				stuck += 1
 				break
 			square = next["square"]
 			index = next["index"]
-	assert_gt(pieces.size(), 1000)
-	assert_eq(stuck, 0, "of %d pieces of outline" % pieces.size())
+	assert_gt(shipped_pieces.size(), 1000)
+	assert_eq(stuck, 0, "of %d pieces of outline" % shipped_pieces.size())
 
 
 # --- Following it -----------------------------------------------------------
@@ -272,17 +283,11 @@ func test_an_ant_with_no_way_there_stays_where_it_is():
 
 
 func test_ants_find_the_entrance_from_all_over_the_shipped_nest():
-	var map := _load_json(SHIPPED_MAP_PATH)
-	var tuning := _load_json(SHIPPED_TUNING_PATH)
-	var terrain := Terrain.from_dict(map, tuning["terrain"])
-	var movement := Movement.from_dict(tuning["movement"], tuning["terrain"])
-	var field := DistanceField.to(terrain, Vector2(47.03, 1.7), movement.step_across_reach, movement.step_cost())
-	var pieces := _all_pieces(terrain)
-	for i in range(0, pieces.size(), 60):
+	for i in range(0, shipped_pieces.size(), 60):
 		var ant := Ant.new(1)
-		movement.place(ant, terrain, pieces[i]["point"])
-		var seconds := field.distance_from(ant.square, ant.segment_index) / movement.crawl_speed
+		shipped_movement.place(ant, shipped, shipped_pieces[i]["point"])
+		var seconds := way_out.distance_from(ant.square, ant.segment_index) / shipped_movement.crawl_speed
 		# A second to spare, for turning round at the start and after stepping across.
 		var limit := int((seconds + 1.0) / DT)
-		assert_lt(_follow(movement, ant, terrain, field, limit), limit,
-			"from %s, %.1f seconds away" % [pieces[i]["point"], seconds])
+		assert_lt(_follow(shipped_movement, ant, shipped, way_out, limit), limit,
+			"from %s, %.1f seconds away" % [shipped_pieces[i]["point"], seconds])

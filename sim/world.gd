@@ -7,13 +7,19 @@
 # That is the whole interface: the sim never calls out, so it runs the same
 # headless in sim_tests/ as in the game.
 #
-# v0.1: the nest is the only scene, holding one ant, the possessed one. The
-# surface, the entrance links and the colony (§2.5) come in later milestones.
+# A world is built in one of two ways. from_dict() makes the one the game runs so
+# far: the nest and one ant, the possessed one (v0.1). colony_from_dict() makes a
+# whole colony living in the same nest by itself, with nobody possessed (v0.2); it
+# runs headless only. They become one in v0.4, along with the surface and the
+# entrance links (§2.5).
 class_name World
 extends RefCounted
 
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
+# The places a nest map must have for a colony to live in it, each as [x, y] in
+# tiles and put on the surface nearest that point.
+const COLONY_PLACES: Array[String] = ["entrance", "granary", "nursery"]
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -27,8 +33,12 @@ var world_seed: int
 var tick_count := 0
 # Every scene. Each step of the tick runs across them in this order.
 var scenes: Array[SceneSim] = []
-# The ant each tick's TickInput steers.
+# The ant each tick's TickInput steers, or -1 for none.
 var possessed_id := -1
+# The colony living in the nest, and what is outside it. Null in a world without
+# one.
+var colony: Colony
+var outside: Outside
 
 var _movement: Movement
 # Private, so nothing in game/ can draw from it and change the run
@@ -45,6 +55,53 @@ var _next_ant_id := 0
 # ant starts, in tiles: it is put on the surface nearest that point. Returns
 # null after push_error if anything is missing or malformed.
 static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
+	if not _has_place(nest_map, "ant_start"):
+		return null
+	var world := _with_empty_nest(nest_map, tuning)
+	if world == null:
+		return null
+	var ant := Ant.new(world._take_ant_id())
+	if not world._enter_nest(ant, _place(nest_map, "ant_start")):
+		push_error("World: the nest map has no surface to put the ant on.")
+		return null
+	world.possessed_id = ant.id
+	return world
+
+
+# Builds a world in which a whole colony lives in the nest by itself, from the
+# same map and tuning.json; this one reads the "colony" and "surface" sections
+# too. Returns null after push_error if anything is missing or malformed.
+static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
+	for key in COLONY_PLACES:
+		if not _has_place(nest_map, key):
+			return null
+	var colony_tuning: Dictionary = tuning.get("colony", {})
+	var world := _with_empty_nest(nest_map, tuning)
+	if world == null:
+		return null
+	world.colony = Colony.from_dict(colony_tuning)
+	world.outside = Outside.from_dict(tuning.get("surface", {}))
+	if world.colony == null or world.outside == null:
+		return null  # They have already reported why.
+	var nest := world._nest()
+	nest.entrance = _place(nest_map, "entrance")
+	nest.granary = _place(nest_map, "granary")
+	nest.nursery = _place(nest_map, "nursery")
+	nest.build_ways(world._movement)
+	# The first ants are split between the castes exactly, so that chance cannot
+	# start a colony off without workers. Those born later are drawn one by one.
+	var ant_count := int(colony_tuning["starting_ants"])
+	var worker_count := ant_count - roundi(ant_count * world.colony.soldier_ratio)
+	for i in range(ant_count):
+		if world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER) == null:
+			push_error("World: the nest map has no surface to put the colony on.")
+			return null
+	return world
+
+
+# What both kinds of world start from: the nest dug as the map has it, and nobody
+# in it. Returns null after push_error if anything is missing or malformed.
+static func _with_empty_nest(nest_map: Dictionary, tuning: Dictionary) -> World:
 	var sim_tuning: Dictionary = tuning.get("sim", {})
 	for key in SIM_KEYS:
 		if not sim_tuning.has(key):
@@ -59,10 +116,6 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	var seed_number := float(sim_tuning["default_seed"])
 	if seed_number != floorf(seed_number):
 		push_error("World: default_seed must be a whole number, got %s." % seed_number)
-		return null
-	var start = nest_map.get("ant_start")
-	if not (start is Array and start.size() == 2 and _is_number(start[0]) and _is_number(start[1])):
-		push_error("World: the nest map needs \"ant_start\" as [x, y] in tiles.")
 		return null
 
 	var terrain_tuning: Dictionary = tuning.get("terrain", {})
@@ -79,15 +132,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.world_seed = int(seed_number)
 	world._rng = Rng.new(world.world_seed)
 	world._movement = movement
-
-	var nest := SceneSim.new(SceneSim.SceneId.NEST, terrain)
-	world.scenes.append(nest)
-	var ant := Ant.new(world._take_ant_id())
-	if not movement.place(ant, terrain, Vector2(float(start[0]), float(start[1]))):
-		push_error("World: the nest map has no surface to put the ant on.")
-		return null
-	nest.add_ant(ant)
-	world.possessed_id = ant.id
+	world.scenes.append(SceneSim.new(SceneSim.SceneId.NEST, terrain))
 	return world
 
 
@@ -100,13 +145,24 @@ func tick(input: TickInput) -> void:
 	# 2. Transfer pheromone across entrance links. Not built yet.
 	# 3. Update terrain. Nothing to do yet: digging happens in step 6, as
 	#    SceneSim.update_ants explains.
-	# 4. Rebuild the distance field if terrain changed. Not built yet.
-	# 5. Update worms. Not built yet.
-	# 6. Update ants, in id order within each scene.
+	# 4. Rebuild the distance fields if terrain changed.
 	for scene in scenes:
-		scene.update_ants(_movement, tick_seconds, _events)
-	# 7. Update colony. Not built yet.
-	# 8. Check fail conditions. Not built yet.
+		scene.update_ways(_movement)
+	# 5. Update worms. Not built yet.
+	# 6. Update ants, in id order within each scene, and then those outside.
+	for scene in scenes:
+		for ant in scene.update_ants(_movement, tick_seconds, _events):
+			_arrive(ant)
+	if outside != null:
+		for ant in outside.update(tick_seconds, _rng):
+			_enter_nest(ant, _nest().entrance)
+			ant.state = Ant.State.RETURNING
+	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
+	if colony != null and not colony.is_dead:
+		_update_colony()
+	# 8. Check fail conditions. The queen cannot die yet, so there is only one.
+	if colony != null and living_ants().is_empty():
+		colony.is_dead = true
 	# 9. Emit events. Nothing to do: every step appends to _events as it goes,
 	#    and game/ drains them between ticks with drain_events().
 	tick_count += 1
@@ -132,12 +188,23 @@ func retune(tuning: Dictionary) -> bool:
 	var movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
 	if movement == null:
 		return false  # Movement has already reported why.
+	if colony != null and not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+			and outside.accepts(tuning.get("surface", {}))):
+		return false  # They have already reported why.
 	# Every scene's terrain is given the same values, so if one refuses them the
 	# first does, before anything has changed.
 	for scene in scenes:
 		if not scene.terrain.retune(terrain_tuning):
 			return false  # Terrain has already reported why.
+	# How far ants step across, and what that costs them, is part of every way.
+	var are_ways_outdated := movement.step_across_reach != _movement.step_across_reach \
+			or movement.step_cost() != _movement.step_cost()
 	_movement = movement
+	if colony != null:
+		colony.retune(tuning["colony"])
+		outside.retune(tuning["surface"])
+		if are_ways_outdated:
+			_nest().build_ways(_movement)
 	return true
 
 
@@ -160,6 +227,18 @@ func find_ant(ant_id: int) -> Ant:
 	return null
 
 
+# Every ant alive: those in each scene, in id order, then those outside, in the
+# order they left.
+func living_ants() -> Array[Ant]:
+	var ants: Array[Ant] = []
+	for scene in scenes:
+		ants.append_array(scene.ants)
+	if outside != null:
+		for trip in outside.trips:
+			ants.append(trip.ant)
+	return ants
+
+
 # Where the RNG's sequence has got to, for saving a run and for the
 # determinism test. Reading it draws nothing.
 func rng_state() -> int:
@@ -176,6 +255,8 @@ func dig_bite_radius() -> float:
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
 # is written onto the possessed ant before anything moves.
 func _apply_input(input: TickInput) -> void:
+	if possessed_id < 0:
+		return
 	var ant := find_ant(possessed_id)
 	if ant == null:
 		return
@@ -184,12 +265,93 @@ func _apply_input(input: TickInput) -> void:
 	ant.dig_aim = input.aim
 
 
+# The first scene, always.
+func _nest() -> SceneSim:
+	return scenes[0]
+
+
+# Puts an ant into the nest, on the surface nearest `place`. Returns false if
+# there is no surface at all.
+func _enter_nest(ant: Ant, place: Vector2) -> bool:
+	if not _movement.place(ant, _nest().terrain, place):
+		return false
+	_nest().add_ant(ant)
+	return true
+
+
+# Adds an ant to the colony, in the nursery, and returns it, or null if there is
+# nowhere to put it. Workers set off to forage at once; soldiers have nothing to
+# do yet but eat.
+func _add_colony_ant(caste: Ant.Caste) -> Ant:
+	var ant := colony.new_ant(_take_ant_id(), caste, _rng)
+	if caste == Ant.Caste.WORKER:
+		ant.state = Ant.State.FORAGING
+	return ant if _enter_nest(ant, _nest().nursery) else null
+
+
+# What an ant does where it was going (SceneSim.update_ants): out of the entrance
+# to look for food, or, back at the granary, straight off again once it has put
+# down what it brought.
+func _arrive(ant: Ant) -> void:
+	if ant.state == Ant.State.FORAGING:
+		_nest().ants.erase(ant)
+		outside.send(ant, _rng)
+		return
+	if ant.carried == Ant.Carried.FOOD:
+		ant.carried = Ant.Carried.NOTHING
+		colony.store_crumb()
+		_report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
+	ant.state = Ant.State.FORAGING
+
+
+# DESIGN.md §3.3 step 7: the queen lays, everyone eats, larvae grow up, and
+# whoever has gone without food for too long dies.
+func _update_colony() -> void:
+	var nursery := _nest().nursery
+	colony.lay(tick_seconds)
+	var ants := living_ants()
+	colony.feed(ants, tick_seconds)
+	for larva in colony.take_grown():
+		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, nursery, larva.id)
+		var ant := _add_colony_ant(colony.next_caste(_rng))
+		_report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
+	for larva in colony.take_starved():
+		_report(SimEvent.Type.LARVA_DIED, SceneSim.SceneId.NEST, nursery, larva.id)
+	for ant in ants:
+		if ant.reserve > 0.0:
+			continue
+		# Whatever it was carrying is lost with it. Out there it has no position yet,
+		# so an ant that dies outside is reported from where it went out.
+		if outside.lose(ant):
+			_report(SimEvent.Type.ANT_DIED, SceneSim.SceneId.SURFACE, ant.position, ant.id)
+		else:
+			_nest().ants.erase(ant)
+			_report(SimEvent.Type.ANT_DIED, SceneSim.SceneId.NEST, ant.position, ant.id)
+
+
+func _report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id: int) -> void:
+	_events.append(SimEvent.new(type, scene_id, position, subject_id))
+
+
 # Ids are handed out in sequence and never reused, so id order is the order
 # ants came into the world.
 func _take_ant_id() -> int:
 	var ant_id := _next_ant_id
 	_next_ant_id += 1
 	return ant_id
+
+
+# Whether the nest map has this place. Reports it if not.
+static func _has_place(nest_map: Dictionary, key: String) -> bool:
+	var place = nest_map.get(key)
+	if place is Array and place.size() == 2 and _is_number(place[0]) and _is_number(place[1]):
+		return true
+	push_error("World: the nest map needs \"%s\" as [x, y] in tiles." % key)
+	return false
+
+
+static func _place(nest_map: Dictionary, key: String) -> Vector2:
+	return Vector2(float(nest_map[key][0]), float(nest_map[key][1]))
 
 
 static func _is_number(value) -> bool:

@@ -44,6 +44,9 @@ var _dig_progress: PackedFloat64Array = PackedFloat64Array()
 # only. Looked up, never iterated: the order squares were asked for in must not
 # matter.
 var outline: Dictionary[Vector2i, Array] = {}
+# How many cells have been dug open so far. Whoever works something out from the
+# terrain can tell by it whether that still holds.
+var cells_opened := 0
 
 
 # Builds a terrain from an already-parsed map and the "terrain" tuning section.
@@ -269,6 +272,7 @@ func _open(cell: Vector2i) -> void:
 	var i := _index(cell)
 	_materials[i] = TileMaterial.SPOIL_PILE
 	_dig_progress[i] = 0.0
+	cells_opened += 1
 	Surface.forget_around(self, cell)
 
 

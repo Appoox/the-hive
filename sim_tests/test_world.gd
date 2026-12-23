@@ -58,29 +58,6 @@ func _run() -> Array[TickInput]:
 	return inputs
 
 
-# Everything a world's outcome is made of, as bytes: the tick, the RNG, every
-# ant field, every cell's material and dig progress, and the undrained events.
-# Drains the events, so call it once, at the end.
-func _fingerprint(world: World) -> PackedByteArray:
-	var state := [world.tick_count, world.world_seed, world.rng_state(), world.possessed_id]
-	for scene in world.scenes:
-		state.append(scene.id)
-		for ant in scene.ants:
-			state.append([ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
-				ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
-				ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.landing, ant.hole_distance,
-				ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time])
-		state.append(scene.terrain.materials_snapshot())
-		var progress := PackedFloat64Array()
-		for y in range(scene.terrain.height):
-			for x in range(scene.terrain.width):
-				progress.append(scene.terrain.dig_progress_at(Vector2i(x, y)))
-		state.append(progress)
-	for event in world.drain_events():
-		state.append([event.type, event.scene_id, event.position, event.subject_id])
-	return var_to_bytes(state)
-
-
 # --- Building ---------------------------------------------------------------
 
 func test_shipped_map_and_tuning_build_a_world():
@@ -273,7 +250,7 @@ func test_retuning_to_the_same_values_changes_nothing():
 		first.tick(input)
 		assert_true(second.retune(TUNING))
 		second.tick(input)
-	assert_true(_fingerprint(first) == _fingerprint(second))
+	assert_true(Fingerprint.of(first) == Fingerprint.of(second))
 
 
 # --- Determinism ------------------------------------------------------------
@@ -286,9 +263,9 @@ func test_the_same_seed_and_inputs_give_byte_identical_worlds():
 	for input in _run():
 		first.tick(input)
 		second.tick(input)
-	var first_bytes := _fingerprint(first)
+	var first_bytes := Fingerprint.of(first)
 	assert_gt(first_bytes.size(), 0)
-	assert_true(first_bytes == _fingerprint(second), "byte-identical after the same run")
+	assert_true(first_bytes == Fingerprint.of(second), "byte-identical after the same run")
 
 
 func test_a_different_run_gives_a_different_world():
@@ -299,7 +276,7 @@ func test_a_different_run_gives_a_different_world():
 	for input in _run():
 		first.tick(input)
 		second.tick(TickInput.new(input.move * 0.5, input.dig, input.aim))
-	assert_false(_fingerprint(first) == _fingerprint(second))
+	assert_false(Fingerprint.of(first) == Fingerprint.of(second))
 
 
 func test_the_seed_comes_from_tuning_and_sets_the_rng():

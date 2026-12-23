@@ -1,0 +1,41 @@
+# sim_tests/fingerprint.gd
+# What the determinism tests compare two worlds by. Not a test itself.
+class_name Fingerprint
+extends RefCounted
+
+
+# Everything a world's outcome is made of, as bytes: the tick, the RNG, every
+# ant field, the ants outside and the food there, the colony's food and brood,
+# every cell's material and dig progress, and the undrained events.
+# Drains the events, so call it once, at the end.
+static func of(world: World) -> PackedByteArray:
+	var state := [world.tick_count, world.world_seed, world.rng_state(), world.possessed_id]
+	for scene in world.scenes:
+		state.append(scene.id)
+		for ant in scene.ants:
+			state.append(_ant(ant))
+		state.append(scene.terrain.materials_snapshot())
+		var progress := PackedFloat64Array()
+		for y in range(scene.terrain.height):
+			for x in range(scene.terrain.width):
+				progress.append(scene.terrain.dig_progress_at(Vector2i(x, y)))
+		state.append(progress)
+	if world.outside != null:
+		state.append([world.outside.sources, world.outside.regrowth])
+		for trip in world.outside.trips:
+			state.append([_ant(trip.ant), trip.seconds_left])
+	if world.colony != null:
+		state.append([world.colony.food, world.colony.since_laying, world.colony.soldier_ratio, world.colony.is_dead])
+		for larva in world.colony.larvae:
+			state.append([larva.id, larva.growth, larva.hunger])
+	for event in world.drain_events():
+		state.append([event.type, event.scene_id, event.position, event.subject_id])
+	return var_to_bytes(state)
+
+
+static func _ant(ant: Ant) -> Array:
+	return [ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
+		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
+		ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.landing, ant.hole_distance,
+		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
+		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]
