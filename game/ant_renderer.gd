@@ -37,9 +37,9 @@ const LEGS: Array[Array] = [
 	[0.20, 0.24, 0.34, 0.42, 0.50, 0],    # near front
 	[0.11, 0.24, 0.06, 0.42, 0.02, 1],    # near middle
 	[0.02, 0.24, -0.16, 0.42, -0.40, 0],  # near hind
-	[0.18, 0.24, 0.30, 0.38, 0.40, 1],    # far front
-	[0.09, 0.24, 0.12, 0.38, 0.14, 0],    # far middle
-	[0.00, 0.24, -0.20, 0.38, -0.48, 1],  # far hind
+	[0.18, 0.24, 0.29, 0.38, 0.45, 1],    # far front
+	[0.09, 0.24, 0.12, 0.38, 0.07, 0],    # far middle
+	[0.00, 0.24, -0.21, 0.38, -0.45, 1],  # far hind
 ]
 # How far a foot moves between the two leg frames, in body lengths. Knees move
 # half as far.
