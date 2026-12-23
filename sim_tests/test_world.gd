@@ -14,7 +14,7 @@ const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
-		"dig_aim_limit_deg": 45.0},
+		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
 }
 # 12 x 5 tiles: a floor at y = 2 that steps down to y = 3 at x = 4, so a run
 # crosses an outside corner. The ant starts on the upper floor at x = 1.

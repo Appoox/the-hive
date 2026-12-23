@@ -10,7 +10,13 @@ const DT := 0.05  # one tick at 20 Hz
 # turning round (PI radians) takes 1 second, a 90 degree swing 0.5 seconds.
 const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
-	"dig_aim_limit_deg": 45.0}
+	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
+# The shipped starting values, for tests of what a whole tunnel turns out like.
+# Depth scaling is on: it makes the cells of one bite take different times, most
+# of all from top to bottom, so digging sideways or up is where a bite that
+# opened piecemeal would show.
+const TUNNEL_TUNING := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
+	"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0}
 
 # 8 x 4 tiles: open above y = 2, soil below. A flat floor at y = 2, the map's
 # edges as walls and ceiling.
@@ -190,32 +196,71 @@ func test_holding_dig_tunnels_straight_down_not_a_crater():
 
 
 func test_digging_tunnels_straight_in_from_a_surface_facing_any_way():
-	# The shipped starting values, with depth scaling on: it makes the cells
-	# of one bite take different times, most of all from top to bottom, so
-	# digging sideways or up is where a bite that opened piecemeal would show.
-	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
-		"dig_aim_limit_deg": 45.0}
-	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
 	for degrees in range(0, 360, 30):
 		# A straight corridor 3 tiles wide, with the ant on the wall that faces
 		# back along `inward`: 0 digs right, 90 down, 180 left, 270 up.
 		var inward := Vector2.from_angle(deg_to_rad(degrees))
 		var ends := [Vector2(12, 12) - inward.orthogonal() * 7.0, Vector2(12, 12) + inward.orthogonal() * 7.0]
 		terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 24, "tunnels": [
-			{"width": 3.0, "points": [[ends[0].x, ends[0].y], [ends[1].x, ends[1].y]]}]}, tuning)
+			{"width": 3.0, "points": [[ends[0].x, ends[0].y], [ends[1].x, ends[1].y]]}]}, TUNNEL_TUNING)
 		var ant := _ant_at(Vector2(12, 12) + inward * 1.5)
 		var start := ant.position
 		ant.dig_intent = true
-		for i in range(300):  # 15 seconds: four or five bites
+		var bites := 0
+		for i in range(600):
 			var before := ant.position
 			if not movement.step(ant, terrain, DT).is_empty():
+				bites += 1
 				# It sank as the bite opened. The way it went must be open, or it
 				# passed through the ground.
 				var middle := terrain.cell_at((before + ant.position) * 0.5)
 				assert_false(terrain.is_solid(middle), "digging toward %d degrees: open behind the ant" % degrees)
+				if bites == 5:
+					break
+		assert_eq(bites, 5, "digging toward %d degrees: all the bites opened" % degrees)
 		var dug := ant.position - start
 		assert_gt(dug.dot(inward), 4.0, "digging toward %d degrees: at least four tiles in" % degrees)
 		assert_lt(absf(rad_to_deg(dug.angle_to(inward))), 15.0, "digging toward %d degrees: straight in" % degrees)
+
+
+func test_bites_overlap_by_a_share_of_their_width():
+	# A quarter of a bite 0.6 tiles wide lies behind the ant's feet: the bite is
+	# centred half a radius in, and the ant comes out a radius beyond that.
+	var tuning := TERRAIN_TUNING.duplicate()
+	tuning["cells_per_tile"] = 16
+	tuning["dig_bite_overlap"] = 0.25
+	terrain = Terrain.from_dict(FLOOR_MAP, tuning)
+	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.dig_intent = true
+	_ticks(ant, 20)  # one bite
+	assert_almost_eq(ant.bite_centre, Vector2(3.0, 2.15), Vector2(1e-4, 1e-4))
+	assert_almost_eq(ant.position, Vector2(3.0, 2.45), Vector2(0.03, 0.03), "at the far side of the bite")
+
+
+func test_overlapping_bites_leave_a_tunnel_that_is_not_pinched():
+	# Straight down through a flat floor, then the width of the tunnel at every
+	# row of cells between the first bite and the last.
+	terrain = Terrain.from_dict({"width_tiles": 8, "height_tiles": 12,
+		"chambers": [{"centre_x": 4, "floor_y": 2.0, "width": 40, "height": 10}]}, TUNNEL_TUNING)
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	var ant := _ant_at(Vector2(4.0, 2.0))
+	ant.dig_intent = true
+	var bites := 0
+	for i in range(1200):
+		if not movement.step(ant, terrain, DT).is_empty():
+			bites += 1
+		if bites == 6:
+			break
+	assert_eq(bites, 6)
+	for y in range(terrain.cell_at(Vector2(0, 2.0)).y, terrain.cell_at(ant.position).y - 3):
+		var open := 0
+		for x in range(terrain.width):
+			if not terrain.is_solid(Vector2i(x, y)):
+				open += 1
+		# A bite is 1.2 tiles across. Two that overlap by a quarter meet 0.79 wide.
+		assert_gte(open / float(terrain.cells_per_tile), 0.75, "row %d" % y)
 
 
 func test_digging_needs_the_ant_to_stand_still():
@@ -313,17 +358,13 @@ func test_an_aim_straight_out_of_the_ground_goes_the_way_the_ant_faces():
 
 
 func test_a_tunnel_bends_to_any_aim():
-	# The shipped starting values, for the same reason as in
-	# test_digging_tunnels_straight_in_from_a_surface_facing_any_way.
-	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
-		"dig_aim_limit_deg": 45.0}
-	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
 	for degrees in range(0, 360, 30):
-		# From one flat floor: four bites straight down, then seven toward the
-		# aim. Turning right round, to dig up again, takes four of the seven. The
-		# chamber is narrow so that such a tunnel comes up beside it, not into it.
+		# From one flat floor: four bites straight down, then nine toward the aim.
+		# Turning right round, to dig up again, takes six of the nine. The chamber
+		# is narrow so that such a tunnel comes up beside it, not into it.
 		terrain = Terrain.from_dict({"width_tiles": 28, "height_tiles": 28,
-			"chambers": [{"centre_x": 14, "floor_y": 8.0, "width": 4, "height": 3}]}, tuning)
+			"chambers": [{"centre_x": 14, "floor_y": 8.0, "width": 4, "height": 3}]}, TUNNEL_TUNING)
 		var ant := _ant_at(Vector2(14.0, 8.0))
 		var aim := Vector2.from_angle(deg_to_rad(degrees))
 		ant.dig_intent = true
@@ -339,9 +380,9 @@ func test_a_tunnel_bends_to_any_aim():
 			assert_false(terrain.is_solid(middle), "aiming at %d degrees: open behind the ant" % degrees)
 			if bites == 4:
 				ant.dig_aim = aim
-			elif bites == 11:
+			elif bites == 13:
 				break
-		assert_eq(bites, 11, "aiming at %d degrees: all the bites opened" % degrees)
+		assert_eq(bites, 13, "aiming at %d degrees: all the bites opened" % degrees)
 		for way in ways.slice(-3):
 			assert_lt(absf(rad_to_deg(way.angle_to(aim))), 5.0, "aiming at %d degrees: gets there" % degrees)
 
@@ -398,6 +439,13 @@ func test_a_ninety_degree_aim_limit_is_rejected():
 	tuning["dig_aim_limit_deg"] = 90.0
 	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
 	assert_push_error("dig_aim_limit_deg must be from 0 to under 90")
+
+
+func test_a_bite_wholly_behind_the_ant_is_rejected():
+	var tuning := TERRAIN_TUNING.duplicate()
+	tuning["dig_bite_overlap"] = 1.0
+	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
+	assert_push_error("dig_bite_overlap must be from 0 to under 1")
 
 
 func test_shipped_tuning_is_accepted():
