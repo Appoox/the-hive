@@ -109,14 +109,15 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 ```
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
-    colony.gd               #   Brood, food pool, birth timer, caste ratio
+    colony.gd               #   Brood, food pool, who eats, birth timer, caste ratio
+    outside.gd              #   Stands in for the surface until v0.4 (§15.1)
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
     terrain.gd              #   Tile grid, dig_progress, solidity queries
     map_shapes.gd           #   Turns a hand-made map's shapes into terrain cells
     surface.gd              #   The smoothed outline ants crawl on
     pheromone_field.gd      #   Two-channel scent grid: lay, diffuse, decay, sample
-    distance_field.gd       #   Flood-fill from nest entrance, rebuilt on terrain change
+    distance_field.gd       #   The way to one place from everywhere, rebuilt on terrain change
     spatial_index.gd        #   Neighbour queries behind a swappable implementation
     movement.gd             #   Surface adhesion and gradient following
     scene_sim.gd            #   One simulated space (nest or surface)
@@ -124,6 +125,7 @@ res://
     sim_event.gd            #   Event data types
     tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
+    tuning_check.gd         #   Finds missing and impossible numbers in tuning.json
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The nest's scene, and the main scene since item 11
@@ -146,6 +148,7 @@ res://
     touch_control.gd        #   What the tools' own buttons and sliders are built on
     touch_button.gd
     touch_slider.gd
+    colony_run.gd           #   Plays many colonies headless and sums them up (§12)
     check.sh                #   The local check (§2.3)
   assets/
 ```
@@ -203,14 +206,14 @@ Fixed, and documented because changing it changes behaviour:
 1. Decay and diffuse both pheromone fields, in both scenes
 2. Transfer pheromone across entrance links
 3. Update terrain (collapse resolution)
-4. Rebuild distance field if terrain changed this tick
+4. Rebuild the distance fields if terrain has changed since the last time
 5. Update worms
-6. Update ants (arrays iterated in stable id order), each digging as part of its own step
+6. Update ants (arrays iterated in stable id order), each digging as part of its own step; then those outside, until the surface is a scene of its own
 7. Update colony (birth timer, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
 
-Digging is in step 6 rather than step 3 because the digging ant starts down into its own hole on the tick the hole opens (§4.2). To be revisited at v0.2, when many ants dig.
+Digging is in step 6 rather than step 3 because the digging ant starts down into its own hole on the tick the hole opens (§4.2). To be revisited at v0.4, when many ants dig.
 
 ---
 
@@ -384,6 +387,8 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 **Homing uses a distance field.** A single flood-fill outward from the nest entrance gives every ant "downhill is home" for free, with no per-ant pathfinding. Recomputed when terrain changes.
 
+The flood runs along the outline, and across every gap an ant could step over (§6.1), because that is where ants go. Open air is not a way through: a chamber's ceiling can be close to its floor and still a long crawl away. So at every point of the outline an ant knows whether to go one way, the other way, or across. Reaching the granary is a second field of the same kind.
+
 A\* is not implemented in v1. If a case appears that genuinely needs it, that is a decision to bring back, not to solve inline.
 
 ### 6.4 Carrying
@@ -450,6 +455,8 @@ Minimal set for v1:
 
 Idle ants wander the nest and drift toward the strongest scent. This is not filler — it is what makes the colony look alive and what makes trail formation visible.
 
+v0.2 uses the first three. Its workers forage all the time, and its soldiers, with nothing to fight yet, stay idle where they were born.
+
 ### 7.4 Possession
 
 - The player possesses **workers only** in v1. Soldier possession is deferred.
@@ -468,7 +475,7 @@ Idle ants wander the nest and drift toward the strongest scent. This is not fill
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
-- Surface food respawns over time.
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty. So that one number caps what the surface can yield, and with it the size of the colony. (Provisional: settled in v0.2's test phase.)
 
 ### 8.2 Brood
 
@@ -482,7 +489,7 @@ Idle ants wander the nest and drift toward the strongest scent. This is not fill
 
 Timer plus food gate. The queen lays on `egg_interval`; if the food pool is below `food_per_larva`, the timer stalls rather than resetting.
 
-New larvae need chamber space. If there is none, birth waits and a worker starts digging — chamber space is a **lag** on growth, not a ceiling.
+New larvae need chamber space. If there is none, birth waits and a worker starts digging — chamber space is a **lag** on growth, not a ceiling. (From v0.4, when workers dig.)
 
 ### 8.4 Population ceiling
 
@@ -494,6 +501,12 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 
 - Queen dies, or
 - Zero ants remain
+
+### 8.6 Hunger
+
+- Every ant lives on a reserve and refills it from the food pool, wherever it is: food passes from mouth to mouth, so nobody has to come to the granary to eat.
+- **When there is too little food, ants share it evenly.** An ant that needs less than its share leaves the rest to the others. Larvae get what the ants leave.
+- **Each ant can go its own time without food,** from `ant_starve_time_min` to `ant_starve_time_max` (2.5 to 7.5 minutes to start with). It is drawn at birth and stays with the ant for life. In a shortage the leanest die first, which leaves more for the others, so a colony shrinks to what its food supports. If all ants were alike they would all starve in the same minute.
 
 ---
 
@@ -585,7 +598,8 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. What only the colony uses has none yet, because the game does not run a colony yet. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
 - **Time controls** — pause, 0.25×, 4×
 - **Spawner** — drop an ant, larva, worm, or food anywhere
 - **Seed field** — settable, and the current seed always displayed
@@ -624,7 +638,7 @@ For now, checks run **locally**, not on a hosted CI runner: one script, `tools/c
 | **v0.1** | One ant, hand-made tunnel, crawl + dig, tuning overlay, running on the phone | Does surface-crawling feel good under a thumb? |
 | **v0.2** | Headless colony sim: 20 ants, food, larvae, hunger, GUT tests | Is there an economy here, or does it always spiral? |
 | **v0.3** | Pheromone field, gradient-following, trails visible | Is indirect control satisfying or frustrating? |
-| **v0.4** | Possession, both scenes, transition, sim running underneath, full control set | Is this one game or two? |
+| **v0.4** | Possession, both scenes, transition, sim running underneath, full control set; workers that dig and haul spoil, and chamber space for the brood | Is this one game or two? |
 | **v0.5** | Procgen nest, surface map, one worm, larvae at risk | **The build you show your friend.** |
 
 Each rung is independently abandonable. If the answer to a rung's question is bad, that is a successful outcome — it was cheap to find out.
@@ -667,6 +681,22 @@ Ordered. Each item should be a separate commit or small series.
 
 **The question v0.1 answers is not "does the code work."** It is *does crawling along a tunnel ceiling with one thumb feel like being an ant.* If the answer is no, that is worth knowing after two weeks rather than after six months.
 
+### 15.1 v0.2 — the colony, headless
+
+Ordered, like the list above. Nothing here is drawn: the game goes on running its one ant, and the colony runs in the same nest from the command line.
+
+1. **`sim/surface.gd`.** Keep each worked-out piece of outline until digging changes it. Many ants on the same outline need this to run fast.
+2. **`sim/distance_field.gd`.** The ways to the entrance and to the granary (§6.3), and `sim/movement.gd` following them, slower when carrying (§6.4).
+3. **`sim/outside.gd`.** Stands in for the surface. A worker really crawls the part of its trip that is in the nest. Outside it is only gone, for a time between `time_outside_min` and `time_outside_max`, and comes back with a crumb if there are any left.
+4. **`sim/colony.gd`.** The food pool, hunger (§8.6), the brood, the queen's laying and the castes.
+5. **`sim/world.gd`.** A colony living in the nest: `World.colony_from_dict`. The hand-made map says where the entrance, the granary and the nursery are. The three tests of §13 that a colony makes possible.
+6. **`tools/colony_run.gd`.** Many colonies at once (§12).
+7. **Find the numbers.** Run colonies, change numbers in `tuning.json` and run again, until the colony does what §1.4 and §8.4 ask: about 80 ants after 40–60 minutes when food keeps coming in, and dead within 20–30 minutes when it does not.
+
+Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digging, spoil and chamber space (v0.4).
+
+**The question v0.2 answers** is *is there an economy here, or does it always spiral.*
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -683,6 +713,10 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
 - **How an ant steps across a gap** (§6.1) — the decision was that it can step to a surface that faces it. Stepping over a hole in its way, facing the gap for a moment first, and stepping across rather than being turned back are defaults I added: without them it still got stuck, or set off when it was not asked to.
+- **Every ant eats, wherever it is** (§8.6) — the decision was that ants share evenly and each lasts its own time. That those outside eat too is a default I added. If only the ants at home ate, the soldiers would get to every crumb first, and a hungry colony would end up mostly soldiers.
+- **The queen does not eat** (§8.6) — nothing says that she does, and so she cannot starve.
+- **How a colony starts** (§15.1) — all ants in the nursery with full reserves, and split between the castes exactly at the ratio, so that chance cannot start a colony without workers. Later ants are drawn one by one.
+- **Where the entrance, granary and nursery are** (§15.1) — in the hand-made nest: the top of the entrance shaft, the chamber the shaft leads to, and the chamber left of that. Detecting chambers (§4.5) replaces the last two.
 
 ---
 

@@ -154,13 +154,29 @@ name the implication before starting.
 
 <!-- Update this at every rung. Refuse work outside it. -->
 
-**v0.1** — One ant, hand-made tunnel, crawl and dig, tuning overlay, running
-on the OnePlus 12.
+**v0.2** — A whole colony living in the hand-made nest, headless: food,
+larvae, hunger, and a tool that plays many colonies at once.
 
-The question this rung answers: *does crawling along a tunnel ceiling with one
-thumb feel like being an ant?*
+The question this rung answers: *is there an economy here, or does it always
+spiral?*
 
 Anything that does not serve answering that question is out of scope for now.
+
+**Progress against `DESIGN.md` §15.1:**
+
+- [x] Item 1 — `sim/surface.gd` keeps the outline until digging changes it
+- [x] Item 2 — `sim/distance_field.gd`, and ants that follow it (`Movement.follow`)
+- [x] Item 3 — `sim/outside.gd`: workers really crawl the nest part of a trip, and are only gone for the rest
+- [x] Item 4 — `sim/colony.gd`: the food pool, shared evenly; each ant lasts its own time without food
+- [x] Item 5 — `World.colony_from_dict`, and the three tests of §13 it makes possible
+- [x] Item 6 — `tools/colony_run.gd` (README: "Playing colonies headless")
+- [ ] Item 7 — find the numbers
+
+### v0.1 — done
+
+One ant, hand-made tunnel, crawl and dig, tuning overlay, running on the
+OnePlus 12. Its question was *does crawling along a tunnel ceiling with one
+thumb feel like being an ant?* The answer: "it felt pretty good".
 
 **Progress against `DESIGN.md` §15:**
 
