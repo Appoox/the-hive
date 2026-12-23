@@ -351,13 +351,22 @@ This removes an entire class of physics bugs and touch-input problems, and it is
 **The surface is a smoothed outline.** Each cell's density is the solid fraction of the 3 × 3 block of cells around it; the surface is where density crosses one half, traced with marching squares (`sim/surface.gd`). Smoothing turns stair-steps into slopes at any angle, and flat floors and ceilings still land exactly on cell boundaries. The cost: a feature thinner than two cells disappears from the outline. Each piece of outline points so that solid ground is on its right, so following it goes round a shape the same way everywhere.
 
 An ant's state is:
-- `position: Vector2` — continuous, in tile units, constrained to lie on the outline
+- `position: Vector2` — continuous, in tile units, constrained to lie on the outline, except on its way across a gap (below) or into a hole it has dug (§4.2)
 - `normal: Vector2` — the outward normal of the surface it is standing on
 - `facing: float` — direction along the surface tangent: ±1 when settled, passing through 0 while turning round
 
 **Control.** The player's drag is a direction (its length scales speed up to `crawl_speed`). The ant crawls whichever way along the surface agrees with it. A drag within `perpendicular_deadzone_deg` of perpendicular to the surface agrees with neither, so the ant **keeps going the way it was going**: drag into a wall and it climbs; drag up a wall and it carries on across the ceiling. Reversing is a turn on the spot at `turn_rate` (radians per second) before it crawls.
 
 Movement steps along the outline. At a **convex** corner the ant wraps around the outside; at a **concave** corner it turns into the join. It never stops at a corner: the normal changes at once, and the drawn body's normal swings after it at 90° per `corner_ease` seconds so it reads as a curve rather than a snap.
+
+**Stepping across a gap.** An ant leaves its surface only to reach another one close by, in a straight line and at crawl speed. `step_across_reach` is the widest gap it can reach across. It is a little more than a tunnel's width, because a dug tunnel or a slanting opening is wider than the nest's own tunnels. At 0, ants keep to their surface. There are two cases:
+
+- **The thumb turns straight away from the surface**, to within `perpendicular_deadzone_deg` of perpendicular. The ant goes over to the surface that faces it, floor to ceiling or wall to wall. It rolls over on the way and carries on in the direction it was going. First it faces the gap for as long as a quarter turn takes at `turn_rate`, so a thumb that only sweeps past does not send it across.
+- **A hole or a side tunnel lies in its way.** The ant steps over it, nose first, if the surface goes on along the drag on the far side and going round by the surface would be at least half as far again.
+
+A held drag still takes the ant round a bend. What counts is the thumb turning away from the surface, not the surface turning away from the thumb. The exception is where the surface would turn the ant back against the drag: there it steps across instead.
+
+Without this, digging could shut an ant in. The inner side of a loop is an outline of its own, so an ant that dug its way out onto it could only go round and round.
 
 If a terrain change removes the surface an ant is standing on, it re-attaches to the nearest point on the outline. (Its own digging is the exception, §4.2.)
 
@@ -576,7 +585,7 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the 15 values that crawling and digging by thumb depend on; a new tunable gets its slider in the same change. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Time controls** — pause, 0.25×, 4×
 - **Spawner** — drop an ant, larva, worm, or food anywhere
 - **Seed field** — settable, and the current seed always displayed
@@ -653,7 +662,7 @@ Ordered. Each item should be a separate commit or small series.
 9. **`game/` terrain renderer.** The cross-section look (§11.3) drawn from terrain state. Placeholder colours.
 10. **`game/` ant renderer.** Rigid shape rotated to normal, interpolated between ticks.
 11. **`game/input/`.** Drag-toward-direction → movement intent. Contextual dig.
-12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `perpendicular_deadzone_deg`, `corner_ease`, `dig_time_base`, `dig_bite_radius`, and to what later items added: `dig_bite_overlap`, `dig_aim_limit_deg`, the five `input` values, `default_zoom` and `camera_smoothing`. Live, on device. (`cells_per_tile` needs the map rebuilt, so it is a reload, not a slider.)
+12. **`tools/` tuning overlay.** Sliders bound to `crawl_speed`, `turn_rate`, `perpendicular_deadzone_deg`, `corner_ease`, `dig_time_base`, `dig_bite_radius`, and to what later items added: `dig_bite_overlap`, `dig_aim_limit_deg`, the five `input` values, `default_zoom`, `camera_smoothing` and `step_across_reach`. Live, on device. (`cells_per_tile` needs the map rebuilt, so it is a reload, not a slider.)
 13. **Deploy and play.** Spend at least two days doing nothing but moving sliders with your thumb.
 
 **The question v0.1 answers is not "does the code work."** It is *does crawling along a tunnel ceiling with one thumb feel like being an ant.* If the answer is no, that is worth knowing after two weeks rather than after six months.
@@ -673,6 +682,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
+- **How an ant steps across a gap** (§6.1) — the decision was that it can step to a surface that faces it. Stepping over a hole in its way, facing the gap for a moment first, and stepping across rather than being turned back are defaults I added: without them it still got stuck, or set off when it was not asked to.
 
 ---
 

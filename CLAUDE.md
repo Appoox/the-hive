@@ -178,3 +178,4 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 12 — `tools/tuning_overlay.gd`, opened by the Tune button in the corner: 15 sliders, remembered on the device. Before it, overlapping bites, and the ant crawling into the hole it has dug
 - [x] Item 13 — played, with the first values found on the sliders now in `data/tuning.json`. The answer to this rung's question: "it felt pretty good"
 - [x] Follow camera — `game/camera_controller.gd`, its own step after item 11, before item 13 (agreed at item 10); much more zoomed in than the whole-map view (said at item 11): 19 tiles across at first, 13 since the first tuning. With it, aiming a dig and showing one in progress
+- [x] Stepping across a gap — `sim/movement.gd`, its own step after item 13, before the `v0.1-crawl` tag: an ant that had dug its way onto the inside of a loop could not get off it. `step_across_reach` is the 16th slider
