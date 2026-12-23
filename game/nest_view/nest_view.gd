@@ -45,11 +45,9 @@ const TUNING_PATH := "res://data/tuning.json"
 # A digging ant works on the spot: its legs and body move as if it were crawling
 # at this many tiles per second. 0 keeps it still.
 @export_range(0.0, 20.0) var dig_work_speed := 2.0
-# The debug tools (DESIGN.md §12), so far the tuning overlay behind its Tune
-# button. Off by default, so that nothing of them shows in play: tick this in the
-# Inspector, on nest_view.tscn's root node, to use them. Off, the game runs on
-# tuning.json alone, whatever the overlay remembers on the device.
-@export var debug_tools := false
+# The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
+# on tuning.json alone.
+@export var debug_tools := true
 
 var terrain: Terrain
 var _driver: WorldDriver
