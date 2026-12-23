@@ -691,7 +691,7 @@ Ordered, like the list above. Nothing here is drawn: the game goes on running it
 4. **`sim/colony.gd`.** The food pool, hunger (§8.6), the brood, the queen's laying and the castes.
 5. **`sim/world.gd`.** A colony living in the nest: `World.colony_from_dict`. The hand-made map says where the entrance, the granary and the nursery are. The three tests of §13 that a colony makes possible.
 6. **`tools/colony_run.gd`.** Many colonies at once (§12).
-7. **Find the numbers.** Run colonies, change numbers in `tuning.json` and run again, until the colony does what §1.4 and §8.4 ask: about 80 ants after 40–60 minutes when food keeps coming in, and dead within 20–30 minutes when it does not.
+7. **Find the numbers.** Run colonies, change numbers in `tuning.json` and run again, until the colony does what §1.4, §8.4 and the note on its numbers in `tuning.json` ask: about 80 ants after 40–60 minutes of good foraging, and dead in 20–30 minutes when played badly. With nobody playing, good foraging means that food keeps growing back, and playing badly that it stops.
 
 Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digging, spoil and chamber space (v0.4).
 
