@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="The Hive"
-run/main_scene="uid://dp4u4725v40y"
+run/main_scene="res://game/nest_view/nest_view.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
@@ -24,12 +24,13 @@ window/stretch/aspect="expand"
 
 [physics]
 
+common/physics_ticks_per_second=20
 3d/physics_engine="Jolt Physics"
 
 [rendering]
 
 rendering_device/driver.windows="d3d12"
-renderer/rendering_method="mobile"
+renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.3019608, 0.3019608, 0.8627451, 1)

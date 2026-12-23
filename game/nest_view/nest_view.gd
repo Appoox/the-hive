@@ -4,10 +4,9 @@
 # Terrain through a TerrainRenderer created in code (scenes are mounting
 # points, CLAUDE.md Godot file rule 1).
 #
-# Meant to be the main scene from §15 item 11 on: Project Settings >
-# Application > Run > Main Scene. Until it is set there, open nest_view.tscn and
-# press F6 (Run Current Scene). main.tscn, the deploy sanity check, stays in the
-# repo unused, so the setting can be pointed back at it.
+# The main scene since §15 item 11. main.tscn, the deploy sanity check, stays in
+# the repo unused, so Project Settings > Application > Run > Main Scene can be
+# pointed back at it.
 extends Node2D
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
