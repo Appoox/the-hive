@@ -6,6 +6,7 @@
 #   floating stick: the ant crawls in the direction dragged, faster the further
 #   from the centre.
 # - Held still where it landed for dig_hold_time, it digs under the ant's feet.
+#   From then on, sliding it without lifting aims the dig.
 #
 # Which one is settled once and then kept until the thumb lifts. So a drag
 # brought back to its centre stops the ant without starting a dig, and a thumb
@@ -36,6 +37,8 @@ var driver: WorldDriver
 var full_speed_drag: float = 0.0
 var drag_deadzone: float = 0.0
 var dig_hold_time: float = 0.0
+var dig_aim_distance: float = 0.0
+var dig_aim_step_deg: float = 0.0
 
 var _gesture := Gesture.NONE
 # The touch being followed: its index, or MOUSE.
@@ -45,6 +48,8 @@ var _centre := Vector2.ZERO
 var _drag := Vector2.ZERO
 # Seconds since it landed, counted only until its gesture is settled.
 var _held := 0.0
+# Where the dig is aimed, as a unit vector. Zero is not aimed: straight in.
+var _aim := Vector2.ZERO
 
 
 # Unhandled, so that anything on top of the game, such as the sliders of the
@@ -102,6 +107,7 @@ func _land(pointer: int, at: Vector2) -> void:
 	_centre = at
 	_drag = Vector2.ZERO
 	_held = 0.0
+	_aim = Vector2.ZERO
 	_tell_driver()
 
 
@@ -111,6 +117,8 @@ func _move(pointer: int, to: Vector2) -> void:
 	_drag = to - _centre
 	if _gesture == Gesture.LANDED and _drag.length() > drag_deadzone:
 		_gesture = Gesture.DRAG
+	elif _gesture == Gesture.DIG:
+		_aim = _aim_after_moving()
 	_tell_driver()
 
 
@@ -118,13 +126,14 @@ func _lift(pointer: int) -> void:
 	if pointer != _pointer:
 		return
 	_gesture = Gesture.NONE
+	_aim = Vector2.ZERO
 	_tell_driver()
 
 
 # The only place input is handed over. Always a new TickInput, never the last
 # one changed, so each stays a record of what the ant was told (sim/tick_input.gd).
 func _tell_driver() -> void:
-	driver.input = TickInput.new(_steering(), _gesture == Gesture.DIG)
+	driver.input = TickInput.new(_steering(), _gesture == Gesture.DIG, _aim)
 
 
 # The drag as the sim takes it: a direction in tile space, of length 0 to 1.
@@ -139,3 +148,22 @@ func _steering() -> Vector2:
 	if distance < full_speed_drag:
 		strength = (distance - drag_deadzone) / (full_speed_drag - drag_deadzone)
 	return _drag / distance * strength
+
+
+# Where the dig is aimed now that the thumb has moved. Sliding it as far as
+# dig_aim_distance from the centre aims the dig that way; bringing it back
+# inside the dead zone digs straight in again. Aiming takes a longer slide than
+# steering because a thumb pressed down for a long dig drifts.
+#
+# Once set, the aim holds until the thumb has swung dig_aim_step_deg away from
+# it. Every change of aim brings fresh soil into the bite, and a resting thumb
+# trembles by a degree or two: followed exactly, that makes a bite take a
+# quarter to a half longer.
+func _aim_after_moving() -> Vector2:
+	var distance := _drag.length()
+	if distance <= drag_deadzone:
+		return Vector2.ZERO
+	var direction := _drag / distance
+	if _aim == Vector2.ZERO:
+		return direction if distance >= dig_aim_distance else Vector2.ZERO
+	return direction if absf(_aim.angle_to(direction)) >= deg_to_rad(dig_aim_step_deg) else _aim

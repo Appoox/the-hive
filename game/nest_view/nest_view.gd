@@ -105,6 +105,8 @@ func _ready() -> void:
 	thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
 	thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
 	thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
+	thumb_input.dig_aim_distance = float(input_tuning["dig_aim_distance"])
+	thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
 	add_child(thumb_input)
 
 	# With the "expand" stretch aspect the visible width changes with the
