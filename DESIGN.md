@@ -102,7 +102,7 @@ A check script greps `sim/` for forbidden tokens and fails on any hit. It runs b
 
 The presentation layer owns the tile→pixel mapping via `TILE_RENDER_SIZE` in presentation config. The confirmed 16px tile size is a **presentation default**, not a simulation constant.
 
-Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay zoom roughly 30–40 tiles are visible across the screen, and an ant reads at approximately 2mm on the OnePlus 12 in landscape — the readability floor established in Q80. If on-device testing says that's too small, the fix is zoom, not a re-authoring of assets. This is the main reason for vector art.
+Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay zoom (`default_zoom`, 4) about 19 tiles are visible across the OnePlus 12's screen in landscape and 8 down it, and an ant is about 6.4mm long — well above the 2mm readability floor established in Q80. If on-device testing says that's wrong, the fix is zoom, not a re-authoring of assets. This is the main reason for vector art.
 
 ### 2.5 Directory layout
 
@@ -113,6 +113,8 @@ res://
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
     terrain.gd              #   Tile grid, dig_progress, solidity queries
+    map_shapes.gd           #   Turns a hand-made map's shapes into terrain cells
+    surface.gd              #   The smoothed outline ants crawl on
     pheromone_field.gd      #   Two-channel scent grid: lay, diffuse, decay, sample
     distance_field.gd       #   Flood-fill from nest entrance, rebuilt on terrain change
     spatial_index.gd        #   Neighbour queries behind a swappable implementation
@@ -120,18 +122,25 @@ res://
     scene_sim.gd            #   One simulated space (nest or surface)
     world.gd                #   Owns both scene_sims, the entrance links, the tick loop
     sim_event.gd            #   Event data types
+    tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
-    nest_view/
+    nest_view/              #   The nest's scene, and the main scene since item 11
     surface_view/
+    world_driver.gd         #   Ticks the World and hands on its events
+    terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
+    terrain.gdshader
     ant_renderer.gd
+    ant_pose.gd             #   How an ant is drawn, blended between ticks
     scent_overlay.gd
-    camera_controller.gd
+    camera_controller.gd    #   Follows the possessed ant
     input/
+      thumb_input.gd        #   One thumb → tick_input.gd
     hud/
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
+    maps/                   #   Hand-made maps
   tools/                    # Debug overlay, spawner, time controls, scenario loader
   assets/
 ```
@@ -148,7 +157,7 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 | Display → Window → Handheld → Orientation | `landscape` | |
 | Rendering → Renderer → Rendering Method | `gl_compatibility`, **including the mobile override** | Widest Android support, lighter on battery, and all a 2D vector game needs |
 | Physics → Common → Physics Ticks per Second | 20 | Drives the fixed sim tick (§3.1) |
-| Application → Run → Main Scene | `res://main.tscn` as a **path**, not a `uid://` | Path references survive cache rebuilds |
+| Application → Run → Main Scene | `res://game/nest_view/nest_view.tscn` as a **path**, not a `uid://` | Path references survive cache rebuilds. `res://main.tscn` until item 11 |
 | Android export → Architectures | `arm64-v8a` | The OnePlus 12's ABI |
 
 ### 2.7 Godot file conventions
@@ -188,13 +197,15 @@ Fixed, and documented because changing it changes behaviour:
 
 1. Decay and diffuse both pheromone fields, in both scenes
 2. Transfer pheromone across entrance links
-3. Update terrain (`dig_progress` accumulation, collapse resolution)
+3. Update terrain (collapse resolution)
 4. Rebuild distance field if terrain changed this tick
 5. Update worms
-6. Update ants (arrays iterated in stable id order)
+6. Update ants (arrays iterated in stable id order), each digging as part of its own step
 7. Update colony (birth timer, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
+
+Digging is in step 6 rather than step 3 because the digging ant sinks into its own hole on the tick the hole opens (§4.2). To be revisited at v0.2, when many ants dig.
 
 ---
 
@@ -210,9 +221,13 @@ Fixed, and documented because changing it changes behaviour:
 
 ### 4.2 Digging
 
-Digging is gradual, not instantaneous. A digging ant takes a **round bite under its feet**: every `SOIL` cell within `dig_bite_radius` tiles of a point just below the surface accumulates `dig_progress`, all in parallel; at 1.0 a cell becomes a spoil pile (`SPOIL_PILE`, open). `dig_time_base` is therefore the seconds for a bite to dig through at depth 0. Standing on a floor digs down; standing on a wall digs sideways.
+Digging is gradual, not instantaneous. A digging ant takes a **round bite under its feet**: every `SOIL` cell within `dig_bite_radius` tiles of a point just below the surface accumulates `dig_progress`, all in parallel. `dig_time_base` is therefore the seconds for a bite to dig through at depth 0. Standing on a floor digs down; standing on a wall digs sideways.
+
+**A bite opens whole.** Its cells are not all done at once, since deeper ones take longer, so each waits at 1.0 until the last is done. Then all of them become spoil piles (`SPOIL_PILE`, open) on the same tick. If each opened by itself, the ant would sink into a half-open bite and come out facing the wrong way.
 
 Once a bite opens, the digging ant re-attaches at the far side of the bite, not at the hole's rim: it sinks into its own hole, so held digging makes a shaft in the direction it stands rather than a crater.
+
+**A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 45°: from 48° a tunnel dug along under a floor can break through its own roof, and from 60° the ant only scrapes a groove.
 
 **Dig time scales with depth.** Deeper soil is denser:
 
@@ -514,7 +529,8 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 
 - **Landscape**, one thumb.
 - Movement: **drag toward a direction.** Absolute adhesion handles all vertical traversal, so there is no jump and no precision-timing input.
-- Dig: contextual action while stationary against soil.
+- Dig: contextual action while stationary against soil. Hold the thumb still to dig straight in; then slide it without lifting to aim the dig (§4.2).
+- View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's sides and bottom, and shows sky above ground.
 - Pick up / drop: contextual.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong.
 - Collapse tunnel: contextual, with confirmation.
@@ -537,9 +553,9 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - **Vector**, 1920×1080 design resolution, `canvas_items` stretch.
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
-- **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. At 12 pixels long nobody can see a walk cycle anyway.
+- **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. At 12 pixels long nobody can see a walk cycle anyway.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
-- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky with a mound over the entrance above ground level. Domed chambers with flat floors, winding sloped tunnels. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
+- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky with a mound over the entrance above ground level. Domed chambers with flat floors, winding sloped tunnels. Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
 ### 11.4 Audio
 
@@ -616,7 +632,7 @@ v0.4 is the heaviest rung because Package B put a second scene, a second camera,
 Ordered. Each item should be a separate commit or small series.
 
 1. **Project setup.** `4.7.2.stable` pinned in README. Git repo, `LICENSE: TBD`. Directory skeleton per §2.5. `.gitignore` per §2.7. GUT installed under `addons/`. `CLAUDE.md`, `NOT_IN_V1.md`, `data/tuning.json` already in place.
-2. ✅ **Android export pipeline.** Done. JDK 17, command-line SDK, debug keystore, `arm64-v8a` preset, Compatibility renderer, one-click deploy to the OnePlus 12. `main.tscn` + `main.gd` draw an orange square that follows touch — this is the deploy sanity check, kept until items 9–11 replace it. Baseline tagged `v0.0-pipeline`.
+2. ✅ **Android export pipeline.** Done. JDK 17, command-line SDK, debug keystore, `arm64-v8a` preset, Compatibility renderer, one-click deploy to the OnePlus 12. `main.tscn` + `main.gd` draw an orange square that follows touch — this is the deploy sanity check, the main scene until item 11 replaced it with the nest. Both files stay in the repo, unused. Baseline tagged `v0.0-pipeline`.
 3. **Local check script.** `tools/check.sh`: the `sim/` boundary grep, and a headless GUT run that passes with zero tests. Installed as a git pre-commit hook. Hosted CI is deferred.
 4. **`sim/terrain.gd`.** Terrain grid in cells (`cells_per_tile` to a tile edge), materials, `dig_progress`, solidity and density queries, round dig bites. Hand-authored map loaded from JSON, described as shapes (§4.1).
 5. **`sim/movement.gd`.** Surface adhesion on the smoothed outline (§6.1): position on the outline, normal, facing, the keep-going direction rule, turning on the spot, convex and concave corners with the body swinging over `corner_ease`, digging under the feet.
