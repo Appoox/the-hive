@@ -14,8 +14,9 @@ extends CanvasLayer
 # highest, step and unit. The ranges say what is worth trying, not what is
 # valid: the World checks its own values however they reach it.
 #
-# Not here: values nothing uses yet, and those that need a new World or a new
-# picture of the terrain, such as cells_per_tile.
+# Not here: values nothing uses yet, those that need a new World or a new
+# picture of the terrain, such as cells_per_tile, and those that only a colony
+# uses, because the game does not run one yet (World.colony_from_dict).
 const SLIDERS := {
 	"movement": [
 		["crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],

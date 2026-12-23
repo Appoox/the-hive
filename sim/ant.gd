@@ -2,14 +2,33 @@
 # One ant, as data (DESIGN.md §7.1, §15 item 6; CLAUDE.md hard rule 6). Minimal
 # for v0.1: where it is on the surface, which way it faces, and what the player
 # wants it to do. Movement moves it; nothing here moves itself.
+#
+# v0.2 adds what an ant of a colony needs: its caste, what it is doing, what it
+# carries and how long it can go without food.
 class_name Ant
 extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
 enum Carried { NOTHING, FOOD }
+# DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
+enum Caste { WORKER, SOLDIER }
+# What it is doing (DESIGN.md §7.3). The whole list is here although v0.2 uses
+# only the first three: it is the agreed list, and unused names cost nothing.
+enum State {
+	IDLE,       # Nothing by itself. The possessed ant too: the thumb moves it.
+	FORAGING,   # On its way out, and outside, looking for food.
+	RETURNING,  # On its way back to the granary.
+	DIGGING,
+	HAULING_SPOIL,
+	CARRYING_BROOD,
+	FLEEING,
+	ATTACKING,
+}
 
 var id: int
+var caste := Caste.WORKER
+var state := State.IDLE
 
 # Where it is: a point on the terrain's outline (Surface), in tiles, and which
 # piece of outline that point lies on. segment_index is -1 until Movement has
@@ -71,6 +90,11 @@ var facing_gap_time := 0.0
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
+
+# How long it can still go without food, in seconds, and how long it can when it
+# has eaten its fill. Each ant has its own full_reserve for life (Colony.new_ant).
+var reserve := 0.0
+var full_reserve := 0.0
 
 
 func _init(ant_id: int) -> void:
