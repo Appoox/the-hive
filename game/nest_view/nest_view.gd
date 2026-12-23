@@ -41,7 +41,7 @@ const TUNING_PATH := "res://data/tuning.json"
 # the "movement" section of tuning.json.
 @export_range(0.0, 2.0) var leg_flicker_stride := 0.3
 @export_range(0.0, 0.5) var bob_height := 0.04
-@export_range(0.1, 20.0) var bob_full_speed := 4.0
+@export_range(0.1, 20.0) var bob_full_speed := 5.2
 # A digging ant works on the spot: its legs and body move as if it were crawling
 # at this many tiles per second. 0 keeps it still.
 @export_range(0.0, 20.0) var dig_work_speed := 2.0

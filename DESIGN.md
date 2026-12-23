@@ -102,7 +102,7 @@ A check script greps `sim/` for forbidden tokens and fails on any hit. It runs b
 
 The presentation layer owns the tile→pixel mapping via `TILE_RENDER_SIZE` in presentation config. The confirmed 16px tile size is a **presentation default**, not a simulation constant.
 
-Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay zoom (`default_zoom`, 4) about 19 tiles are visible across the OnePlus 12's screen in landscape and 8 down it, and an ant is about 6.4mm long — well above the 2mm readability floor established in Q80. If on-device testing says that's wrong, the fix is zoom, not a re-authoring of assets. This is the main reason for vector art.
+Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay zoom (`default_zoom`, 5.8) about 13 tiles are visible across the OnePlus 12's screen in landscape and 6 down it, and an ant is about 9.2mm long — well above the 2mm readability floor established in Q80. If on-device testing says that's wrong, the fix is zoom, not a re-authoring of assets. This is the main reason for vector art.
 
 ### 2.5 Directory layout
 

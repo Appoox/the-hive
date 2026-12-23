@@ -177,4 +177,4 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 11 — `game/input/thumb_input.gd` (floating stick; hold still to dig); dug ground redrawn around each bite
 - [x] Item 12 — `tools/tuning_overlay.gd`, opened by the Tune button in the corner: 15 sliders, remembered on the device. Before it, overlapping bites, and the ant crawling into the hole it has dug
 - [ ] Item 13
-- [x] Follow camera — `game/camera_controller.gd`, its own step after item 11, before item 13 (agreed at item 10); much more zoomed in than the whole-map view (said at item 11): 19 tiles across. With it, aiming a dig and showing one in progress
+- [x] Follow camera — `game/camera_controller.gd`, its own step after item 11, before item 13 (agreed at item 10); much more zoomed in than the whole-map view (said at item 11): 19 tiles across at first, 13 since the first tuning. With it, aiming a dig and showing one in progress

@@ -9,8 +9,8 @@
 
   "movement": {
     "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going.",
-    "crawl_speed": 4.0,
-    "turn_rate": 8.0,
+    "crawl_speed": 5.2,
+    "turn_rate": 11.5,
     "perpendicular_deadzone_deg": 20.0,
     "corner_ease": 0.15,
     "carry_speed_mult": 0.55,
@@ -23,7 +23,7 @@
     "nest_width_tiles": 150,
     "nest_height_tiles": 80,
     "cells_per_tile": 8,
-    "dig_time_base": 2.0,
+    "dig_time_base": 3.3,
     "dig_bite_radius": 0.6,
     "dig_bite_overlap": 0.25,
     "dig_aim_limit_deg": 35.0,
@@ -103,12 +103,12 @@
   },
 
   "presentation": {
-    "_comment": "game/ may read only this section and input. sim/ must never touch either. tile_render_size is the tile-to-pixel mapping at 1x zoom, in design pixels at 1920x1080. At default_zoom 4 the OnePlus 12 shows about 19 tiles across, with the ant 6.4 mm long. camera_smoothing is seconds for the view to close about two thirds of its distance to the ant.",
+    "_comment": "game/ may read only this section and input. sim/ must never touch either. tile_render_size is the tile-to-pixel mapping at 1x zoom, in design pixels at 1920x1080. At default_zoom 5.8 the OnePlus 12 shows about 13 tiles across, with the ant 9.2 mm long. camera_smoothing is seconds for the view to close about two thirds of its distance to the ant.",
     "tile_render_size": 32.0,
-    "default_zoom": 4.0,
+    "default_zoom": 5.8,
     "min_zoom": 0.5,
     "max_zoom": 4.0,
-    "camera_smoothing": 0.12,
+    "camera_smoothing": 0.22,
     "scent_wisp_opacity": 0.15,
     "scent_heatmap_opacity": 0.55,
     "entrance_glow_scale": 1.0
