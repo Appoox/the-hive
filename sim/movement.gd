@@ -104,6 +104,7 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 # {"centre": Vector2}, the centre of the bite in tiles. Movement knows nothing
 # of scenes or events; the caller turns this into a TILE_DUG event.
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
+	ant.digging = false  # Until _dig finds soil to dig this tick.
 	if not _stay_on_surface(ant, terrain):
 		return {}
 	var intent := ant.move_intent.limit_length(1.0)
@@ -173,6 +174,9 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float) -> void:
 func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var direction := _bite_direction(ant)
 	var centre := ant.position + direction * dig_bite_radius
+	# Asked before the bite is applied, because that may leave no soil in it.
+	ant.digging = not terrain.soil_within(centre, dig_bite_radius).is_empty()
+	ant.bite_centre = centre
 	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
 	if opened.is_empty():
 		return {}

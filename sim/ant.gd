@@ -34,6 +34,12 @@ var move_intent := Vector2.ZERO
 var dig_intent := false
 var dig_aim := Vector2.ZERO
 
+# Whether it dug soil on the latest tick, and the centre of the bite it was
+# taking, in tiles. Set by Movement, for presentation to show the work. An ant
+# told to dig rock is not digging: nothing there gives way.
+var digging := false
+var bite_centre := Vector2.ZERO
+
 
 func _init(ant_id: int) -> void:
 	id = ant_id

@@ -256,6 +256,21 @@ func test_bite_digs_every_soil_cell_within_its_radius():
 	assert_eq(terrain.material_at(Vector2i(3, 0)), SOIL, "just outside the bite")
 
 
+func test_soil_within_is_what_a_bite_there_opens():
+	var terrain := _terrain(SOIL_MAP)
+	var soil := terrain.soil_within(Vector2(1.0, 0.5), 0.3)
+	assert_eq(soil.size(), 4, "the four cells of the test above")
+	assert_eq(terrain.apply_bite(Vector2(1.0, 0.5), 0.3, 100.0), soil)
+	assert_eq(terrain.soil_within(Vector2(1.0, 0.5), 0.3), [], "nothing left to dig once it is open")
+
+
+func test_soil_within_leaves_out_rock():
+	var terrain := _terrain(FLOOR_MAP)
+	var soil := terrain.soil_within(Vector2(3.5, 1.5), 0.6)
+	assert_gt(soil.size(), 0, "there is soil around the rock")
+	assert_false(soil.has(Vector2i(14, 6)), "the rock cell is not in it")
+
+
 func test_a_bite_opens_whole_when_its_deepest_cell_is_done():
 	var terrain := _terrain(SOIL_MAP)
 	# The same bite as above, whose rows take 2.25 and 2.5 seconds. After 2.3

@@ -241,6 +241,37 @@ func test_step_reports_each_bite_it_opens():
 		"centred a bite radius into the floor, under where the ant stood")
 
 
+func test_an_ant_is_digging_on_every_tick_that_soil_gives_way():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	_ticks(ant, 1)
+	assert_false(ant.digging, "standing still")
+	ant.dig_intent = true
+	for i in range(20):  # one bite, up to and including the tick that opens it
+		_ticks(ant, 1)
+		assert_true(ant.digging, "tick %d of the bite" % i)
+		assert_almost_eq(ant.bite_centre, Vector2(3.0, 2.3), Vector2(1e-4, 1e-4))
+	ant.move_intent = Vector2(1, 0)
+	_ticks(ant, 1)
+	assert_false(ant.digging, "crawling instead")
+	ant.move_intent = Vector2.ZERO
+	_ticks(ant, 1)
+	assert_true(ant.digging, "still again, so digging again")
+	ant.dig_intent = false
+	_ticks(ant, 1)
+	assert_false(ant.digging, "not told to dig")
+
+
+func test_an_ant_told_to_dig_rock_is_not_digging():
+	_setup(FLOOR_MAP)
+	# On the map's left edge, where the ground is rock (Terrain.material_at).
+	var ant := _ant_at(Vector2(0.0, 1.0))
+	assert_almost_eq(ant.normal, Vector2(1, 0), Vector2(1e-4, 1e-4), "standing on the wall")
+	ant.dig_intent = true
+	_ticks(ant, 40)
+	assert_false(ant.digging)
+
+
 # --- Aiming a dig ------------------------------------------------------------
 
 # The centre of the first bite an ant opens from (3, 2) on a flat floor.

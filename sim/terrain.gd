@@ -164,6 +164,21 @@ func apply_dig(cell: Vector2i, seconds: float) -> bool:
 	return true
 
 
+# The cells a round bite digs: every diggable one whose centre lies within
+# `radius` tiles of `centre`, in row-major order. None means nothing there gives
+# way: it is all rock, or already open.
+func soil_within(centre: Vector2, radius: float) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var low := cell_at(centre - Vector2(radius, radius))
+	var high := cell_at(centre + Vector2(radius, radius))
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, y)
+			if cell_centre(cell).distance_to(centre) <= radius and is_diggable(cell):
+				cells.append(cell)
+	return cells
+
+
 # A round bite: adds `seconds` of digging to every cell whose centre lies
 # within `radius` tiles of `centre`. The cells dig in parallel, so a bite takes
 # about one cell's dig time. Returns the cells this call finished, in row-major
@@ -178,18 +193,11 @@ func apply_dig(cell: Vector2i, seconds: float) -> bool:
 func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2i]:
 	if seconds <= 0.0:
 		return []
-	var bite: Array[Vector2i] = []
+	var bite := soil_within(centre, radius)
 	var all_done := true
-	var low := cell_at(centre - Vector2(radius, radius))
-	var high := cell_at(centre + Vector2(radius, radius))
-	for y in range(low.y, high.y + 1):
-		for x in range(low.x, high.x + 1):
-			var cell := Vector2i(x, y)
-			if cell_centre(cell).distance_to(centre) > radius or not is_diggable(cell):
-				continue
-			bite.append(cell)
-			if not _add_progress(cell, seconds):
-				all_done = false
+	for cell in bite:
+		if not _add_progress(cell, seconds):
+			all_done = false
 	if not all_done:
 		return []
 	for cell in bite:
@@ -201,6 +209,11 @@ func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2
 # draw from without reaching into the sim's arrays.
 func materials_snapshot() -> PackedByteArray:
 	return _materials.duplicate()
+
+
+# The same for every cell's dig progress (dig_progress_at).
+func dig_progress_snapshot() -> PackedFloat64Array:
+	return _dig_progress.duplicate()
 
 
 # Digs a SOIL cell for `seconds`, up to a progress of 1.0. Returns whether it
