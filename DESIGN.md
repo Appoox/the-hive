@@ -582,7 +582,7 @@ Built **before** content, not after. This is roughly two evenings of work and it
 - **Seed field** — settable, and the current seed always displayed
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
-Tools live in-build behind a debug flag, on by default until ship: `debug_tools`, on the nest view's root node.
+Tools live in-build behind a debug flag: `debug_tools`, on the nest view's root node. It is off by default, so nothing of them shows in play; tick it in the Inspector to use them. (On by default until the first tuning was done.)
 
 Words are fine here: "no text anywhere" (NOT_IN_V1 #25) is about the game, not its tools.
 
