@@ -71,7 +71,9 @@ func test_going_backwards_retraces_the_same_pieces():
 	var forward := Surface.next_segment(terrain, square, segment, true)
 	var forward_segment: Surface.Segment = Surface.segments_in(terrain, forward["square"])[forward["index"]]
 	var back := Surface.next_segment(terrain, forward["square"], forward_segment, false)
-	assert_eq(back, {"square": square, "index": 0})
+	assert_eq(back["square"], square)
+	assert_eq(back["index"], 0)
+	assert_eq([back["segment"].from, back["segment"].to], [segment.from, segment.to], "the piece itself")
 
 
 func test_outline_round_a_pillar_is_a_closed_loop_facing_outwards():
@@ -170,3 +172,49 @@ func test_the_way_round_a_pillar_follows_it():
 	var found := Surface.way_to(terrain, goal, Vector2(5.0, 3.0), PI * 1.2, false)
 	assert_almost_eq(found["point"], Vector2(4.0, 3.0), Vector2(0.1, 0.1))
 	assert_almost_eq(found["to_go"], PI, 0.3, "half way round a pillar of radius 1")
+
+
+# --- Across the air -----------------------------------------------------------
+
+# A tunnel along y = 1.5 and a shaft down from it, both 1 tile wide: a floor at
+# y = 2 with a hole in it from x = 3.5 to 4.5, and a ceiling at y = 1.
+const HOLE_MAP := {"width_tiles": 8, "height_tiles": 5,
+	"tunnels": [{"width": 1.0, "points": [[-1, 1.5], [9, 1.5]]}, {"width": 1.0, "points": [[4, 1.5], [4, 4]]}]}
+
+
+func test_a_line_through_the_air_ends_where_it_meets_the_ground():
+	var terrain := _terrain(HOLE_MAP)
+	var hit := Surface.first_hit(terrain, Vector2(2.0, 2.0), Vector2(0, -1), 3.0)
+	assert_almost_eq(hit["point"], Vector2(2.0, 1.0), Vector2(1e-4, 1e-4), "straight up from the floor, on the ceiling")
+	assert_almost_eq(hit["distance"], 1.0, 1e-4)
+	var piece: Surface.Segment = Surface.segments_in(terrain, hit["square"])[hit["index"]]
+	assert_almost_eq(piece.normal(), Vector2(0, 1), Vector2(1e-4, 1e-4), "which faces back down")
+	hit = Surface.first_hit(terrain, Vector2(1.0, 2.0), Vector2(0.8, -0.6), 3.0)
+	assert_almost_eq(hit["point"], Vector2(1.0 + 0.8 / 0.6, 1.0), Vector2(1e-3, 1e-3), "and at a slant")
+
+
+func test_a_line_meets_nothing_beyond_its_length():
+	var terrain := _terrain(HOLE_MAP)
+	assert_eq(Surface.first_hit(terrain, Vector2(2.0, 2.0), Vector2(0, -1), 0.9), {})
+	assert_ne(Surface.first_hit(terrain, Vector2(2.0, 2.0), Vector2(0, -1), 1.1), {})
+
+
+func test_a_line_into_the_ground_meets_nothing():
+	# It comes out again in the shaft, but that is not through the air.
+	var terrain := _terrain(HOLE_MAP)
+	assert_eq(Surface.first_hit(terrain, Vector2(2.5, 2.0), Vector2(0.8, 0.6), 3.0), {})
+
+
+func test_where_the_outline_runs_along_a_direction():
+	var terrain := _terrain(HOLE_MAP)
+	# On the shaft's far wall. Going up it, forward, leads to the floor beyond.
+	var wall := Surface.nearest(terrain, Vector2(4.5, 3.0))
+	assert_almost_eq(wall["point"], Vector2(4.5, 3.0), Vector2(1e-4, 1e-4))
+	var place := Surface.where_it_runs(terrain, wall, Vector2(1, 0), 2.0, true)
+	var piece: Surface.Segment = Surface.segments_in(terrain, place["square"])[place["index"]]
+	assert_gte(piece.direction().dot(Vector2(1, 0)), Surface.ALONG)
+	assert_almost_eq(place["point"], Vector2(4.6, 2.1), Vector2(0.2, 0.2), "at the top of the wall")
+	assert_almost_eq(place["distance"], 0.9, 0.2, "as far along the outline")
+	assert_eq(Surface.where_it_runs(terrain, wall, Vector2(1, 0), 0.5, true), {}, "too far")
+	# The wall itself runs up, so there it is there already.
+	assert_eq(Surface.where_it_runs(terrain, wall, Vector2(0, -1), 2.0, true)["distance"], 0.0)

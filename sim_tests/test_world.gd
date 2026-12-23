@@ -13,7 +13,8 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 # values are meant to move.
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
-	"movement": {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0},
+	"movement": {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
+		"step_across_reach": 0.0},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
 }
@@ -67,7 +68,8 @@ func _fingerprint(world: World) -> PackedByteArray:
 		for ant in scene.ants:
 			state.append([ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
 				ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
-				ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.hole_wall, ant.hole_distance])
+				ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.landing, ant.hole_distance,
+				ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time])
 		state.append(scene.terrain.materials_snapshot())
 		var progress := PackedFloat64Array()
 		for y in range(scene.terrain.height):

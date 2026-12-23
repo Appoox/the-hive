@@ -22,6 +22,7 @@ const SLIDERS := {
 		["turn_rate", 2.0, 30.0, 0.5, " rad/s"],
 		["perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
 		["corner_ease", 0.0, 0.6, 0.01, " s"],
+		["step_across_reach", 0.0, 3.0, 0.1, " tiles"],
 	],
 	"terrain": [
 		["dig_time_base", 0.2, 5.0, 0.1, " s"],

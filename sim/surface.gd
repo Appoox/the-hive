@@ -18,6 +18,12 @@ extends RefCounted
 
 # Solid above this density, open below. Densities are k/9, never exactly 0.5.
 const LEVEL := 0.5
+# Shorter than anything on the outline, in tiles. A line that starts on the
+# outline meets it there, give or take float error, and that does not count.
+const LINE_START := 1e-3
+# The outline runs along a direction if it is nearer along it than across it:
+# within 45 degrees. This is the cosine of that.
+const ALONG := cos(PI / 4.0)
 
 # A square's edges, numbered clockwise on screen (y grows down). Edge k runs
 # from corner k to corner k+1, corners being numbered the same way from the
@@ -113,8 +119,8 @@ static func segments_in(terrain: Terrain, square: Vector2i) -> Array[Segment]:
 
 
 # The piece of outline that carries on from the end of `segment` (or from its
-# start, going backwards) into the next square. Returns {"square", "index"},
-# or {} if there is none, which a closed outline never produces.
+# start, going backwards) into the next square. Returns {"square", "index",
+# "segment"}, or {} if there is none, which a closed outline never produces.
 static func next_segment(terrain: Terrain, square: Vector2i, segment: Segment, forward: bool) -> Dictionary:
 	var edge := segment.to_edge if forward else segment.from_edge
 	var point := segment.to if forward else segment.from
@@ -126,9 +132,9 @@ static func next_segment(terrain: Terrain, square: Vector2i, segment: Segment, f
 		# Both squares work out the shared crossing from the same two cells in
 		# the same order (_crossing), so the points match exactly.
 		if forward and candidate.from_edge == opposite and candidate.from == point:
-			return {"square": neighbour, "index": index}
+			return {"square": neighbour, "index": index, "segment": candidate}
 		if not forward and candidate.to_edge == opposite and candidate.to == point:
-			return {"square": neighbour, "index": index}
+			return {"square": neighbour, "index": index, "segment": candidate}
 	return {}
 
 
@@ -172,10 +178,10 @@ static func way_to(terrain: Terrain, goal: Dictionary, pos: Vector2, length: flo
 	# Followed from the goal backward, so whatever is found does lead there.
 	var square: Vector2i = goal["square"]
 	var index: int = goal["index"]
+	var segment := segments_in(terrain, square)[index]
 	var end: Vector2 = goal["point"]
 	var way := 0.0
 	while way < length:
-		var segment := segments_in(terrain, square)[index]
 		var start := segment.from if forward else segment.to
 		var point := Segment.new(start, end, segment.from_edge, segment.to_edge).closest_point(pos)
 		var distance := point.distance_to(pos)
@@ -188,8 +194,80 @@ static func way_to(terrain: Terrain, goal: Dictionary, pos: Vector2, length: flo
 			break
 		square = before["square"]
 		index = before["index"]
+		segment = before["segment"]
 		end = start
 	return best
+
+
+# What a straight line through the air from `pos` runs into: the first place
+# within `length` tiles where it goes into the ground, as nearest() returns one.
+# {} if there is none, or if the line goes into the ground at `pos` itself.
+# `direction` is a unit vector.
+static func first_hit(terrain: Terrain, pos: Vector2, direction: Vector2, length: float) -> Dictionary:
+	var cell_size := 1.0 / terrain.cells_per_tile
+	var square := _square_at(terrain, pos)
+	var travelled := 0.0
+	# Square by square along the line, so what is met first is found first.
+	while travelled <= length:
+		var best := {}
+		var goes_in := false
+		var segments := segments_in(terrain, square)
+		for index in range(segments.size()):
+			var along := segments[index].to - segments[index].from
+			# Below 0 where the line goes into the ground, because the ground is on
+			# the segment's right; above 0 where it comes out.
+			var facing := direction.cross(along)
+			if facing == 0.0:
+				continue  # The line runs beside this piece.
+			var offset := segments[index].from - pos
+			var distance := offset.cross(along) / facing
+			var share := offset.cross(direction) / facing
+			# A little over at both ends, so the line cannot slip between two pieces.
+			if distance < LINE_START or distance > length or share < -LINE_START or share > 1.0 + LINE_START:
+				continue
+			if best.is_empty() or distance < best["distance"]:
+				best = {"square": square, "index": index, "point": segments[index].closest_point(pos + direction * distance),
+					"distance": distance}
+				goes_in = facing < 0.0
+		if not best.is_empty():
+			# Coming out of the ground first means it has been in it all along.
+			return best if goes_in else {}
+		# On into whichever neighbour the line gets to first.
+		var side := (Vector2(square) + Vector2(1.5 if direction.x > 0.0 else 0.5, 1.5 if direction.y > 0.0 else 0.5)) * cell_size
+		var to_side := (side.x - pos.x) / direction.x if direction.x != 0.0 else INF
+		var to_level := (side.y - pos.y) / direction.y if direction.y != 0.0 else INF
+		if to_side < to_level:
+			square.x += 1 if direction.x > 0.0 else -1
+			travelled = to_side
+		else:
+			square.y += 1 if direction.y > 0.0 else -1
+			travelled = to_level
+	return {}
+
+
+# Follows the outline from `place` (as nearest() returns one), forward or
+# backward, to the first place where going on runs along `direction`, a unit
+# vector. Returned as nearest() does, with "distance" along the outline. {} if
+# there is none within `length` tiles.
+static func where_it_runs(terrain: Terrain, place: Dictionary, direction: Vector2, length: float, forward: bool) -> Dictionary:
+	var square: Vector2i = place["square"]
+	var index: int = place["index"]
+	var segment := segments_in(terrain, square)[index]
+	var start: Vector2 = place["point"]
+	var way := 0.0
+	while way <= length:
+		if segment.direction().dot(direction) * (1.0 if forward else -1.0) >= ALONG:
+			return {"square": square, "index": index, "point": start, "distance": way}
+		var end := segment.to if forward else segment.from
+		way += start.distance_to(end)
+		var next := next_segment(terrain, square, segment, forward)
+		if next.is_empty():
+			break
+		square = next["square"]
+		index = next["index"]
+		segment = next["segment"]
+		start = end
+	return {}
 
 
 # The square whose corners surround `pos`. Squares sit half a cell off the cell

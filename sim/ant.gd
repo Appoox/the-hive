@@ -44,13 +44,26 @@ var bite_centre := Vector2.ZERO
 # straight on.
 var dig_direction := Vector2.ZERO
 
-# Its way into the hole it has just dug (DESIGN.md §4.2). While `crossing`, the
-# ground has gone from under it and it is making for `hole_wall`, a place on the
-# hole's wall. From there it is `hole_distance` tiles along the wall to the
+# Its way over to another surface: across a gap (DESIGN.md §6.1), or into the
+# hole it has just dug (§4.2). While `crossing`, there is no ground under it and
+# it is making for `landing`, a place on that surface. In a hole that is a place
+# on its wall, and from there it is `hole_distance` tiles along the wall to the
 # hole's far end. Set and followed by Movement.
 var crossing := false
-var hole_wall := Vector2.ZERO
+var landing := Vector2.ZERO
 var hole_distance := 0.0
+# How far it still has to roll over, in radians: PI as it sets off for a surface
+# that faces the one it is on, to go on the same way there, and 0 when settled.
+var roll := 0.0
+
+# The last drag that ran along the surface it was on, as a unit vector, and that
+# surface's normal. Zero if the drag it has now never did. Kept by Movement, to
+# tell a thumb that turned away from the surface from a surface that turned away
+# from the thumb.
+var followed_drag := Vector2.ZERO
+var followed_normal := Vector2(0, -1)
+# How long it has been turning to face a gap, in seconds.
+var facing_gap_time := 0.0
 
 
 func _init(ant_id: int) -> void:
@@ -63,9 +76,17 @@ func facing() -> float:
 	return cos(heading)
 
 
+# How upright it is drawn on the surface of display_normal: 1 when settled,
+# passing through 0 to there from -1, upside down, while it rolls over.
+func height() -> float:
+	return cos(roll)
+
+
 func is_on_surface() -> bool:
 	return segment_index >= 0
 
 
-func is_entering_hole() -> bool:
+# Whether it is on its way somewhere by itself, whatever the thumb is doing:
+# across a gap, or into the hole it has dug.
+func is_on_its_way() -> bool:
 	return crossing or hole_distance > 0.0

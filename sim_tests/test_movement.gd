@@ -1,14 +1,17 @@
 extends GutTest
 # Movement and Ant tests (DESIGN.md §6.1, §15 items 5, 6 and 8): crawling on
 # the outline, corners, the keep-going rule, turning round, the body swinging
-# round corners, digging under the feet, going into the hole, aiming a dig,
-# re-attaching, and determinism.
+# round corners, stepping across a gap, digging under the feet, going into the
+# hole, aiming a dig, re-attaching, and determinism.
 # Vector2 is 32-bit float in Godot, so positions are compared to within 1e-4.
 
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers so timings are easy to reason about: 1 tile per second,
 # turning round (PI radians) takes 1 second, a 90 degree swing 0.5 seconds.
-const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0}
+# Steps across a gap are off but in their own tests, so that the others say what
+# an ant does on its surface.
+const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
+	"step_across_reach": 0.0}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
 # The shipped starting values, for tests of what a whole tunnel turns out like.
@@ -59,14 +62,14 @@ func _dig_bites(ant: Ant, count: int) -> Array[Vector2]:
 	var places: Array[Vector2] = [ant.position]
 	ant.dig_intent = true
 	for i in range(3000):
-		var was_entering := ant.is_entering_hole()
+		var was_entering := ant.is_on_its_way()
 		movement.step(ant, terrain, DT)
 		# Within a cell of the outline a solid cell can still be open ground: the
 		# outline is smoothed, so on a slope it cuts through cells.
 		if ant.crossing and terrain.is_solid(terrain.cell_at(ant.position)) \
 				and _distance_to_surface(ant) > 1.0 / terrain.cells_per_tile:
 			fail_test("crossed solid ground at %s, bite %d" % [ant.position, places.size()])
-		if was_entering and not ant.is_entering_hole():
+		if was_entering and not ant.is_on_its_way():
 			places.append(ant.position)
 			if places.size() > count:
 				return places
@@ -74,13 +77,13 @@ func _dig_bites(ant: Ant, count: int) -> Array[Vector2]:
 	return places
 
 
-# A map with a straight corridor 3 tiles wide through (12, 12). The surface at
-# (12, 12) + inward * 1.5 faces back along `inward`, so digging there goes that
-# way: 0 degrees digs right, 90 down, 180 left, 270 up.
-func _corridor_map(inward: Vector2) -> Dictionary:
+# A map with a straight corridor, 3 tiles wide if not said otherwise, through
+# (12, 12). The surface at (12, 12) + inward * 1.5 faces back along `inward`, so
+# digging there goes that way: 0 degrees digs right, 90 down, 180 left, 270 up.
+func _corridor_map(inward: Vector2, width := 3.0) -> Dictionary:
 	var along := inward.orthogonal() * 7.0
 	return {"width_tiles": 24, "height_tiles": 24, "tunnels": [
-		{"width": 3.0, "points": [[12 - along.x, 12 - along.y], [12 + along.x, 12 + along.y]]}]}
+		{"width": width, "points": [[12 - along.x, 12 - along.y], [12 + along.x, 12 + along.y]]}]}
 
 
 # --- Placing ----------------------------------------------------------------
@@ -200,6 +203,244 @@ func test_the_body_swings_ninety_degrees_in_corner_ease():
 	assert_almost_eq(ant.display_normal, ant.normal, Vector2(1e-6, 1e-6), "round after corner_ease")
 	_ticks(ant, 1)
 	assert_eq(ant.display_normal, ant.normal, "and snapped exactly onto it, despite float rounding")
+
+
+# --- Stepping across a gap ----------------------------------------------------
+
+# As _setup, but the ant steps across gaps up to 1.6 tiles wide.
+func _setup_reach(map: Dictionary, crawl_speed := 1.0, terrain_tuning := TERRAIN_TUNING) -> void:
+	terrain = Terrain.from_dict(map, terrain_tuning)
+	movement = _movement_reaching(1.6, crawl_speed)
+
+
+func _movement_reaching(reach: float, crawl_speed := 1.0) -> Movement:
+	var tuning := MOVEMENT_TUNING.duplicate()
+	tuning["step_across_reach"] = reach
+	tuning["crawl_speed"] = crawl_speed
+	return Movement.from_dict(tuning, TERRAIN_TUNING)
+
+
+# Drags the ant one way for `ticks` ticks. Returns how often it set off across a
+# gap. Checks every tick that it goes no faster than it crawls, that it is on the
+# surface or in the air, never in the ground, and that it never steps further
+# than its reach.
+func _drag(ant: Ant, drag: Vector2, ticks: int) -> int:
+	var times := 0
+	ant.move_intent = drag
+	for i in range(ticks):
+		var before := ant.position
+		var landing := ant.landing if ant.crossing else Vector2.INF
+		movement.step(ant, terrain, DT)
+		if ant.crossing and ant.landing != landing:
+			times += 1
+			if ant.position.distance_to(ant.landing) > movement.step_across_reach:
+				fail_test("stepped too far, from %s to %s" % [ant.position, ant.landing])
+		var moved := ant.position.distance_to(before)
+		if moved > movement.crawl_speed * DT + 1e-4:
+			fail_test("moved %s tiles in a tick, at %s" % [moved, ant.position])
+		if not ant.crossing and _distance_to_surface(ant) > 1e-4:
+			fail_test("off the surface without crossing, at %s" % ant.position)
+		# As in _dig_bites, a solid cell can be open ground close to the outline.
+		if ant.crossing and terrain.is_solid(terrain.cell_at(ant.position)) \
+				and _distance_to_surface(ant) > 1.0 / terrain.cells_per_tile:
+			fail_test("crossed solid ground at %s" % ant.position)
+	return times
+
+
+func test_a_drag_straight_away_steps_across_to_the_facing_surface():
+	for degrees in range(0, 360, 30):
+		var inward := Vector2.from_angle(deg_to_rad(degrees))
+		_setup_reach(_corridor_map(inward, 1.25))
+		for facing_sign: int in [1, -1]:
+			var case := "off a surface facing %d degrees, facing %d: " % [degrees - 180, facing_sign]
+			var ant := _ant_at(Vector2(12, 12) + inward * 0.625)
+			ant.facing_sign = facing_sign
+			ant.heading = 0.0 if facing_sign > 0 else PI
+			var start := ant.position
+			var way := ant.normal.orthogonal() * -facing_sign  # The way it faces.
+			assert_eq(_drag(ant, -inward, 9), 0, case + "first it turns to face across, a quarter turn")
+			assert_eq(ant.position, start, case + "standing still")
+			assert_eq(_drag(ant, -inward, 30), 1, case + "then it steps across")
+			assert_gt((ant.position - start).dot(-inward), 1.0, case + "to the other side")
+			var landed := ant.position
+			assert_eq(_drag(ant, -inward, 20), 0, case + "and stays there")
+			assert_almost_eq((ant.position - landed).dot(way), 1.0, 0.1, case + "going the way it was facing")
+
+
+func test_only_a_surface_within_reach_is_stepped_across_to():
+	# 3 tiles wide, and a reach of 1.6.
+	_setup_reach(_corridor_map(Vector2(0, 1)))
+	var ant := _ant_at(Vector2(9, 13.5))
+	assert_eq(_drag(ant, Vector2(0, -1), 60), 0)
+	assert_almost_eq(ant.position, Vector2(12, 13.5), Vector2(1e-3, 1e-3), "it keeps going the way it was")
+
+
+func test_a_reach_of_0_keeps_an_ant_on_its_surface():
+	_setup_reach(_corridor_map(Vector2(0, 1), 1.25))
+	movement = _movement_reaching(0.0)
+	var ant := _ant_at(Vector2(9, 12.625))
+	assert_eq(_drag(ant, Vector2(0, -1), 60), 0)
+	assert_almost_eq(ant.position.x, 12.0, 1e-3, "it keeps going the way it was")
+
+
+func test_a_thumb_that_only_sweeps_past_does_not_send_it_across():
+	_setup_reach(_corridor_map(Vector2(0, 1), 1.25))
+	var ant := _ant_at(Vector2(10, 12.625))
+	assert_eq(_drag(ant, Vector2(1, 0), 10), 0)
+	# Twice up for less than the quarter turn. The two do not add up.
+	assert_eq(_drag(ant, Vector2(0, -1), 6), 0)
+	assert_eq(_drag(ant, Vector2(1, 0), 2), 0)
+	assert_eq(_drag(ant, Vector2(0, -1), 6), 0)
+	assert_eq(_drag(ant, Vector2(-1, 0), 60), 0, "back the way it came")
+	assert_gt(ant.position.y, 12.5, "still on the floor")
+	assert_lt(ant.position.x, 10.0)
+
+
+func test_lifting_the_thumb_does_not_leave_it_half_way_across():
+	_setup_reach(_corridor_map(Vector2(0, 1), 1.5))
+	var ant := _ant_at(Vector2(12, 12.75))
+	_drag(ant, Vector2(0, -1), 15)
+	assert_true(ant.crossing)
+	_drag(ant, Vector2.ZERO, 30)
+	assert_false(ant.crossing)
+	assert_almost_eq(ant.position, Vector2(12, 11.25), Vector2(1e-4, 1e-4), "on the ceiling, straight above")
+	assert_eq(ant.height(), 1.0, "the right way up on it")
+
+
+func test_it_rolls_over_on_the_way_across():
+	_setup_reach(_corridor_map(Vector2(0, 1), 1.5))
+	var ant := _ant_at(Vector2(12, 12.75))
+	_drag(ant, Vector2(0, -1), 9)
+	assert_eq([ant.display_normal, ant.facing(), ant.height()], [Vector2(0, -1), 1.0, 1.0], "up from the floor, facing right")
+	var ticks := 0
+	while not ant.crossing and ticks < 5:
+		_drag(ant, Vector2(0, -1), 1)
+		ticks += 1
+	# The same picture, told from the ceiling: hanging down from it, but upside
+	# down, so feet to the floor, and going left along its outline, so right.
+	assert_almost_eq(ant.display_normal, Vector2(0, 1), Vector2(1e-4, 1e-4))
+	assert_almost_eq(ant.facing(), -1.0, 1e-4)
+	# corner_ease is 10 ticks for a quarter turn, and this is the first of 20.
+	var height := ant.height()
+	assert_almost_eq(height, -cos(PI / 20.0), 1e-4)
+	for i in range(19):
+		_drag(ant, Vector2(0, -1), 1)
+		assert_gt(ant.height(), height, "ever further round")
+		assert_almost_eq(ant.display_normal, Vector2(0, 1), Vector2(1e-4, 1e-4), "without spinning")
+		height = ant.height()
+	assert_almost_eq(height, 1.0, 1e-4)
+
+
+func test_an_ant_on_the_inner_side_of_a_loop_can_get_off_it():
+	# A ring of tunnel round an island of soil, 1.5 tiles wide.
+	_setup_reach({"width_tiles": 16, "height_tiles": 16,
+		"tunnels": [{"width": 1.5, "points": [[4, 4], [12, 4], [12, 12], [4, 12], [4, 4]]}]})
+	for degrees in range(0, 360, 90):
+		var away := Vector2.from_angle(deg_to_rad(degrees))
+		var ant := _ant_at(Vector2(8, 8) + away * 3.25)
+		var start := ant.position
+		assert_almost_eq(ant.normal, away, Vector2(1e-3, 1e-3), "on the island")
+		assert_eq(_drag(ant, away, 50), 1)
+		assert_almost_eq((ant.position - start).dot(away), 1.5, 1e-3, "on the outer side, dragged %d degrees" % degrees)
+		assert_almost_eq(ant.normal, -away, Vector2(1e-3, 1e-3), "which faces the island")
+
+
+func test_it_steps_over_a_hole_in_its_way():
+	for degrees in range(0, 360, 45):
+		var inward := Vector2.from_angle(deg_to_rad(degrees))
+		var end := Vector2(12, 12) + inward * 5.0
+		var map := _corridor_map(inward, 1.25)
+		map["tunnels"].append({"width": 1.2, "points": [[12, 12], [end.x, end.y]]})
+		_setup_reach(map, 4.0, TUNNEL_TUNING)
+		for facing_sign: int in [1, -1]:
+			var way := inward.orthogonal() * facing_sign  # With the ground on its right.
+			for off in [-10, 0, 10]:
+				var case := "in a surface facing %d degrees, facing %d, drag %d off: " % [degrees - 180, facing_sign, off]
+				var ant := _ant_at(Vector2(12, 12) + inward * 0.625 - way * 2.5)
+				ant.facing_sign = facing_sign
+				ant.heading = 0.0 if facing_sign > 0 else PI
+				assert_eq(_drag(ant, way.rotated(deg_to_rad(off)), 24), 1, case + "over it")
+				assert_gt((ant.position - Vector2(12, 12)).dot(way), 2.0, case + "and on, without a stop")
+				assert_eq(ant.facing_sign, facing_sign, case + "never turning round")
+
+
+func test_it_steps_no_further_than_its_reach():
+	# Side tunnels that lean back and on, so the far edge of the mouth can be
+	# further off than the far wall below it, for reaches just short of the mouth
+	# and up.
+	for lean in [-3.0, 0.0, 3.0]:
+		var map := _corridor_map(Vector2(0, 1), 1.25)
+		map["tunnels"].append({"width": 1.2, "points": [[12, 12], [12 + lean, 17]]})
+		for tenths in range(8, 17):
+			_setup_reach(map, 4.0, TUNNEL_TUNING)
+			movement = _movement_reaching(tenths / 10.0, 4.0)
+			var ant := _ant_at(Vector2(9.5, 12.625))
+			_drag(ant, Vector2(1, 0), 24)  # Which checks each step.
+	assert_gt(movement.step_across_reach, 1.5, "checked at every reach")
+
+
+func test_it_stays_level_over_a_hole():
+	_setup_reach({"width_tiles": 16, "height_tiles": 12,
+		"tunnels": [{"width": 1.25, "points": [[2, 4], [14, 4]]}, {"width": 1.2, "points": [[8, 4], [8, 10]]}]},
+		1.0, TUNNEL_TUNING)
+	var ant := _ant_at(Vector2(6, 4.625))
+	var ticks_across := 0
+	for i in range(80):
+		_drag(ant, Vector2(1, 0), 1)
+		assert_eq(ant.height(), 1.0, "tick %d: never rolling over" % i)
+		if ant.crossing:
+			ticks_across += 1
+			# The edge is rounded, so it sets off with its nose down. It comes level
+			# at 9 degrees a tick.
+			if ticks_across > 7:
+				assert_almost_eq(ant.display_normal, Vector2(0, -1), Vector2(0.1, 0.1), "tick %d: level" % i)
+	assert_gt(ticks_across, 15)
+	assert_gt(ant.position.x, 9.0)
+
+
+func test_a_held_drag_still_follows_a_bend_round():
+	# Right, then straight down. On the inside of the bend the surface turns away
+	# from the drag, with the outer wall in reach straight ahead.
+	_setup_reach({"width_tiles": 16, "height_tiles": 16,
+		"tunnels": [{"width": 1.5, "points": [[2, 4], [8, 4], [8, 14]]}]})
+	var ant := _ant_at(Vector2(5, 4.75))
+	assert_eq(_drag(ant, Vector2(1, 0), 160), 0)
+	assert_gt(ant.normal.x, 0.9, "on the inner wall")
+	assert_gt(ant.position.y, 8.0, "and on its way down")
+
+
+func test_a_ledge_is_walked_down():
+	# A step down of 1 tile: the lower floor is within reach of its edge, but
+	# hardly nearer straight there than along the surface.
+	_setup_reach(STEP_MAP)
+	var ant := _ant_at(Vector2(1.0, 2.0))
+	assert_eq(_drag(ant, Vector2(1, 0), 120), 0)
+	assert_almost_eq(ant.position.y, 3.0, 1e-4, "on the lower floor")
+
+
+func test_a_held_drag_steps_across_where_the_surface_would_turn_it_back():
+	# A shaft down into a chamber. The drag carries the ant round into the shaft
+	# and down its near wall, to where that turns back into the chamber's ceiling.
+	# On the other side of the shaft the ceiling goes on.
+	_setup_reach({"width_tiles": 20, "height_tiles": 16,
+		"chambers": [{"centre_x": 10, "floor_y": 14.0, "width": 14, "height": 4}],
+		"tunnels": [{"width": 1.25, "points": [[3, 4], [10, 4], [10, 12]]}]}, 4.0)
+	var ant := _ant_at(Vector2(7, 4.625))
+	assert_eq(_drag(ant, Vector2(1, 0), 60), 1)
+	assert_gt(ant.position.x, 11.0, "over the mouth of the shaft and on to the right")
+	assert_gt(ant.position.y, 9.0, "in the chamber")
+
+
+func test_it_does_so_even_if_nothing_goes_on_along_the_drag_there():
+	# The shaft again, now with a tunnel off to the left instead of a chamber. The
+	# near wall turns back into its ceiling. The far wall just goes on down.
+	_setup_reach({"width_tiles": 20, "height_tiles": 18,
+		"tunnels": [{"width": 1.25, "points": [[3, 4], [10, 4], [10, 10], [10, 16]]},
+			{"width": 1.25, "points": [[10, 10], [3, 10]]}]}, 4.0)
+	var ant := _ant_at(Vector2(7, 4.625))
+	assert_eq(_drag(ant, Vector2(1, 0), 60), 1)
+	assert_lt(ant.normal.x, -0.9, "on the shaft's far wall")
+	assert_gt(ant.position.y, 10.5, "and on down it, the way it was going")
 
 
 # --- Digging ----------------------------------------------------------------
@@ -344,7 +585,7 @@ func test_an_ant_is_digging_on_every_tick_that_soil_gives_way():
 		_ticks(ant, 1)
 		assert_true(ant.digging, "tick %d of the bite" % i)
 		assert_almost_eq(ant.bite_centre, feet + Vector2(0, 0.3), Vector2(1e-4, 1e-4))
-	while ant.is_entering_hole():
+	while ant.is_on_its_way():
 		_ticks(ant, 1)
 		assert_false(ant.digging, "crawling into the hole")
 	_ticks(ant, 1)
@@ -389,7 +630,7 @@ func test_the_ant_crawls_into_its_hole_no_faster_than_it_crawls():
 			var start := ant.position
 			var across := 0.0
 			var ticks := 0
-			while ant.is_entering_hole() and ticks < 200:
+			while ant.is_on_its_way() and ticks < 200:
 				var before := ant.position
 				_ticks(ant, 1)
 				ticks += 1
@@ -399,7 +640,7 @@ func test_the_ant_crawls_into_its_hole_no_faster_than_it_crawls():
 					across += ant.position.distance_to(before)
 				else:
 					assert_lt(_distance_to_surface(ant), 1e-4, case + "on the wall at tick %d" % ticks)
-			assert_false(ant.is_entering_hole(), case + "gets to the end")
+			assert_false(ant.is_on_its_way(), case + "gets to the end")
 			assert_lt(across, 0.7, case + "most of the way is along the wall")
 			# A bite is 1.2 tiles across, a quarter of it behind where the ant stood.
 			var inward := Vector2.from_angle(deg_to_rad(degrees))
@@ -413,7 +654,7 @@ func test_it_goes_in_head_first():
 		var ant := _just_opened(90, facing_sign)
 		var start := ant.position
 		var furthest_back := 0.0
-		while ant.is_entering_hole():
+		while ant.is_on_its_way():
 			_ticks(ant, 1)
 			furthest_back = minf(furthest_back, (ant.position.x - start.x) * facing_sign)
 			assert_lt((ant.position.x - start.x) * facing_sign, 0.05, "never the wall ahead")
@@ -536,6 +777,21 @@ func test_the_same_drags_give_bit_identical_results():
 	assert_eq(finals[0], finals[1])
 
 
+func test_the_same_steps_across_give_bit_identical_results():
+	var finals := []
+	for run in range(2):
+		_setup_reach(_corridor_map(Vector2(0.6, 0.8), 1.25))
+		var ant := _ant_at(Vector2(12, 12))
+		var path := []
+		var times := 0
+		for i in range(12):
+			times += _drag(ant, ant.normal.rotated(0.2 if i % 3 == 0 else -0.1), 27)
+			path.append([ant.position, ant.display_normal, ant.heading, ant.roll, ant.facing_gap_time, ant.followed_drag])
+		assert_gt(times, 3, "it does step across")
+		finals.append(path)
+	assert_eq(finals[0], finals[1])
+
+
 # --- Tuning -----------------------------------------------------------------
 
 func test_missing_tuning_is_rejected():
@@ -562,6 +818,11 @@ func test_a_bite_wholly_behind_the_ant_is_rejected():
 	tuning["dig_bite_overlap"] = 1.0
 	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
 	assert_push_error("dig_bite_overlap must be from 0 to under 1")
+
+
+func test_a_negative_reach_is_rejected():
+	assert_null(_movement_reaching(-0.1))
+	assert_push_error("step_across_reach must not be negative")
 
 
 func test_shipped_tuning_is_accepted():
