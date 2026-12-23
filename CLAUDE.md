@@ -174,5 +174,6 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 7 — `sim/world.gd` (with `scene_sim.gd`, nest only; `rng.gd`; `sim_event.gd`; `tick_input.gd`)
 - [x] Item 8 — first real tests; same-seed determinism in `sim_tests/test_world.gd`
 - [x] Item 10 — `game/ant_renderer.gd`, ticked by `game/world_driver.gd` (blended between ticks; leg flicker and bob)
-- [ ] Items 11–13
-- [ ] Follow camera — its own step after item 11, before item 13 (agreed at item 10)
+- [x] Item 11 — `game/input/thumb_input.gd` (floating stick; hold still to dig); dug ground redrawn around each bite
+- [ ] Items 12–13
+- [ ] Follow camera — its own step after item 11, before item 13 (agreed at item 10); much more zoomed in than the whole-map view (said at item 11)
