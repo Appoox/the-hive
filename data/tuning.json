@@ -107,8 +107,6 @@
     "_comment": "game/ may read only this section and input. sim/ must never touch either. tile_render_size is the tile-to-pixel mapping at 1x zoom, in design pixels at 1920x1080. At default_zoom 5.8 the OnePlus 12 shows about 13 tiles across, with the ant 9.2 mm long. camera_smoothing is seconds for the view to close about two thirds of its distance to the ant.",
     "tile_render_size": 32.0,
     "default_zoom": 5.8,
-    "min_zoom": 0.5,
-    "max_zoom": 4.0,
     "camera_smoothing": 0.22,
     "scent_wisp_opacity": 0.15,
     "scent_heatmap_opacity": 0.55,
