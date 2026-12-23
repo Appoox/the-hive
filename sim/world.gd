@@ -137,6 +137,13 @@ func rng_state() -> int:
 	return _rng.state()
 
 
+# The radius of a dig bite, in tiles. A TILE_DUG event says only where the bite
+# was centred (DESIGN.md §2.1); every cell it opened lies within this distance
+# of that point, so game/ can redraw that patch of ground and no more.
+func dig_bite_radius() -> float:
+	return _movement.dig_bite_radius
+
+
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
 # is written onto the possessed ant before anything moves.
 func _apply_input(input: TickInput) -> void:

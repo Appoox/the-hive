@@ -145,6 +145,30 @@ func test_digging_reports_one_tile_dug_event_per_bite():
 		"at the bite's centre, a bite radius below the ant's feet")
 
 
+func test_a_bite_opens_cells_only_within_dig_bite_radius_of_its_event():
+	# After a TILE_DUG event game/ redraws this circle and nothing else, so a
+	# cell opened outside it would go on being drawn as solid ground.
+	var world := _world()
+	var terrain := world.scenes[0].terrain
+	var before := terrain.materials_snapshot()
+	for i in range(25):  # one bite takes 20 ticks
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	var after := terrain.materials_snapshot()
+	var events := world.drain_events()
+	assert_eq(events.size(), 1)
+	if events.size() != 1:
+		return
+	var opened := 0
+	for y in range(terrain.height):
+		for x in range(terrain.width):
+			if after[y * terrain.width + x] == before[y * terrain.width + x]:
+				continue
+			opened += 1
+			var distance := terrain.cell_centre(Vector2i(x, y)).distance_to(events[0].position)
+			assert_lte(distance, world.dig_bite_radius(), "cell (%d, %d)" % [x, y])
+	assert_gt(opened, 0, "the bite opened something")
+
+
 func test_no_digging_no_events():
 	var world := _world()
 	for i in range(40):
