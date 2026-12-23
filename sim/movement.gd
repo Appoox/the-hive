@@ -14,7 +14,7 @@ extends RefCounted
 
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg"]
-const TERRAIN_KEYS: Array[String] = ["dig_bite_radius"]
+const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_aim_limit_deg"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
 # as on it. Far below anything visible; it absorbs 32-bit float error.
@@ -35,6 +35,10 @@ var corner_ease: float
 var keep_going_below: float
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
+# How far an aimed bite may lean from straight into the ground, as the cosine
+# and sine of dig_aim_limit_deg (_bite_direction).
+var aim_limit_cos: float
+var aim_limit_sin: float
 
 
 # Reads and checks the "movement" and "terrain" tuning sections. Returns null
@@ -54,6 +58,7 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	movement.corner_ease = float(movement_tuning["corner_ease"])
 	var deadzone := float(movement_tuning["perpendicular_deadzone_deg"])
 	movement.dig_bite_radius = float(terrain_tuning["dig_bite_radius"])
+	var aim_limit := float(terrain_tuning["dig_aim_limit_deg"])
 	if movement.crawl_speed < 0.0:
 		push_error("Movement: crawl_speed must not be negative, got %s." % movement.crawl_speed)
 		return null
@@ -71,7 +76,14 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	if movement.dig_bite_radius <= 0.0:
 		push_error("Movement: dig_bite_radius must be above 0, got %s." % movement.dig_bite_radius)
 		return null
+	# At 90 degrees a bite could lie half in the air along the surface, and the
+	# ant would scrape a groove for ever without getting into the ground.
+	if aim_limit < 0.0 or aim_limit >= 90.0:
+		push_error("Movement: dig_aim_limit_deg must be from 0 to under 90, got %s." % aim_limit)
+		return null
 	movement.keep_going_below = sin(deg_to_rad(deadzone))
+	movement.aim_limit_cos = cos(deg_to_rad(aim_limit))
+	movement.aim_limit_sin = sin(deg_to_rad(aim_limit))
 	return movement
 
 
@@ -154,22 +166,45 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float) -> void:
 
 
 # Takes a bite out of the ground under the ant's feet: a disc touching the
-# surface at the ant and reaching into the ground along the normal. Standing on
-# a floor digs down; on a wall, sideways. Returns {} unless the bite opened
-# cells this tick, then {"centre": the bite's centre}, as step() describes.
+# surface at the ant and reaching into the ground along the normal, or toward
+# the aim if there is one. Unaimed, standing on a floor digs down; on a wall,
+# sideways. Returns {} unless the bite opened cells this tick, then
+# {"centre": the bite's centre}, as step() describes.
 func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
-	var into_ground := -ant.normal
-	var centre := ant.position + into_ground * dig_bite_radius
+	var direction := _bite_direction(ant)
+	var centre := ant.position + direction * dig_bite_radius
 	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
 	if opened.is_empty():
 		return {}
 	# The ant goes down into its own hole: it re-attaches nearest the far side
 	# of the bite rather than nearest where it stood, which would be the hole's
 	# rim. Sinking is what turns held digging into a tunnel, not a crater.
-	var found := Surface.nearest(terrain, ant.position + into_ground * dig_bite_radius * 2.0)
+	var found := Surface.nearest(terrain, ant.position + direction * dig_bite_radius * 2.0)
 	if not found.is_empty():
 		_attach(ant, terrain, found)
 	return {"centre": centre}
+
+
+# The way the ant's next bite goes, as a unit vector.
+#
+# An aim may point anywhere, even up from a floor, where there is only air to
+# dig. So the bite goes toward it, but leans at most dig_aim_limit_deg from
+# straight into the ground. The ant then stands at the far side of the bite,
+# facing further round, and the next one can lean again: over a few bites a
+# tunnel bends to any aim, right back on itself if need be.
+func _bite_direction(ant: Ant) -> Vector2:
+	var into_ground := -ant.normal
+	if ant.dig_aim == Vector2.ZERO:
+		return into_ground
+	var aim := ant.dig_aim.normalized()
+	if aim.dot(into_ground) >= aim_limit_cos:
+		return aim
+	# Along the surface, the way the ant faces (the outline keeps the ground on
+	# its right). An aim straight out of the ground leans to neither side, so the
+	# ant goes the way it faces.
+	var forward := into_ground.orthogonal() * ant.facing_sign
+	var side := -1.0 if aim.dot(forward) < 0.0 else 1.0
+	return into_ground * aim_limit_cos + forward * side * aim_limit_sin
 
 
 # Keeps the ant on its piece of outline. If the ground under it has changed,

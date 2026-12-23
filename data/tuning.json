@@ -20,12 +20,13 @@
   },
 
   "terrain": {
-    "_comment": "Nest map is 150x80 tiles. Each tile holds cells_per_tile x cells_per_tile terrain cells: the resolution of digging and of the outline ants crawl on. Digging takes a round bite of dig_bite_radius tiles under the ant's feet; dig_time_base is seconds for a bite to dig through at depth 0; depth multiplier (per tile of depth) makes deep soil uneconomic rather than impossible — this is the bedrock mechanism.",
+    "_comment": "Nest map is 150x80 tiles. Each tile holds cells_per_tile x cells_per_tile terrain cells: the resolution of digging and of the outline ants crawl on. Digging takes a round bite of dig_bite_radius tiles under the ant's feet; an aimed bite leans at most dig_aim_limit_deg from straight into the ground, and much past 45 a sideways tunnel under a flat floor has holes in its roof; dig_time_base is seconds for a bite to dig through at depth 0; depth multiplier (per tile of depth) makes deep soil uneconomic rather than impossible — this is the bedrock mechanism.",
     "nest_width_tiles": 150,
     "nest_height_tiles": 80,
     "cells_per_tile": 8,
     "dig_time_base": 2.0,
     "dig_bite_radius": 0.6,
+    "dig_aim_limit_deg": 45.0,
     "dig_depth_multiplier": 0.05,
     "chamber_min_tiles": 12,
     "rock_density": 0.08,

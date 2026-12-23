@@ -13,8 +13,12 @@ extends RefCounted
 var move := Vector2.ZERO
 # Dig under the feet. Acts only while the ant is standing still (§11.1).
 var dig := false
+# Which way to dig, as a direction in tile space; its length does not matter.
+# Zero is not aimed: straight into the ground under the feet (§4.2).
+var aim := Vector2.ZERO
 
 
-func _init(move_direction := Vector2.ZERO, dig_held := false) -> void:
+func _init(move_direction := Vector2.ZERO, dig_held := false, dig_aim := Vector2.ZERO) -> void:
 	move = move_direction
 	dig = dig_held
+	aim = dig_aim

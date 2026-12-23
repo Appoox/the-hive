@@ -13,7 +13,8 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0},
-	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3},
+	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
+		"dig_aim_limit_deg": 45.0},
 }
 # 12 x 5 tiles: a floor at y = 2 that steps down to y = 3 at x = 4, so a run
 # crosses an outside corner. The ant starts on the upper floor at x = 1.
@@ -37,7 +38,8 @@ func _possessed(world: World) -> Ant:
 
 
 # A fixed run of 300 ticks: right across the step's corner, a wiggle, back
-# left, then holding dig for long enough to open several bites.
+# left, then holding dig for long enough to open several bites, the later ones
+# aimed.
 func _run() -> Array[TickInput]:
 	var inputs: Array[TickInput] = []
 	for i in range(300):
@@ -47,8 +49,10 @@ func _run() -> Array[TickInput]:
 			inputs.append(TickInput.new(Vector2(0.3, -1)))
 		elif i < 150:
 			inputs.append(TickInput.new(Vector2(-1, 0.2)))
-		else:
+		elif i < 230:
 			inputs.append(TickInput.new(Vector2.ZERO, true))
+		else:
+			inputs.append(TickInput.new(Vector2.ZERO, true, Vector2(1, 0.4)))
 	return inputs
 
 
@@ -61,7 +65,7 @@ func _fingerprint(world: World) -> PackedByteArray:
 		state.append(scene.id)
 		for ant in scene.ants:
 			state.append([ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
-				ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent])
+				ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim])
 		state.append(scene.terrain.materials_snapshot())
 		var progress := PackedFloat64Array()
 		for y in range(scene.terrain.height):
@@ -145,6 +149,19 @@ func test_digging_reports_one_tile_dug_event_per_bite():
 		"at the bite's centre, a bite radius below the ant's feet")
 
 
+func test_input_aims_the_possessed_ants_dig():
+	var world := _world()
+	var feet := _possessed(world).position
+	for i in range(25):  # one bite takes 20 ticks
+		world.tick(TickInput.new(Vector2.ZERO, true, Vector2(1, 2)))
+	var events := world.drain_events()
+	assert_eq(events.size(), 1)
+	if events.size() != 1:
+		return
+	assert_almost_eq(events[0].position, feet + Vector2(1, 2).normalized() * 0.3, Vector2(1e-4, 1e-4),
+		"the bite went toward the aim, not straight down")
+
+
 func test_a_bite_opens_cells_only_within_dig_bite_radius_of_its_event():
 	# After a TILE_DUG event game/ redraws this circle and nothing else, so a
 	# cell opened outside it would go on being drawn as solid ground.
@@ -206,7 +223,7 @@ func test_a_different_run_gives_a_different_world():
 	var second := _world()
 	for input in _run():
 		first.tick(input)
-		second.tick(TickInput.new(input.move * 0.5, input.dig))
+		second.tick(TickInput.new(input.move * 0.5, input.dig, input.aim))
 	assert_false(_fingerprint(first) == _fingerprint(second))
 
 

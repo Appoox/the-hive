@@ -152,6 +152,7 @@ func _apply_input(input: TickInput) -> void:
 		return
 	ant.move_intent = input.move
 	ant.dig_intent = input.dig
+	ant.dig_aim = input.aim
 
 
 # Ids are handed out in sequence and never reused, so id order is the order

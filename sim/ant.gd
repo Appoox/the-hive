@@ -28,9 +28,11 @@ var heading := 0.0
 
 # What the player wants, set by input and read by Movement. move_intent is a
 # direction in tile space, length 0 to 1, where the length scales speed.
-# dig_intent digs under the ant's feet while it is standing still.
+# dig_intent digs under the ant's feet while it is standing still, toward
+# dig_aim if that is not zero (TickInput.aim).
 var move_intent := Vector2.ZERO
 var dig_intent := false
+var dig_aim := Vector2.ZERO
 
 
 func _init(ant_id: int) -> void:

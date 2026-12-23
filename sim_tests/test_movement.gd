@@ -1,14 +1,16 @@
 extends GutTest
 # Movement and Ant tests (DESIGN.md §6.1, §15 items 5, 6 and 8): crawling on
 # the outline, corners, the keep-going rule, turning round, the body swinging
-# round corners, digging under the feet, re-attaching, and determinism.
+# round corners, digging under the feet, aiming a dig, re-attaching, and
+# determinism.
 # Vector2 is 32-bit float in Godot, so positions are compared to within 1e-4.
 
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers so timings are easy to reason about: 1 tile per second,
 # turning round (PI radians) takes 1 second, a 90 degree swing 0.5 seconds.
 const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0}
-const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3}
+const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
+	"dig_aim_limit_deg": 45.0}
 
 # 8 x 4 tiles: open above y = 2, soil below. A flat floor at y = 2, the map's
 # edges as walls and ceiling.
@@ -191,7 +193,8 @@ func test_digging_tunnels_straight_in_from_a_surface_facing_any_way():
 	# The shipped starting values, with depth scaling on: it makes the cells
 	# of one bite take different times, most of all from top to bottom, so
 	# digging sideways or up is where a bite that opened piecemeal would show.
-	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6}
+	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
+		"dig_aim_limit_deg": 45.0}
 	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
 	for degrees in range(0, 360, 30):
 		# A straight corridor 3 tiles wide, with the ant on the wall that faces
@@ -238,6 +241,80 @@ func test_step_reports_each_bite_it_opens():
 		"centred a bite radius into the floor, under where the ant stood")
 
 
+# --- Aiming a dig ------------------------------------------------------------
+
+# The centre of the first bite an ant opens from (3, 2) on a flat floor.
+func _first_bite(aim: Vector2, facing_sign := 1) -> Vector2:
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	ant.facing_sign = facing_sign
+	ant.dig_intent = true
+	ant.dig_aim = aim
+	for i in range(25):  # one bite takes 20 ticks
+		var dug := movement.step(ant, terrain, DT)
+		if not dug.is_empty():
+			return dug["centre"]
+	fail_test("no bite opened, aiming %s" % aim)
+	return Vector2.ZERO
+
+
+func test_an_aimed_bite_goes_the_way_it_is_aimed():
+	var aim := Vector2.from_angle(deg_to_rad(60.0))  # 30 degrees off straight down
+	for length in [0.01, 1.0, 50.0]:
+		assert_almost_eq(_first_bite(aim * length), Vector2(3.0, 2.0) + aim * 0.3, Vector2(1e-4, 1e-4),
+			"a bite radius along the aim, whatever its length (%s)" % length)
+
+
+func test_a_bite_leans_no_further_than_the_aim_limit():
+	# Along the floor and up off it: there is only air that way, so the bite
+	# goes into the ground at the limit, 45 degrees, on the side aimed at.
+	for degrees in [0.0, -30.0, -80.0]:
+		assert_almost_eq(_first_bite(Vector2.from_angle(deg_to_rad(degrees))),
+			Vector2(3.0, 2.0) + Vector2.from_angle(PI * 0.25) * 0.3, Vector2(1e-4, 1e-4), "aimed right, at %d degrees" % degrees)
+	for degrees in [180.0, 210.0, 260.0]:
+		assert_almost_eq(_first_bite(Vector2.from_angle(deg_to_rad(degrees))),
+			Vector2(3.0, 2.0) + Vector2.from_angle(PI * 0.75) * 0.3, Vector2(1e-4, 1e-4), "aimed left, at %d degrees" % degrees)
+
+
+func test_an_aim_straight_out_of_the_ground_goes_the_way_the_ant_faces():
+	assert_gt(_first_bite(Vector2(0, -1), 1).x, 3.1, "facing right")
+	assert_lt(_first_bite(Vector2(0, -1), -1).x, 2.9, "facing left")
+
+
+func test_a_tunnel_bends_to_any_aim():
+	# The shipped starting values, for the same reason as in
+	# test_digging_tunnels_straight_in_from_a_surface_facing_any_way.
+	var tuning := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
+		"dig_aim_limit_deg": 45.0}
+	movement = Movement.from_dict(MOVEMENT_TUNING, tuning)
+	for degrees in range(0, 360, 30):
+		# From one flat floor: four bites straight down, then seven toward the
+		# aim. Turning right round, to dig up again, takes four of the seven. The
+		# chamber is narrow so that such a tunnel comes up beside it, not into it.
+		terrain = Terrain.from_dict({"width_tiles": 28, "height_tiles": 28,
+			"chambers": [{"centre_x": 14, "floor_y": 8.0, "width": 4, "height": 3}]}, tuning)
+		var ant := _ant_at(Vector2(14.0, 8.0))
+		var aim := Vector2.from_angle(deg_to_rad(degrees))
+		ant.dig_intent = true
+		var bites := 0
+		var ways: Array[Vector2] = []
+		for i in range(1200):
+			var before := ant.position
+			if movement.step(ant, terrain, DT).is_empty():
+				continue
+			bites += 1
+			ways.append((ant.position - before).normalized())
+			var middle := terrain.cell_at((before + ant.position) * 0.5)
+			assert_false(terrain.is_solid(middle), "aiming at %d degrees: open behind the ant" % degrees)
+			if bites == 4:
+				ant.dig_aim = aim
+			elif bites == 11:
+				break
+		assert_eq(bites, 11, "aiming at %d degrees: all the bites opened" % degrees)
+		for way in ways.slice(-3):
+			assert_lt(absf(rad_to_deg(way.angle_to(aim))), 5.0, "aiming at %d degrees: gets there" % degrees)
+
+
 func test_an_ant_whose_ground_is_dug_away_re_attaches():
 	_setup(FLOOR_MAP)
 	var ant := _ant_at(Vector2(3.0, 2.0))
@@ -255,7 +332,7 @@ func test_the_same_drags_give_bit_identical_results():
 		_setup(STEP_MAP)
 		var ant := _ant_at(Vector2(1.0, 2.0))
 		for i in range(200):
-			# A fixed script of drags: right, a wiggle, back, a dig.
+			# A fixed script of drags: right, a wiggle, back, a dig, then aimed.
 			if i < 80:
 				ant.move_intent = Vector2(1, 0)
 			elif i < 100:
@@ -265,6 +342,7 @@ func test_the_same_drags_give_bit_identical_results():
 			else:
 				ant.move_intent = Vector2.ZERO
 				ant.dig_intent = true
+				ant.dig_aim = Vector2(1, 0.4) if i >= 175 else Vector2.ZERO
 			movement.step(ant, terrain, DT)
 		finals.append([ant.position, ant.square, ant.segment_index, ant.normal, ant.display_normal, ant.heading])
 	assert_eq(finals[0], finals[1])
@@ -282,6 +360,13 @@ func test_a_ninety_degree_deadzone_is_rejected():
 	tuning["perpendicular_deadzone_deg"] = 90.0
 	assert_null(Movement.from_dict(tuning, TERRAIN_TUNING))
 	assert_push_error("perpendicular_deadzone_deg must be from 0 to under 90")
+
+
+func test_a_ninety_degree_aim_limit_is_rejected():
+	var tuning := TERRAIN_TUNING.duplicate()
+	tuning["dig_aim_limit_deg"] = 90.0
+	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
+	assert_push_error("dig_aim_limit_deg must be from 0 to under 90")
 
 
 func test_shipped_tuning_is_accepted():
