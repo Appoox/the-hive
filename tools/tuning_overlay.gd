@@ -10,37 +10,74 @@
 class_name TuningOverlay
 extends CanvasLayer
 
-# The sliders, by the section of tuning.json their values are in: key, lowest,
-# highest, step and unit. The ranges say what is worth trying, not what is
-# valid: the World checks its own values however they reach it.
+# The sliders of the game, by the tab they are on: the section of tuning.json that
+# has the value, its key there, lowest, highest, step and unit. The ranges say
+# what is worth trying, not what is valid: the World checks its own values however
+# they reach it.
 #
 # Not here: values nothing uses yet, those that need a new World or a new
 # picture of the terrain, such as cells_per_tile, and those that only a colony
-# uses, because the game does not run one yet (World.colony_from_dict).
-const SLIDERS := {
+# uses, because the game does not run one yet (World.colony_from_dict). Those are
+# among COLONY_SLIDERS.
+const GAME_SLIDERS := {
 	"movement": [
-		["crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
-		["turn_rate", 2.0, 30.0, 0.5, " rad/s"],
-		["perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
-		["corner_ease", 0.0, 0.6, 0.01, " s"],
-		["step_across_reach", 0.0, 3.0, 0.1, " tiles"],
+		["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
+		["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
+		["movement", "perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
+		["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
+		["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
 	],
 	"terrain": [
-		["dig_time_base", 0.2, 5.0, 0.1, " s"],
-		["dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
-		["dig_bite_overlap", 0.0, 0.6, 0.05, ""],
-		["dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
+		["terrain", "dig_time_base", 0.2, 5.0, 0.1, " s"],
+		["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
+		["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
+		["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
 	],
 	"input": [
-		["full_speed_drag", 30.0, 300.0, 5.0, " px"],
-		["drag_deadzone", 0.0, 60.0, 1.0, " px"],
-		["dig_hold_time", 0.05, 0.8, 0.05, " s"],
-		["dig_aim_distance", 0.0, 120.0, 5.0, " px"],
-		["dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
+		["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
+		["input", "drag_deadzone", 0.0, 60.0, 1.0, " px"],
+		["input", "dig_hold_time", 0.05, 0.8, 0.05, " s"],
+		["input", "dig_aim_distance", 0.0, 120.0, 5.0, " px"],
+		["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 	],
 	"presentation": [
-		["default_zoom", 1.0, 8.0, 0.1, "x"],
-		["camera_smoothing", 0.0, 0.6, 0.01, " s"],
+		["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
+		["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],
+	],
+}
+# The sliders for watching a whole colony (tools/colony_overlay.gd), which nobody
+# steers and in which nobody digs yet. One that is among the game's too is the
+# same value.
+#
+# Not here either: what a colony starts with, and how many food sources there are,
+# because those take a new World.
+const COLONY_SLIDERS := {
+	"food": [
+		["surface", "food_respawn_interval", 5.0, 90.0, 1.0, " s"],
+		["surface", "food_per_source", 0.0, 10.0, 1.0, ""],
+		["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
+		["surface", "time_outside_min", 5.0, 120.0, 5.0, " s"],
+		["surface", "time_outside_max", 5.0, 240.0, 5.0, " s"],
+	],
+	"brood": [
+		["colony", "egg_interval", 5.0, 120.0, 5.0, " s"],
+		["colony", "intake_time", 30.0, 900.0, 30.0, " s"],
+		["colony", "food_per_larva", 1.0, 30.0, 1.0, ""],
+		["colony", "larva_maturation_time", 10.0, 300.0, 10.0, " s"],
+		["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
+	],
+	"ants": [
+		["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
+		["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
+		["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
+		["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
+	],
+	"movement": [
+		["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
+		["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
+		["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
+		["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
+		["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
 	],
 }
 
@@ -63,6 +100,8 @@ const NOTICE_TIME := 2.0
 # The parsed tuning.json. Set by the owning view before this enters the tree,
 # and never changed here.
 var file_tuning: Dictionary
+# GAME_SLIDERS or COLONY_SLIDERS. Set by the owning view too.
+var sliders: Dictionary = GAME_SLIDERS
 # Puts a whole tuning in force, given one like file_tuning, and returns whether
 # it was taken. Set by the owning view too. A callable rather than a signal
 # because of that answer: a value that is refused must not be shown as in force.
@@ -70,7 +109,7 @@ var apply: Callable
 
 # The tuning in force: the file's, with the sliders' values in place.
 var _tuning: Dictionary
-# The sliders of each section, and what holds them and picks them.
+# The sliders of each tab, and what holds them and picks them.
 var _sliders: Dictionary[String, Array] = {}
 var _pages: Dictionary[String, VBoxContainer] = {}
 var _tabs: Dictionary[String, TouchButton] = {}
@@ -95,7 +134,7 @@ func _ready() -> void:
 	_notice_timer.timeout.connect(_end_notice)
 	add_child(_notice_timer)
 
-	_show_page(SLIDERS.keys()[0])
+	_show_page(sliders.keys()[0])
 	get_viewport().size_changed.connect(_fit_to_screen)
 	_fit_to_screen()
 	_recall()
@@ -132,21 +171,21 @@ func _build_panel() -> void:
 	var tab_row := HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", GAP)
 	column.add_child(tab_row)
-	for section: String in SLIDERS:
-		var tab := _new_button(section, _show_page.bind(section))
+	for tab_name: String in sliders:
+		var tab := _new_button(tab_name, _show_page.bind(tab_name))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab_row.add_child(tab)
-		_tabs[section] = tab
+		_tabs[tab_name] = tab
 
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 0)
 		column.add_child(page)
-		_pages[section] = page
-		_sliders[section] = []
-		for spec: Array in SLIDERS[section]:
-			var slider := _new_slider(section, spec)
+		_pages[tab_name] = page
+		_sliders[tab_name] = []
+		for spec: Array in sliders[tab_name]:
+			var slider := _new_slider(spec)
 			page.add_child(slider)
-			_sliders[section].append(slider)
+			_sliders[tab_name].append(slider)
 
 
 func _new_button(text: String, on_tap: Callable) -> TouchButton:
@@ -157,18 +196,19 @@ func _new_button(text: String, on_tap: Callable) -> TouchButton:
 	return button
 
 
-func _new_slider(section: String, spec: Array) -> TouchSlider:
+func _new_slider(spec: Array) -> TouchSlider:
 	var slider := TouchSlider.new()
-	slider.value_name = spec[0]
-	slider.file_value = file_tuning[section][spec[0]]
+	slider.section = spec[0]
+	slider.value_name = spec[1]
+	slider.file_value = file_tuning[slider.section][slider.value_name]
 	slider.value = slider.file_value
 	# Stretched if need be, so that the file's value is always on the track.
-	slider.lowest = minf(spec[1], slider.file_value)
-	slider.highest = maxf(spec[2], slider.file_value)
-	slider.step = spec[3]
-	slider.unit = spec[4]
+	slider.lowest = minf(spec[2], slider.file_value)
+	slider.highest = maxf(spec[3], slider.file_value)
+	slider.step = spec[4]
+	slider.unit = spec[5]
 	slider.custom_minimum_size.y = ROW_HEIGHT
-	slider.asked.connect(_change.bind(section, slider))
+	slider.asked.connect(_change.bind(slider))
 	slider.let_go.connect(_remember)
 	return slider
 
@@ -196,17 +236,17 @@ func _toggle_panel() -> void:
 	_end_notice()
 
 
-func _show_page(section: String) -> void:
+func _show_page(tab_name: String) -> void:
 	for other in _pages:
-		_pages[other].visible = other == section
-		_tabs[other].is_chosen = other == section
+		_pages[other].visible = other == tab_name
+		_tabs[other].is_chosen = other == tab_name
 
 
 # --- Values -----------------------------------------------------------------
 
 # Puts one value in force, unless whatever uses it refuses it.
-func _change(new_value: float, section: String, slider: TouchSlider) -> void:
-	var values: Dictionary = _tuning[section]
+func _change(new_value: float, slider: TouchSlider) -> void:
+	var values: Dictionary = _tuning[slider.section]
 	var old_value: float = values[slider.value_name]
 	values[slider.value_name] = new_value
 	if not apply.call(_tuning):
@@ -220,8 +260,8 @@ func _change(new_value: float, section: String, slider: TouchSlider) -> void:
 # value left changed long ago should not be mistaken for the file's.
 func _mark_changes() -> void:
 	var changes := _changes()
-	for section in _tabs:
-		_tabs[section].is_marked = changes.has(section)
+	for tab_name in _tabs:
+		_tabs[tab_name].is_marked = _sliders[tab_name].any(func(slider: TouchSlider) -> bool: return slider.is_changed())
 	_corner_button.is_marked = not changes.is_empty()
 	_copy_button.is_enabled = not changes.is_empty()
 	_reset_button.is_enabled = not changes.is_empty()
@@ -230,10 +270,10 @@ func _mark_changes() -> void:
 # The values that differ from tuning.json, laid out as they are there.
 func _changes() -> Dictionary:
 	var changes := {}
-	for section in _sliders:
-		for slider: TouchSlider in _sliders[section]:
-			if slider.value != slider.file_value:
-				changes.get_or_add(section, {})[slider.value_name] = slider.value
+	for tab_name in _sliders:
+		for slider: TouchSlider in _sliders[tab_name]:
+			if slider.is_changed():
+				changes.get_or_add(slider.section, {})[slider.value_name] = slider.value
 	return changes
 
 
@@ -255,8 +295,8 @@ func _reset() -> void:
 	_end_notice()
 	_tuning = file_tuning.duplicate(true)
 	apply.call(_tuning)  # Never refused: the game started on these.
-	for section in _sliders:
-		for slider: TouchSlider in _sliders[section]:
+	for tab_name in _sliders:
+		for slider: TouchSlider in _sliders[tab_name]:
 			slider.value = slider.file_value
 	_mark_changes()
 	_remember()
@@ -271,15 +311,21 @@ func _end_notice() -> void:
 
 # --- Memory -----------------------------------------------------------------
 
+# Writes down what the sliders are set to. What was set with sliders that are not
+# here, because the other view has them, stays remembered.
 func _remember() -> void:
-	var memory := {}
-	for section in _sliders:
-		for slider: TouchSlider in _sliders[section]:
-			if slider.value != slider.file_value:
-				memory.get_or_add(section, {})[slider.value_name] = {
+	var memory := _memory()
+	for tab_name in _sliders:
+		for slider: TouchSlider in _sliders[tab_name]:
+			if slider.is_changed():
+				memory.get_or_add(slider.section, {})[slider.value_name] = {
 					"value": slider.value,
 					"file_value": slider.file_value,
 				}
+			elif memory.has(slider.section):
+				memory[slider.section].erase(slider.value_name)
+				if memory[slider.section].is_empty():
+					memory.erase(slider.section)
 	var file := FileAccess.open(MEMORY_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("TuningOverlay: cannot write %s: %s." % [MEMORY_PATH, error_string(FileAccess.get_open_error())])
@@ -287,20 +333,30 @@ func _remember() -> void:
 	file.store_string(JSON.stringify(memory, "  ", false))
 
 
-# Puts the values remembered on this device back in force. One whose value in
-# tuning.json has changed since is forgotten instead: the file is newer.
+# Puts the values remembered on this device back in force.
 func _recall() -> void:
+	var memory := _memory()
+	for tab_name in _sliders:
+		for slider: TouchSlider in _sliders[tab_name]:
+			var remembered = memory.get(slider.section, {}).get(slider.value_name)
+			# The range may have changed too, in a newer version of this overlay.
+			if remembered != null and remembered["value"] >= slider.lowest and remembered["value"] <= slider.highest:
+				_change(remembered["value"], slider)
+	_remember()
+
+
+# What this device remembers, by section and key. One whose value in tuning.json has
+# changed since is forgotten instead: the file is newer.
+func _memory() -> Dictionary:
 	if not FileAccess.file_exists(MEMORY_PATH):
-		return
+		return {}
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MEMORY_PATH))
 	# Not a dictionary if the app was stopped half way through writing it.
-	var memory: Dictionary = parsed if parsed is Dictionary else {}
-	for section in _sliders:
-		for slider: TouchSlider in _sliders[section]:
-			var remembered = memory.get(section, {}).get(slider.value_name)
-			if not remembered is Dictionary or remembered["file_value"] != slider.file_value:
-				continue
-			# The range may have changed too, in a newer version of this overlay.
-			if remembered["value"] >= slider.lowest and remembered["value"] <= slider.highest:
-				_change(remembered["value"], section, slider)
-	_remember()
+	var written: Dictionary = parsed if parsed is Dictionary else {}
+	var memory := {}
+	for section: String in written:
+		for key: String in written[section]:
+			var remembered = written[section][key]
+			if remembered is Dictionary and remembered["file_value"] == file_tuning.get(section, {}).get(key):
+				memory.get_or_add(section, {})[key] = remembered
+	return memory

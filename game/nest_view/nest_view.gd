@@ -167,6 +167,7 @@ func _start() -> void:
 	if debug_tools:
 		var overlay := TuningOverlay.new()
 		overlay.file_tuning = tuning
+		overlay.sliders = TuningOverlay.COLONY_SLIDERS if _shows_colony else TuningOverlay.GAME_SLIDERS
 		overlay.apply = _change_tuning
 		add_child(overlay)
 		var colony_overlay := ColonyOverlay.new()

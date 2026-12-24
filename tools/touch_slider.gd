@@ -26,6 +26,8 @@ const FILE_BASELINE := 130.0
 const TRACK_WIDTH := 8.0
 const HANDLE_RADIUS := 24.0
 
+# The section of tuning.json that has the value, and its key there.
+var section := ""
 var value_name := ""
 # Follows the number, with a space if it takes one.
 var unit := ""
@@ -44,6 +46,11 @@ var file_value := 0.0
 var _start_x := 0.0
 var _start_value := 0.0
 var _is_pulling := false
+
+
+# Whether the value in force is another than tuning.json's.
+func is_changed() -> bool:
+	return value != file_value
 
 
 func _landed(at: Vector2) -> void:
@@ -92,17 +99,16 @@ func _written(number: float) -> String:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
-	var is_changed := value != file_value
 	draw_string(font, Vector2(0.0, TEXT_BASELINE), value_name, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		NAME_FONT_SIZE, TEXT_COLOUR)
 	draw_string(font, Vector2(0.0, TEXT_BASELINE), _written(value) + unit, HORIZONTAL_ALIGNMENT_RIGHT, size.x,
-		VALUE_FONT_SIZE, CHANGED_COLOUR if is_changed else TEXT_COLOUR)
+		VALUE_FONT_SIZE, CHANGED_COLOUR if is_changed() else TEXT_COLOUR)
 
 	var start := Vector2(HANDLE_RADIUS, TRACK_Y)
 	var handle := Vector2(_x_of(value), TRACK_Y)
 	draw_line(start, Vector2(size.x - HANDLE_RADIUS, TRACK_Y), LIT_FILL_COLOUR, TRACK_WIDTH)
 	draw_line(start, handle, DIM_COLOUR, TRACK_WIDTH)
-	if is_changed:
+	if is_changed():
 		var x := _x_of(file_value)
 		draw_line(Vector2(x, TRACK_Y - HANDLE_RADIUS), Vector2(x, TRACK_Y + HANDLE_RADIUS), TEXT_COLOUR, 3.0)
 		# Centred on the mark, but kept within the row.
@@ -111,4 +117,4 @@ func _draw() -> void:
 		draw_string(font, Vector2(clampf(x - width * 0.5, 0.0, size.x - width), FILE_BASELINE), words,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, FILE_FONT_SIZE, TEXT_COLOUR)
 	draw_circle(handle, HANDLE_RADIUS * (1.2 if _is_held else 1.0),
-		CHANGED_COLOUR if is_changed else TEXT_COLOUR, true, -1.0, true)
+		CHANGED_COLOUR if is_changed() else TEXT_COLOUR, true, -1.0, true)
