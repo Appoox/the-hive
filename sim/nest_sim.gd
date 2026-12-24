@@ -31,9 +31,14 @@ var is_crowded := false
 var layout: Digging.Layout
 var bites: Array[Digging.Bite] = []
 var way_to_bite: DistanceField
-# How often the ways have been built, and terrain.cells_opened as it was last time.
+# How often all the ways have been built, and terrain.cells_opened as it was when the last
+# change was noticed.
 var ways_built := 0
 var _ways_cells_opened := 0
+# How many ways are out of date, because something has been dug since, and which of them
+# was built last (_build_next_way).
+var _ways_outdated := 0
+var _last_way := 0
 # terrain.cells_opened_at_top as it was when entrances were last looked for.
 var _top_cells_opened := 0
 
@@ -52,6 +57,7 @@ func build_ways(movement: Movement) -> void:
 	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
 	_ways_cells_opened = terrain.cells_opened
+	_ways_outdated = 0
 
 
 func _way_to(place: Vector2, movement: Movement) -> DistanceField:
@@ -124,21 +130,49 @@ static func nose_of(ant: Ant) -> Vector2:
 	return ant.position + ant.normal * NOSE_HEIGHT
 
 
-# DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since,
-# once for everything that was dug on the last tick. Returns the entrances that this has
-# opened.
+# DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
+# the entrances that this has opened.
+#
+# One way is built on a tick, so that no tick takes long. Until its turn comes each goes on
+# as it was, which is right everywhere but where something was dug. There an ant waits for
+# the few ticks that it takes.
 func update_ways(movement: Movement) -> Array[Entrance]:
 	var opened: Array[Entrance] = []
-	if ways_built > 0 and terrain.cells_opened != _ways_cells_opened:
+	if ways_built == 0:
+		return opened  # Nobody lives here.
+	if terrain.cells_opened != _ways_cells_opened:
+		_ways_cells_opened = terrain.cells_opened
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
-		build_ways(movement)
-	else:
-		if way_to_spoil == null and not spoil.is_empty():
-			way_to_spoil = _way_to(spoil[0].place, movement)
-		if way_to_bite == null and not bites.is_empty():
-			way_to_bite = _way_to_next_bite(movement)
+			for entrance in opened:
+				entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+		_ways_outdated = entrances.size() + 3
+	# First those that somebody is waiting for.
+	if way_to_bite == null and not bites.is_empty():
+		way_to_bite = _way_to_next_bite(movement)
+	elif way_to_spoil == null and not spoil.is_empty():
+		way_to_spoil = _way_to(spoil[0].place, movement)
+	elif _ways_outdated > 0:
+		_build_next_way(movement)
 	return opened
+
+
+# Builds one of the ways again. They take turns, and go on doing so when something else is
+# dug before all have had theirs. So however much is dug, none is ever long out of date.
+func _build_next_way(movement: Movement) -> void:
+	_last_way = (_last_way + 1) % (entrances.size() + 3)
+	if _last_way < entrances.size():
+		var entrance := entrances[_last_way]
+		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+	elif _last_way == entrances.size():
+		way_in = _way_to(granary, movement)
+	elif _last_way == entrances.size() + 1:
+		way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
+	else:
+		way_to_bite = _way_to_next_bite(movement)
+	_ways_outdated -= 1
+	if _ways_outdated == 0:
+		ways_built += 1
 
 
 # What digging has opened: `cells`, in a bite around `centre`. It is reported, and what was

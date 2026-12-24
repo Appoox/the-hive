@@ -44,6 +44,10 @@ var _dig_progress: PackedFloat64Array = PackedFloat64Array()
 # only. Looked up, never iterated: the order squares were asked for in must not
 # matter.
 var outline: Dictionary[Vector2i, Array] = {}
+# How those pieces lie next to each other, once anybody has had to find a way along them
+# (OutlineGraph), and what has been dug since that was last looked at, in cells.
+var outline_graph: OutlineGraph
+var dug_areas: Array[Rect2i] = []
 # How many cells have been dug open so far. Whoever works something out from the
 # terrain can tell by it whether that still holds.
 var cells_opened := 0
@@ -279,6 +283,11 @@ func apply_bite(centre: Vector2, radius: float, seconds: float, half_height := I
 		return []
 	for cell in bite:
 		_open(cell)
+	if outline_graph != null and not bite.is_empty():
+		var area := Rect2i(bite[0], Vector2i.ONE)
+		for cell in bite:
+			area = area.merge(Rect2i(cell, Vector2i.ONE))
+		dug_areas.append(area)
 	return bite
 
 

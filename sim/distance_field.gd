@@ -29,24 +29,15 @@ enum Way {
 # rims of an opening.
 var goals := PackedVector2Array()
 
-# One entry for each piece of outline the flood has reached, in the order it
-# first got there. A piece is known by its place in that order, its number.
-var _squares: Array[Vector2i] = []
-var _indices := PackedInt32Array()
-var _middles := PackedVector2Array()
-var _lengths := PackedFloat64Array()
-# From the middle of the piece to the goal, in tiles of crawling.
+# The pieces of outline and how they lie next to each other. All fields share it, and it
+# goes on changing with the terrain after this one is built.
+var _graph: OutlineGraph
+# One entry for each piece that there was then, by its number in the graph: from the
+# middle of the piece to the goal, in tiles of crawling, which way that is, and, where
+# that is ACROSS, the number of the piece to step over to.
 var _distances := PackedFloat64Array()
 var _ways := PackedByteArray()
-# The number of the piece to step over to, where the way is ACROSS.
 var _landings := PackedInt32Array()
-# Each piece's number, by its square (x, y) and its index there (z). Looked up,
-# never iterated.
-var _numbers: Dictionary[Vector3i, int] = {}
-# The pieces the flood has yet to spread from, the nearest last, and how near each
-# is: its distance below zero, since a sorted array runs upward. Empty once built.
-var _waiting := PackedInt32Array()
-var _waiting_nearness := PackedFloat64Array()
 
 
 # The way to the point of the outline nearest to `place`, for ants that can step
@@ -73,91 +64,101 @@ static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float) -
 # The field for these places on the outline, as Surface.nearest() returns one.
 static func _leading_to(terrain: Terrain, places: Array[Dictionary], reach: float, step_cost: float) -> DistanceField:
 	var field := DistanceField.new()
+	field._graph = OutlineGraph.of(terrain, reach)
+	var starts := PackedInt32Array()
 	for place in places:
 		field.goals.append(place["point"])
-		var start := field._number(place["square"], place["index"], Surface.segments_in(terrain, place["square"])[place["index"]])
-		field._distances[start] = 0.0
-		field._ways[start] = Way.HERE
-		field._waiting_nearness.append(0.0)
-		field._waiting.append(start)
-	field._flood(terrain, reach, step_cost)
+		starts.append(field._graph.include(terrain, place["square"], place["index"]))
+	field._flood(starts, step_cost)
 	return field
 
 
-# Which way to go from a piece of outline, named as Surface.nearest() names one.
+# Which way to go from a piece of outline, named as Surface.nearest() names one. NONE too
+# if the piece is newer than this field, or if the one to step over to is gone.
 func way_from(square: Vector2i, index: int) -> Way:
-	var number: int = _numbers.get(Vector3i(square.x, square.y, index), -1)
-	return _ways[number] as Way if number >= 0 else Way.NONE
+	var number: int = _graph.numbers.get(Vector3i(square.x, square.y, index), -1)
+	if number < 0 or number >= _ways.size():
+		return Way.NONE
+	var way := _ways[number] as Way
+	return Way.NONE if way == Way.ACROSS and _graph.is_gone[_landings[number]] == 1 else way
 
 
 # How far it is to the goal from the middle of a piece of outline, in tiles of
 # crawling, or INF if there is no way.
 func distance_from(square: Vector2i, index: int) -> float:
-	var number: int = _numbers.get(Vector3i(square.x, square.y, index), -1)
-	return _distances[number] if number >= 0 else INF
+	var number: int = _graph.numbers.get(Vector3i(square.x, square.y, index), -1)
+	return _distances[number] if number >= 0 and number < _distances.size() else INF
 
 
 # Where to step over to from a piece whose way is ACROSS, as Surface.nearest()
 # returns a place.
 func landing_from(square: Vector2i, index: int) -> Dictionary:
-	var landing := _landings[_numbers[Vector3i(square.x, square.y, index)]]
-	return {"square": _squares[landing], "index": _indices[landing], "point": _middles[landing]}
+	var landing := _landings[_graph.numbers[Vector3i(square.x, square.y, index)]]
+	return {"square": _graph.squares[landing], "index": _graph.indices[landing], "point": _graph.middles[landing]}
 
 
-# Spreads outward from the pieces that are waiting, always from the nearest piece
-# it has not spread from yet. By then nothing can make that one's own way any
-# shorter, so once from each piece is enough.
-func _flood(terrain: Terrain, reach: float, step_cost: float) -> void:
-	while not _waiting.is_empty():
-		var number := _waiting[-1]
-		var is_outdated := -_waiting_nearness[-1] > _distances[number]
-		_waiting.resize(_waiting.size() - 1)
-		_waiting_nearness.resize(_waiting_nearness.size() - 1)
-		if is_outdated:
-			continue  # A shorter way to it was found since, and spread from.
-		var square := _squares[number]
-		var segment := Surface.segments_in(terrain, square)[_indices[number]]
+# Spreads outward from the goals. Each piece that has got a way, or a shorter one than it
+# had, offers its neighbours the way through it. They take turns in the order they got it.
+# So now and then one spreads that will get a shorter way later, and then it spreads
+# again. That is still much quicker than always looking for the nearest of all that wait.
+#
+# Everything is kept in local variables here: this loop goes through thousands of pieces,
+# and it is what a colony's ways cost.
+func _flood(starts: PackedInt32Array, step_cost: float) -> void:
+	var ahead := _graph.ahead
+	var behind := _graph.behind
+	var facing := _graph.facing
+	var gaps := _graph.gaps
+	var half_lengths := _graph.half_lengths
+	var count := ahead.size()
+	var distances := PackedFloat64Array()
+	distances.resize(count)
+	distances.fill(INF)
+	var ways := PackedByteArray()
+	ways.resize(count)
+	ways.fill(Way.NONE)
+	var landings := PackedInt32Array()
+	landings.resize(count)
+	landings.fill(-1)
+	var waiting := PackedInt32Array()
+	var is_waiting := PackedByteArray()
+	is_waiting.resize(count)
+	is_waiting.fill(0)
+	for start in starts:
+		distances[start] = 0.0
+		ways[start] = Way.HERE
+		waiting.append(start)
+		is_waiting[start] = 1
+	var turn := 0
+	while turn < waiting.size():
+		var number := waiting[turn]
+		turn += 1
+		is_waiting[number] = 0
+		var to_end := distances[number] + half_lengths[number]
 		# The piece ahead has to come backward to get here, and the one behind forward.
-		for forward: bool in [true, false]:
-			var beside := Surface.next_segment(terrain, square, segment, forward)
-			if beside.is_empty():
-				continue
-			var other := _number(beside["square"], beside["index"], beside["segment"])
-			_offer(other, _distances[number] + (_lengths[number] + _lengths[other]) / 2.0,
-					Way.BACKWARD if forward else Way.FORWARD, -1)
+		var other := ahead[number]
+		if other >= 0 and to_end + half_lengths[other] < distances[other]:
+			distances[other] = to_end + half_lengths[other]
+			ways[other] = Way.BACKWARD
+			if is_waiting[other] == 0:
+				is_waiting[other] = 1
+				waiting.append(other)
+		other = behind[number]
+		if other >= 0 and to_end + half_lengths[other] < distances[other]:
+			distances[other] = to_end + half_lengths[other]
+			ways[other] = Way.FORWARD
+			if is_waiting[other] == 0:
+				is_waiting[other] = 1
+				waiting.append(other)
 		# Whatever faces this piece straight across the open can step over to it.
-		if reach > 0.0:
-			var facing := Surface.first_hit(terrain, _middles[number], segment.normal(), reach)
-			if not facing.is_empty():
-				var other := _number(facing["square"], facing["index"], Surface.segments_in(terrain, facing["square"])[facing["index"]])
-				_offer(other, _distances[number] + facing["distance"] + step_cost, Way.ACROSS, number)
-
-
-# Gives a piece a way of this distance, unless the one it has is as short.
-func _offer(number: int, distance: float, way: Way, landing: int) -> void:
-	if distance >= _distances[number]:
-		return
-	_distances[number] = distance
-	_ways[number] = way
-	_landings[number] = landing
-	var place := _waiting_nearness.bsearch(-distance)
-	_waiting_nearness.insert(place, -distance)
-	_waiting.insert(place, number)
-
-
-# The number of a piece of outline, giving it the next one if it has none yet.
-func _number(square: Vector2i, index: int, segment: Surface.Segment) -> int:
-	var key := Vector3i(square.x, square.y, index)
-	var known: int = _numbers.get(key, -1)
-	if known >= 0:
-		return known
-	var number := _squares.size()
-	_numbers[key] = number
-	_squares.append(square)
-	_indices.append(index)
-	_middles.append((segment.from + segment.to) / 2.0)
-	_lengths.append(segment.length())
-	_distances.append(INF)
-	_ways.append(Way.NONE)
-	_landings.append(-1)
-	return number
+		other = facing[number]
+		if other >= 0 and distances[number] + gaps[number] + step_cost < distances[other]:
+			distances[other] = distances[number] + gaps[number] + step_cost
+			ways[other] = Way.ACROSS
+			landings[other] = number
+			if is_waiting[other] == 0:
+				is_waiting[other] = 1
+				waiting.append(other)
+	_distances = distances
+	_ways = ways
+	_landings = landings

@@ -280,7 +280,7 @@ func test_ten_workers_and_100_food_survive_5000_ticks():
 
 # --- The ways through the nest ------------------------------------------------
 
-func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
+func test_digging_rebuilds_one_way_a_tick_and_each_only_once():
 	var world := _world()
 	var nest := world.nest
 	assert_eq(nest.ways_built, 1)
@@ -290,9 +290,15 @@ func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
 	for x in range(3, 13):
 		opened += nest.terrain.apply_bite(Vector2(x, 4.3), 0.4, 1000.0).size()
 	assert_gt(opened, 20)
-	world.tick(TickInput.away())
-	assert_eq(nest.ways_built, 2, "for %d cells in ten places" % opened)
-	world.tick(TickInput.away())
+	# There is one entrance, the granary, and turns for spoil and for the next bite, of
+	# which there are none here.
+	var rebuilt: Array[int] = []
+	for i in range(8):
+		var before := [nest.entrances[0].way, nest.way_in]
+		world.tick(TickInput.away())
+		rebuilt.append((1 if nest.entrances[0].way != before[0] else 0) + (1 if nest.way_in != before[1] else 0))
+	assert_eq(rebuilt.max(), 1, "never two on one tick")
+	assert_eq(rebuilt.reduce(func(sum: int, n: int) -> int: return sum + n), 2, "each once, for %d cells in ten places" % opened)
 	assert_eq(nest.ways_built, 2)
 
 
@@ -311,6 +317,26 @@ func test_ants_take_a_way_that_was_just_dug():
 		world.nest.terrain.apply_bite(Vector2(x, 3.6), 0.7, 1000.0)
 	_run(world, 9.0)
 	assert_eq(world.surface.ants.size(), 1, "10 tiles and the shaft at 2 tiles a second")
+
+
+func test_ways_keep_up_with_somebody_who_digs_all_the_time():
+	# Something is dug on every tick, so they are never all up to date. Each still gets its
+	# turn.
+	var world := _world()
+	var nest := world.nest
+	var last := {}
+	var longest := 0
+	for i in range(60):
+		nest.terrain.apply_bite(Vector2(3.0 + i * 0.15, 4.3), 0.4, 1000.0)
+		world.tick(TickInput.away())
+		for way in [nest.entrances[0].way, nest.way_in]:
+			var which := 0 if way == nest.entrances[0].way else 1
+			if not last.has(which) or last[which][0] != way:
+				longest = maxi(longest, i - last[which][1] if last.has(which) else 0)
+				last[which] = [way, i]
+	assert_lte(longest, 5, "ticks between two of the same")
+	assert_gt(last[0][1], 50)
+	assert_gt(last[1][1], 50)
 
 
 # --- New tuning between ticks ---------------------------------------------------
