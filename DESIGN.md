@@ -549,7 +549,7 @@ New larvae need chamber space. If there is none, birth waits and a worker starts
 
 Not enforced by a hard number. The ceiling emerges from food yield and map size, landing near 80 ants.
 
-**About 80 is there to keep the simulation light.** It is not a goal in itself. Measured in v0.3, on one 2.1 GHz server core and not on the phone, a tick takes 0.8 ms with 83 ants and 1.5 ms with 163, and a frame has 16 ms. So there may be room for more, once the phone has been measured too. The number to change then is `food_respawn_interval` (§8.1).
+**About 80 is there to keep the simulation light.** It is not a goal in itself. Measured in v0.3, on one 2.1 GHz server core and not on the phone, a tick takes 0.9 ms with 83 ants and 2 ms with 163, and a frame has 16 ms. So there may be room for more, once the phone has been measured too. The number to change then is `food_respawn_interval` (§8.1).
 
 No cap displayed in the UI, no artificial wall. The colony simply cannot feed more than the map supports.
 
@@ -793,11 +793,11 @@ Left for later: alarm scent, and the link between the two scenes' fields that ca
 
 **What the numbers do now,** measured headless with `tools/colony_run.gd` or the same simulation. "With a player" is a simple program that steers the possessed ant: it searches by what a phone's screen would show, brings home one crumb from each source it finds, and looks for the next.
 
-- **The colony answers your trail.** With 5 other workers at home, one crumb that you bring home from 30 tiles away sends 3 of them out within a minute, the first usually within 10 seconds, and in two minutes they fetch 8 more. One crumb brought by another ant sends out hardly anybody.
-- **A trail five times as strong is followed far better.** Of ants that set out along a fresh trail of 40 tiles, 91% get to the food if it is yours and 31% if a single other ant laid it. After three minutes it is 31% and 9%, and 6% would get there by chance.
-- **With a player who scouts, a colony has about 57 ants after 30 minutes and 73 after an hour.** Left alone it has 25 and 50. Both end up between 75 and 83 ants and stay there for as long as was tried, three hours. Of 8 colonies left alone one lost two ants to hunger, in its first quarter of an hour, and none lost any after that.
-- **When food stops growing back after an hour, the colony is dead 45 to 50 minutes later.** In v0.2 it was 25. The queen counts on less now and leaves more in the store. §1.4 wants a badly played colony dead in 20 to 30 minutes, but so far there is nothing a player could do badly enough to kill one. That number is worth another look once there is a worm.
-- **It costs more than in v0.2, and is still light.** A tick takes 0.8 ms with 83 ants and 1.5 ms with 163, on the same 2.1 GHz server core. On screen, 67 ants take 46 draw calls in the nest and 23 on the surface. The phone has not been measured yet.
+- **The colony answers your trail.** With 5 other workers at home, one crumb that you bring home from 30 tiles away sends 3 of them out within a minute, the first usually within 10 seconds, and in two minutes they fetch 9 more. One crumb brought by another ant sends out hardly anybody.
+- **A trail five times as strong is followed far better.** Of ants that set out along a fresh trail of 40 tiles, 92% get to the food if it is yours and 34% if a single other ant laid it. After three minutes it is 39% and 7%, and 7% would get there by chance.
+- **With a player who scouts, a colony has about 57 ants after 30 minutes and 75 after an hour.** Left alone it has 32 and 60. Before food had a smell and ants noticed it from 2 tiles, that was 25 and 50, and with a player much the same as now. So the smell helps the colony's own scouts, and yours is still worth having. Both end up between about 70 and 85 ants. Of 8 colonies left alone for three hours none lost a single ant to hunger.
+- **When food stops growing back after an hour, the colony is dead 40 to 50 minutes later.** In v0.2 it was 25. The queen counts on less now and leaves more in the store. §1.4 wants a badly played colony dead in 20 to 30 minutes, but so far there is nothing a player could do badly enough to kill one. That number is worth another look once there is a worm.
+- **It costs more than in v0.2, and is still light.** A tick takes 0.9 ms with 83 ants and 2 ms with 163, on the same 2.1 GHz server core. On screen, 67 ants take 46 draw calls in the nest and 23 on the surface. The phone has not been measured yet.
 
 ---
 
