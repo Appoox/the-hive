@@ -4,7 +4,7 @@ extends GutTest
 
 const DT := 0.05  # one tick at 20 Hz
 const TUNING := {"width_tiles": 40, "height_tiles": 30, "food_source_count": 5, "food_per_source": 6,
-	"food_respawn_interval": 10.0, "food_distance_min": 8.0}
+	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 4.0}
 
 var rng: Rng
 
@@ -87,8 +87,21 @@ func test_the_nearest_food_in_reach_is_found():
 	assert_eq(surface.food_near(Vector2(11, 5), 5.0), surface.sources[2])
 
 
+func test_food_smells_evenly_less_further_away():
+	var surface := _surface()
+	var source := surface.sources[0]
+	source.position = Vector2(10, 10)
+	assert_eq(surface.smell_of(source, Vector2(10, 10)), 1.0)
+	assert_almost_eq(surface.smell_of(source, Vector2(11, 10)), 0.75, 1e-6, "1 of the 4 tiles that it reaches")
+	assert_almost_eq(surface.smell_of(source, Vector2(10, 7)), 0.25, 1e-6)
+	assert_eq(surface.smell_of(source, Vector2(14, 10)), 0.0)
+	assert_eq(surface.smell_of(source, Vector2(20, 10)), 0.0, "and never less than none")
+
+
 func test_new_values_are_taken_but_not_another_ground():
 	var surface := _surface()
+	assert_true(surface.retune(TUNING.merged({"food_smell_reach": 8.0}, true)))
+	assert_eq(surface.food_smell_reach, 8.0)
 	assert_true(surface.retune(TUNING.merged({"food_per_source": 9, "food_respawn_interval": 1.0}, true)))
 	assert_eq(surface.crumbs_left(), 30, "food that is there stays as it is")
 	surface.sources[2].crumbs = 0
@@ -104,6 +117,7 @@ func test_impossible_values_are_rejected():
 	for bad in [[{"food_source_count": 0}, "food_source_count must be above 0"],
 			[{"food_per_source": 1.5}, "food_per_source must be a whole number"],
 			[{"food_respawn_interval": 0.0}, "food_respawn_interval must be above 0"],
+			[{"food_smell_reach": 0.0}, "food_smell_reach must be above 0"],
 			[{"food_distance_min": 18.0}, "leaves no room for food"]]:
 		assert_null(_surface(bad[0]))
 		assert_push_error(bad[1])

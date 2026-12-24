@@ -9,7 +9,8 @@ extends SceneSim
 
 # The keys this class reads from the "surface" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
-const ABOVE_ZERO: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_respawn_interval"]
+const ABOVE_ZERO: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_respawn_interval",
+	"food_smell_reach"]
 const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_distance_min"]
 const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_per_source"]
 # What a surface is built with and keeps.
@@ -31,6 +32,8 @@ var size := Vector2.ZERO
 # How far from the middle of the entrance its edge is.
 var entrance_radius := 0.0
 var sources: Array[FoodSource] = []
+# How far from the middle of a source its smell can still be made out, in tiles.
+var food_smell_reach: float
 # How long the next empty source has been growing back, in seconds.
 var regrowth := 0.0
 
@@ -123,6 +126,15 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	return nearest
 
 
+# How strongly a source smells at a place: 1 at its middle, and evenly less further
+# away, down to 0 at food_smell_reach.
+#
+# This is no pheromone. No ant lays it, and it neither spreads nor fades: it is there
+# for as long as the food is, and the same all round, because there is no wind.
+func smell_of(source: FoodSource, place: Vector2) -> float:
+	return maxf(1.0 - place.distance_to(source.position) / food_smell_reach, 0.0)
+
+
 # DESIGN.md §3.3 step 6: moves every ant in id order, the one the player steers by the
 # thumb and any other as it chooses. Returns the ants that have walked into the
 # entrance, to be taken into the nest by World.
@@ -175,3 +187,4 @@ func _take(surface_tuning: Dictionary) -> void:
 	_food_per_source = int(surface_tuning["food_per_source"])
 	_food_respawn_interval = float(surface_tuning["food_respawn_interval"])
 	_food_distance_min = float(surface_tuning["food_distance_min"])
+	food_smell_reach = float(surface_tuning["food_smell_reach"])

@@ -1,6 +1,7 @@
 # sim/foraging.gd
 # How workers find food (DESIGN.md §5, §6.3, §7.3, §15.2): what makes an idle one go
-# out, which way it goes on the surface, by scent or by chance, and how it finds home.
+# out, which way it goes on the surface, by the smell of food, by scent or by chance,
+# and how it finds home.
 #
 # Few go out by themselves, to scout. They pay no heed to trails, so that there is
 # always somebody looking for new food. The others wait in the nest until they come
@@ -14,8 +15,8 @@ extends RefCounted
 
 # The keys this class reads from the "foraging" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach", "granary_reach", "scent_floor",
-	"join_scent", "idle_walk", "idle_rest"]
+const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "granary_reach", "scent_floor", "join_scent",
+	"idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
 	"trail_turn_deg", "trail_loyalty", "idle_speed_mult"]
 # And those it reads from the "pheromone" section.
@@ -35,9 +36,7 @@ var wander_noise: float
 # How long it looks for food before it goes home without any, in seconds: from half
 # of this to half as much again, by chance.
 var search_time: float
-# From how far off it notices food, and from how close it picks up a crumb, in tiles
-# from the middle of the source.
-var food_sight: float
+# From how close it picks up a crumb, in tiles from the middle of the source.
 var food_reach: float
 # From how close to the granary the player's ant puts its crumb down there, in tiles.
 var granary_reach: float
@@ -84,7 +83,6 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.stride = float(foraging_tuning["stride"])
 	foraging.wander_noise = float(foraging_tuning["wander_noise"])
 	foraging.search_time = float(foraging_tuning["search_time"])
-	foraging.food_sight = float(foraging_tuning["food_sight"])
 	foraging.food_reach = float(foraging_tuning["food_reach"])
 	foraging.granary_reach = float(foraging_tuning["granary_reach"])
 	foraging.sniff_angle = deg_to_rad(float(foraging_tuning["sniff_angle_deg"]))
@@ -209,13 +207,15 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 		# Ants find home without a trail: they keep track of where it lies.
 		ant.wanted_bearing = (surface.entrance - ant.position).angle()
 		return
-	var food := surface.food_near(ant.position, food_sight)
-	if food != null:
-		ant.wanted_bearing = (food.position - ant.position).angle()
-		return
 	if ant.stride_left > 0.0:
 		return
 	ant.stride_left = stride
+	# Food that it smells comes before any trail, and for scouts too. The closer it is, the
+	# likelier the ant turns that way (DESIGN.md §6.3).
+	var food := surface.food_near(ant.position, surface.food_smell_reach)
+	if food != null and rng.next_float() < surface.smell_of(food, ant.position):
+		ant.wanted_bearing = (food.position - ant.position).angle()
+		return
 	ant.wanted_bearing = _away_from_edge(ant, surface, ant.bearing + _turn_by_scent(ant, surface, rng) \
 		+ rng.float_between(-wander_noise, wander_noise))
 

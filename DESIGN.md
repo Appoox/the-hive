@@ -414,7 +414,9 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 **The stronger scent is likelier, never certain.** Once every stride an ant on the surface sniffs ahead and to both sides, and takes each way in proportion to `(scent_floor + scent) ^ trail_loyalty`. That is how the paths of real ants at a fork are described ([Deneubourg's choice function](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3400603/)). With the numbers in `tuning.json` a trail twice as strong as another gets about three ants out of four, one five times as strong nearly all of them, and a few always go astray and may find something new. An ant that has just come out of the nest chooses among all directions in the same way. Where it smells nothing it wanders.
 
-It notices food a few tiles away. It finds home without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
+**Food smells, and that comes before any trail.** Every source can be smelled as far as `food_smell_reach`, 4 tiles, all round it alike. Each time an ant that looks for food chooses its way, a scout too, it may turn straight toward food that it smells. The chance is 1 at the middle of the source and evenly less further out, to 0 at the reach. Real ants smell food from afar as well: the further away a dead insect lay, the fewer [desert ants noticed it](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf), half of them at 3.3 m and none beyond 5.9 m. But they notice it only downwind, and on the other side pass it within centimetres. Here there is no wind yet (§17). The reach is not to scale either: at the size of a real ant the whole surface is about 60 cm across, and every ant would smell everything.
+
+It finds home without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
 
 **Homing uses a distance field.** A single flood-fill outward from the nest entrance gives every ant "downhill is home" for free, with no per-ant pathfinding. Recomputed when terrain changes.
 
@@ -519,7 +521,7 @@ So far these are all in the first three states. Soldiers, with nothing to fight 
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
-- On the surface it lies in **sources**, `food_per_source` crumbs close together. There are always as many sources, but some of them are empty.
+- On the surface it lies in **sources**, `food_per_source` crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
 - Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: 40 crumbs every 240 seconds feed 83 ants, and every 120 seconds twice as many.
 
 ### 8.2 Brood
@@ -773,6 +775,7 @@ Ordered, like the lists above. Decided on 24 December 2026:
 - Your ant is a worker of the colony. It picks up a crumb by crawling onto it and puts it down in the granary.
 - Few workers scout by themselves. The others stay in the nest until they come across a trail, and then follow it.
 - At a fork the stronger scent is likelier to be followed, but never certain.
+- Food has a smell of its own. Ants turn toward it from about 4 tiles away, the surer the closer, and the player can see it. (Decided after item 7, when it showed that scouts searched all but blindly.)
 
 1. **The nest.** Low, flat chambers one below another on a steep shaft that is open at the top (§4.8).
 2. **The surface.** Open ground with food lying on it, ants that search it and find their way home, and the entrance that joins it to the nest. It replaces `sim/outside.gd`.
@@ -819,6 +822,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Scouts pay no heed to trails** (§7.3) — the decision was that few workers scout by themselves and the others follow trails. If scouts went by trails too, a strong one would keep them all, and nobody would look for new food.
 - **An ant that finds nothing stays at home for a while, and hunger sends out anybody** (§7.3) — both are defaults I added. Without the first nearly the whole colony was out all the time, running after trails to food that was gone. Without the second a colony whose few scouts were out of luck could starve in its first ten minutes.
 - **A successful ant goes straight back** (§7.3) — it does not wait to come across its own trail.
+- **Food smells as strongly when little is left** (§6.3) — the decision was that ants turn toward food from about 4 tiles away, the surer the closer. That the last crumb smells like a full source is a default I added.
 - **Food that is used up grows back somewhere else** (§8.1) — Round 1 said that it respawns, not where. In the same place, one road would serve for ever.
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.

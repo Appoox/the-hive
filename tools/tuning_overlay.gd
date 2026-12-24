@@ -66,7 +66,7 @@ const SLIDERS := {
 			["foraging", "scout_chance", 0.0, 0.1, 0.005, ""],
 			["foraging", "discouraged_time", 0.0, 600.0, 10.0, " s"],
 			["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
-			["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
+			["surface", "food_smell_reach", 1.0, 10.0, 0.5, " tiles"],
 		],
 		"follow": [
 			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],

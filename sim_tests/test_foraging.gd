@@ -11,10 +11,10 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
 # One source, far from the entrance in the middle, at (50, 30).
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
-	"food_respawn_interval": 1000.0, "food_distance_min": 20.0}
+	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 3.0}
 const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-	"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 100.0, "food_sight": 3.0, "food_reach": 1.0,
+	"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
 	"granary_reach": 1.0}
 const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0,
 	"player_trail_strength": 10.0, "gradient_sample_radius": 2.0}
@@ -275,11 +275,41 @@ func test_ants_stay_on_the_map():
 	assert_lt(at_the_edge, steps / 50, "they turn away from the edge rather than walk along it")
 
 
-func test_an_ant_goes_to_food_it_sees_and_takes_one_crumb():
+func test_ants_turn_toward_food_that_they_smell_the_likelier_the_closer():
+	# Many ants beside the food, each about to choose its way once. Half of them scout.
+	surface.sources[0].position = Vector2(80, 30)
+	for case: Array in [[1.2, 0.6], [1.5, 0.5], [2.4, 0.2], [3.1, 0.0]]:
+		var turned := 0
+		for i in range(2000):
+			var ant := Ant.new(0)
+			ant.state = Ant.State.FORAGING
+			ant.is_scouting = i % 2 == 0
+			ant.search_left = 100.0
+			ant.position = Vector2(80.0, 30.0 + case[0])
+			foraging.choose_way(ant, surface, DT, rng)
+			turned += 1 if is_equal_approx(ant.wanted_bearing, -PI / 2.0) else 0
+		assert_almost_eq(turned / 2000.0, case[1], 0.04 if case[1] > 0.0 else 0.0, "%s tiles away, of 3 that it can be smelled" % case[0])
+
+
+func test_most_ants_that_pass_food_find_it():
+	surface.sources[0].position = Vector2(80, 30)
+	surface.sources[0].crumbs = 100
+	for i in range(100):
+		var ant := _forager()
+		ant.position = Vector2(76.0, 28.5)
+		ant.bearing = 0.0
+		ant.wanted_bearing = 0.0
+	_run(5.0)
+	assert_lt(surface.sources[0].crumbs, 30, "at 1.5 tiles from it, all but a few do")
+	assert_gt(surface.sources[0].crumbs, 0, "but never all of them")
+
+
+func test_an_ant_that_gets_to_food_takes_one_crumb():
 	surface.sources[0].position = Vector2(80, 30)
 	var ant := _forager()
-	ant.position = Vector2(77.2, 30.5)
-	ant.bearing = PI / 2.0
+	ant.position = Vector2(77.5, 30.0)
+	ant.bearing = 0.0
+	ant.wanted_bearing = 0.0
 	_run(2.0)
 	assert_eq(ant.carried, Ant.Carried.FOOD)
 	assert_eq(ant.state, Ant.State.RETURNING)
@@ -287,7 +317,7 @@ func test_an_ant_goes_to_food_it_sees_and_takes_one_crumb():
 	assert_lt(ant.position.x, 79.5, "from the near side")
 
 
-func test_an_ant_does_not_see_food_further_off():
+func test_an_ant_does_not_smell_food_further_off():
 	surface.sources[0].position = Vector2(80, 30)
 	foraging.wander_noise = 0.0
 	var ant := _forager()
@@ -412,9 +442,9 @@ func test_an_ant_that_finds_nothing_gives_up_and_goes_home():
 
 func test_missing_and_impossible_values_are_rejected():
 	var tuning := TUNING.duplicate()
-	tuning.erase("food_sight")
+	tuning.erase("food_reach")
 	assert_null(Foraging.from_dict(tuning, PHEROMONE_TUNING))
-	assert_push_error("missing \"food_sight\"")
+	assert_push_error("missing \"food_reach\"")
 	assert_null(Foraging.from_dict(TUNING.merged({"stride": 0.0}, true), PHEROMONE_TUNING))
 	assert_push_error("stride must be above 0")
 	assert_null(Foraging.from_dict(TUNING, PHEROMONE_TUNING.merged({"ai_trail_strength": -1.0}, true)))
