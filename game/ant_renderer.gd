@@ -57,6 +57,10 @@ const ANTENNAE: Array[Array] = [
 # The crumb an ant carries, held out in front of its head: [centre x, centre
 # height, radius].
 const CRUMB: Array[float] = [0.54, 0.30, 0.13]
+# A larva that it carries: how long and how thick it is there when it is grown, both as
+# halves. A younger one is smaller.
+const LARVA_LOAD := Vector2(0.4, 0.2)
+const SMALLEST_LARVA_LOAD := 0.45
 # The same ant seen from above, facing +x: body parts as [centre x, half length, half
 # width], all of them on its middle line.
 const BODY_PARTS_FROM_ABOVE: Array[Array] = [
@@ -114,6 +118,7 @@ var body_length: float = 0.0
 var colour := Color.BLACK
 var crumb_colour := Color.WHITE
 var spoil_colour := Color.WHITE
+var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
 # The leg flicker and the bob, also the owning view's exports: tiles crawled
 # per leg frame, the bob's full height in tiles, and the speed in tiles per
@@ -154,6 +159,7 @@ class DrawnAnt:
 	var leg_frame: int  # 0 or 1
 	var lift: float     # the bob, in tiles
 	var carried: Ant.Carried
+	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
 	var is_marked: bool  # the player's
 
 	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
@@ -195,6 +201,8 @@ func _process(delta: float) -> void:
 		gaits[ant.id] = gait
 		var drawn := DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried,
 			ant.id == driver.world.possessed_id)
+		if ant.carried == Ant.Carried.LARVA:
+			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.growth_share(ant.larva))
 		if drawn.is_marked:
 			marked = drawn
 		else:
@@ -369,6 +377,14 @@ func _draw_load(drawn: DrawnAnt, length_px: float) -> void:
 	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
 	var centre := _point(CRUMB[0], 0.0 if is_from_above else CRUMB[1] + drawn.lift / body_length, length_px)
 	var radius := CRUMB[2] * length_px
+	if drawn.carried == Ant.Carried.LARVA:
+		# Held by its middle, across the way the ant goes as seen from above.
+		var half := (LARVA_LOAD if not is_from_above else Vector2(LARVA_LOAD.y, LARVA_LOAD.x)) * drawn.larva_size * length_px
+		var edge := Vector2.ONE * maxf(MARK_WIDTH * length_px, MIN_MARK_PX)
+		if drawn.is_marked:
+			draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, mark_colour)
+		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half, half * 2.0), false, larva_colour)
+		return
 	if drawn.is_marked:
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius + maxf(MARK_WIDTH * length_px, MIN_MARK_PX)), false, mark_colour)
 	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius), false,

@@ -34,6 +34,10 @@ var world: World
 # says; until a thumb lands it is empty, and the ant stands still. While the whole
 # colony is watched, the owning view says that the player is away (TickInput.away).
 var input := TickInput.new()
+# Whether a finger holds the button for taking up and putting down (DeedButton), and whether
+# it has landed there since the last tick. A quick tap can be over before the next one.
+var _is_acting := false
+var _has_acted := false
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
@@ -107,6 +111,23 @@ func go_at_game_speed() -> void:
 		speed = 1
 
 
+# The finger on the button for taking up and putting down has landed or lifted.
+func act(is_held: bool) -> void:
+	_is_acting = is_held
+	_has_acted = _has_acted or is_held
+
+
+# What the ant is told on the next tick: what the thumb says, and the buttons. Always a new
+# one, so that each stays a record of what the ant was told.
+func _next_input() -> TickInput:
+	if input.is_away:
+		return input
+	var next := TickInput.new(input.move, input.dig, input.aim)
+	next.act = _is_acting or _has_acted
+	_has_acted = false
+	return next
+
+
 # The player's ant, or null while there is no worker alive.
 func possessed_ant() -> Ant:
 	return world.find_ant(world.possessed_id)
@@ -148,7 +169,7 @@ func _physics_process(_delta: float) -> void:
 	var spent := 0
 	var made := 0
 	while made < speed and spent < LONGEST_STEP_USEC:
-		world.tick(input)
+		world.tick(_next_input())
 		made += 1
 		spent = Time.get_ticks_usec() - started
 	tick_msec = lerpf(tick_msec, spent / 1000.0 / made, 0.1)

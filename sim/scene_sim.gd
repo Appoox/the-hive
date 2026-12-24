@@ -23,6 +23,9 @@ var ants: Array[Ant] = []
 var entrances: Array[Entrance] = []
 # The forage scent here (DESIGN.md §5). Null in a world without a colony.
 var forage_scent: PheromoneField
+# Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
+# that lies in sources and in the granary is not among them.
+var loose_crumbs := PackedVector2Array()
 
 
 func _init(scene_id: SceneId) -> void:
@@ -43,6 +46,22 @@ func add_ant(ant: Ant) -> void:
 # The entrance that an ant is on its way out by, or came out of.
 func entrance_of(ant: Ant) -> Entrance:
 	return entrances[ant.entrance_id]
+
+
+# The nearest crumb that lies about within `reach` tiles: its place in loose_crumbs, or -1.
+func loose_crumb_near(place: Vector2, reach: float) -> int:
+	var found := -1
+	for i in range(loose_crumbs.size()):
+		if loose_crumbs[i].distance_to(place) <= reach:
+			reach = loose_crumbs[i].distance_to(place)
+			found = i
+	return found
+
+
+# Where the jaws of an ant are, in tiles: that is where it puts things down, and where it
+# smells and lays scent.
+func nose_place(ant: Ant) -> Vector2:
+	return ant.position
 
 
 # The ant with this id, or null if it is not in this scene.

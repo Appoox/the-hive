@@ -70,8 +70,8 @@
     "intake_time": 600.0,
     "intake_trusted": 0.7,
     "food_per_larva": 5,
-    "larva_maturation_time": 90.0,
-    "larva_starve_time": 180.0,
+    "larva_maturation_time": 300.0,
+    "larva_starve_time": 600.0,
     "food_upkeep_per_ant": 0.02,
     "ant_starve_time_min": 150.0,
     "ant_starve_time_max": 450.0,
@@ -99,7 +99,7 @@
   },
 
   "foraging": {
-    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. The ant you steer puts its crumb down once it is within granary_reach of the middle of the granary; the others go right there.",
+    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
     "idle_walk": 8.0,
     "idle_rest": 8.0,
     "idle_speed_mult": 0.4,
@@ -116,7 +116,8 @@
     "wander_noise": 0.3,
     "search_time": 40.0,
     "food_reach": 1.0,
-    "granary_reach": 1.5
+    "granary_reach": 1.5,
+    "take_reach": 1.0
   },
 
   "worm": {

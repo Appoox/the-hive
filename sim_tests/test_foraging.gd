@@ -17,7 +17,7 @@ const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_co
 const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
-	"granary_reach": 1.0}
+	"granary_reach": 1.0, "take_reach": 1.0}
 # Nobody works in the nest.
 const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
 	"worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0, "chamber_spacing": 4.4}

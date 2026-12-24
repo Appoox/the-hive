@@ -24,7 +24,7 @@ const TUNING := {
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 1e6,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
-		"wander_noise": 0.3, "search_time": 20.0, "food_reach": 1.0, "granary_reach": 1.0},
+		"wander_noise": 0.3, "search_time": 20.0, "food_reach": 1.0, "granary_reach": 1.0, "take_reach": 1.0},
 	"pheromone": {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }

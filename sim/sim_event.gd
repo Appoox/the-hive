@@ -2,8 +2,7 @@
 # Events are plain data. The simulation appends; presentation drains and clears.
 # This is the ONLY channel from sim to game. Nothing else crosses the boundary.
 #
-# Copied from DESIGN.md §2.1. The whole enum is here although v0.1 sends only
-# TILE_DUG: it is the agreed list, and unused names cost nothing.
+# Copied from DESIGN.md §2.1.
 class_name SimEvent
 extends RefCounted
 
@@ -20,6 +19,9 @@ enum Type {
 	WORM_SPAWNED,
 	WORM_DIED,
 	POSSESSED_ANT_DIED,
+	LARVA_LAID,
+	WORM_LEFT,
+	QUEEN_DIED,
 }
 
 var type: Type

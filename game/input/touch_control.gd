@@ -89,6 +89,11 @@ func _release(pointer: int, at: Vector2, canceled: bool) -> void:
 	_lifted(at, canceled)
 
 
+# Whether a finger is on it now.
+func is_held() -> bool:
+	return _is_held
+
+
 # For the kinds of control to fill in. Positions are measured from the control's
 # top left corner, and may be outside it.
 func _landed(_at: Vector2) -> void:

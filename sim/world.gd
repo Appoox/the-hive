@@ -44,6 +44,8 @@ var _movement: Movement
 var _foraging: Foraging
 var _hauling: Hauling
 var _digging: Digging
+var _brood: Brood
+var _handling: Handling
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
 var _rng: Rng
@@ -86,6 +88,10 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._digging = Digging.from_dict(tuning["nestwork"])
 	if world._digging == null:
 		return null
+	world._handling = Handling.from_dict(tuning.get("foraging", {}))
+	if world._handling == null:
+		return null
+	world._brood = Brood.new()
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
 		return null
@@ -112,6 +118,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.surface.forage_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning)
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
 		return null
+
+	world.colony.spread_ages()
+	world._brood.settle(world.colony, world.nest)
 
 	# The first ants are split between the castes exactly, so that chance cannot
 	# start a colony off without workers. Those born later are drawn one by one. The
@@ -164,12 +173,14 @@ func tick(input: TickInput) -> void:
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
 	# 5. Update worms. Not built yet.
-	# 6. Update ants, in id order within each scene, and what they feed on.
+	# 6. Update ants, in id order within each scene, and what they feed on. Those that
+	#    carry larvae come first, in the same order.
+	_brood.update(self, tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
-		_come_in(ant)
+		come_in(ant)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
 		_update_colony()
@@ -204,7 +215,8 @@ func retune(tuning: Dictionary) -> bool:
 	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
 	var hauling := Hauling.from_dict(tuning.get("nestwork", {}))
 	var digging := Digging.from_dict(tuning.get("nestwork", {})) if hauling != null else null
-	if foraging == null or digging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+	var handling := Handling.from_dict(tuning.get("foraging", {})) if foraging != null else null
+	if handling == null or digging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
@@ -217,6 +229,7 @@ func retune(tuning: Dictionary) -> bool:
 	_foraging = foraging
 	_hauling = hauling
 	_digging = digging
+	_handling = handling
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])
 	for scene in scenes:
@@ -271,6 +284,32 @@ func room() -> int:
 	return _digging.room_for(nest)
 
 
+# What the button for taking up and putting down does now, for whoever shows it.
+func deed() -> Handling.Deed:
+	var ant := find_ant(possessed_id)
+	return _handling.deed_for(ant, self) if ant != null else Handling.Deed.NONE
+
+
+# How far the player's ant has got with closing a tunnel, from 0 to 1.
+func closing_share() -> float:
+	return 0.0
+
+
+# How ants move and how larvae are carried, for the other rules (Brood, Defence, Handling).
+func movement() -> Movement:
+	return _movement
+
+
+func brood() -> Brood:
+	return _brood
+
+
+# An ant has brought a crumb to the store.
+func store_crumb(ant: Ant) -> void:
+	colony.store_crumb()
+	_report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
+
+
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
 # is written onto the player's ant before anything moves.
 func _apply_input(input: TickInput) -> void:
@@ -289,9 +328,12 @@ func _apply_input(input: TickInput) -> void:
 		# jaws counts as carried out.
 		if ant.carried == Ant.Carried.SPOIL:
 			_hauling.drop(ant, surface)
+		if ant.carried != Ant.Carried.LARVA:
+			_brood.let_go(ant)
 	ant.move_intent = _held_on(ant, input.move)
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
+	_handling.act(ant, input.act, self)
 
 
 # What a drag means to an ant that has just been taken into the nest. On the surface
@@ -333,11 +375,10 @@ func _arrive(ant: Ant) -> void:
 	var entrance := nest.entrance_at(ant)
 	if entrance != null:
 		ant.entrance_id = entrance.id
-		_go_out(ant)
+		go_out(ant)
 	elif ant.carried == Ant.Carried.FOOD:
 		ant.carried = Ant.Carried.NOTHING
-		colony.store_crumb()
-		_report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
+		store_crumb(ant)
 		ant.state = Ant.State.FORAGING
 	else:
 		_foraging.settle(ant, _rng)
@@ -345,7 +386,7 @@ func _arrive(ant: Ant) -> void:
 
 # Takes an ant out of the nest and onto the surface, by its entrance. The player's comes
 # out on the side that the thumb points to.
-func _go_out(ant: Ant) -> void:
+func go_out(ant: Ant) -> void:
 	nest.ants.erase(ant)
 	_movement.leave(ant)
 	ant.drag_in = Vector2.ZERO
@@ -353,6 +394,8 @@ func _go_out(ant: Ant) -> void:
 		surface.place_at_entrance(ant, ant.move_intent.angle())
 	elif ant.state == Ant.State.HAULING_SPOIL:
 		_hauling.set_out(ant, surface, _rng)
+	elif ant.state >= Ant.State.CARRYING_BROOD:
+		surface.place_at_entrance(ant, _rng.float_between(-PI, PI))
 	else:
 		_foraging.set_out(ant, surface, _rng)
 	surface.add_ant(ant)
@@ -360,7 +403,7 @@ func _go_out(ant: Ant) -> void:
 
 # Takes an ant from the surface into the nest: over the rim of its entrance on the side
 # it came from, facing down.
-func _come_in(ant: Ant) -> void:
+func come_in(ant: Ant) -> void:
 	surface.ants.erase(ant)
 	var entrance := nest.entrance_of(ant)
 	_enter_nest(ant, nest.rim_toward(entrance, ant.position.x - entrance.place.x))
@@ -376,23 +419,32 @@ func _come_in(ant: Ant) -> void:
 func _update_colony() -> void:
 	var ants := living_ants()
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
-	colony.lay(tick_seconds, ants.size(), not nest.is_crowded)
+	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded)
+	if laid != null:
+		laid.place = Brood.birth_place(nest)
+		_report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
 	colony.feed(ants, tick_seconds)
 	for larva in colony.take_grown():
-		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, nest.nursery, larva.id)
-		var ant := _add_colony_ant(colony.next_caste(_rng), nest.nursery)
+		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
+		var ant := _add_colony_ant(colony.next_caste(_rng), larva.place)
 		_report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
-		_report(SimEvent.Type.LARVA_DIED, SceneSim.SceneId.NEST, nest.nursery, larva.id)
+		_report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
 		if ant.reserve > 0.0:
 			continue
-		# Whatever it was carrying is lost with it.
-		scenes[ant.scene_id].ants.erase(ant)
-		_report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
-		if ant.id == possessed_id:
-			_report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
-			_possess_another(ant)
+		_die(ant)
+
+
+# Takes an ant that has died out of the world. A crumb or a load of spoil is lost with it. A
+# larva lies where it was.
+func _die(ant: Ant) -> void:
+	_brood.let_go(ant)
+	scenes[ant.scene_id].ants.erase(ant)
+	_report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
+	if ant.id == possessed_id:
+		_report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
+		_possess_another(ant)
 
 
 # The player's ant has died, and the player goes on at once as the nearest worker

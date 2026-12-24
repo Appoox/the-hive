@@ -27,7 +27,7 @@ const TUNING := {
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
-		"granary_reach": 1.0},
+		"granary_reach": 1.0, "take_reach": 1.0},
 	"pheromone": {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
@@ -72,6 +72,14 @@ func _steer_until(way: Vector2, is_done: Callable) -> bool:
 	return false
 
 
+# Touches the button for taking up and putting down, for a moment.
+func _touch() -> void:
+	var input := TickInput.new()
+	input.act = true
+	world.tick(input)
+	world.tick(TickInput.new())
+
+
 func _is_in_the_nest() -> bool:
 	return ant.scene_id == SceneSim.SceneId.NEST
 
@@ -87,7 +95,7 @@ func _leave_alone(seconds: float) -> void:
 
 # Puts the ant on the surface, standing still.
 func _put_out(place: Vector2) -> void:
-	world._go_out(ant)
+	world.go_out(ant)
 	ant.position = place
 	world.tick(TickInput.new())
 
@@ -244,8 +252,11 @@ func test_it_picks_up_a_crumb_and_puts_it_down_in_the_granary():
 	source.position = Vector2(20, 12)
 	_put_out(Vector2(20, 15))
 	_steer(UP, 1.5)
+	assert_eq(ant.carried, Ant.Carried.NOTHING, "not by itself")
+	assert_eq(world.deed(), Handling.Deed.TAKE_FOOD)
+	_touch()
 	assert_eq(ant.carried, Ant.Carried.FOOD)
-	assert_eq(source.crumbs, 2, "one, however long it stands there")
+	assert_eq(source.crumbs, 2)
 	assert_true(_steer_until(DOWN, _is_in_the_nest))
 	# Down the shaft and on along the walls to the chamber's floor, at one end of it or
 	# the other.
@@ -253,7 +264,9 @@ func test_it_picks_up_a_crumb_and_puts_it_down_in_the_granary():
 	var way := Vector2(signf(6.0 - ant.position.x), 0)
 	assert_eq(ant.carried, Ant.Carried.FOOD)
 	assert_eq(_events_of(SimEvent.Type.FOOD_DEPOSITED).size(), 0)
-	assert_true(_steer_until(way, func() -> bool: return ant.carried == Ant.Carried.NOTHING))
+	assert_true(_steer_until(way, func() -> bool: return world.deed() == Handling.Deed.STORE_FOOD))
+	_touch()
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
 	var deposits := _events_of(SimEvent.Type.FOOD_DEPOSITED)
 	assert_eq(deposits.size(), 1)
 	assert_almost_eq(deposits[0].position.x, 6.0 - way.x, 0.15, "within 1 tile of the granary at x = 6")
@@ -289,7 +302,7 @@ func test_a_crumb_brought_by_the_player_brings_out_more_of_the_colony_than_one_b
 			world = World.from_dict(map, tuning)
 			world._foraging.ai_trail_strength = float(tuning["pheromone"][strength])
 			ant = world.find_ant(world.possessed_id)
-			world._go_out(ant)
+			world.go_out(ant)
 			ant.position = world.surface.entrances[0].place + Vector2.from_angle(seed_number) * 30.0
 			ant.carried = Ant.Carried.FOOD
 			ant.state = Ant.State.RETURNING

@@ -15,9 +15,18 @@ const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldie
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae"]
 
 
-# One larva. It lies in the nursery and does nothing but eat and grow.
+# One larva. It lies where somebody has put it, and does nothing but eat and grow.
 class Larva:
 	var id: int
+	# Where it lies, in tiles, and in which scene. While an ant has it in its jaws it goes
+	# along with that ant (Brood).
+	var place := Vector2.ZERO
+	var scene_id := SceneSim.SceneId.NEST
+	# Which of the beds in the nursery it lies in (Brood.bed_place), or -1 for none.
+	var bed := -1
+	# The ant that has it, or that is on its way to fetch it: its id, or -1 for nobody.
+	var carrier_id := -1
+	var is_carried := false
 	# Seconds it has grown: an ant at larva_maturation_time.
 	var growth := 0.0
 	# Seconds it has gone without food: dead at larva_starve_time.
@@ -25,6 +34,10 @@ class Larva:
 
 	func _init(larva_id: int) -> void:
 		id = larva_id
+
+	# Whether it lies in the nest, where it can be fed and can turn into an ant.
+	func is_at_home() -> bool:
+		return scene_id == SceneSim.SceneId.NEST and not is_carried
 
 
 # The food in the granary. It arrives in crumbs and is one pool from then on.
@@ -36,6 +49,8 @@ var intake := 0.0
 var larvae: Array[Larva] = []
 # How near the queen is to laying the next larva, from 0 to 1.
 var next_larva := 0.0
+# How many crumbs the queen has been brought that she has not laid for yet (feed_queen).
+var gifts := 0
 # The share of new ants that become soldiers.
 var soldier_ratio := 0.0
 # Set once no ant is left, and for good (DESIGN.md §8.5).
@@ -127,6 +142,23 @@ func store_crumb() -> void:
 	intake += _food_per_crumb / _intake_time
 
 
+# Whether there is a whole crumb in the store.
+func has_crumb() -> bool:
+	return _food_per_crumb > 0.0 and food >= _food_per_crumb
+
+
+# Takes a crumb out of the store again, if there is a whole one.
+func take_crumb() -> void:
+	if has_crumb():
+		food -= _food_per_crumb
+
+
+# Gives the queen a crumb, straight from the jaws. She lays for it at once, whatever comes
+# in and whatever is in the store. It is the player who does that (DESIGN.md §8.3).
+func feed_queen() -> void:
+	gifts += 1
+
+
 # How many crumbs the store amounts to, the last of them perhaps only in part: once
 # there, food is one pool and not eaten by the crumb. For showing it (game/).
 func crumbs_stored() -> int:
@@ -136,6 +168,11 @@ func crumbs_stored() -> int:
 # How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.
 func growth_share(larva: Larva) -> float:
 	return clampf(larva.growth / _larva_maturation_time, 0.0, 1.0)
+
+
+# How hungry a larva is, from 0 when it has eaten its fill to 1 when it starves.
+func hunger_share(larva: Larva) -> float:
+	return clampf(larva.hunger / _larva_starve_time, 0.0, 1.0)
 
 
 # The queen's laying (DESIGN.md §8.3). What comes in beyond what the ants eat is
@@ -153,15 +190,22 @@ func growth_share(larva: Larva) -> float:
 # count on goes into the store, and that is what the lean times are lived on.
 #
 # And if there is no room for another ant in the nest she waits until there is.
-func lay(dt: float, ant_count: int, has_room := true) -> void:
+#
+# For a crumb that she has been brought she lays right away, unless there is no room.
+# Returns the larva that she has laid, or null.
+func lay(dt: float, ant_count: int, has_room := true) -> Larva:
 	intake *= exp(-dt / _intake_time)
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
 	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant
 	next_larva += clampf(left_over / _food_per_larva, 0.0, 1.0 / _egg_interval) * dt
+	if gifts > 0 and has_room:
+		gifts -= 1
+		return _add_larva()
 	if next_larva >= 1.0 and food >= _food_per_larva and has_room:
 		next_larva = 0.0
-		_add_larva()
+		return _add_larva()
+	return null
 
 
 # One tick of eating. Every ant lives on its reserve and refills it from the
@@ -176,11 +220,19 @@ func feed(ants: Array[Ant], dt: float) -> void:
 	_feed_larvae(dt)
 
 
-# Takes the larvae that are ready to be ants out of the brood, and returns them.
+# Makes the brood that a colony starts with grow up one after the other instead of all at
+# once.
+func spread_ages() -> void:
+	for i in range(larvae.size()):
+		larvae[i].growth = _larva_maturation_time * (larvae.size() - i) / (larvae.size() + 1.0)
+
+
+# Takes the larvae that are ready to be ants out of the brood, and returns them. One that
+# is being carried has to be put down first.
 func take_grown() -> Array[Larva]:
 	var grown: Array[Larva] = []
 	for larva in larvae:
-		if larva.growth >= _larva_maturation_time:
+		if larva.growth >= _larva_maturation_time and larva.is_at_home():
 			grown.append(larva)
 	for larva in grown:
 		larvae.erase(larva)
@@ -223,19 +275,27 @@ func _feed_ants(ants: Array[Ant]) -> void:
 
 # A larva eats food_per_larva while it grows up, a little of it every tick, and
 # grows only as far as it is fed. If there is too little for all, they share it
-# evenly.
+# evenly. One that is being carried, or lies outside, gets nothing.
 func _feed_larvae(dt: float) -> void:
-	if larvae.is_empty():
+	var eaters: Array[Larva] = []
+	for larva in larvae:
+		if larva.is_at_home():
+			eaters.append(larva)
+		else:
+			larva.hunger += dt
+	if eaters.is_empty():
 		return
 	var ration := _food_per_larva / _larva_maturation_time * dt
-	var fed := clampf(food / (ration * larvae.size()), 0.0, 1.0)
-	food = maxf(food - ration * fed * larvae.size(), 0.0)
-	for larva in larvae:
+	var fed := clampf(food / (ration * eaters.size()), 0.0, 1.0)
+	food = maxf(food - ration * fed * eaters.size(), 0.0)
+	for larva in eaters:
 		larva.growth += dt * fed
 		# Eating its fill makes up for going hungry as fast as that went.
 		larva.hunger = maxf(larva.hunger + (dt * (1.0 - fed) if fed < 1.0 else -dt), 0.0)
 
 
-func _add_larva() -> void:
-	larvae.append(Larva.new(_next_larva_id))
+func _add_larva() -> Larva:
+	var larva := Larva.new(_next_larva_id)
+	larvae.append(larva)
 	_next_larva_id += 1
+	return larva

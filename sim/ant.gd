@@ -10,20 +10,20 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 enum Caste { WORKER, SOLDIER }
-# What it is doing (DESIGN.md §7.3). The whole list is here although the last three are
-# not used yet: it is the agreed list, and unused names cost nothing.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last three does not go about its
+# own business: Brood and Defence say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
 	RETURNING,  # On its way home and to the granary, with food or without.
 	DIGGING,        # Making room in the nest, or on its way there.
 	HAULING_SPOIL,  # Fetching spoil, carrying it out, or on its way back for more.
-	CARRYING_BROOD,
-	FLEEING,
-	ATTACKING,
+	CARRYING_BROOD,  # Fetching a larva, or taking it somewhere.
+	FLEEING,         # Getting away from the worm.
+	ATTACKING,       # On its way to the alarm, or biting the worm. Only soldiers do.
 }
 
 var id: int
@@ -124,6 +124,12 @@ var facing_gap_time := 0.0
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
+# The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.
+var larva: Colony.Larva
+# Whether the player's button for taking up and putting down was held on the last tick
+# already, and for how long it has been held to close a tunnel, in seconds (Handling).
+var was_acting := false
+var closing_time := 0.0
 
 # When it works in the nest: how much longer it takes over what it is doing, in seconds.
 # And when it carries spoil out, how far from the entrance it drops it, in tiles

@@ -31,14 +31,15 @@ const SLIDERS := {
 			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
 			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
 			["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
-			["movement", "still_held_deg", 0.0, 180.0, 5.0, "°"],
 			["foraging", "granary_reach", 0.5, 4.0, 0.5, " tiles"],
+			["foraging", "take_reach", 0.4, 2.0, 0.1, " tiles"],
 		],
 		"dig": [
 			["terrain", "dig_time_base", 0.2, 5.0, 0.1, " s"],
 			["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
 			["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
 			["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
+			["movement", "still_held_deg", 0.0, 180.0, 5.0, "°"],
 		],
 		"thumb": [
 			["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
@@ -101,7 +102,7 @@ const SLIDERS := {
 			["colony", "intake_time", 30.0, 1800.0, 30.0, " s"],
 			["colony", "intake_trusted", 0.1, 1.0, 0.05, ""],
 			["colony", "food_per_larva", 1.0, 30.0, 1.0, ""],
-			["colony", "larva_maturation_time", 10.0, 300.0, 10.0, " s"],
+			["colony", "larva_maturation_time", 10.0, 900.0, 10.0, " s"],
 		],
 		"spoil": [
 			["nestwork", "haul_chance", 0.0, 1.0, 0.05, ""],
@@ -117,7 +118,7 @@ const SLIDERS := {
 			["nestwork", "chamber_spacing", 3.0, 8.0, 0.2, " tiles"],
 		],
 		"hunger": [
-			["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
+			["colony", "larva_starve_time", 30.0, 1800.0, 30.0, " s"],
 			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
 			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],

@@ -16,6 +16,10 @@ var dig := false
 # Which way to dig, as a direction in tile space; its length does not matter.
 # Zero is not aimed: straight into the ground under the feet (§4.2).
 var aim := Vector2.ZERO
+# Whether the button for taking up and putting down is held (Handling), and whether the one
+# for alarm has been tapped since the last tick (Alarm).
+var act := false
+var alarm := false
 # Whether the player has let go of the ant altogether, as when watching the whole
 # colony. Then it lives as any other does, and the rest of this means nothing. A thumb
 # that is merely not on the screen is something else: the ant stands still and waits.

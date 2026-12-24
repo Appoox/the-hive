@@ -32,7 +32,7 @@ const TUNING := {
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
-		"granary_reach": 1.0},
+		"granary_reach": 1.0, "take_reach": 1.0},
 	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
@@ -201,12 +201,12 @@ func test_a_trail_leads_from_the_food_through_the_entrance_to_the_granary():
 
 func test_a_larva_grows_up_into_an_ant_in_the_nursery():
 	var world := _world({"colony": {"starting_larvae": 1}})
-	var events := _run(world, 10.1)
+	var events := _run(world, 5.1)  # Half of its 10 seconds were over at the start.
 	var grown := _of_type(events, SimEvent.Type.LARVA_MATURED)
 	var born := _of_type(events, SimEvent.Type.ANT_BORN)
 	assert_eq(grown.size(), 1)
 	assert_eq(born.size(), 1)
-	assert_almost_eq(born[0].position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3))
+	assert_almost_eq(born[0].position, Vector2(3.2, 4.0), Vector2(1e-3, 1e-3), "where it lay, in the first bed")
 	assert_eq(world.living_ants().size(), 6)
 	assert_eq(born[0].subject_id, 5, "the sixth ant's id")
 	assert_not_null(world.find_ant(5))

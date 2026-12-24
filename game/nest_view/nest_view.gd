@@ -22,6 +22,10 @@ const SKY_OVER_NEST := 1.5
 # How far buttons keep from the edge of the screen, and from each other, in design pixels.
 const SCREEN_MARGIN := 30.0
 const BUTTON_GAP := 16.0
+# How far the buttons for the free thumb keep from the corner that they are in, and from each
+# other.
+const THUMB_MARGIN := 56.0
+const THUMB_GAP := 26.0
 # What lies over what on the screen: the dark that the view fades in from, the game's
 # own buttons, and the debug tools.
 const FADE_LAYER := 1
@@ -113,6 +117,11 @@ var _food_smell_renderer: FoodSmellRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
 var _colony_numbers: ColonyNumbers
+var _deed_button: DeedButton
+var _thumb_buttons: Control
+# Whether the buttons for the free thumb are on the left, because the other one steers with
+# the right.
+var _is_steered_on_right := false
 var _thumb_input: ThumbInput
 var _camera: CameraController
 var _fade: ColorRect
@@ -160,6 +169,7 @@ func _start(tuning: Dictionary) -> void:
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
+	_thumb_input.landed.connect(_make_way_for_thumb)
 	add_child(_thumb_input)
 	_camera = CameraController.new()
 	_camera.driver = _driver
@@ -195,6 +205,7 @@ func _build_tools() -> void:
 func _watch(is_watching: bool) -> void:
 	_is_watching = is_watching
 	_thumb_input.is_steering = not is_watching
+	_thumb_buttons.visible = not is_watching
 	_driver.input = TickInput.away() if is_watching else TickInput.new()
 	if not is_watching:
 		_driver.go_at_game_speed()
@@ -246,6 +257,31 @@ func _build_hud() -> void:
 	_colony_numbers.crumb_colour = crumb_colour
 	_colony_numbers.larva_colour = larva_colour
 	hud.add_child(_colony_numbers)
+	_deed_button = DeedButton.new()
+	_deed_button.driver = _driver
+	_deed_button.crumb_colour = crumb_colour
+	_deed_button.larva_colour = larva_colour
+	_deed_button.queen_colour = queen_colour.lightened(0.25)
+	_deed_button.soil_colour = spoil_load_colour
+	_thumb_buttons = Control.new()
+	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_thumb_buttons)
+	_thumb_buttons.add_child(_deed_button)
+
+
+# The buttons for the free thumb are always on the side of the thumb that does not steer.
+# They change over when the other one starts to, but not from under a finger.
+func _make_way_for_thumb(at: Vector2) -> void:
+	var is_on_right := at.x > get_viewport_rect().size.x / 2.0
+	if is_on_right != _is_steered_on_right and not _deed_button.is_held():
+		_is_steered_on_right = is_on_right
+		_place_thumb_buttons()
+
+
+func _place_thumb_buttons() -> void:
+	var area := TouchControl.safe_area(get_viewport())
+	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
+	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
@@ -283,13 +319,12 @@ func _build_nest() -> void:
 	colony_renderer.scene_sim = nest
 	colony_renderer.tile_render_size = _tile_size
 	colony_renderer.crumb_colour = crumb_colour
-	colony_renderer.larva_colour = larva_colour
-	colony_renderer.queen_length = queen_length_tiles
 	layer.add_child(colony_renderer)
+	_add_brood(layer, nest)
 	var queen_renderer := QueenRenderer.new()
 	queen_renderer.world = _driver.world
 	queen_renderer.tile_render_size = _tile_size
-	queen_renderer.place = colony_renderer.floor_below(nest.queen)
+	queen_renderer.place = nest.floor_below(nest.queen)
 	queen_renderer.body_length = queen_length_tiles
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
@@ -333,6 +368,7 @@ func _build_surface() -> void:
 	food_renderer.tile_render_size = _tile_size
 	food_renderer.crumb_colour = crumb_colour
 	layer.add_child(food_renderer)
+	_add_brood(layer, surface)
 	_add_ants(layer, surface)
 
 
@@ -354,6 +390,16 @@ func _add_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	return overlay
 
 
+func _add_brood(layer: Node2D, scene_sim: SceneSim) -> void:
+	var renderer := BroodRenderer.new()
+	renderer.world = _driver.world
+	renderer.scene_sim = scene_sim
+	renderer.tile_render_size = _tile_size
+	renderer.crumb_colour = crumb_colour
+	renderer.larva_colour = larva_colour
+	layer.add_child(renderer)
+
+
 func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	var renderer := AntRenderer.new()
 	renderer.driver = _driver
@@ -363,6 +409,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.colour = ant_colour
 	renderer.crumb_colour = crumb_colour
 	renderer.spoil_colour = spoil_load_colour
+	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
 	renderer.leg_flicker_stride = leg_flicker_stride
 	renderer.bob_height = bob_height
@@ -447,6 +494,7 @@ func _fit_view() -> void:
 		_pause_button.position = _scent_button.position - Vector2(PauseButton.SIZE.x + BUTTON_GAP, 0.0)
 		_colony_numbers.position = Vector2(area.get_center().x - _colony_numbers.size.x / 2.0,
 			SCREEN_MARGIN + (ScentButton.SIZE.y - _colony_numbers.size.y) / 2.0)
+		_place_thumb_buttons()
 
 
 # How close the view is: to the player's ant as tuning.json has it, or so far away that

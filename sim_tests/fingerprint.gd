@@ -15,6 +15,7 @@ static func of(world: World) -> PackedByteArray:
 		for ant in scene.ants:
 			state.append(_ant(ant))
 		state.append(scene.forage_scent.snapshot())
+		state.append(scene.loose_crumbs)
 	var terrain := world.nest.terrain
 	state.append(terrain.materials_snapshot())
 	var progress := PackedFloat64Array()
@@ -34,9 +35,9 @@ static func of(world: World) -> PackedByteArray:
 	for source in world.surface.sources:
 		state.append([source.position, source.crumbs])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
-		world.colony.is_dead])
+		world.colony.is_dead, world.colony.gifts])
 	for larva in world.colony.larvae:
-		state.append([larva.id, larva.growth, larva.hunger])
+		state.append([larva.id, larva.growth, larva.hunger, larva.place, larva.scene_id, larva.bed, larva.carrier_id, larva.is_carried])
 	for event in world.drain_events():
 		state.append([event.type, event.scene_id, event.position, event.subject_id])
 	return var_to_bytes(state)
@@ -49,4 +50,5 @@ static func _ant(ant: Ant) -> Array:
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
 		ant.bearing, ant.wanted_bearing, ant.round_side, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
 		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id, ant.work_left, ant.drop_distance,
-		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]
+		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve,
+		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time]

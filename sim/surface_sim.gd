@@ -173,6 +173,8 @@ func smell_of(source: FoodSource, place: Vector2) -> float:
 func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var home: Array[Ant] = []
 	for ant in ants:
+		if not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD:
+			continue  # Those are up to Brood and Defence.
 		var before := ant.position
 		if ant.is_steered:
 			var strength := minf(ant.move_intent.length(), 1.0)
@@ -191,7 +193,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
-		if ant.position != before and _is_going_in(ant):
+		if ant.position != before and is_going_in(ant):
 			home.append(ant)
 	return home
 
@@ -234,7 +236,7 @@ func place_at_entrance(ant: Ant, bearing: float) -> void:
 # its entrance from then on. One that looks for food and walks over an entrance goes in
 # too, and comes out again. That is what happens to those that follow a trail the wrong
 # way.
-func _is_going_in(ant: Ant) -> bool:
+func is_going_in(ant: Ant) -> bool:
 	for entrance in entrances:
 		var to_middle := entrance.place - ant.position
 		if to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:

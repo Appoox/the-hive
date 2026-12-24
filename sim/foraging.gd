@@ -15,8 +15,7 @@ extends RefCounted
 
 # The keys this class reads from the "foraging" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "granary_reach", "scent_floor", "join_scent",
-	"idle_walk", "idle_rest"]
+const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "scent_floor", "join_scent", "idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
 	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull"]
 # And those it reads from the "pheromone" section.
@@ -44,8 +43,6 @@ var wander_noise: float
 var search_time: float
 # From how close it picks up a crumb, in tiles from the middle of the source.
 var food_reach: float
-# From how close to the granary the player's ant puts its crumb down there, in tiles.
-var granary_reach: float
 # How much scent an ant with food lays on every tile it walks, and the one that the
 # player steers.
 var ai_trail_strength: float
@@ -95,7 +92,6 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.wander_noise = float(foraging_tuning["wander_noise"])
 	foraging.search_time = float(foraging_tuning["search_time"])
 	foraging.food_reach = float(foraging_tuning["food_reach"])
-	foraging.granary_reach = float(foraging_tuning["granary_reach"])
 	foraging.sniff_angle = deg_to_rad(float(foraging_tuning["sniff_angle_deg"]))
 	foraging.trail_turn = deg_to_rad(float(foraging_tuning["trail_turn_deg"]))
 	foraging.scent_floor = float(foraging_tuning["scent_floor"])
@@ -131,10 +127,26 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging
 	if ant.stride_left > 0.0:
 		return
 	ant.stride_left = stride
+	if _takes_loose_crumb(ant, nest):
+		return
 	if _joins(ant, nest, rng):
 		_leave_by_trail(ant, nest, rng)
 	elif rng.next_float() < stride / idle_walk:
 		ant.rest_left = idle_rest * rng.float_between(0.5, 1.5)
+
+
+# An idle worker that comes across a crumb that somebody has put down takes it to the store.
+# Returns whether it does.
+func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
+	if scene.loose_crumbs.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
+		return false
+	var crumb := scene.loose_crumb_near(ant.position, food_reach)
+	if crumb < 0:
+		return false
+	scene.loose_crumbs.remove_at(crumb)
+	ant.carried = Ant.Carried.FOOD
+	ant.state = Ant.State.RETURNING
+	return true
 
 
 # An idle ant's rest is over. It goes out, or takes up work in the nest, or sets off along
@@ -293,9 +305,12 @@ func _scent_toward(ant: Ant, surface: SurfaceSim, turn: float) -> float:
 
 # Takes a crumb from the food an ant has got to, if it is looking for some. Then it
 # is on its way home, and its search is over: next time it goes by the trail it lays.
-# The player's ant takes one whenever it has nothing yet.
+# The player's ant only does so at the touch of a button (Handling).
 func pick_up(ant: Ant, surface: SurfaceSim) -> void:
-	if ant.carried != Ant.Carried.NOTHING or not (ant.is_steered or ant.state == Ant.State.FORAGING):
+	if ant.carried != Ant.Carried.NOTHING or ant.is_steered or ant.state != Ant.State.FORAGING:
+		return
+	if _takes_loose_crumb(ant, surface):
+		ant.is_scouting = false
 		return
 	var food := surface.food_near(ant.position, food_reach)
 	if food != null:
@@ -322,6 +337,8 @@ func take_over(ant: Ant) -> void:
 	ant.rest_left = 0.0
 	if ant.carried == Ant.Carried.FOOD:
 		ant.state = Ant.State.RETURNING
+	elif ant.carried == Ant.Carried.LARVA:
+		ant.state = Ant.State.CARRYING_BROOD
 	else:
 		ant.state = Ant.State.FORAGING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
 

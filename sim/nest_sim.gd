@@ -7,6 +7,20 @@ extends SceneSim
 
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
+# How many ways there are besides those to the entrances (_build_next_way).
+const OTHER_WAYS := 4
+# So many ways to single places are kept at most (way_to_place), and one is worked out again
+# at the earliest after this many ticks, when the ground has changed.
+const MOST_ERRANDS := 6
+const ERRAND_TICKS := 10
+
+
+# The way to a single place that somebody has to get to.
+class Errand:
+	var place: Vector2
+	var way: DistanceField
+	var cells_opened: int  # Terrain.changes() as it was when the way was worked out
+	var ticks_ago := 0
 
 var terrain: Terrain
 
@@ -19,6 +33,10 @@ var queen := Vector2.ZERO
 # entrance has the way out by it. Null until build_ways(): a nest with no colony does
 # without.
 var way_in: DistanceField
+# And the way to the middle of the nursery.
+var way_to_brood: DistanceField
+# Whether there is alarm anywhere in here that ants react to (Alarm).
+var is_alarmed := false
 # The spoil that lies about, by the bites it was dug in, the oldest first (§4.3), and the
 # way to the first of those. Null if there is none, and until the next time that ways are
 # built.
@@ -41,6 +59,7 @@ var _ways_outdated := 0
 var _last_way := 0
 # terrain.cells_opened_at_top as it was when entrances were last looked for.
 var _top_cells_opened := 0
+var _errands: Array[Errand] = []
 
 
 func _init(nest_terrain: Terrain) -> void:
@@ -53,6 +72,7 @@ func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	way_in = _way_to(granary, movement)
+	way_to_brood = _way_to(nursery, movement)
 	way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
 	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
@@ -62,6 +82,51 @@ func build_ways(movement: Movement) -> void:
 
 func _way_to(place: Vector2, movement: Movement) -> DistanceField:
 	return DistanceField.to(terrain, place, movement.step_across_reach, movement.step_cost())
+
+
+# The way to any single place, such as one where a larva has been put down. It is kept for
+# whoever asks again.
+func way_to_place(place: Vector2, movement: Movement) -> DistanceField:
+	for errand in _errands:
+		if errand.place.distance_to(place) > 0.05:
+			continue
+		if errand.cells_opened != terrain.cells_opened and errand.ticks_ago >= ERRAND_TICKS:
+			_plan(errand, movement)
+		return errand.way
+	if _errands.size() >= MOST_ERRANDS:
+		_errands.pop_front()
+	var errand := Errand.new()
+	errand.place = place
+	_plan(errand, movement)
+	_errands.append(errand)
+	return errand.way
+
+
+func _plan(errand: Errand, movement: Movement) -> void:
+	errand.way = _way_to(errand.place, movement)
+	errand.cells_opened = terrain.cells_opened
+	errand.ticks_ago = 0
+
+
+# The ground straight below a place in the open, to within a small part of a cell.
+func floor_below(place: Vector2) -> Vector2:
+	while not terrain.is_solid(terrain.cell_at(place)):
+		place.y += 0.2 / terrain.cells_per_tile
+	return place
+
+
+# How far the floor goes on to both sides of a place on it, in tiles, before it ends at a
+# wall or a hole on either.
+func floor_beside(place: Vector2) -> float:
+	var step := 0.2 / terrain.cells_per_tile
+	var far := INF
+	for side: float in [-1.0, 1.0]:
+		var away := 0.0
+		while not terrain.is_solid(terrain.cell_at(place + Vector2(side * away, -0.1))) \
+				and terrain.is_solid(terrain.cell_at(place + Vector2(side * away, step * 2.0))):
+			away += step
+		far = minf(far, away)
+	return far
 
 
 # The way to the next bite that there is anything left to dig of. Those that somebody else
@@ -130,6 +195,10 @@ static func nose_of(ant: Ant) -> Vector2:
 	return ant.position + ant.normal * NOSE_HEIGHT
 
 
+func nose_place(ant: Ant) -> Vector2:
+	return nose_of(ant)
+
+
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
 # the entrances that this has opened.
 #
@@ -140,13 +209,15 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	var opened: Array[Entrance] = []
 	if ways_built == 0:
 		return opened  # Nobody lives here.
+	for errand in _errands:
+		errand.ticks_ago += 1
 	if terrain.cells_opened != _ways_cells_opened:
 		_ways_cells_opened = terrain.cells_opened
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
 			for entrance in opened:
 				entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
-		_ways_outdated = entrances.size() + 3
+		_ways_outdated = entrances.size() + OTHER_WAYS
 	# First those that somebody is waiting for.
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
@@ -160,12 +231,14 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 # Builds one of the ways again. They take turns, and go on doing so when something else is
 # dug before all have had theirs. So however much is dug, none is ever long out of date.
 func _build_next_way(movement: Movement) -> void:
-	_last_way = (_last_way + 1) % (entrances.size() + 3)
+	_last_way = (_last_way + 1) % (entrances.size() + OTHER_WAYS)
 	if _last_way < entrances.size():
 		var entrance := entrances[_last_way]
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	elif _last_way == entrances.size():
 		way_in = _way_to(granary, movement)
+	elif _last_way == entrances.size() + 2:
+		way_to_brood = _way_to(nursery, movement)
 	elif _last_way == entrances.size() + 1:
 		way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
 	else:
@@ -196,6 +269,8 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 	var arrived: Array[Ant] = []
 	for ant in ants:
 		if not ant.is_steered:
+			if ant.state >= Ant.State.CARRYING_BROOD:
+				continue  # Those are up to Brood and Defence.
 			if ant.state == Ant.State.HAULING_SPOIL:
 				if _haul(ant, movement, foraging, hauling, dt, events):
 					arrived.append(ant)
@@ -217,8 +292,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 		if not dug.is_empty():
 			_dug(ant, dug["centre"], dug["cells"], events)
 		foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
-		var brings_food := ant.carried == Ant.Carried.FOOD and ant.position.distance_to(granary) <= foraging.granary_reach
-		if brings_food or (entrance_at(ant) != null and movement.is_going_out(ant, terrain)):
+		if entrance_at(ant) != null and movement.is_going_out(ant, terrain):
 			arrived.append(ant)
 	return arrived
 

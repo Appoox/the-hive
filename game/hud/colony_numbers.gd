@@ -33,13 +33,14 @@ const CRUMB_SHADE := 0.1
 # The place for what the ant carries: a frame, and the crumb in it.
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
+const CARRIED_LARVA_SCALE := 0.8
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
 var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 
-# What it says now: crumbs, ants, larvae, whether the ant has a crumb, whether anybody
+# What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry and whether it is crowded.
 var _said: Array = []
 var _ant_sign: ArrayMesh
@@ -66,7 +67,7 @@ func _read() -> void:
 	var world := driver.world
 	var ant := driver.possessed_ant()
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
-		ant != null and ant.carried == Ant.Carried.FOOD, world.colony.food <= 0.0, world.nest.is_crowded]
+		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -96,8 +97,10 @@ func _draw() -> void:
 	frame.set_border_width_all(FRAME_WIDTH)
 	frame.border_color = TouchControl.DIM_COLOUR
 	draw_style_box(frame, Rect2(middle - Vector2.ONE * SIGN_SIZE / 2.0, Vector2.ONE * SIGN_SIZE))
-	if _said[3]:
+	if _said[3] == Ant.Carried.FOOD:
 		_draw_crumb(middle, CARRIED_RADIUS, crumb_colour)
+	elif _said[3] == Ant.Carried.LARVA:
+		draw_mesh(_larva_sign, null, Transform2D(-PI / 8.0, Vector2.ONE * CARRIED_LARVA_SCALE, 0.0, middle), larva_colour)
 
 
 # To the right of the sign around `middle`.

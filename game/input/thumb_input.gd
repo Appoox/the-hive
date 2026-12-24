@@ -16,6 +16,9 @@
 class_name ThumbInput
 extends Node
 
+# A thumb has landed that steers from now on, here on the screen in design pixels.
+signal landed(at: Vector2)
+
 # What the touch being followed has turned out to be.
 enum Gesture {
 	NONE,    # No thumb is down.
@@ -115,6 +118,7 @@ func _land(pointer: int, at: Vector2) -> void:
 	_drag = Vector2.ZERO
 	_held = 0.0
 	_aim = Vector2.ZERO
+	landed.emit(at)
 	_tell_driver()
 
 

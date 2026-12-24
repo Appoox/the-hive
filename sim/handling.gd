@@ -1,0 +1,117 @@
+# sim/handling.gd
+# What the player's ant can do with its jaws where it is, at the touch of one button
+# (DESIGN.md §6.4, §11.1, §15.4): take up a crumb or a larva, put it down, bring food to
+# the store or to the queen, or close the tunnel that it is in.
+#
+# There is always one thing at most that the button does, and game/ shows a sign for it.
+# Which that is follows from where the ant is and what it has, so the player never has to
+# choose from a list.
+class_name Handling
+extends RefCounted
+
+# What the button does now.
+enum Deed {
+	NONE,
+	TAKE_FOOD,       # From a source, from the store, or a crumb that lies about.
+	TAKE_LARVA,
+	PUT_DOWN_FOOD,   # Anywhere but at the store and at the queen. It lies there.
+	PUT_DOWN_LARVA,  # In the nursery it goes to bed.
+	STORE_FOOD,
+	FEED_QUEEN,
+	CLOSE_TUNNEL,
+}
+
+# The keys this class reads from the "foraging" section of data/tuning.json.
+const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach"]
+
+# From how close it takes a crumb from a source, in tiles from the source's middle, and from
+# how close it gets at the store and at the queen. And from how close it takes up a single
+# thing that lies about, a larva or a crumb.
+var food_reach: float
+var granary_reach: float
+var take_reach: float
+
+
+# Reads and checks what it needs of the "foraging" tuning section. Returns null after
+# push_error if anything is missing or out of range.
+static func from_dict(foraging_tuning: Dictionary) -> Handling:
+	if not TuningCheck.passes("Handling", foraging_tuning, ABOVE_ZERO, [], []):
+		return null
+	var handling := Handling.new()
+	handling.food_reach = float(foraging_tuning["food_reach"])
+	handling.granary_reach = float(foraging_tuning["granary_reach"])
+	handling.take_reach = float(foraging_tuning["take_reach"])
+	return handling
+
+
+# What the button does for this ant now.
+func deed_for(ant: Ant, world: World) -> Deed:
+	var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
+	if ant.carried == Ant.Carried.LARVA:
+		return Deed.PUT_DOWN_LARVA
+	if ant.carried == Ant.Carried.FOOD:
+		if is_in_nest and ant.position.distance_to(world.nest.queen) <= granary_reach and not world.colony.is_dead:
+			return Deed.FEED_QUEEN
+		if is_in_nest and ant.position.distance_to(world.nest.granary) <= granary_reach:
+			return Deed.STORE_FOOD
+		return Deed.PUT_DOWN_FOOD
+	if ant.carried != Ant.Carried.NOTHING:
+		return Deed.NONE
+	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
+		return Deed.TAKE_LARVA
+	if world.scenes[ant.scene_id].loose_crumb_near(ant.position, take_reach) >= 0:
+		return Deed.TAKE_FOOD
+	if not is_in_nest:
+		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
+	if ant.position.distance_to(world.nest.granary) <= granary_reach and world.colony.has_crumb():
+		return Deed.TAKE_FOOD
+	return Deed.NONE
+
+
+# One tick with the button held or not. Whatever is done in one go is done as the finger
+# lands. Nothing else happens until it has lifted, so that a crumb is not taken up and put
+# down again by turns.
+func act(ant: Ant, is_held: bool, world: World) -> void:
+	if is_held and not ant.was_acting:
+		_do(deed_for(ant, world), ant, world)
+	ant.was_acting = is_held
+
+
+func _do(deed: Deed, ant: Ant, world: World) -> void:
+	var scene := world.scenes[ant.scene_id]
+	match deed:
+		Deed.TAKE_LARVA:
+			var larva := world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach)
+			world.brood().take(ant, larva)
+		Deed.PUT_DOWN_LARVA:
+			var larva := ant.larva
+			world.brood().let_go(ant)
+			larva.place = scene.nose_place(ant)
+			if scene == world.nest and Brood.is_in_nursery(larva.place, world.nest):
+				world.brood().put_to_bed(larva, world.colony, world.nest)
+		Deed.TAKE_FOOD:
+			_take_crumb(ant, world)
+			ant.carried = Ant.Carried.FOOD
+			ant.is_scouting = false
+		Deed.PUT_DOWN_FOOD:
+			ant.carried = Ant.Carried.NOTHING
+			scene.loose_crumbs.append(scene.nose_place(ant))
+		Deed.STORE_FOOD:
+			ant.carried = Ant.Carried.NOTHING
+			world.store_crumb(ant)
+		Deed.FEED_QUEEN:
+			ant.carried = Ant.Carried.NOTHING
+			world.colony.feed_queen()
+
+
+# Takes the crumb away from wherever the ant has found it: deed_for() has made sure that
+# there is one.
+func _take_crumb(ant: Ant, world: World) -> void:
+	var scene := world.scenes[ant.scene_id]
+	var loose := scene.loose_crumb_near(ant.position, take_reach)
+	if loose >= 0:
+		scene.loose_crumbs.remove_at(loose)
+	elif scene == world.surface:
+		world.surface.food_near(ant.position, food_reach).crumbs -= 1
+	else:
+		world.colony.take_crumb()

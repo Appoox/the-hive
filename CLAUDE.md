@@ -163,7 +163,7 @@ Anything that does not serve answering that question is out of scope for now.
 
 **Progress against `DESIGN.md` §15.4:**
 
-- [ ] Item 1 — the brood, and the button that takes up and puts down
+- [x] Item 1 — the brood, and the button that takes up and puts down (`sim/brood.gd`, `sim/handling.gd`, `DESIGN.md` §8.2, §6.4)
 - [ ] Item 2 — alarm, and the share of soldiers that follows from it
 - [ ] Item 3 — the worm, soldiers that fight it, workers that bring the larvae to safety
 - [ ] Item 4 — closing a tunnel

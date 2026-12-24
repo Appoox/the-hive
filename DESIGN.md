@@ -77,6 +77,9 @@ enum Type {
     WORM_SPAWNED,
     WORM_DIED,
     POSSESSED_ANT_DIED,
+    LARVA_LAID,
+    WORM_LEFT,
+    QUEEN_DIED,
 }
 
 var type: Type
@@ -112,6 +115,8 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
+    brood.gd                #   Where the larvae lie, and who carries them
+    handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
     hauling.gd              #   How they carry spoil out
     digging.gd              #   How much room there is, and how they make more
@@ -144,7 +149,8 @@ res://
     terrain.gdshader
     ant_renderer.gd
     ant_pose.gd             #   How an ant is drawn, blended between ticks
-    colony_renderer.gd      #   Draws the food in the granary and the brood
+    colony_renderer.gd      #   Draws the food in the granary
+    brood_renderer.gd       #   Draws the larvae, and crumbs that lie about
     queen_renderer.gd
     scent_overlay.gd        #   Shows a scene's scent, with scent.gdshader
     scent.gdshader
@@ -155,6 +161,7 @@ res://
     hud/
       colony_numbers.gd     #   Food, ants, larvae and what your ant carries (§11.2)
       pause_button.gd
+      deed_button.gd        #   The button for taking up, putting down and closing (§11.1)
       scent_button.gd       #   Shows scent plainly (§5.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
@@ -448,7 +455,8 @@ A\* is not implemented in v1. If a case appears that genuinely needs it, that is
 - One item at a time. Food, or a larva. Corpses deferred.
 - `carry_speed_mult` ≈ 0.55, plus a turn-rate penalty.
 - Items may be dropped anywhere. Dropping a larva in a tunnel to deal with something and coming back for it is intended texture.
-- In v0.3 there is only food to carry, and no button for it. (From v0.4 workers carry spoil too, but never the player's ant.) The player's ant picks up a crumb when it walks onto food with nothing in its jaws, and puts it down when it gets to the granary.
+- **The player's ant takes things up and puts them down at the touch of a button** (v0.5, `sim/handling.gd`, §11.1): a crumb from a source or out of the store, a crumb or a larva that lies about, always one at a time. In v0.3 and v0.4 it picked up a crumb by itself when it walked onto food, and put it down by itself in the granary. (From v0.4 workers carry spoil too, but never the player's ant.)
+- A crumb that is put down on the way lies there until a worker comes across it and takes it to the store.
 
 ### 6.5 Spatial queries
 
@@ -551,7 +559,8 @@ Soldiers, with nothing to fight yet, are always idle.
 - Two stages only: **larva → adult.** No eggs, no pupae.
 - Larvae are immobile, fragile, and the entire point of the colony.
 - Larvae draw from the food pool, but only while in a chamber connected to the nest. Nurse ants physically feeding larvae is deferred.
-- Maturation: `larva_maturation_time` ≈ 90s.
+- Maturation: `larva_maturation_time` = 5 minutes since v0.5. It was 90 seconds, so there were never more than three larvae at once and often none, and a worm would have found nothing to eat (§15.4). The first three are of different ages, so the first of them is an ant after 75 seconds.
+- **They lie in beds** on the nursery's floor (v0.5, `sim/brood.gd`). The queen lays behind herself, and an idle worker takes the young one to a bed. One that lies anywhere else is fetched too. A larva that is carried, or lies outside, does not eat or grow.
 - Starvation: larvae die after roughly 2× maturation time without food.
 
 ### 8.3 Birth
@@ -560,7 +569,9 @@ Soldiers, with nothing to fight yet, are always idle.
 
 **She counts on only part of it** (`intake_trusted`, since v0.3). Food comes in bursts now: a lot while a source lasts, and little until the next is found. A queen who counted on the bursts raised more ants than the lean times fed. After two hours the store ran dry, and half an hour later 40 of 90 ants had starved. What she does not count on fills the store, and that is what the lean times are lived on.
 
-So a colony grows to what its food can feed for good, and stays there. When less comes in she soon stops, and the colony lives on its store. Real queens go by incoming food as well: ants fed only a quarter as often [lay fewer eggs](https://zenodo.org/records/12671226), and harvester ants that cannot forage [leave their seed store alone while their larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907).
+So a colony grows to what its food can feed for good, and stays there. When less comes in she soon stops, and the colony lives on its store. **The queen can be fed** (v0.5). A crumb that the player brings her instead of taking it to the store makes her lay at once, whatever comes in. So the player chooses between a fuller store and faster growth, and can overdo it: nothing says that there will be food for the ant that comes of it. Only a lack of room keeps her waiting. In real nests workers [feed the queen all the time and take away the eggs she lays](https://www.eurekalert.org/multimedia/917367).
+
+Real queens go by incoming food as well: ants fed only a quarter as often [lay fewer eggs](https://zenodo.org/records/12671226), and harvester ants that cannot forage [leave their seed store alone while their larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907).
 
 Two other rules were tried in v0.2 and dropped. A queen who lays on a timer, as long as there is food for one larva, overshoots, and then half the colony starves. One who waits until the store would last another 15 minutes does the same when there is twice the food.
 
@@ -650,7 +661,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 - Movement: **drag toward a direction.** Absolute adhesion handles all vertical traversal, so there is no jump and no precision-timing input.
 - Dig: contextual action while stationary against soil. Hold the thumb still to dig straight in; then slide it without lifting to aim the dig (§4.2).
 - View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
-- Pick up / drop: contextual.
+- Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong.
 - Collapse tunnel: contextual, with confirmation.
 - Scent heatmap: toggle.
