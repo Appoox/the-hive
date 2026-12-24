@@ -101,7 +101,7 @@
     "food_distance_min": 15.0,
     "food_smell_reach": 12.0,
     "food_smell_widening": 0.22,
-    "food_smell_near": 1.2,
+    "food_smell_near": 2.5,
     "wind_turn_interval": 180.0,
     "wind_turn_deg": 120.0,
     "stone_count": 26,

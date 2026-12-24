@@ -2,7 +2,7 @@
 // Shows how far the food of one source can be smelled (DESIGN.md §5.5, §6.3): strands that
 // the wind carries off it, wider and thinner the further they get, until ants cannot smell
 // it any more. They all come from the food, so whoever goes against the wind along them gets
-// there. Close to the food it smells a little all round.
+// there. Close to the food it smells a little all round: that is a haze.
 //
 // UV.x runs along the wind in tiles, with the food at 0, and UV.y across it.
 shader_type canvas_item;
@@ -25,7 +25,8 @@ const float DRIFT_SPEED = 1.7;
 const float BEND = 0.5;
 const float BEND_LENGTH = 2.8;
 const float THIN = 5.0;
-// The food itself is not behind a haze.
+// How thick the haze is close to the food. The food itself is not behind it.
+const float HAZE = 0.42;
 const float CLEAR_MIDDLE = 0.55;
 
 // So every source has strands of its own.
@@ -52,11 +53,12 @@ void fragment() {
 	float along = UV.x;
 	float wide = half_width + max(along, 0.0) * widening;
 	float across = UV.y / wide;
-	// As strong as ants smell it (SurfaceSim.smell_of).
-	float strength = along > 0.0 ? max(1.0 - along / reach, 0.0) * max(1.0 - across * across, 0.0) : 0.0;
+	// As strong as ants smell it (SurfaceSim.smell_of): what the wind carries, and what there is
+	// all round.
+	float carried = along > 0.0 ? max(1.0 - along / reach, 0.0) * max(1.0 - across * across, 0.0) : 0.0;
 	float distance_out = length(UV);
-	strength = max(strength, 1.0 - distance_out / near);
-	if (strength <= 0.0) {
+	float all_round = max(1.0 - distance_out / near, 0.0);
+	if (max(carried, all_round) <= 0.0) {
 		discard;
 	}
 	float drift = along - TIME * DRIFT_SPEED;
@@ -64,6 +66,10 @@ void fragment() {
 	// As in game/scent.gdshader: strands are where noise is one half.
 	float noise = value_noise(vec2((across + bend) * STRANDS + own.y, drift / STRAND_LENGTH + own.x * 3.0));
 	float strand = pow(1.0 - abs(2.0 * noise - 1.0), THIN);
-	float shown = (0.12 + 0.88 * strand) * smoothstep(0.0, 0.45, strength) * smoothstep(CLEAR_MIDDLE * 0.5, CLEAR_MIDDLE, distance_out);
+	float shown = (0.12 + 0.88 * strand) * smoothstep(0.0, 0.45, carried);
+	// The haze is uneven too, and drifts, so that it is not a disc.
+	float uneven = 0.65 + 0.7 * value_noise(UV * 1.6 + vec2(-TIME * DRIFT_SPEED * 0.5, own.y));
+	shown = max(shown, HAZE * uneven * smoothstep(0.0, 0.9, all_round));
+	shown *= smoothstep(CLEAR_MIDDLE * 0.5, CLEAR_MIDDLE, distance_out);
 	COLOR = vec4(smell_colour.rgb, shown * opacity);
 }
