@@ -17,8 +17,8 @@ enum Caste { WORKER, SOLDIER }
 # only the first three: it is the agreed list, and unused names cost nothing.
 enum State {
 	IDLE,       # Nothing by itself. The possessed ant too: the thumb moves it.
-	FORAGING,   # On its way out, and outside, looking for food.
-	RETURNING,  # On its way back to the granary.
+	FORAGING,   # On its way out of the nest, and outside, looking for food.
+	RETURNING,  # On its way home and to the granary, with food or without.
 	DIGGING,
 	HAULING_SPOIL,
 	CARRYING_BROOD,
@@ -30,9 +30,9 @@ var id: int
 var caste := Caste.WORKER
 var state := State.IDLE
 
-# Where it is: a point on the terrain's outline (Surface), in tiles, and which
-# piece of outline that point lies on. segment_index is -1 until Movement has
-# placed the ant on a surface.
+# Where it is, in tiles. In the nest that is a point on the terrain's outline
+# (Surface), and these say which piece of outline it lies on. segment_index is -1
+# until Movement has placed the ant there, and out on the surface.
 var position := Vector2.ZERO
 var square := Vector2i.ZERO
 var segment_index := -1
@@ -56,6 +56,15 @@ var heading := 0.0
 var move_intent := Vector2.ZERO
 var dig_intent := false
 var dig_aim := Vector2.ZERO
+
+# On the surface, where it can go any way it likes (DESIGN.md §10.1): the way it
+# faces and the way it is turning to, in radians clockwise from the right.
+var bearing := 0.0
+var wanted_bearing := 0.0
+# How much further it goes before it chooses its way again, in tiles, and how much
+# longer it looks for food, in seconds (Foraging).
+var stride_left := 0.0
+var search_left := 0.0
 
 # Whether it dug soil on the latest tick, and the centre of the bite it was
 # taking, in tiles. Set by Movement, for presentation to show the work. An ant

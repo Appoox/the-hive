@@ -1,0 +1,77 @@
+# sim/nest_sim.gd
+# The nest: a cross-section through the ground, seen from the side (DESIGN.md
+# §10.1). It has terrain that ants crawl on and dig, and, once a colony lives in
+# it, a granary, a nursery, and the ways there and out.
+class_name NestSim
+extends SceneSim
+
+var terrain: Terrain
+
+# Where a colony living here stores its food and has its brood, in tiles. The
+# entrance is an opening in the top of the ground.
+var granary := Vector2.ZERO
+var nursery := Vector2.ZERO
+# The way to the entrance, and to the granary, from everywhere an ant can stand
+# (DESIGN.md §6.3). Null until build_ways(): a nest with no colony does without.
+var way_out: DistanceField
+var way_in: DistanceField
+# How often they have been built, and terrain.cells_opened as it was last time.
+var ways_built := 0
+var _ways_cells_opened := 0
+
+
+func _init(nest_terrain: Terrain) -> void:
+	super(SceneId.NEST)
+	terrain = nest_terrain
+
+
+# Works out the ways to the entrance and the granary for ants that move as
+# `movement` has it. way_out stays null if the ground is closed at the entrance.
+func build_ways(movement: Movement) -> void:
+	way_out = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+	way_in = DistanceField.to(terrain, granary, movement.step_across_reach, movement.step_cost())
+	ways_built += 1
+	_ways_cells_opened = terrain.cells_opened
+
+
+# How wide the entrance is at the top, in tiles.
+func entrance_width() -> float:
+	var rims := Surface.rims_at(terrain, entrance.x)
+	return rims[0]["point"].distance_to(rims[1]["point"]) if rims.size() == 2 else 0.0
+
+
+# The rim of the entrance on one side: the left one for a `side` below 0, or else the
+# right one. In tiles.
+func rim_toward(side: float) -> Vector2:
+	var rims := Surface.rims_at(terrain, entrance.x)
+	return rims[0 if side < 0.0 else rims.size() - 1]["point"]
+
+
+# DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since,
+# once for everything that was dug on the last tick.
+func update_ways(movement: Movement) -> void:
+	if ways_built > 0 and terrain.cells_opened != _ways_cells_opened:
+		build_ways(movement)
+
+
+# DESIGN.md §3.3 step 6: moves every ant in id order, and reports each dig
+# bite that opened ground as a TILE_DUG event. Digging happens here rather than
+# in a terrain step (§3.3 step 3) because the digging ant starts down into its
+# own hole on the tick the hole opens; the order is to be revisited at v0.4, when
+# many ants dig.
+#
+# An ant that is off somewhere by itself follows the way there; any other goes by
+# its intent, which is the thumb's, or none. Returns the ants that have got where
+# they were going: what they do there is up to World.
+func update_ants(movement: Movement, dt: float, events: Array[SimEvent]) -> Array[Ant]:
+	var arrived: Array[Ant] = []
+	for ant in ants:
+		if ant.state == Ant.State.FORAGING or ant.state == Ant.State.RETURNING:
+			var way := way_out if ant.state == Ant.State.FORAGING else way_in
+			if movement.follow(ant, terrain, way, dt):
+				arrived.append(ant)
+			continue
+		var dug := movement.step(ant, terrain, dt)
+		if not dug.is_empty():
+			events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, dug["centre"], ant.id))
+	return arrived

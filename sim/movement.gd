@@ -14,6 +14,9 @@
 # An ant that finds its own way goes by a DistanceField instead of a drag
 # (follow). It turns, crawls and steps across just as a dragged one does.
 #
+# All of that is about the nest. Out on the surface, which is seen from above, there
+# is no outline to keep to, and an ant walks whichever way it faces (walk).
+#
 # An ant never lets go of the surface to fall or jump, but it can reach across a
 # gap no wider than step_across_reach: to a surface that faces it, if the thumb
 # turns straight away from the one it is on (_step_across), or over a hole in
@@ -145,12 +148,21 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 	_attach(ant, terrain, found)
 	ant.display_normal = ant.normal
 	# Any hole it was on its way into is somewhere else now, and so is any gap.
+	ant.digging = false
 	ant.crossing = false
 	ant.hole_distance = 0.0
 	ant.roll = 0.0
 	ant.followed_drag = Vector2.ZERO
 	ant.facing_gap_time = 0.0
 	return true
+
+
+# Takes an ant off the outline: it is somewhere else now.
+func leave(ant: Ant) -> void:
+	ant.segment_index = -1
+	ant.digging = false
+	ant.crossing = false
+	ant.hole_distance = 0.0
 
 
 # Advances one ant by one tick of `dt` seconds.
@@ -235,6 +247,16 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool
 				_crawl(ant, terrain, distance, Vector2.ZERO, field)
 	_swing_body(ant, dt)
 	return ant.is_on_surface() and field.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
+
+
+# Takes an ant one tick of `dt` seconds across open ground: it swings round to its
+# wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
+# speed. So it goes round in a curve rather than turning on the spot.
+func walk(ant: Ant, share: float, dt: float) -> void:
+	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
+	var distance := _full_speed(ant) * share * dt
+	ant.position += Vector2.from_angle(ant.bearing) * distance
+	ant.stride_left -= distance
 
 
 # How far an ant could crawl in the time it takes to face a gap, in tiles: what

@@ -147,7 +147,7 @@ func test_a_bite_opens_cells_only_within_dig_bite_radius_of_its_event():
 	# After a TILE_DUG event game/ redraws this circle and nothing else, so a
 	# cell opened outside it would go on being drawn as solid ground.
 	var world := _world()
-	var terrain := world.scenes[0].terrain
+	var terrain := world.nest.terrain
 	var before := terrain.materials_snapshot()
 	for i in range(25):  # one bite takes 20 ticks
 		world.tick(TickInput.new(Vector2.ZERO, true))
@@ -230,7 +230,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 		world.tick(TickInput.new(Vector2(1, 0)))
 		assert_almost_eq(_possessed(world).position.x, 1.05, 1e-4, "still 1 tile per second")
 		assert_eq(world.dig_bite_radius(), 0.3)
-		assert_eq(world.scenes[0].terrain.dig_time_at(Vector2i.ZERO), 1.0)
+		assert_eq(world.nest.terrain.dig_time_at(Vector2i.ZERO), 1.0)
 
 
 func test_what_the_world_was_built_from_cannot_be_retuned():

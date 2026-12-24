@@ -98,7 +98,7 @@ func _start() -> void:
 	add_child(_driver)
 	if not _driver.start(map, tuning, _shows_colony):
 		return  # The World has already reported why.
-	terrain = _driver.scene(SceneSim.SceneId.NEST).terrain
+	terrain = _driver.world.nest.terrain
 	var presentation: Dictionary = tuning.get("presentation", {})
 
 	_terrain_renderer = TerrainRenderer.new()
@@ -128,7 +128,7 @@ func _start() -> void:
 	if _shows_colony:
 		var colony_renderer := ColonyRenderer.new()
 		colony_renderer.world = _driver.world
-		colony_renderer.scene_sim = _driver.scene(SceneSim.SceneId.NEST)
+		colony_renderer.scene_sim = _driver.world.nest
 		colony_renderer.tile_render_size = _terrain_renderer.tile_render_size
 		colony_renderer.crumb_colour = crumb_colour
 		colony_renderer.larva_colour = larva_colour

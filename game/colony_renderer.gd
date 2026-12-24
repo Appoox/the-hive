@@ -30,7 +30,7 @@ const GROWTH_STEPS := 50.0
 
 # Set by the owning view before this enters the tree.
 var world: World
-var scene_sim: SceneSim
+var scene_sim: NestSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 # The owning view's exports.

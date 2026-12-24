@@ -53,11 +53,17 @@ const GAME_SLIDERS := {
 # because those take a new World.
 const COLONY_SLIDERS := {
 	"food": [
-		["surface", "food_respawn_interval", 5.0, 90.0, 1.0, " s"],
-		["surface", "food_per_source", 0.0, 10.0, 1.0, ""],
+		["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
+		["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
+		["surface", "food_distance_min", 0.0, 90.0, 5.0, " tiles"],
 		["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
-		["surface", "time_outside_min", 5.0, 120.0, 5.0, " s"],
-		["surface", "time_outside_max", 5.0, 240.0, 5.0, " s"],
+	],
+	"foraging": [
+		["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
+		["foraging", "wander_noise", 0.0, 1.5, 0.05, " rad"],
+		["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
+		["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
+		["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
 	],
 	"brood": [
 		["colony", "egg_interval", 5.0, 120.0, 5.0, " s"],

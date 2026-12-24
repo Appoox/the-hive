@@ -861,3 +861,46 @@ func test_digging_up_through_the_ground_opens_it_to_the_outside():
 	ant.move_intent = Vector2(0, 1)
 	_ticks(ant, 60)
 	assert_gt(ant.position.y, 0.9, "it finds its way back down")
+
+
+# --- Open ground --------------------------------------------------------------
+
+func test_an_ant_walks_the_way_it_faces_and_curves_round_to_where_it_wants_to_go():
+	var ant := Ant.new(1)
+	ant.position = Vector2(5, 5)
+	for i in range(20):
+		movement.walk(ant, 1.0, DT)
+	assert_almost_eq(ant.position, Vector2(6, 5), Vector2(1e-4, 1e-4), "one second at 1 tile per second, to the right")
+	# A quarter turn takes half a second here, and it walks on meanwhile.
+	ant.wanted_bearing = PI / 2.0
+	for i in range(10):
+		movement.walk(ant, 1.0, DT)
+	assert_almost_eq(ant.bearing, PI / 2.0, 1e-6)
+	assert_almost_eq(ant.position, Vector2(6, 5) + Vector2(1, 1) / PI, Vector2(0.03, 0.03), "a quarter of a circle")
+	for i in range(20):
+		movement.walk(ant, 0.5, DT)
+	assert_almost_eq(ant.position.y, 5.0 + 1.0 / PI + 0.5, 0.03, "at half its speed, down the screen")
+
+
+func test_a_carrying_ant_walks_and_turns_more_slowly():
+	var ant := Ant.new(1)
+	ant.carried = Ant.Carried.FOOD
+	ant.wanted_bearing = -PI / 2.0
+	for i in range(10):
+		movement.walk(ant, 1.0, DT)
+	assert_almost_eq(ant.bearing, -PI / 4.0, 1e-6)
+	assert_almost_eq(ant.position.length(), 0.25, 0.01)
+
+
+func test_an_ant_turns_the_shorter_way_round():
+	var ant := Ant.new(1)
+	ant.bearing = PI - 0.1
+	ant.wanted_bearing = -PI + 0.1
+	movement.walk(ant, 1.0, DT)
+	assert_almost_eq(absf(angle_difference(ant.bearing, PI)), PI * DT - 0.1, 1e-6, "past straight left")
+
+
+func test_an_ant_that_leaves_the_nest_is_off_the_outline():
+	var ant := _ant_at(Vector2(1.0, 1.5))
+	movement.leave(ant)
+	assert_false(ant.is_on_surface())

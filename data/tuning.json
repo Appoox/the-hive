@@ -15,8 +15,7 @@
     "step_across_reach": 1.6,
     "corner_ease": 0.15,
     "carry_speed_mult": 0.55,
-    "carry_turn_penalty": 0.4,
-    "wander_noise": 0.25
+    "carry_turn_penalty": 0.4
   },
 
   "terrain": {
@@ -67,14 +66,22 @@
   },
 
   "surface": {
-    "_comment": "Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 at 18 seconds, 167 at 9. Until the surface is built (v0.4), a worker that goes out is simply gone for somewhere from time_outside_min to time_outside_max seconds.",
+    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. Food lies in food_source_count places, food_per_source crumbs in each, nowhere nearer to the entrance than food_distance_min tiles. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 with 40 crumbs every 240 seconds.",
     "width_tiles": 200,
     "height_tiles": 120,
     "food_source_count": 12,
-    "food_respawn_interval": 18.0,
-    "food_per_source": 3,
-    "time_outside_min": 20.0,
-    "time_outside_max": 60.0
+    "food_respawn_interval": 240.0,
+    "food_per_source": 40,
+    "food_distance_min": 15.0
+  },
+
+  "foraging": {
+    "_comment": "How workers look for food on the surface. Distances are in tiles, times in seconds. An ant chooses its way anew after every stride; when it is only wandering it turns by up to wander_noise radians each time. It notices food from food_sight away and picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty.",
+    "stride": 1.0,
+    "wander_noise": 0.6,
+    "search_time": 90.0,
+    "food_sight": 3.0,
+    "food_reach": 1.0
   },
 
   "worm": {

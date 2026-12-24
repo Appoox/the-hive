@@ -5,8 +5,8 @@ extends RefCounted
 
 
 # Everything a world's outcome is made of, as bytes: the tick, the RNG, every
-# ant field, the ants outside and the food there, the colony's food and brood,
-# every cell's material and dig progress, and the undrained events.
+# ant field, every cell's material and dig progress, the food on the surface, the
+# colony's food and brood, and the undrained events.
 # Drains the events, so call it once, at the end.
 static func of(world: World) -> PackedByteArray:
 	var state := [world.tick_count, world.world_seed, world.rng_state(), world.possessed_id]
@@ -14,16 +14,17 @@ static func of(world: World) -> PackedByteArray:
 		state.append(scene.id)
 		for ant in scene.ants:
 			state.append(_ant(ant))
-		state.append(scene.terrain.materials_snapshot())
-		var progress := PackedFloat64Array()
-		for y in range(scene.terrain.height):
-			for x in range(scene.terrain.width):
-				progress.append(scene.terrain.dig_progress_at(Vector2i(x, y)))
-		state.append(progress)
-	if world.outside != null:
-		state.append([world.outside.sources, world.outside.regrowth])
-		for trip in world.outside.trips:
-			state.append([_ant(trip.ant), trip.seconds_left])
+	var terrain := world.nest.terrain
+	state.append(terrain.materials_snapshot())
+	var progress := PackedFloat64Array()
+	for y in range(terrain.height):
+		for x in range(terrain.width):
+			progress.append(terrain.dig_progress_at(Vector2i(x, y)))
+	state.append(progress)
+	if world.surface != null:
+		state.append(world.surface.regrowth)
+		for source in world.surface.sources:
+			state.append([source.position, source.crumbs])
 	if world.colony != null:
 		state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
 			world.colony.is_dead])
@@ -39,4 +40,5 @@ static func _ant(ant: Ant) -> Array:
 		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
 		ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.landing, ant.hole_distance,
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
+		ant.bearing, ant.wanted_bearing, ant.stride_left, ant.search_left,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]

@@ -110,7 +110,7 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
-    outside.gd              #   Stands in for the surface until v0.4 (§15.1)
+    foraging.gd             #   How workers look for food and find their way
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
     terrain.gd              #   Tile grid, dig_progress, solidity queries
@@ -119,8 +119,10 @@ res://
     pheromone_field.gd      #   Two-channel scent grid: lay, diffuse, decay, sample
     distance_field.gd       #   The way to one place from everywhere, rebuilt on terrain change
     spatial_index.gd        #   Neighbour queries behind a swappable implementation
-    movement.gd             #   Surface adhesion and gradient following
-    scene_sim.gd            #   One simulated space (nest or surface)
+    movement.gd             #   Surface adhesion in the nest, walking on the surface
+    scene_sim.gd            #   What the two simulated spaces have in common
+    nest_sim.gd             #   The nest: terrain, granary, nursery, the ways there
+    surface_sim.gd          #   The surface: open ground with food on it
     world.gd                #   Owns both scene_sims, the entrance links, the tick loop
     sim_event.gd            #   Event data types
     tick_input.gd           #   What the player tells the possessed ant on one tick
@@ -210,7 +212,7 @@ Fixed, and documented because changing it changes behaviour:
 3. Update terrain (collapse resolution)
 4. Rebuild the distance fields if terrain has changed since the last time
 5. Update worms
-6. Update ants (arrays iterated in stable id order), each digging as part of its own step; then those outside, until the surface is a scene of its own
+6. Update ants (arrays iterated in stable id order), those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
 7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
@@ -493,7 +495,8 @@ v0.2 uses the first three. Its workers forage all the time, and its soldiers, wi
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
-- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty. So that one number caps what the surface can yield, and with it the size of the colony: 18 seconds, settled in v0.2, feeds 83 ants, and 9 would feed twice as many.
+- On the surface it lies in **sources**, `food_per_source` crumbs close together. There are always as many sources, but some of them are empty.
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: 40 crumbs every 240 seconds feed 83 ants, and every 120 seconds twice as many.
 
 ### 8.2 Brood
 
@@ -554,7 +557,7 @@ One enemy type in v1. One.
 Two scenes with separate coordinate spaces:
 
 - **Nest** — side-view cross-section. Tile grid, digging, chambers, brood, queen, granary.
-- **Surface** — top-down. Foraging, food sources, worm arrival.
+- **Surface** — top-down. Foraging, food sources, worm arrival. In v0.3 it is open ground with nothing on it but food and the entrance, in its middle. An ant walks in any direction there and swings round in a curve, rather than turning on the spot.
 
 Both are simulated every tick regardless of which is displayed.
 
