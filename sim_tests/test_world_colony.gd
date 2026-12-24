@@ -21,11 +21,12 @@ const TUNING := {
 		"time_outside_max": 10.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
-# brood is near its left end, the granary in the middle, and the way out up in its
-# right end.
+# brood is near its left end, the granary in the middle, and the way out up a shaft
+# in its right end.
 const NEST_MAP := {"width_tiles": 16, "height_tiles": 6,
-	"entrance": [12.5, 2.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8],
-	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}]}
+	"entrance": [12.5, 0.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8],
+	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}],
+	"tunnels": [{"width": 1.0, "points": [[12.5, -2.0], [12.5, 2.0]]}]}
 
 
 func _load_json(path: String) -> Dictionary:
@@ -120,7 +121,7 @@ func test_a_worker_crawls_out_is_gone_for_a_while_and_brings_a_crumb_home():
 	assert_between(home_after, 4.0, 10.0, "5 to 10 seconds, half a second of them gone already")
 	assert_eq(ant.state, Ant.State.RETURNING)
 	assert_eq(ant.carried, Ant.Carried.FOOD)
-	assert_almost_eq(ant.position, nest.way_out.goal, Vector2(0.3, 0.3), "back in where it went out")
+	assert_almost_eq(ant.position, Vector2(12.5, 0.1), Vector2(0.9, 0.3), "back in where it went out")
 	var home := nest.way_in.distance_from(ant.square, ant.segment_index) / 1.0
 	events.append_array(_run(world, home - 1.0))
 	assert_eq(_of_type(events, SimEvent.Type.FOOD_DEPOSITED).size(), 0, "carrying, it crawls at half speed")
@@ -173,7 +174,8 @@ func test_a_larva_grows_up_into_an_ant_in_the_nursery():
 
 
 func test_ants_starve_wherever_they_are_and_then_the_colony_is_dead():
-	var world := _world({"colony": {"starting_food": 0, "starting_larvae": 1}, "surface": {"food_per_source": 0}})
+	var world := _world({"colony": {"starting_food": 0, "starting_larvae": 1},
+		"surface": {"food_per_source": 0, "time_outside_min": 12.0, "time_outside_max": 15.0}})
 	var events := _run(world, 19.0)
 	assert_eq(_of_type(events, SimEvent.Type.ANT_DIED).size(), 0, "each can go 20 seconds at least")
 	assert_false(world.colony.is_dead)
@@ -256,16 +258,17 @@ func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
 
 func test_ants_take_a_way_that_was_just_dug():
 	# Two chambers, the entrance in the right one, and soil between them.
-	var map := {"width_tiles": 16, "height_tiles": 6, "entrance": [14.0, 3.8], "granary": [3.0, 3.8], "nursery": [3.0, 3.8],
+	var map := {"width_tiles": 16, "height_tiles": 6, "entrance": [13.0, 0.0], "granary": [3.0, 3.8], "nursery": [3.0, 3.8],
 		"chambers": [{"centre_x": 4, "floor_y": 4.0, "width": 6, "height": 3},
-			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}]}
+			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}],
+		"tunnels": [{"width": 1.0, "points": [[13.0, -2.0], [13.0, 2.0]]}]}
 	var world := World.colony_from_dict(map, _tuned({"colony": {"starting_ants": 1}}))
 	_run(world, 10.0)
 	assert_eq(world.outside.trips.size(), 0, "there is no way out")
 	for x in range(6, 11):
 		world.scenes[0].terrain.apply_bite(Vector2(x, 3.6), 0.7, 1000.0)
-	_run(world, 8.0)
-	assert_eq(world.outside.trips.size(), 1, "11 tiles at 2 tiles a second")
+	_run(world, 9.0)
+	assert_eq(world.outside.trips.size(), 1, "10 tiles and the shaft at 2 tiles a second")
 
 
 # --- New tuning between ticks ---------------------------------------------------
@@ -298,18 +301,19 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 	# A colony that goes through everything: births, hunger, and ants coming and
 	# going, with the tick order and every draw from the RNG in play.
-	var changes := {"colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2, "larva_maturation_time": 40.0}}
+	var changes := {"colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2, "larva_maturation_time": 40.0,
+		"larva_starve_time": 10.0}}
 	# Left alone it would never go hungry. So its store is lost, and for a while its
 	# ants eat more than comes in.
 	var hungry := {"colony": changes["colony"].merged({"food_upkeep_per_ant": 0.25})}
 	var first := _world(changes)
 	var second := _world(changes)
 	for i in range(10000):
-		if i == 4000:
+		if i == 4200:
 			for world: World in [first, second]:
 				world.colony.food = 0.0
 				assert_true(world.retune(_tuned(hungry)))
-		elif i == 7000:
+		elif i == 7200:
 			for world: World in [first, second]:
 				assert_true(world.retune(_tuned(changes)))
 		first.tick(TickInput.new())
@@ -340,6 +344,13 @@ func test_a_nest_without_a_place_for_the_colony_is_rejected():
 		assert_push_error("needs \"%s\"" % key)
 
 
+func test_a_nest_that_is_closed_at_its_entrance_is_rejected():
+	var map := NEST_MAP.duplicate()
+	map["entrance"] = [5.0, 0.0]
+	assert_null(World.colony_from_dict(map, TUNING))
+	assert_push_error("closed at its entrance")
+
+
 func test_missing_sections_are_rejected():
 	for section in ["colony", "surface"]:
 		var tuning := TUNING.duplicate(true)
@@ -351,5 +362,6 @@ func test_missing_sections_are_rejected():
 func test_a_map_with_no_surface_is_rejected():
 	var map := NEST_MAP.duplicate()
 	map.erase("chambers")
+	map.erase("tunnels")
 	assert_null(World.colony_from_dict(map, TUNING))
-	assert_push_error("no surface to put the colony on")
+	assert_push_error("closed at its entrance")

@@ -88,6 +88,9 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	nest.granary = _place(nest_map, "granary")
 	nest.nursery = _place(nest_map, "nursery")
 	nest.build_ways(world._movement)
+	if nest.way_out == null:
+		push_error("World: the nest is closed at its entrance. A tunnel has to reach the top of the map there.")
+		return null
 	# The first ants are split between the castes exactly, so that chance cannot
 	# start a colony off without workers. Those born later are drawn one by one.
 	var ant_count := int(colony_tuning["starting_ants"])

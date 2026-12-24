@@ -174,6 +174,39 @@ func test_the_way_round_a_pillar_follows_it():
 	assert_almost_eq(found["to_go"], PI, 0.3, "half way round a pillar of radius 1")
 
 
+# --- Openings to the outside ---------------------------------------------------
+
+# 6 x 4 tiles: a shaft 1 tile wide around x = 3, open at the top.
+const SHAFT_MAP := {"width_tiles": 6, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[3, -2], [3, 3]]}]}
+
+
+func test_the_outline_ends_at_the_rims_of_an_opening():
+	var terrain := _terrain(SHAFT_MAP)
+	var rims := Surface.rims_at(terrain, 3.0)
+	assert_eq(rims.size(), 2)
+	# The corners at the top are rounded off by up to a cell.
+	assert_almost_eq(rims[0]["point"], Vector2(2.375, 0.125), Vector2(0.13, 1e-6), "the left one first")
+	assert_almost_eq(rims[1]["point"], Vector2(3.625, 0.125), Vector2(0.13, 1e-6))
+	# Ground on the right, so the outline runs down the left wall and up the right.
+	for rim in [[rims[0], false], [rims[1], true]]:
+		var place: Dictionary = rim[0]
+		var piece: Surface.Segment = Surface.segments_in(terrain, place["square"])[place["index"]]
+		assert_eq(Surface.next_segment(terrain, place["square"], piece, rim[1]), {}, "nothing beyond the rim")
+		assert_ne(Surface.next_segment(terrain, place["square"], piece, not rim[1]), {}, "and the wall below it")
+
+
+func test_an_opening_in_the_corner_of_the_map_is_found_too():
+	var terrain := _terrain({"width_tiles": 6, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[0.5, -2], [0.5, 3]]}]})
+	for rim in Surface.rims_at(terrain, 0.5):
+		assert_almost_eq(Surface.nearest(terrain, rim["point"])["distance"], 0.0, 1e-6)
+
+
+func test_the_top_of_the_ground_is_no_outline():
+	var terrain := _terrain(SHAFT_MAP)
+	assert_almost_eq(Surface.nearest(terrain, Vector2(0.5, 0.0))["point"].x, 2.4, 0.2, "the nearest is at the shaft")
+	assert_eq(Surface.rims_at(terrain, 1.0).size(), 0, "the ground is closed there")
+
+
 # --- Across the air -----------------------------------------------------------
 
 # A tunnel along y = 1.5 and a shaft down from it, both 1 tile wide: a floor at

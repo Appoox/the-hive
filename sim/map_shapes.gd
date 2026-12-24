@@ -12,6 +12,10 @@ extends RefCounted
 # line is smooth at cell resolution; it is precision, not feel, so it is not a
 # tunable.
 const TUNNEL_SAMPLES_PER_SPAN := 16
+# How flat a chamber's ceiling is: 2 is half an ellipse, and the higher this is the
+# nearer to the ends it stays level. Real ones are flat or only slightly domed
+# (DESIGN.md §4.8).
+const CHAMBER_FLATNESS := 5.0
 
 
 # Returns {"width": cells, "height": cells, "materials": PackedByteArray of
@@ -63,9 +67,9 @@ class Grid:
 		materials.resize(width * height)
 		materials.fill(Terrain.TileMaterial.SOIL)
 
-	# A chamber has a flat floor at floor_y and a domed ceiling up to height
-	# tiles above it: the shape real ant chambers have. Width is the floor's
-	# length.
+	# A chamber has a flat floor at floor_y and a slightly domed ceiling up to
+	# height tiles above it, as real ant chambers have (CHAMBER_FLATNESS). Width is
+	# the floor's length.
 	func carve_chamber(chamber) -> bool:
 		if not (chamber is Dictionary and MapShapes._is_number(chamber.get("centre_x"))
 				and MapShapes._is_number(chamber.get("floor_y"))
@@ -80,7 +84,7 @@ class Grid:
 			var centre := cell_centre(cell)
 			var u := (centre.x - centre_x) / half_width
 			var v := (centre.y - floor_y) / dome
-			if centre.y <= floor_y and u * u + v * v <= 1.0:
+			if centre.y <= floor_y and pow(absf(u), MapShapes.CHAMBER_FLATNESS) + v * v <= 1.0:
 				materials[cell.y * width + cell.x] = Terrain.TileMaterial.OPEN
 		return true
 

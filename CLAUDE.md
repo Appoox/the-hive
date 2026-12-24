@@ -162,7 +162,7 @@ Anything that does not serve answering that question is out of scope for now.
 
 **Progress against `DESIGN.md` §15.2:**
 
-- [ ] Item 1 — the hand-made nest like a real one, open at the top
+- [x] Item 1 — the hand-made nest like a real one, open at the top (`DESIGN.md` §4.8)
 - [ ] Item 2 — the surface: open ground, food, ants searching it, the entrance
 - [ ] Item 3 — `sim/pheromone_field.gd`: forage scent in both scenes
 - [ ] Item 4 — scouts and followers

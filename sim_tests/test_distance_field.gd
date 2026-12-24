@@ -18,10 +18,10 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 # end.
 const PIECE := 0.36
 
-# 8 x 4 tiles: a flat floor at y = 2, the map's edges as walls and ceiling. Its
-# outline is one loop.
+# 8 x 4 tiles: a flat floor at y = 2 and ceiling at y = 0.5, the map's edges as
+# walls. Its outline is one loop.
 const FLOOR_MAP := {"width_tiles": 8, "height_tiles": 4,
-	"chambers": [{"centre_x": 4, "floor_y": 2.0, "width": 40, "height": 10}]}
+	"tunnels": [{"width": 1.5, "points": [[-2, 1.25], [10, 1.25]]}]}
 # 12 x 4 tiles: a tunnel 1 tile wide from (1, 2) to (11, 2), closed at both ends.
 # From its floor at y = 2.5 to its ceiling at y = 1.5 is 1 tile across.
 const TUNNEL_MAP := {"width_tiles": 12, "height_tiles": 4, "tunnels": [{"width": 1, "points": [[1, 2], [11, 2]]}]}
@@ -29,6 +29,8 @@ const TUNNEL_MAP := {"width_tiles": 12, "height_tiles": 4, "tunnels": [{"width":
 const APART_MAP := {"width_tiles": 12, "height_tiles": 4,
 	"chambers": [{"centre_x": 3, "floor_y": 3.0, "width": 4, "height": 2},
 		{"centre_x": 9, "floor_y": 3.0, "width": 4, "height": 2}]}
+# 8 x 5 tiles: a shaft 2 tiles wide around x = 4, open at the top, 4 tiles deep.
+const SHAFT_MAP := {"width_tiles": 8, "height_tiles": 5, "tunnels": [{"width": 2, "points": [[4, -2], [4, 3]]}]}
 
 
 # The shipped nest, how ants move in it, the way to its entrance and every piece
@@ -44,8 +46,8 @@ func before_all():
 	var tuning := _load_json(SHIPPED_TUNING_PATH)
 	shipped = Terrain.from_dict(map, tuning["terrain"])
 	shipped_movement = Movement.from_dict(tuning["movement"], tuning["terrain"])
-	way_out = DistanceField.to(shipped, Vector2(map["entrance"][0], map["entrance"][1]),
-		shipped_movement.step_across_reach, shipped_movement.step_cost())
+	way_out = DistanceField.out_at(shipped, map["entrance"][0], shipped_movement.step_across_reach,
+		shipped_movement.step_cost())
 	shipped_pieces = _all_pieces(shipped)
 
 
@@ -75,7 +77,7 @@ func _all_pieces(terrain: Terrain) -> Array[Dictionary]:
 func test_ways_along_a_floor_lead_to_the_place_from_both_sides():
 	var terrain := _terrain(FLOOR_MAP)
 	var field := DistanceField.to(terrain, Vector2(3.0, 1.5), 0.0, 0.0)
-	assert_almost_eq(field.goal, Vector2(3.0, 2.0), Vector2(1e-3, 1e-3), "the place lies on the floor below")
+	assert_almost_eq(field.goals[0], Vector2(3.0, 2.0), Vector2(1e-3, 1e-3), "the place lies on the floor below")
 	# A floor points right, with the ground on its right.
 	var left := Surface.nearest(terrain, Vector2(1.6, 2.0))
 	assert_eq(field.way_from(left["square"], left["index"]), DistanceField.Way.FORWARD)
@@ -136,6 +138,16 @@ func test_no_step_across_a_gap_wider_than_the_reach():
 	for piece in _all_pieces(terrain):
 		assert_ne(field.way_from(piece["square"], piece["index"]), DistanceField.Way.ACROSS,
 			"from %s, 1 tile from the other side" % piece["point"])
+
+
+func test_the_way_out_leads_to_the_nearer_rim():
+	var terrain := _terrain(SHAFT_MAP)
+	var field := DistanceField.out_at(terrain, 4.0, 0.0, 0.0)
+	assert_eq(field.goals.size(), 2)
+	for wall_x in [3.0, 5.0]:
+		var wall := Surface.nearest(terrain, Vector2(wall_x, 2.0))
+		assert_almost_eq(field.distance_from(wall["square"], wall["index"]), 2.0, PIECE, "straight up the wall at x = %s" % wall_x)
+	assert_null(DistanceField.out_at(terrain, 1.0, 0.0, 0.0), "the ground is closed there")
 
 
 func test_there_is_no_way_through_solid_ground():

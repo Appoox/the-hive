@@ -41,11 +41,11 @@ func test_shipped_map_rasterizes():
 	var raster := _raster(map)
 	assert_eq(raster["width"], 240)
 	assert_eq(raster["height"], 128)
-	assert_eq(_at(raster, 37.97, 6.0), OPEN, "inside the upper chamber")
-	assert_eq(_at(raster, 27.0, 5.5), ROCK, "inside the big rock over the gallery")
-	assert_eq(_at(raster, 31.6, 21.7), SOIL, "the pillar left standing in the deep chamber")
-	assert_eq(_at(raster, 47.03, 0.5), SOIL, "the entrance stays sealed below ground")
-	assert_eq(_at(raster, 47.0, 2.5), OPEN, "inside the entrance shaft")
+	assert_eq(_at(raster, map["entrance"][0], 0.1), OPEN, "the shaft is open at the top")
+	assert_eq(_at(raster, 34.6, 5.0), OPEN, "inside the top chamber")
+	assert_eq(_at(raster, map["granary"][0], map["granary"][1]), OPEN)
+	assert_eq(_at(raster, map["nursery"][0], map["nursery"][1]), OPEN)
+	assert_eq(_at(raster, 13.5, 12.6), ROCK, "inside the big rock")
 	assert_eq(_at(raster, 5.0, 30.0), SOIL, "deep untouched soil")
 
 
@@ -58,10 +58,11 @@ func test_chamber_has_a_flat_floor_and_a_domed_ceiling():
 	for x in [2.5, 5.0, 7.5]:
 		assert_eq(_at(raster, x, 3.9), OPEN, "open above the floor at x=%s" % x)
 		assert_eq(_at(raster, x, 4.1), SOIL, "soil below the floor at x=%s" % x)
-	# Dome: the full height only in the middle.
+	# Slightly domed: the full height only in the middle, but nearly that far out.
 	assert_eq(_at(raster, 5.0, 2.1), OPEN, "the dome's top is open")
 	assert_eq(_at(raster, 5.0, 1.9), SOIL, "soil above the dome")
-	assert_eq(_at(raster, 2.5, 2.1), SOIL, "the dome is lower towards the ends")
+	assert_eq(_at(raster, 3.5, 2.1), OPEN, "half way to an end it is as good as flat")
+	assert_eq(_at(raster, 2.5, 2.1), SOIL, "it comes down only towards the ends")
 
 
 func test_tunnel_carves_its_width_along_its_points():

@@ -135,8 +135,12 @@ func in_bounds(cell: Vector2i) -> bool:
 
 
 # Everything outside the grid is ROCK: solid and never diggable, so the map
-# edge is a wall an ant can crawl along but never dig through or leave by.
+# edge is a wall an ant can crawl along but never dig through or leave by. All but
+# the top edge: that is where the ground ends, and above it is open air. A tunnel
+# that gets there is open to the outside.
 func material_at(cell: Vector2i) -> TileMaterial:
+	if cell.y < 0:
+		return TileMaterial.OPEN
 	if not in_bounds(cell):
 		return TileMaterial.ROCK
 	return _materials[_index(cell)] as TileMaterial
@@ -154,7 +158,7 @@ func is_diggable(cell: Vector2i) -> bool:
 
 
 # How solid the neighbourhood of a cell is: the fraction of the 3x3 block of
-# cells around it that is solid, outside the grid counting as solid. This
+# cells around it that is solid, outside the grid as material_at() has it. This
 # smoothed field, not the raw cells, is what Surface traces: averaging turns
 # stair-steps into slopes. Its values are k/9, so never exactly one half.
 func density_at(cell: Vector2i) -> float:

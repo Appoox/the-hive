@@ -88,8 +88,8 @@ func _smoothed(cells: Rect2i) -> Image:
 	var dug := terrain.dig_progress_snapshot()
 
 	# Per-cell flags with a one-cell border all round. Beyond the map's edge the
-	# border is solid rock: the sim's rule for outside the grid
-	# (Terrain.material_at).
+	# border is solid rock, but for the top, where it is open air: the sim's rule
+	# for outside the grid (Terrain.material_at).
 	var padded := cells.grow(1)
 	var padded_width := padded.size.x
 	var padded_height := padded.size.y
@@ -102,6 +102,10 @@ func _smoothed(cells: Rect2i) -> Image:
 	solid.fill(1)
 	rock.fill(1)
 	spoil.fill(0)
+	if padded.position.y < 0:
+		for i in range(-padded.position.y * padded_width):
+			solid[i] = 0
+			rock[i] = 0
 	var on_map := padded.intersection(Rect2i(0, 0, terrain.width, terrain.height))
 	for y in range(on_map.position.y, on_map.end.y):
 		for x in range(on_map.position.x, on_map.end.x):

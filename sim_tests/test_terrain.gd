@@ -130,9 +130,13 @@ func test_cell_centre_is_in_tiles():
 
 # --- Edges and solidity -----------------------------------------------------
 
-func test_outside_the_grid_is_rock():
+func test_outside_the_grid_is_rock_but_for_the_air_above():
 	var terrain := _terrain(OPEN_MAP)
-	for cell in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(8, 0), Vector2i(0, 8), Vector2i(-5, 9)]:
+	for cell in [Vector2i(3, -1), Vector2i(-5, -1), Vector2i(9, -20)]:
+		assert_false(terrain.in_bounds(cell), "%s is outside" % cell)
+		assert_eq(terrain.material_at(cell), OPEN, "%s is above the ground" % cell)
+		assert_false(terrain.is_diggable(cell))
+	for cell in [Vector2i(-1, 0), Vector2i(8, 0), Vector2i(0, 8), Vector2i(-5, 9)]:
 		assert_false(terrain.in_bounds(cell), "%s is outside" % cell)
 		assert_eq(terrain.material_at(cell), ROCK, "%s is rock" % cell)
 		assert_true(terrain.is_solid(cell), "%s is solid" % cell)
@@ -175,10 +179,13 @@ func test_density_is_the_solid_fraction_of_the_3x3_block():
 	assert_almost_eq(terrain.density_at(Vector2i(2, 4)), 6.0 / 9.0, 1e-9)
 
 
-func test_density_counts_outside_the_grid_as_solid():
+func test_density_counts_outside_the_grid_as_solid_but_for_the_air_above():
 	var terrain := _terrain(OPEN_MAP)
-	assert_almost_eq(terrain.density_at(Vector2i(0, 0)), 5.0 / 9.0, 1e-9, "corner: five outside cells")
-	assert_almost_eq(terrain.density_at(Vector2i(3, 0)), 3.0 / 9.0, 1e-9, "top edge: three outside cells")
+	assert_almost_eq(terrain.density_at(Vector2i(0, 7)), 5.0 / 9.0, 1e-9, "a corner at the bottom: five outside cells")
+	assert_almost_eq(terrain.density_at(Vector2i(3, 7)), 3.0 / 9.0, 1e-9, "the bottom edge: three")
+	assert_almost_eq(terrain.density_at(Vector2i(0, 0)), 2.0 / 9.0, 1e-9, "a corner at the top: two, and three of air")
+	assert_almost_eq(terrain.density_at(Vector2i(3, 0)), 0.0, 1e-9, "the top edge")
+	assert_almost_eq(_terrain(SOIL_MAP).density_at(Vector2i(3, 0)), 6.0 / 9.0, 1e-9, "the top of the ground is solid")
 
 
 # --- Digging ----------------------------------------------------------------

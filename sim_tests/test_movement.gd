@@ -828,3 +828,36 @@ func test_a_negative_reach_is_rejected():
 func test_shipped_tuning_is_accepted():
 	var tuning = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	assert_not_null(Movement.from_dict(tuning["movement"], tuning["terrain"]))
+
+
+# --- Openings to the outside ----------------------------------------------------
+
+func test_an_ant_stops_at_the_rim_of_an_opening():
+	# A shaft 1 tile wide around x = 3, open at the top.
+	terrain = Terrain.from_dict({"width_tiles": 6, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[3, -2], [3, 3]]}]}, TERRAIN_TUNING)
+	var ant := _ant_at(Vector2(2.5, 2.0))
+	ant.move_intent = Vector2(0, -1)
+	_ticks(ant, 100)
+	assert_almost_eq(ant.position, Vector2(2.4, 0.125), Vector2(0.15, 1e-3), "5 seconds are enough for 2 tiles, and there it stays")
+	ant.move_intent = Vector2(0, 1)
+	_ticks(ant, 60)
+	assert_gt(ant.position.y, 1.0, "and goes back down")
+
+
+func test_digging_up_through_the_ground_opens_it_to_the_outside():
+	# A closed tunnel under 1 tile of ground.
+	terrain = Terrain.from_dict({"width_tiles": 8, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[-1, 1.5], [9, 1.5]]}]}, TERRAIN_TUNING)
+	assert_eq(Surface.rims_at(terrain, 4.0).size(), 0)
+	var ant := _ant_at(Vector2(4.0, 1.0))
+	ant.dig_intent = true
+	for i in range(400):
+		movement.step(ant, terrain, DT)
+		assert_lt(_distance_to_surface(ant) if not ant.crossing else 0.0, 1e-3, "always on the outline or on its way there")
+	var rims := Surface.rims_at(terrain, 4.0)
+	assert_eq(rims.size(), 2, "it is through")
+	assert_lt(rims[1]["point"].x - rims[0]["point"].x, 1.6, "and has not gone on along the top")
+	assert_false(ant.digging)
+	ant.dig_intent = false
+	ant.move_intent = Vector2(0, 1)
+	_ticks(ant, 60)
+	assert_gt(ant.position.y, 0.9, "it finds its way back down")

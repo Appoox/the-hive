@@ -8,14 +8,12 @@ class_name ColonyRenderer
 extends Node2D
 
 # Shapes in tiles, placeholders like the ant's (DESIGN.md §11.3). Crumbs lie in
-# rows, each with this many fewer than the one below, so that they make a heap.
+# rows, each with this many fewer than the one below, so that they make a heap. It
+# grows wider once it is as high as the chamber.
 const CRUMB_RADIUS := 0.105
 const CRUMB_SPACING := 0.21
 const CRUMB_ROW_HEIGHT := 0.18
 const CRUMBS_FEWER_PER_ROW := 2
-# The most crumbs drawn: as many as the hand-made granary has room for. The heap
-# stops growing there, however much more the colony has.
-const MOST_CRUMBS := 210
 # How much darker some crumbs are than others, so that the heap is not one blot.
 const CRUMB_SHADES: Array[float] = [0.0, 0.12, 0.24]
 # Half a larva's length when it has just been laid and when it is grown, and how
@@ -23,10 +21,9 @@ const CRUMB_SHADES: Array[float] = [0.0, 0.12, 0.24]
 const SMALLEST_LARVA := 0.2
 const LARGEST_LARVA := 0.4
 const LARVA_FLATNESS := 0.55
-# Larvae lie side by side, this many to a row, and only when that is full on top
-# of each other.
+# Larvae lie side by side as far as the floor goes, and only when that is full on
+# top of each other.
 const LARVA_SPACING := 0.8
-const LARVAE_PER_ROW := 14
 const LARVA_ROW_HEIGHT := 0.35
 # A larva is drawn growing in this many steps, too small to see.
 const GROWTH_STEPS := 50.0
@@ -53,7 +50,7 @@ var _places: Dictionary[int, int] = {}
 # and it stays the same for seconds at a time.
 func _process(_delta: float) -> void:
 	var colony := world.colony
-	var crumbs := mini(colony.crumbs_stored(), MOST_CRUMBS)
+	var crumbs := colony.crumbs_stored()
 	_give_places(colony.larvae)
 	var brood: Array[Vector2i] = []
 	for larva in colony.larvae:
@@ -87,13 +84,18 @@ func _draw() -> void:
 
 
 func _draw_store(middle: Vector2) -> void:
+	var most_rows := maxi(floori((_height_above(middle) - 2.0 * CRUMB_RADIUS) / CRUMB_ROW_HEIGHT) + 1, 1)
+	var most_in_row := maxi(floori(2.0 * _floor_beside(middle) / CRUMB_SPACING), 1)
+	# The longest row of a full heap of so many crumbs, n + (n - 2) + ... being about
+	# n * n / 4, or of one that is cut off at the highest row there is room for.
+	var in_row := ceili(sqrt(2.0 * CRUMBS_FEWER_PER_ROW * _crumbs))
+	in_row = maxi(in_row, ceili(float(_crumbs) / most_rows + CRUMBS_FEWER_PER_ROW * (most_rows - 1) / 2.0))
+	# Once there is no room for a longer row the heap stops growing, however much
+	# more the colony has.
+	in_row = mini(in_row, most_in_row)
 	var left := _crumbs
-	# The longest row that makes a full heap of so many crumbs: n + (n - 2) + ...
-	# is about n * n / 4.
-	var in_row := ceili(sqrt(2.0 * CRUMBS_FEWER_PER_ROW * left))
-	var row := 0
-	while left > 0:
-		in_row = clampi(in_row, 1, left)
+	for row in range(most_rows):
+		in_row = mini(in_row, left)
 		for i in range(in_row):
 			var place := middle + Vector2((i - (in_row - 1) * 0.5) * CRUMB_SPACING, -CRUMB_RADIUS - row * CRUMB_ROW_HEIGHT)
 			# Mixed as if by chance, but always the same: presentation draws nothing at
@@ -102,16 +104,18 @@ func _draw_store(middle: Vector2) -> void:
 			draw_circle(place * tile_render_size, CRUMB_RADIUS * tile_render_size, crumb_colour.darkened(shade), true, -1.0, true)
 		left -= in_row
 		in_row -= CRUMBS_FEWER_PER_ROW
-		row += 1
+		if left <= 0 or in_row <= 0:
+			return
 
 
 # The places in a row are left and right of the middle by turns: 1, 1, 2, 2 and so
 # on away from it. The middle itself is left free, because that is where new ants
 # stand.
 func _draw_brood(middle: Vector2) -> void:
+	var per_row := maxi(2 * floori(_floor_beside(middle) / LARVA_SPACING), 2)
 	for larva in _brood:
-		var in_row := larva.x % LARVAE_PER_ROW
-		var row := floori(float(larva.x) / LARVAE_PER_ROW)
+		var in_row := larva.x % per_row
+		var row := floori(float(larva.x) / per_row)
 		var away := floori(in_row / 2.0) + 1
 		var length := lerpf(SMALLEST_LARVA, LARGEST_LARVA, larva.y / GROWTH_STEPS)
 		var at := middle + Vector2((away if in_row % 2 == 1 else -away) * LARVA_SPACING,
@@ -121,9 +125,40 @@ func _draw_brood(middle: Vector2) -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+# --- The room there is -------------------------------------------------------
+
 # The ground straight below a place, to within a small part of a cell.
 func _floor_below(place: Vector2) -> Vector2:
-	var step := 0.2 / scene_sim.terrain.cells_per_tile
-	while not scene_sim.terrain.is_solid(scene_sim.terrain.cell_at(place)):
-		place.y += step
+	while not _is_solid(place):
+		place.y += _step()
 	return place
+
+
+# How high the open space above a place on the floor is, in tiles.
+func _height_above(place: Vector2) -> float:
+	var top := place - Vector2(0.0, _step() * 2.0)
+	while not _is_solid(top):
+		top.y -= _step()
+	return place.y - top.y
+
+
+# How far the floor goes on to both sides of a place on it, in tiles, before it
+# ends at a wall or a hole on either.
+func _floor_beside(place: Vector2) -> float:
+	var over := Vector2(0.0, -CRUMB_RADIUS)
+	var under := Vector2(0.0, _step() * 2.0)
+	var far := 0.0
+	for side: float in [-1.0, 1.0]:
+		var away := 0.0
+		while not _is_solid(place + over + Vector2(side * away, 0.0)) and _is_solid(place + under + Vector2(side * away, 0.0)):
+			away += _step()
+		far = away if side < 0.0 else minf(far, away)
+	return far
+
+
+func _is_solid(place: Vector2) -> bool:
+	return scene_sim.terrain.is_solid(scene_sim.terrain.cell_at(place))
+
+
+func _step() -> float:
+	return 0.2 / scene_sim.terrain.cells_per_tile

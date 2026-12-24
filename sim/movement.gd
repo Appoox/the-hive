@@ -493,6 +493,11 @@ func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
 func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var direction := _bite_direction(ant)
 	var centre := ant.position + direction * dig_bite_radius * (1.0 - 2.0 * dig_bite_overlap)
+	# A bite may come out through the top of the ground, but only on its way up.
+	# Otherwise a held dig that has broken through would go on sideways, and scrape
+	# a trench along the top.
+	if centre.y < dig_bite_radius and direction.y > -Surface.ALONG:
+		return {}
 	# Asked before the bite is applied, because that may leave no soil in it.
 	ant.digging = not terrain.soil_within(centre, dig_bite_radius).is_empty()
 	ant.bite_centre = centre

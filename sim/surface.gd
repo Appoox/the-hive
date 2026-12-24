@@ -16,6 +16,10 @@
 # pointing so that solid ground is on its right. Following the pointing
 # direction therefore goes round a solid shape the same way everywhere, which
 # is what lets an ant keep "going the way it was going" around corners.
+#
+# The outline goes round and round, with no beginning and no end, but for one place:
+# where a tunnel is open to the outside it stops at the rim. The top of the ground
+# is not part of it. Out there is another scene, seen from above (§10.1).
 class_name Surface
 extends RefCounted
 
@@ -107,6 +111,9 @@ static func forget_around(terrain: Terrain, cell: Vector2i) -> void:
 # Traces the pieces of outline inside one square, as segments_in() returns them.
 static func _work_out(terrain: Terrain, square: Vector2i) -> Array[Segment]:
 	var segments: Array[Segment] = []
+	# These squares lie across the top of the ground.
+	if square.y < 0:
+		return segments
 	var values: Array[float] = []
 	var solid: Array[bool] = []
 	for k in range(4):
@@ -151,7 +158,8 @@ static func _work_out(terrain: Terrain, square: Vector2i) -> Array[Segment]:
 
 # The piece of outline that carries on from the end of `segment` (or from its
 # start, going backwards) into the next square. Returns {"square", "index",
-# "segment"}, or {} if there is none, which a closed outline never produces.
+# "segment"}, or {} if there is none, which happens only at the rim of an opening
+# to the outside.
 static func next_segment(terrain: Terrain, square: Vector2i, segment: Segment, forward: bool) -> Dictionary:
 	var edge := segment.to_edge if forward else segment.from_edge
 	var point := segment.to if forward else segment.from
@@ -197,6 +205,30 @@ static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
 		if not best.is_empty() and best["distance"] <= ring * cell_size:
 			break
 	return best
+
+
+# The two rims of the opening to the outside around `x`, the left one first, as
+# nearest() returns a place: where the outline of its left wall ends and that of its
+# right wall. None if the ground is closed there.
+static func rims_at(terrain: Terrain, x: float) -> Array[Dictionary]:
+	var rims: Array[Dictionary] = []
+	var column := floori(x * terrain.cells_per_tile)
+	if terrain.density_at(Vector2i(column, 0)) > LEVEL:
+		return rims
+	var left := column
+	while terrain.density_at(Vector2i(left, 0)) <= LEVEL:
+		left -= 1
+	var right := column
+	while terrain.density_at(Vector2i(right, 0)) <= LEVEL:
+		right += 1
+	# Each wall crosses the top between its last open cell and its first solid one.
+	for square: Vector2i in [Vector2i(left, 0), Vector2i(right - 1, 0)]:
+		var segments := segments_in(terrain, square)
+		for index in range(segments.size()):
+			if segments[index].from_edge == Edge.TOP or segments[index].to_edge == Edge.TOP:
+				var end := segments[index].from if segments[index].from_edge == Edge.TOP else segments[index].to
+				rims.append({"square": square, "index": index, "point": end, "distance": 0.0})
+	return rims
 
 
 # Where to step onto the outline from `pos` to get to `goal`, a place on it as
@@ -308,9 +340,12 @@ static func _square_at(terrain: Terrain, pos: Vector2) -> Vector2i:
 	return Vector2i(floori(pos.x * n - 0.5), floori(pos.y * n - 0.5))
 
 
-# Squares wholly outside the grid have four solid corners and so no outline.
+# Squares wholly outside the grid have four solid corners and so no outline, and
+# those along its top have none either (_work_out). To the sides it can lie one
+# square further out: a tunnel that comes out in a top corner of the map has that
+# corner rounded off by the air above.
 static func _square_can_have_outline(terrain: Terrain, square: Vector2i) -> bool:
-	return square.x >= -1 and square.y >= -1 and square.x < terrain.width and square.y < terrain.height
+	return square.x >= -2 and square.y >= 0 and square.x <= terrain.width and square.y < terrain.height
 
 
 static func _corner_position(terrain: Terrain, square: Vector2i, corner: int) -> Vector2:

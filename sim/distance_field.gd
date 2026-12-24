@@ -25,8 +25,9 @@ enum Way {
 	ACROSS,    # Off it, straight over to landing_from().
 }
 
-# The place all ways lead to: a point on the outline, in tiles.
-var goal := Vector2.ZERO
+# The places all ways lead to: points on the outline, in tiles. One, or the two
+# rims of an opening.
+var goals := PackedVector2Array()
 
 # One entry for each piece of outline the flood has reached, in the order it
 # first got there. A piece is known by its place in that order, its number.
@@ -56,12 +57,30 @@ static func to(terrain: Terrain, place: Vector2, reach: float, step_cost: float)
 	var found := Surface.nearest(terrain, place)
 	if found.is_empty():
 		return null
+	var places: Array[Dictionary] = [found]
+	return _leading_to(terrain, places, reach, step_cost)
+
+
+# The way out of the opening to the outside around `x`, to whichever of its rims
+# is nearer. Returns null if the ground is closed there.
+static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float) -> DistanceField:
+	var rims := Surface.rims_at(terrain, x)
+	if rims.is_empty():
+		return null
+	return _leading_to(terrain, rims, reach, step_cost)
+
+
+# The field for these places on the outline, as Surface.nearest() returns one.
+static func _leading_to(terrain: Terrain, places: Array[Dictionary], reach: float, step_cost: float) -> DistanceField:
 	var field := DistanceField.new()
-	field.goal = found["point"]
-	var start := field._number(found["square"], found["index"], Surface.segments_in(terrain, found["square"])[found["index"]])
-	field._distances[start] = 0.0
-	field._ways[start] = Way.HERE
-	field._flood(terrain, start, reach, step_cost)
+	for place in places:
+		field.goals.append(place["point"])
+		var start := field._number(place["square"], place["index"], Surface.segments_in(terrain, place["square"])[place["index"]])
+		field._distances[start] = 0.0
+		field._ways[start] = Way.HERE
+		field._waiting_nearness.append(0.0)
+		field._waiting.append(start)
+	field._flood(terrain, reach, step_cost)
 	return field
 
 
@@ -85,12 +104,10 @@ func landing_from(square: Vector2i, index: int) -> Dictionary:
 	return {"square": _squares[landing], "index": _indices[landing], "point": _middles[landing]}
 
 
-# Spreads outward from the piece numbered `start`, always from the nearest piece
+# Spreads outward from the pieces that are waiting, always from the nearest piece
 # it has not spread from yet. By then nothing can make that one's own way any
 # shorter, so once from each piece is enough.
-func _flood(terrain: Terrain, start: int, reach: float, step_cost: float) -> void:
-	_waiting_nearness.append(0.0)
-	_waiting.append(start)
+func _flood(terrain: Terrain, reach: float, step_cost: float) -> void:
 	while not _waiting.is_empty():
 		var number := _waiting[-1]
 		var is_outdated := -_waiting_nearness[-1] > _distances[number]

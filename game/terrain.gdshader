@@ -41,6 +41,10 @@ const float GROUND_WAVE_PX = 4.0;
 const float GROUND_WAVE_LENGTH_PX = 300.0;
 const float MOUND_WIDTH_PX = 80.0;
 const float MOUND_HEIGHT_PX = 18.0;
+// How far daylight reaches down an opening, and how much wider it has spread by
+// there, to each side, for every pixel down.
+const float DAYLIGHT_PX = 80.0;
+const float DAYLIGHT_SPREAD = 0.6;
 
 varying vec2 local_px;
 
@@ -86,18 +90,46 @@ float soil_grain(vec2 p) {
 	return (noise - 0.5) * 1.9;
 }
 
+// How solid the very top of the ground is at `x`: below 0.5 there is an opening,
+// whether the map has it there or somebody dug it.
+float top_density(float x) {
+	if (x < 0.0 || x > map_size_px.x) {
+		return 1.0;
+	}
+	return texture(terrain_data, vec2(x / map_size_px.x, 0.0)).r;
+}
+
+// How much daylight falls in at `p` through the openings above, from 0 to 1. It
+// spreads on its way down, and is gone at DAYLIGHT_PX.
+float daylight(vec2 p) {
+	if (p.y > DAYLIGHT_PX) {
+		return 0.0;
+	}
+	float light = 0.0;
+	for (int i = -3; i <= 3; i++) {
+		float x = p.x + float(i) / 3.0 * max(p.y, 0.0) * DAYLIGHT_SPREAD;
+		light += 1.0 - smoothstep(0.45, 0.55, top_density(x));
+	}
+	return light / 7.0 * (1.0 - smoothstep(0.0, DAYLIGHT_PX, p.y));
+}
+
 void fragment() {
 	vec2 p = local_px;
 
 	// Ground level is the map's top edge, with a gentle wave and the mound
-	// heaped around the entrance. Above it is sky.
+	// heaped around the entrance. Above it is sky. At an opening nothing is heaped
+	// up, so the mound becomes a crater around it. Its wall starts where the outline
+	// ends, and is at its full height once the ground is as solid as its top gets:
+	// with three cells of air above, two thirds.
 	float wave = GROUND_WAVE_PX * (0.5 + 0.5 * sin(p.x / GROUND_WAVE_LENGTH_PX * 6.2831853));
 	float dx = (p.x - entrance_x_px) / MOUND_WIDTH_PX;
 	float mound = MOUND_HEIGHT_PX * pow(max(1.0 - dx * dx, 0.0), 2.0);
-	float ground = -wave - mound;
+	float top = top_density(p.x);
+	float ground = -(wave + mound) * smoothstep(0.5, 0.66, top);
 
 	// Densities come from the texture inside the map. Anywhere else is solid
-	// soil, matching the sim's rule that outside the grid is solid.
+	// soil, matching the sim's rule that outside the grid is solid. Above the
+	// ground, where it is not, the sky is drawn over it.
 	vec2 uv = p / map_size_px;
 	vec3 density = vec3(1.0, 0.0, 0.0);
 	float dug = 0.0;
@@ -105,6 +137,9 @@ void fragment() {
 		vec4 texel = texture(terrain_data, uv);
 		density = texel.rgb;
 		dug = texel.a;
+	} else if (p.y < 0.0) {
+		// What is heaped up is as solid as the ground it lies on.
+		density.r = top;
 	}
 	float depth = clamp(p.y / map_size_px.y, 0.0, 1.0);
 
@@ -135,6 +170,7 @@ void fragment() {
 
 	// Air, with loose dug dirt where there is spoil.
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
+	air = mix(air, sky_colour.rgb, daylight(p));
 	float spoil = smoothstep(0.45, 0.6, density.b);
 	air = mix(air, loose_dirt, spoil * 0.7);
 

@@ -23,7 +23,7 @@ var terrain: Terrain
 var ants: Array[Ant] = []
 
 # Where a colony living here goes in and out, stores its food and has its brood,
-# in tiles.
+# in tiles. The entrance is an opening in the top of the ground.
 var entrance := Vector2.ZERO
 var granary := Vector2.ZERO
 var nursery := Vector2.ZERO
@@ -60,9 +60,9 @@ func find_ant(ant_id: int) -> Ant:
 
 
 # Works out the ways to the entrance and the granary for ants that move as
-# `movement` has it.
+# `movement` has it. way_out stays null if the ground is closed at the entrance.
 func build_ways(movement: Movement) -> void:
-	way_out = DistanceField.to(terrain, entrance, movement.step_across_reach, movement.step_cost())
+	way_out = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	way_in = DistanceField.to(terrain, granary, movement.step_across_reach, movement.step_cost())
 	ways_built += 1
 	_ways_cells_opened = terrain.cells_opened

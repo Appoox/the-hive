@@ -226,8 +226,8 @@ Digging is in step 6 rather than step 3 because the digging ant starts down into
 - Terrain grid of cells, `cells_per_tile` to a tile edge: 150 × 80 tiles for the nest scene is 1200 × 640 cells at 8. Configurable.
 - Each cell: `material` enum, `dig_progress` float 0.0–1.0.
 - Materials: `SOIL` (diggable), `ROCK` (undiggable), `OPEN` (air), `SPOIL_PILE` (open, but contains hauled dirt awaiting removal).
-- Outside the grid counts as `ROCK`: the map edge is a wall an ant can crawl along but never dig through or leave by.
-- Hand-made maps are authored as shapes, in tiles — chambers (flat floor, domed ceiling), tunnels (a smooth curve through points, with a width), pillars and rocks (ellipses) — and turned into cells on load (`sim/map_shapes.gd`). At several cells per tile a cell-by-cell map is too big to draw by hand.
+- Outside the grid counts as `ROCK`: the map edge is a wall an ant can crawl along but never dig through or leave by. All but the top edge, which is where the ground ends: above it is open air, and a tunnel that gets there is open to the outside.
+- Hand-made maps are authored as shapes, in tiles — chambers (flat floor, slightly domed ceiling), tunnels (a smooth curve through points, with a width), pillars and rocks (ellipses) — and turned into cells on load (`sim/map_shapes.gd`). At several cells per tile a cell-by-cell map is too big to draw by hand.
 
 ### 4.2 Digging
 
@@ -240,6 +240,8 @@ Digging is gradual, not instantaneous. A digging ant takes a **round bite under 
 **Then the ant crawls into the hole**, at `crawl_speed`: across to the hole's wall behind it, because going on the way it faces takes it down that one head first, and along the wall to the far side of the bite. It digs on from there, so held digging makes a shaft rather than a crater. It goes all the way in even if the thumb lifts meanwhile, because from half way down the wall the next dig would go into the wall. A drag takes it elsewhere.
 
 **A held dig goes straight on.** Unless it is aimed, each bite goes the same way as the last, not straight into the piece of outline the ant came out on. That can face a little off, and a tunnel that went by it would wander.
+
+**A dig can break through to the outside,** but only on its way up. A bite that would come out through the top of the ground in any other direction is not taken, or a held dig that had broken through would go on sideways and scrape a trench along the top.
 
 **A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 35°: from 39° a tunnel dug along under a flat floor has holes in its roof.
 
@@ -291,6 +293,18 @@ Procedurally generated from a seed, with a small pre-dug starting nest: queen ch
 Dirt contains `ROCK` formations and natural air pockets. Nothing else in v1 — no roots, no clay layers, no buried food.
 
 Note: air pockets create open regions disconnected from the nest. The distance field must treat unreachable open tiles as having no gradient rather than infinite distance.
+
+### 4.8 The shape of the hand-made nest
+
+`data/maps/handmade_colony.json` is shaped like real nests, as casts and digs of them show:
+
+- **Chambers are low and flat,** and all about as high as each other, however wide they are. Those of harvester ants have [level floors, flat or slightly domed ceilings and a height of about a centimetre](https://www.bio.fsu.edu/~tschink/publications/2004-2.pdf), whatever their area.
+- **They lie one below another along a steep shaft,** to its left and right by turns, and further apart the deeper they are. The shaft is hardly wider than the ants need. A nest of an ant with up to 200 workers is [just that: flat chambers on one shaft](https://www.bio.fsu.edu/~tschink/publications/2003-3.pdf).
+- **The widest chambers are near the top.** In the harvester ants' nests the top quarter has about half of all the chamber space.
+- **One opening,** at the top of the shaft, with the soil that was dug heaped around it.
+- **Food lies above the brood.** In harvester ant nests [seeds are stored in the middle depths and nearly all brood is in the deepest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0188630). So the granary is the second chamber and the nursery the lowest.
+
+Ours has five chambers where such nests have more, so that the whole of it fits on a screen.
 
 ---
 
@@ -361,6 +375,8 @@ An ant's state is:
 - `facing: float` — direction along the surface tangent: ±1 when settled, passing through 0 while turning round
 
 **Control.** The player's drag is a direction (its length scales speed up to `crawl_speed`). The ant crawls whichever way along the surface agrees with it. A drag within `perpendicular_deadzone_deg` of perpendicular to the surface agrees with neither, so the ant **keeps going the way it was going**: drag into a wall and it climbs; drag up a wall and it carries on across the ceiling. Reversing is a turn on the spot at `turn_rate` (radians per second) before it crawls.
+
+**At an opening to the outside the outline ends,** at the rim on either side. The top of the ground is not part of it: out there is the surface, a scene of its own (§10.1).
 
 Movement steps along the outline. At a **convex** corner the ant wraps around the outside; at a **concave** corner it turns into the join. It never stops at a corner: the normal changes at once, and the drawn body's normal swings after it at 90° per `corner_ease` seconds so it reads as a curve rather than a snap.
 
@@ -550,7 +566,7 @@ Possession is retained. The same ant emerges on the other side.
 
 ### 10.3 Entrances
 
-- One at start. The player can dig upward and break the surface to create more.
+- One at start. The player can dig upward and break the surface to create more. (From v0.4: until then a tunnel dug up through the ground is open at the top, but only the nest's own entrance leads out.)
 - More entrances mean more foraging throughput and more ways in for the worm. That trade is the point.
 - Each entrance links a pheromone cell pair between the two fields (§5.4).
 
@@ -594,7 +610,7 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
 - **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. At 12 pixels long nobody can see a walk cycle anyway.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
-- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky with a mound over the entrance above ground level. Domed chambers with flat floors, winding sloped tunnels. Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
+- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
 ### 11.4 Audio
 
