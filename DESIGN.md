@@ -633,11 +633,11 @@ One enemy type in v1. One.
 **Built in v0.5** (`sim/raids.gd`, `sim/worm.gd`), after a real animal: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
 
 - **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
-- **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and that is the end of the colony. The first two worms are too small to do anything to her (`queen_from`). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
+- **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and that is the end of the colony. The first three worms are too small to do anything to her (`queen_from`). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
 - **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
 - **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
-- **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 60 health at first, 25 more each time, 500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones sooner.
-- **Two soldiers drive the first one off** without losing anybody, if they bite it together. For one of 200 health it takes eight, and for the biggest thirty.
+- **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.3 times as much each time, 1500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones a little sooner.
+- **A fight takes a while,** ten seconds or more. Ten soldiers hold a worm of 100 health fast, and with three it goes on at two thirds of its speed. It hurts one soldier at a time, a small one in ten seconds as much as a soldier can take, the biggest in under three.
 - **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.
 
 ---
@@ -949,6 +949,16 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 **Why the worm is not the one that was planned.** Before anything was built, the worm of `tuning.json` was worked out on 80 colonies of half an hour each: 200 health every time, the first at the nest after five minutes, one about every three and a half minutes after that. The nest then has two to four soldiers, and it takes four. Not one of 64 raids was driven off, even with every soldier there at once. With a first worm of 60 health, and 20 more each time, 57 of 64 were. Such a colony had 46 ants after half an hour, against 35 if its soldiers never came, and 50 without worms. So the alarm is worth raising, and a raid that gets through is not the end.
 
+**What was found once it was built (item 8).** Played out, those first numbers made no bet at all. Not one worm ever got a larva, at any size, and raising the alarm did more harm than good. The nest is small and ants are quick: two seconds after a worm had come in, every soldier was at it and every larva in somebody's jaws. What changed it: a worm is slower in the tunnels, and soldiers slow it down instead of stopping it (§9), they wait inside the entrance instead of running out one by one (§7.2), weak alarm is not passed on (§5.2), and the worm follows larvae that are carried away. One raid each, on colonies as they are at that time, ten times over. How many larvae and soldiers it cost:
+
+| Colony | Worm | You are far out | You come home and raise the alarm | And you close the shaft too |
+|---|---|---|---|---|
+| 11 ants, 3 of them soldiers | the 2nd, 130 health | 2.0 larvae, 1.3 soldiers | 0.6 and 0.5 | 0.1 and 1.4 |
+| 20 ants, 6 soldiers | the 4th, 220 | 0.2 and 0.4 | none and 0.5 | none and 1.6 |
+| 38 ants, 13 soldiers | the 7th, 480 | none and 1.1 | none and 1.0 | none and 2.9 |
+
+So it matters most while the colony is small. A large one with enough soldiers looks after itself, unless raids come faster than it can replace them. Whole colonies of 40 minutes with a player who scouts and digs: 40 ants if the player raises the alarm whenever the worm or red in the nest comes into view, 37 if never, 14 if the colony is left alone, and 60 without worms. Seven worms cost the first 8 larvae and 11 ants, and the second 10 and 13. None of those twelve colonies died. (With a factor of 1.4 instead of 1.3 they stopped growing after half an hour. And at first the very first worm could kill the queen, because after five minutes there is no brood and hardly any food. That is why the first three cannot.)
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -956,7 +966,7 @@ Ordered, like the lists above. Decided on 24 December 2026:
 Where the questionnaires did not settle something, I have specified a default rather than leaving a hole. Correct any of these and I will revise:
 
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
-- **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that soldiers gather before they attack, that ants pass alarm on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added. Without the gathering the soldiers died one by one, and raising the alarm made no difference.
+- **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that the first three leave the queen alone, that it takes larvae out of the jaws of ants, that soldiers wait inside the entrance and hold it back, that only an uproar is passed on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, and that it takes two or three to open a hole, are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.
