@@ -1,7 +1,7 @@
 # sim/defence.gd
 # What ants do when there is a worm, or alarm (DESIGN.md §7.2, §15.4). An ant that sees the
-# worm raises the alarm. Soldiers go where the alarm is strongest and bite whatever is there.
-# Workers cannot fight, ever: those that see the worm run from it, and those that smell alarm
+# worm raises the alarm. Soldiers go to where it was raised and bite whatever is there. If that
+# is outside they wait for the worm inside the entrance. Workers cannot fight, ever: those that see the worm run from it, and those that smell alarm
 # in the nest take a larva and carry it away.
 #
 # Where to: out by an entrance that the worm is not using, and if there is none, to the
