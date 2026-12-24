@@ -4,7 +4,7 @@
 #
 # There are two in each scene: forage scent, and alarm (v0.5). Forage scent spreads slowly
 # and lasts for minutes. Alarm is gone within a minute or two. Outside it stays where it was
-# laid, but in the nest, where the air stands still and the tunnels are narrow, it soon
+# laid, more or less, but in the nest, where the air stands still and the tunnels are narrow, it soon
 # fills everything.
 class_name PheromoneField
 extends RefCounted
@@ -18,12 +18,15 @@ const ZERO_OR_MORE: Array[String] = ["diffusion_rate", "alarm_diffusion_rate"]
 
 # Which of them says how fast each kind fades, and how fast it spreads.
 const HALF_LIFE: Array[String] = ["forage_half_life", "alarm_half_life", "alarm_half_life"]
-const SPREAD: Array[String] = ["diffusion_rate", "diffusion_rate", "alarm_diffusion_rate"]
+const SPREAD: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "alarm_diffusion_rate"]
+# Outside alarm spreads this much more slowly than in the nest, so that it still leads
+# somewhere.
+const SPREAD_SHARE: Array[float] = [1.0, 0.1, 1.0]
 # Spreading and fading take minutes, so there is no need to work them out for every
 # tile on every tick. The field is gone through row by row, a few of them a tick, and
 # is through once in this many seconds. Alarm in the nest is quicker, so it takes more
 # rounds.
-const ROUND_TIME: Array[float] = [1.0, 0.5, 0.2]
+const ROUND_TIME: Array[float] = [1.0, 0.5, 0.1]
 # Less than this is nothing. It keeps a trail from spreading ever thinner over the
 # whole map without ever being gone.
 const FAINTEST := 1e-4
@@ -75,7 +78,7 @@ static func is_tuning_valid(pheromone_tuning: Dictionary) -> bool:
 		return false
 	# At 1 a tile would keep none of its scent, and it would jump to and fro.
 	for i in range(Kind.size()):
-		if float(pheromone_tuning[SPREAD[i]]) > 0.8 / ROUND_TIME[i]:
+		if float(pheromone_tuning[SPREAD[i]]) * SPREAD_SHARE[i] > 0.8 / ROUND_TIME[i]:
 			push_error("PheromoneField: %s must be at most %s, got %s." % [SPREAD[i], 0.8 / ROUND_TIME[i], float(pheromone_tuning[SPREAD[i]])])
 			return false
 	return true
@@ -87,7 +90,7 @@ static func is_tuning_valid(pheromone_tuning: Dictionary) -> bool:
 func retune(pheromone_tuning: Dictionary) -> bool:
 	if not is_tuning_valid(pheromone_tuning):
 		return false
-	_share = float(pheromone_tuning[SPREAD[kind]]) * ROUND_TIME[kind] / 4.0
+	_share = float(pheromone_tuning[SPREAD[kind]]) * SPREAD_SHARE[kind] * ROUND_TIME[kind] / 4.0
 	_kept = pow(0.5, ROUND_TIME[kind] / float(pheromone_tuning[HALF_LIFE[kind]]))
 	return true
 

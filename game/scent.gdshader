@@ -22,7 +22,7 @@ uniform float wispiness = 1.0;
 
 // The scent at which half of the full opacity is reached. A trail that one ant of the
 // colony has laid is about a third of that, and just visible.
-const float HALF_SHOWN = 1.5;
+uniform float half_shown = 1.5;
 // How far apart the strands are, how far they are bent out of shape and over what
 // distance, in pixels at 1x zoom, and how fast that changes.
 const float STRAND_SCALE_PX = 17.0;
@@ -85,13 +85,13 @@ void fragment() {
 	if (value < 0.002) {
 		discard;
 	}
-	float shown = value / (value + HALF_SHOWN);
+	float shown = value / (value + half_shown);
 	if (has_terrain) {
 		shown *= 1.0 - smoothstep(0.35, 0.5, texture(terrain_data, uv).r);
 		shown *= smoothstep(0.0, TOP_FADE_PX, local_px.y);
 	}
 	// Between the strands there is a little of it too.
 	shown *= mix(1.0, 0.3 + 1.3 * strand(local_px), wispiness);
-	vec3 plain = mix(weak_colour.rgb, strong_colour.rgb, value / (value + HALF_SHOWN * 5.0));
+	vec3 plain = mix(weak_colour.rgb, strong_colour.rgb, value / (value + half_shown * 5.0));
 	COLOR = vec4(mix(plain, wisp_colour.rgb, wispiness), clamp(shown, 0.0, 1.0) * opacity);
 }

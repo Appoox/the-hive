@@ -38,6 +38,10 @@ var input := TickInput.new()
 # it has landed there since the last tick. A quick tap can be over before the next one.
 var _is_acting := false
 var _has_acted := false
+# Whether the button for alarm has been tapped since the last tick, and the one that sends a
+# worm (tools/colony_overlay.gd).
+var _is_alarm_due := false
+var _is_worm_due := false
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
@@ -117,15 +121,34 @@ func act(is_held: bool) -> void:
 	_has_acted = _has_acted or is_held
 
 
+func raise_alarm() -> void:
+	_is_alarm_due = true
+
+
+func send_worm() -> void:
+	_is_worm_due = true
+
+
 # What the ant is told on the next tick: what the thumb says, and the buttons. Always a new
 # one, so that each stays a record of what the ant was told.
 func _next_input() -> TickInput:
-	if input.is_away:
-		return input
 	var next := TickInput.new(input.move, input.dig, input.aim)
+	next.is_away = input.is_away
 	next.act = _is_acting or _has_acted
+	next.alarm = _is_alarm_due
+	next.send_worm = _is_worm_due
 	_has_acted = false
+	_is_alarm_due = false
+	_is_worm_due = false
 	return next
+
+
+# How far this frame is on its way from the last tick to the next, from 0 to 1, for whoever
+# draws something that moves.
+func blend() -> float:
+	if speed > FASTEST_BLENDED:
+		return 1.0
+	return _paused_at if _is_held else Engine.get_physics_interpolation_fraction()
 
 
 # The player's ant, or null while there is no worker alive.

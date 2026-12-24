@@ -80,6 +80,16 @@ const TOOLS_LAYER := 3
 @export var crumb_colour := Color(0.93, 0.78, 0.38)
 @export var food_smell_colour := Color(1.0, 0.84, 0.36)
 @export var larva_colour := Color(0.95, 0.91, 0.8)
+# Alarm, as strands, in the plain picture and as the glow at an entrance. Nothing else in the
+# game is this red (DESIGN.md §11.3).
+@export var alarm_colour := Color(1.0, 0.27, 0.16)
+@export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
+# The worm: its skin, what sets it off from the ground, where the light falls on it, and
+# where it has been bitten.
+@export var worm_colour := Color(0.8, 0.5, 0.45)
+@export var worm_edge_colour := Color(0.33, 0.16, 0.15)
+@export var worm_light_colour := Color(0.97, 0.78, 0.71)
+@export var worm_bite_colour := Color(0.45, 0.07, 0.06)
 # The two-frame leg flicker and the body bob (DESIGN.md §11.3). The legs
 # switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
 # body rises by up to bob_height tiles between switches, in proportion to
@@ -113,11 +123,15 @@ var _tile_size := 1.0
 var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _scent_overlays: Array[ScentOverlay] = []
+var _alarm_overlays: Array[ScentOverlay] = []
 var _food_smell_renderer: FoodSmellRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
 var _colony_numbers: ColonyNumbers
 var _deed_button: DeedButton
+var _alarm_button: AlarmButton
+var _again_button: AgainButton
+var _glow_renderer: GlowRenderer
 var _thumb_buttons: Control
 # Whether the buttons for the free thumb are on the left, because the other one steers with
 # the right.
@@ -142,6 +156,7 @@ func _restart() -> void:
 	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
 	_layers.clear()
 	_scent_overlays.clear()
+	_alarm_overlays.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -166,6 +181,7 @@ func _start(tuning: Dictionary) -> void:
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
 	_driver.ticked.connect(_go_along)
+	_driver.ticked.connect(func() -> void: _again_button.visible = _driver.world.colony.is_dead)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
@@ -267,13 +283,21 @@ func _build_hud() -> void:
 	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_thumb_buttons)
 	_thumb_buttons.add_child(_deed_button)
+	_alarm_button = AlarmButton.new()
+	_alarm_button.driver = _driver
+	_alarm_button.colour = alarm_colour
+	_thumb_buttons.add_child(_alarm_button)
+	_again_button = AgainButton.new()
+	# Deferred, because the button that was tapped is one of the things to go.
+	_again_button.tapped.connect(_restart, CONNECT_DEFERRED)
+	hud.add_child(_again_button)
 
 
 # The buttons for the free thumb are always on the side of the thumb that does not steer.
 # They change over when the other one starts to, but not from under a finger.
 func _make_way_for_thumb(at: Vector2) -> void:
 	var is_on_right := at.x > get_viewport_rect().size.x / 2.0
-	if is_on_right != _is_steered_on_right and not _deed_button.is_held():
+	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held():
 		_is_steered_on_right = is_on_right
 		_place_thumb_buttons()
 
@@ -282,10 +306,12 @@ func _place_thumb_buttons() -> void:
 	var area := TouchControl.safe_area(get_viewport())
 	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
 	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
+	_alarm_button.position = _deed_button.position - Vector2(0.0, AlarmButton.SIZE.y + THUMB_GAP)
+	_again_button.position = area.get_center() - AgainButton.SIZE / 2.0
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
-	for overlay in _scent_overlays:
+	for overlay in _scent_overlays + _alarm_overlays:
 		overlay.is_plain = is_plain
 
 
@@ -314,6 +340,7 @@ func _build_nest() -> void:
 	layer.add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
+	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
 	var colony_renderer := ColonyRenderer.new()
 	colony_renderer.world = _driver.world
 	colony_renderer.scene_sim = nest
@@ -329,6 +356,7 @@ func _build_nest() -> void:
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
 	layer.add_child(queen_renderer)
+	_add_worm(layer, nest)
 	_add_ants(layer, nest)
 
 
@@ -348,6 +376,12 @@ func _build_surface() -> void:
 	})
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
+	_add_alarm(layer, surface)
+	_glow_renderer = GlowRenderer.new()
+	_glow_renderer.scene_sim = surface
+	_glow_renderer.tile_render_size = _tile_size
+	_glow_renderer.colour = alarm_colour
+	layer.add_child(_glow_renderer)
 	var obstacle_renderer := ObstacleRenderer.new()
 	obstacle_renderer.scene_sim = surface
 	obstacle_renderer.tile_render_size = _tile_size
@@ -369,6 +403,7 @@ func _build_surface() -> void:
 	food_renderer.crumb_colour = crumb_colour
 	layer.add_child(food_renderer)
 	_add_brood(layer, surface)
+	_add_worm(layer, surface)
 	_add_ants(layer, surface)
 
 
@@ -388,6 +423,31 @@ func _add_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	layer.add_child(overlay)
 	_scent_overlays.append(overlay)
 	return overlay
+
+
+func _add_alarm(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
+	var overlay := ScentOverlay.new()
+	overlay.driver = _driver
+	overlay.field = scene_sim.alarm_scent
+	overlay.tile_render_size = _tile_size
+	overlay.set_look({"wisp_colour": alarm_colour, "weak_colour": alarm_weak_colour, "strong_colour": alarm_colour, "half_shown": 0.9})
+	layer.add_child(overlay)
+	_alarm_overlays.append(overlay)
+	return overlay
+
+
+func _add_worm(layer: Node2D, scene_sim: SceneSim) -> void:
+	var renderer := WormRenderer.new()
+	renderer.driver = _driver
+	renderer.scene_sim = scene_sim
+	renderer.tile_render_size = _tile_size
+	renderer.colour = worm_colour
+	renderer.edge_colour = worm_edge_colour
+	renderer.belly_colour = worm_light_colour
+	renderer.bite_colour = worm_bite_colour
+	renderer.hole_colour = hole_colour
+	renderer.soil_colour = heap_colour
+	layer.add_child(renderer)
 
 
 func _add_brood(layer: Node2D, scene_sim: SceneSim) -> void:
@@ -452,6 +512,10 @@ func _use_tuning(tuning: Dictionary) -> void:
 	for overlay in _scent_overlays:
 		overlay.wisp_opacity = float(presentation["scent_wisp_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	for overlay in _alarm_overlays:
+		overlay.wisp_opacity = float(presentation["alarm_wisp_opacity"])
+		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
 
 
@@ -465,12 +529,17 @@ func _change_tuning(tuning: Dictionary) -> bool:
 	return true
 
 
-# Shows what the sim reported since the last frame. So far that is only ground that has
-# been dug or cleared of spoil.
+# Shows what the sim reported since the last frame: ground that has been dug, filled in or
+# cleared of spoil, and that the player goes on as another ant.
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
-		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN:
+		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
+				or event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
+			# The next one is somewhere else, so the view does not glide there.
+			_fade.color.a = 1.0
+			_camera.jump()
 
 
 # Shows the soil coming loose under each ant that dug on this tick, so a dig can

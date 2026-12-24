@@ -34,6 +34,7 @@ var _queen_sign: ArrayMesh
 func _init() -> void:
 	super()
 	size = SIZE
+	visible = false  # Until there is something to do.
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # For the crumbs.
 
 

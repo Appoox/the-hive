@@ -61,12 +61,14 @@ var _seconds := 0.0
 
 # Without her colony she does not live either.
 func _process(delta: float) -> void:
-	if not world.colony.is_dead:
+	if not world.colony.is_dead or world.colony.is_queen_dead:
 		_seconds += delta
 		queue_redraw()
 
 
 func _draw() -> void:
+	if world.colony.is_queen_dead:
+		return  # The worm has eaten her.
 	# At the size she has on screen, then scaled back down, as in AntRenderer._draw_ant.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom

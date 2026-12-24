@@ -17,7 +17,7 @@ extends CanvasLayer
 #
 # Not here: values nothing uses yet, and those that need a new World or a new
 # picture of the terrain, such as cells_per_tile, what a colony starts with, how large
-# the surface is and what lies about on it.
+# the surface is and what lies about on it, and when the first worm comes.
 const SLIDERS := {
 	"ant": {
 		"movement": [
@@ -122,7 +122,64 @@ const SLIDERS := {
 			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
 			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
+		],
+	},
+	"worm": {
+		"raid": [
+			["worm", "spawn_interval", 30.0, 900.0, 10.0, " s"],
+			["worm", "spawn_interval_min", 30.0, 600.0, 10.0, " s"],
+			["worm", "health_first", 10.0, 400.0, 10.0, ""],
+			["worm", "health_growth", 0.0, 100.0, 5.0, ""],
+			["worm", "move_speed", 0.5, 6.0, 0.1, " tiles/s"],
+		],
+		"meal": [
+			["worm", "meal", 0.5, 10.0, 0.5, " larvae"],
+			["worm", "bite_time", 0.2, 5.0, 0.1, " s"],
+			["worm", "bite_reach", 0.3, 2.0, 0.1, " tiles"],
+			["worm", "crumbs_per_bite", 1.0, 30.0, 1.0, ""],
+			["worm", "ant_fill", 0.0, 1.0, 0.05, ""],
+		],
+		"fight": [
+			["worm", "damage_per_second", 0.0, 60.0, 1.0, ""],
+			["combat", "soldier_health", 5.0, 200.0, 5.0, ""],
+			["combat", "soldier_damage_per_second", 0.0, 40.0, 1.0, ""],
+			["combat", "soldier_attack_range", 0.4, 2.0, 0.1, " tiles"],
+			["worm", "retreat_health_pct", 0.0, 0.9, 0.05, ""],
+		],
+		"close": [
+			["nestwork", "close_time", 0.0, 4.0, 0.1, " s"],
+			["nestwork", "tunnel_width_max", 1.0, 1.6, 0.05, " tiles"],
+			["nestwork", "plug_radius", 0.7, 1.5, 0.05, " tiles"],
+		],
+		"rest": [
+			["worm", "health_most", 50.0, 800.0, 10.0, ""],
+			["worm", "spawn_interval_decay", 0.5, 1.0, 0.01, "x"],
+			["worm", "crumbs_fill", 0.1, 2.0, 0.1, ""],
+			["worm", "patience", 0.0, 60.0, 1.0, " s"],
+			["combat", "worm_sight", 1.0, 8.0, 0.5, " tiles"],
+		],
+	},
+	"alarm": {
+		"alarm": [
+			["pheromone", "player_alarm_strength", 0.0, 200.0, 5.0, " /s"],
+			["pheromone", "ant_alarm_strength", 0.0, 50.0, 1.0, " /s"],
+			["pheromone", "alarm_half_life", 2.0, 60.0, 1.0, " s"],
+			["pheromone", "alarm_diffusion_rate", 0.0, 8.0, 0.1, " /s"],
+			["pheromone", "alarm_threshold", 0.02, 2.0, 0.02, ""],
+		],
+		"roused": [
+			["pheromone", "alarm_lay_time", 0.5, 15.0, 0.5, " s"],
+			["pheromone", "death_alarm_burst", 0.0, 60.0, 1.0, ""],
+			["pheromone", "entrance_transfer_rate", 0.0, 0.5, 0.01, ""],
+			["combat", "roused_time", 0.5, 20.0, 0.5, " s"],
+			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
+		],
+		"soldiers": [
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
+			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
+			["colony", "alert_alarm", 10.0, 2000.0, 10.0, ""],
+			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
+			["combat", "soldier_heal_time", 5.0, 600.0, 5.0, " s"],
 		],
 	},
 }

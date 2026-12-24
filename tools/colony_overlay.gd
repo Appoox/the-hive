@@ -45,8 +45,8 @@ var _until_reading := 0.0
 var _reached_speed := 1.0
 var _measured_for := 0.0
 var _ticks_before := 0
-var _ants_starved := 0
-var _larvae_starved := 0
+var _ants_lost := 0
+var _larvae_lost := 0
 
 
 func _ready() -> void:
@@ -118,6 +118,7 @@ func _build_panel() -> void:
 		_speed_buttons.append(button)
 	_restart_button = _new_button("Restart", _restart)
 	time_row.add_child(_restart_button)
+	time_row.add_child(_new_button("Worm", driver.send_worm))
 
 
 func _fit_to_screen() -> void:
@@ -171,9 +172,9 @@ func _show_speed() -> void:
 func _count_deaths(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.ANT_DIED:
-			_ants_starved += 1
+			_ants_lost += 1
 		elif event.type == SimEvent.Type.LARVA_DIED:
-			_larvae_starved += 1
+			_larvae_lost += 1
 
 
 func _process(delta: float) -> void:
@@ -195,11 +196,21 @@ func _reading() -> String:
 	var lines: Array[String] = [
 		"minute %d    %d ants: %d outside, %d soldiers" % [floori(world.tick_count * world.tick_seconds / 60.0),
 			ants.size(), world.surface.ants.size(), soldiers],
-		"%d larvae    %d food    room for %d    starved: %d ants, %d larvae" % [world.colony.larvae.size(),
-			floori(world.colony.food), world.room(), _ants_starved, _larvae_starved],
+		"%d larvae    %d food    room for %d    lost: %d ants, %d larvae" % [world.colony.larvae.size(),
+			floori(world.colony.food), world.room(), _ants_lost, _larvae_lost],
+		_worm_reading(world),
 		# How the machine copes. If it cannot keep up with the speed asked for, that is
 		# told too.
 		"seed %d    %.2f ms a tick    %d fps%s" % [world.world_seed, driver.tick_msec, Engine.get_frames_per_second(),
 			"    only %dx" % roundi(_reached_speed) if _reached_speed < driver.speed * 0.9 else ""],
 	]
 	return "\n".join(lines)
+
+
+func _worm_reading(world: World) -> String:
+	var worm := world.raids().worm
+	var share := roundi(world.colony.soldier_share() * 100.0)
+	if worm == null:
+		return "next worm in %d s    %d%% soldiers among new ants" % [ceili(world.raids().next_in), share]
+	return "worm %s, %d of %d health    %d%% soldiers among new ants" % [Worm.State.keys()[worm.state].to_lower(),
+		ceili(maxf(worm.health, 0.0)), roundi(worm.full_health), share]

@@ -1,5 +1,5 @@
 # game/scent_overlay.gd
-# Shows the forage scent of one scene (DESIGN.md §5.5), using game/scent.gdshader:
+# Shows one kind of scent in one scene (DESIGN.md §5.5), using game/scent.gdshader:
 # faintly at all times, or plainly while the player asks for it.
 class_name ScentOverlay
 extends Node2D
@@ -32,6 +32,8 @@ var is_plain := false:
 var _material := ShaderMaterial.new()
 var _texture: ImageTexture
 var _ticks_until_look := 0
+# Whether there was any scent at the last look. Without any there is nothing to draw.
+var _is_any := true
 
 
 func _init() -> void:
@@ -68,6 +70,11 @@ func _count_down() -> void:
 
 func _look() -> void:
 	_ticks_until_look = TICKS_BETWEEN_LOOKS
+	if _is_any == field.is_empty:
+		_is_any = not field.is_empty
+		queue_redraw()
+	if field.is_empty and _texture != null:
+		return
 	var image := Image.create_from_data(field.width, field.height, false, Image.FORMAT_RF, field.snapshot().to_byte_array())
 	# Phones need not be able to sample 32-bit floats. Half of that is always fine.
 	image.convert(Image.FORMAT_RH)
@@ -85,4 +92,6 @@ func _use_opacity() -> void:
 
 # One quad over the map; the shader does the drawing.
 func _draw() -> void:
+	if not _is_any:
+		return
 	draw_rect(Rect2(Vector2.ZERO, Vector2(field.width, field.height) * tile_render_size), Color.WHITE)

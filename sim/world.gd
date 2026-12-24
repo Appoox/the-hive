@@ -306,8 +306,10 @@ func rng_state() -> int:
 # The radius of the largest bite that anybody digs, in tiles. A TILE_DUG event says only
 # where the bite was centred (DESIGN.md §2.1); every cell it opened lies within this
 # distance of that point, so game/ can redraw that patch of ground and no more.
+#
+# The same goes for a TILE_COLLAPSED event, where a tunnel has been closed.
 func dig_bite_radius() -> float:
-	return maxf(_movement.dig_bite_radius, _digging.largest_bite())
+	return maxf(maxf(_movement.dig_bite_radius, _digging.largest_bite()), _closing.plug_radius + Closing.OPENED_WIDER)
 
 
 # How many ants the nest has room for as it is now (DESIGN.md §8.3).
