@@ -2,7 +2,7 @@
 
 **Status:** v1 specification, derived from four rounds of design questionnaires.
 **Target:** Android (landscape), developed desktop-first on Linux. Test device: OnePlus 12.
-**Engine:** Godot 4.7.2.stable, GDScript only, Compatibility renderer.
+**Engine:** Godot 4.8.stable (4.7.2 until 24 December 2026), GDScript only, Compatibility renderer.
 
 Every numeric value in this document is a **starting point**, not a commitment. All of them live in `data/tuning.json` and are adjustable at runtime via the debug overlay. The v0.2 milestone exists specifically to find out which of them are wrong.
 

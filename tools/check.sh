@@ -18,7 +18,7 @@ set -euo pipefail
 # The one Godot version this project is built with (CLAUDE.md, Environment).
 # Standard build only: the .NET ("mono") build reports the same number, so it
 # is rejected separately below.
-readonly PINNED_GODOT_VERSION="4.7.2.stable"
+readonly PINNED_GODOT_VERSION="4.8.stable"
 
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly SIM_DIR="sim"

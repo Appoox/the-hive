@@ -16,7 +16,7 @@ told which option.
 
 ## Environment — fixed, do not change
 
-- **Godot 4.7.2.stable**, standard build (not .NET). Do not suggest upgrading
+- **Godot 4.8.stable**, standard build (not .NET). Do not suggest upgrading
   mid-milestone.
 - **GDScript only.** No C#, no GDExtension in v1.
 - **Renderer: Compatibility**, on both the desktop and the mobile override.

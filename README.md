@@ -10,7 +10,7 @@ and `CLAUDE.md` for the working agreement.
 
 | | |
 |---|---|
-| Engine | **Godot 4.7.2.stable**, standard build (not .NET) |
+| Engine | **Godot 4.8.stable**, standard build (not .NET) |
 | Language | GDScript only |
 | Renderer | Compatibility, on desktop and the mobile override |
 | Tests | GUT 9.7.1, vendored in `addons/gut/` |
@@ -27,10 +27,10 @@ Do not upgrade Godot mid-milestone. `tools/check.sh` refuses any other version.
   `get_tree` or `.tscn` (`#` comments are ignored); or
 - the headless GUT run over `sim_tests/` fails or reports a script error.
 
-It needs the Godot 4.7.2 binary, through `$GODOT` or as `godot` on `PATH`:
+It needs the Godot 4.8 binary, through `$GODOT` or as `godot` on `PATH`:
 
 ```sh
-export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
+export GODOT=/path/to/Godot_v4.8-stable_linux.x86_64
 tools/check.sh
 ```
 
