@@ -80,6 +80,14 @@ const ANTENNA_WIDTH := 0.025
 const MIN_LINE_PX := 1.0
 # Points round each body part: enough to look round at the sizes drawn.
 const ELLIPSE_POINTS := 20
+# The player's ant is marked in a colour that nothing else has (DESIGN.md §7.4): an
+# edge all round it, so wide in body lengths but never less than so many pixels, and,
+# if it is drawn too small for that to be seen, a ring of this many pixels.
+const MARK_WIDTH := 0.035
+const MIN_MARK_PX := 2.5
+const RING_BELOW_PX := 45.0
+const RING_RADIUS_PX := 26.0
+const RING_WIDTH_PX := 4.0
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -90,6 +98,7 @@ var tile_render_size: float = 0.0
 var body_length: float = 0.0
 var colour := Color.BLACK
 var crumb_colour := Color.WHITE
+var mark_colour := Color.WHITE
 # The leg flicker and the bob, also the owning view's exports: tiles crawled
 # per leg frame, the bob's full height in tiles, and the speed in tiles per
 # second at which the bob reaches it. A stride of 0 turns both off.
@@ -124,12 +133,14 @@ class DrawnAnt:
 	var leg_frame: int  # 0 or 1
 	var lift: float     # the bob, in tiles
 	var has_crumb: bool
+	var is_marked: bool  # the player's
 
-	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool) -> void:
+	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool, is_players: bool) -> void:
 		pose = ant_pose
 		leg_frame = frame
 		lift = lift_tiles
 		has_crumb = carries_crumb
+		is_marked = is_players
 
 
 # Works out each ant's pose, leg frame and bob for this frame. Ants move every
@@ -142,6 +153,7 @@ func _process(delta: float) -> void:
 	_drawn.clear()
 	if scene_sim == null:
 		return
+	var marked: DrawnAnt = null
 	# Rebuilt each frame, so an ant that has gone leaves nothing behind.
 	var gaits: Dictionary[int, Gait] = {}
 	for ant in scene_sim.ants:
@@ -156,7 +168,15 @@ func _process(delta: float) -> void:
 		gait.speed = moved / delta if delta > 0.0 else 0.0
 		gait.last_position = pose.position
 		gaits[ant.id] = gait
-		_drawn.append(DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried == Ant.Carried.FOOD))
+		var drawn := DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried == Ant.Carried.FOOD,
+			ant.id == driver.world.possessed_id)
+		if drawn.is_marked:
+			marked = drawn
+		else:
+			_drawn.append(drawn)
+	# Over all the others, so that no crowd hides it.
+	if marked != null:
+		_drawn.append(marked)
 	_gaits = gaits
 	queue_redraw()
 
@@ -169,10 +189,13 @@ func _draw() -> void:
 	if length_px <= 0.0:
 		return
 	for drawn in _drawn:
-		if drawn.pose.scene_id == SceneSim.SceneId.NEST:
-			_draw_ant(drawn, length_px, zoom)
-		else:
-			_draw_ant_from_above(drawn, length_px, zoom)
+		var draw := _draw_ant if drawn.pose.scene_id == SceneSim.SceneId.NEST else _draw_ant_from_above
+		if drawn.is_marked:
+			# First the same shape a little fatter, which shows all round it.
+			draw.call(drawn, length_px, zoom, mark_colour, maxf(MARK_WIDTH * length_px, MIN_MARK_PX))
+			if length_px < RING_BELOW_PX:
+				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, ELLIPSE_POINTS * 2, mark_colour, RING_WIDTH_PX, true)
+		draw.call(drawn, length_px, zoom, colour, 0.0)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -197,7 +220,9 @@ func _lift(gait: Gait) -> float:
 	return bob_height * speed_share * sin(PI * step)
 
 
-func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
+#
+# `edge` pixels are added all round, for the mark.
+func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float, ink: Color, edge: float) -> void:
 	var pose := drawn.pose
 	# Local space has the ant's feet at the origin, +x the way along the
 	# surface it faces and -y away from the ground (screen y grows downward),
@@ -213,8 +238,8 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 	# transform scaled up to body size would blur every edge. The camera's zoom
 	# is such a scale too, so it is divided out here and is in length_px instead.
 	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, pose.height) / zoom)
-	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
-	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
+	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
+	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
 	# The bob, in body lengths. Everything above the ground rises with it; the
 	# feet stay planted, so the legs stretch.
 	var lift := drawn.lift / body_length
@@ -226,49 +251,53 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 			_point(leg[2] + reach * 0.5, leg[3] + lift, length_px),
 			_point(leg[4] + reach, 0.0, length_px),
 		])
-		draw_polyline(leg_points, colour, leg_width, true)
+		draw_polyline(leg_points, ink, leg_width, true)
 	for antenna in ANTENNAE:
 		var antenna_points := PackedVector2Array([
 			_point(antenna[0], antenna[1] + lift, length_px),
 			_point(antenna[2], antenna[3] + lift, length_px),
 			_point(antenna[4], antenna[5] + lift, length_px),
 		])
-		draw_polyline(antenna_points, colour, antenna_width, true)
+		draw_polyline(antenna_points, ink, antenna_width, true)
 	for part in BODY_PARTS:
-		_draw_body_part(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px)
+		_draw_body_part(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px, ink, edge)
 	if drawn.has_crumb:
-		draw_circle(_point(CRUMB[0], CRUMB[1] + lift, length_px), CRUMB[2] * length_px, crumb_colour, true, -1.0, true)
+		_draw_crumb(_point(CRUMB[0], CRUMB[1] + lift, length_px), CRUMB[2] * length_px, ink, edge)
 
 
 # Seen from above there is no ground to stand on and no bob to see: the ant is only
 # turned the way it goes.
-func _draw_ant_from_above(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
+func _draw_ant_from_above(drawn: DrawnAnt, length_px: float, zoom: float, ink: Color, edge: float) -> void:
 	draw_set_transform(drawn.pose.position * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
-	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
-	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
+	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
+	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
 	for side: float in [1.0, -1.0]:
 		var across := Vector2(1.0, side) * length_px
 		for leg in LEGS_FROM_ABOVE:
 			var tripod: int = leg[6] if side > 0.0 else 1 - leg[6]
 			var reach: float = STEP_SHIFT if tripod == drawn.leg_frame else -STEP_SHIFT
 			draw_polyline(PackedVector2Array([Vector2(leg[0], leg[1]) * across, Vector2(leg[2] + reach * 0.5, leg[3]) * across,
-				Vector2(leg[4] + reach, leg[5]) * across]), colour, leg_width, true)
+				Vector2(leg[4] + reach, leg[5]) * across]), ink, leg_width, true)
 		var antenna := ANTENNA_FROM_ABOVE
 		draw_polyline(PackedVector2Array([Vector2(antenna[0], antenna[1]) * across, Vector2(antenna[2], antenna[3]) * across,
-			Vector2(antenna[4], antenna[5]) * across]), colour, antenna_width, true)
+			Vector2(antenna[4], antenna[5]) * across]), ink, antenna_width, true)
 	for part in BODY_PARTS_FROM_ABOVE:
-		_draw_body_part(Vector2(part[0], 0.0) * length_px, Vector2(part[1], part[2]) * length_px)
+		_draw_body_part(Vector2(part[0], 0.0) * length_px, Vector2(part[1], part[2]) * length_px, ink, edge)
 	if drawn.has_crumb:
-		draw_circle(Vector2(CRUMB[0], 0.0) * length_px, CRUMB[2] * length_px, crumb_colour, true, -1.0, true)
+		_draw_crumb(Vector2(CRUMB[0], 0.0) * length_px, CRUMB[2] * length_px, ink, edge)
 
 
-func _draw_body_part(centre: Vector2, radii: Vector2) -> void:
-	var outline := ellipse(centre, radii)
-	draw_colored_polygon(outline, colour)
+func _draw_body_part(centre: Vector2, radii: Vector2, ink: Color, edge: float) -> void:
+	var outline := ellipse(centre, radii + Vector2(edge, edge))
+	draw_colored_polygon(outline, ink)
 	# Filled polygons are not antialiased. A hairline antialiased edge on
 	# top stops small, turning shapes from shimmering.
 	outline.append(outline[0])
-	draw_polyline(outline, colour, MIN_LINE_PX, true)
+	draw_polyline(outline, ink, MIN_LINE_PX, true)
+
+
+func _draw_crumb(centre: Vector2, radius: float, ink: Color, edge: float) -> void:
+	draw_circle(centre, radius + edge, ink if edge > 0.0 else crumb_colour, true, -1.0, true)
 
 
 # A point of the silhouette, from body lengths to local pixels.

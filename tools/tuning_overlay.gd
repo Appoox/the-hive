@@ -18,9 +18,7 @@ extends CanvasLayer
 # Not here: values nothing uses yet, and those that need a new World or a new
 # picture of the terrain, such as cells_per_tile, what a colony starts with, and how
 # large the surface is.
-#
-# These are for the game.
-const GAME_SLIDERS := {
+const SLIDERS := {
 	"ant": {
 		"movement": [
 			["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
@@ -29,29 +27,61 @@ const GAME_SLIDERS := {
 			["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
 			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
 		],
-		"terrain": [
+		"carry": [
+			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
+			["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
+			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
+			["foraging", "granary_reach", 0.5, 4.0, 0.5, " tiles"],
+		],
+		"dig": [
 			["terrain", "dig_time_base", 0.2, 5.0, 0.1, " s"],
 			["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
 			["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
 			["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
 		],
-		"input": [
+		"thumb": [
 			["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
 			["input", "drag_deadzone", 0.0, 60.0, 1.0, " px"],
 			["input", "dig_hold_time", 0.05, 0.8, 0.05, " s"],
 			["input", "dig_aim_distance", 0.0, 120.0, 5.0, " px"],
 			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 		],
-		"presentation": [
+		"view": [
 			["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
 			["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],
+			["presentation", "scent_wisp_opacity", 0.0, 1.0, 0.05, ""],
+			["presentation", "scent_heatmap_opacity", 0.0, 1.0, 0.05, ""],
 		],
 	},
-}
-# And these for watching a whole colony (tools/colony_overlay.gd), which nobody
-# steers and in which nobody digs yet. One that is among the game's too is the
-# same value.
-const COLONY_SLIDERS := {
+	"trails": {
+		"scent": [
+			["pheromone", "player_trail_strength", 0.0, 20.0, 0.5, ""],
+			["pheromone", "ai_trail_strength", 0.0, 5.0, 0.1, ""],
+			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
+			["pheromone", "diffusion_rate", 0.0, 0.2, 0.005, " /s"],
+		],
+		"go out": [
+			["foraging", "join_scent", 0.5, 50.0, 0.5, ""],
+			["foraging", "scout_chance", 0.0, 0.3, 0.01, ""],
+			["foraging", "discouraged_time", 0.0, 600.0, 10.0, " s"],
+			["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
+			["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
+		],
+		"follow": [
+			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],
+			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
+			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
+			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
+			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
+		],
+		"wander": [
+			["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
+			["foraging", "wander_noise", 0.0, 1.5, 0.05, " rad"],
+			["foraging", "idle_walk", 1.0, 40.0, 1.0, " tiles"],
+			["foraging", "idle_rest", 1.0, 60.0, 1.0, " s"],
+			["foraging", "idle_speed_mult", 0.1, 1.0, 0.05, "x"],
+		],
+	},
 	"colony": {
 		"food": [
 			["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
@@ -71,44 +101,6 @@ const COLONY_SLIDERS := {
 			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
-		],
-		"movement": [
-			["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
-			["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
-			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
-			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
-			["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
-		],
-	},
-	"trails": {
-		"idle": [
-			["foraging", "idle_walk", 1.0, 40.0, 1.0, " tiles"],
-			["foraging", "idle_rest", 1.0, 60.0, 1.0, " s"],
-			["foraging", "idle_speed_mult", 0.1, 1.0, 0.05, "x"],
-		],
-		"go out": [
-			["foraging", "join_scent", 0.5, 50.0, 0.5, ""],
-			["foraging", "scout_chance", 0.0, 0.3, 0.01, ""],
-			["foraging", "discouraged_time", 0.0, 600.0, 10.0, " s"],
-			["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
-			["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
-		],
-		"follow": [
-			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],
-			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
-			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
-			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
-			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
-		],
-		"walk": [
-			["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
-			["foraging", "wander_noise", 0.0, 1.5, 0.05, " rad"],
-			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
-		],
-		"scent": [
-			["pheromone", "ai_trail_strength", 0.0, 5.0, 0.1, ""],
-			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
-			["pheromone", "diffusion_rate", 0.0, 0.2, 0.005, " /s"],
 		],
 	},
 }
@@ -132,8 +124,6 @@ const NOTICE_TIME := 2.0
 # The parsed tuning.json. Set by the owning view before this enters the tree,
 # and never changed here.
 var file_tuning: Dictionary
-# GAME_SLIDERS or COLONY_SLIDERS. Set by the owning view too.
-var sliders: Dictionary = GAME_SLIDERS
 # Puts a whole tuning in force, given one like file_tuning, and returns whether
 # it was taken. Set by the owning view too. A callable rather than a signal
 # because of that answer: a value that is refused must not be shown as in force.
@@ -171,7 +161,7 @@ func _ready() -> void:
 	_notice_timer.timeout.connect(_end_notice)
 	add_child(_notice_timer)
 
-	_show_group(sliders.keys()[0])
+	_show_group(SLIDERS.keys()[0])
 	get_viewport().size_changed.connect(_fit_to_screen)
 	_fit_to_screen()
 	_recall()
@@ -205,22 +195,20 @@ func _build_panel() -> void:
 	_reset_button = _new_button("Reset", _reset)
 	top.add_child(_reset_button)
 
-	# With one group there is nothing to pick.
 	var group_row := _new_row(column)
-	group_row.visible = sliders.size() > 1
-	for group: String in sliders:
+	for group: String in SLIDERS:
 		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group))
-		_last_page[group] = sliders[group].keys()[0]
+		_last_page[group] = SLIDERS[group].keys()[0]
 		_tab_rows[group] = _new_row(column)
-	for group: String in sliders:
-		for page_name: String in sliders[group]:
+	for group: String in SLIDERS:
+		for page_name: String in SLIDERS[group]:
 			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name))
 			var page := VBoxContainer.new()
 			page.add_theme_constant_override("separation", 0)
 			column.add_child(page)
 			_pages[page_name] = page
 			_sliders[page_name] = []
-			for spec: Array in sliders[group][page_name]:
+			for spec: Array in SLIDERS[group][page_name]:
 				var slider := _new_slider(spec)
 				page.add_child(slider)
 				_sliders[page_name].append(slider)
@@ -323,7 +311,7 @@ func _mark_changes() -> void:
 	for tab_name in _tabs:
 		_tabs[tab_name].is_marked = _sliders[tab_name].any(func(slider: TouchSlider) -> bool: return slider.is_changed())
 	for group in _group_tabs:
-		_group_tabs[group].is_marked = sliders[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked)
+		_group_tabs[group].is_marked = SLIDERS[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked)
 	_corner_button.is_marked = not changes.is_empty()
 	_copy_button.is_enabled = not changes.is_empty()
 	_reset_button.is_enabled = not changes.is_empty()
@@ -373,10 +361,9 @@ func _end_notice() -> void:
 
 # --- Memory -----------------------------------------------------------------
 
-# Writes down what the sliders are set to. What was set with sliders that are not
-# here, because the other view has them, stays remembered.
+# Writes down what the sliders are set to.
 func _remember() -> void:
-	var memory := _memory()
+	var memory := {}
 	for tab_name in _sliders:
 		for slider: TouchSlider in _sliders[tab_name]:
 			if slider.is_changed():
@@ -384,10 +371,6 @@ func _remember() -> void:
 					"value": slider.value,
 					"file_value": slider.file_value,
 				}
-			elif memory.has(slider.section):
-				memory[slider.section].erase(slider.value_name)
-				if memory[slider.section].is_empty():
-					memory.erase(slider.section)
 	var file := FileAccess.open(MEMORY_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("TuningOverlay: cannot write %s: %s." % [MEMORY_PATH, error_string(FileAccess.get_open_error())])

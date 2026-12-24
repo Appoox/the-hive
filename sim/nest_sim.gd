@@ -71,8 +71,9 @@ func update_ways(movement: Movement) -> void:
 # many ants dig.
 #
 # The one the player steers goes by the thumb. Any other that is off somewhere follows
-# the way there, and those that are not are idle. Returns the ants that have got where
-# they were going: what they do there is up to World.
+# the way there, and those that are not are idle. Returns the ants that have got
+# somewhere, to the entrance on their way out or to the granary: what they do there is
+# up to World.
 func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
@@ -86,7 +87,17 @@ func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng, ev
 				arrived.append(ant)
 			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 			continue
+		var before := ant.position
 		var dug := movement.step(ant, terrain, dt)
 		if not dug.is_empty():
 			events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, dug["centre"], ant.id))
+		foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
+		var brings_food := ant.carried == Ant.Carried.FOOD and ant.position.distance_to(granary) <= foraging.granary_reach
+		if brings_food or (is_at_entrance(ant) and movement.is_going_out(ant, terrain)):
+			arrived.append(ant)
 	return arrived
+
+
+# Whether an ant is at one of the entrance's rims.
+func is_at_entrance(ant: Ant) -> bool:
+	return ant.is_on_surface() and way_out.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE

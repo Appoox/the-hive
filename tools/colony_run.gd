@@ -31,7 +31,7 @@ func _init() -> void:
 	_nest_map = JSON.parse_string(FileAccess.get_file_as_string(NEST_MAP_PATH))
 	_tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
 	# Building a world first finds an impossible number before anything is played.
-	if not _read_command_line() or World.colony_from_dict(_nest_map, _tuning) == null:
+	if not _read_command_line() or World.from_dict(_nest_map, _tuning) == null:
 		quit(1)
 		return
 	_minutes_per_row = maxi(1, ceili(float(_options["minutes"]) / ROWS))
@@ -104,8 +104,8 @@ func _play_all() -> Array[Dictionary]:
 func _play(number: int) -> Dictionary:
 	var tuning := _tuning.duplicate(true)
 	tuning["sim"]["default_seed"] = int(tuning["sim"]["default_seed"]) + number
-	var world := World.colony_from_dict(_nest_map, tuning)
-	var nobody_steers := TickInput.new()
+	var world := World.from_dict(_nest_map, tuning)
+	var nobody_steers := TickInput.away()
 	var events: Array[SimEvent] = []
 	var rows := [_standing(world, events)]
 	var died_out := -1

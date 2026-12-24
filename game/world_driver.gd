@@ -29,7 +29,8 @@ const LONGEST_STEP_USEC := 30_000
 var world: World
 # What the possessed ant is told to do on every tick. ThumbInput
 # (game/input/thumb_input.gd) replaces it whenever the thumb changes what it
-# says; until a thumb lands it is empty, and the ant stands still.
+# says; until a thumb lands it is empty, and the ant stands still. While the whole
+# colony is watched, the owning view says that the player is away (TickInput.away).
 var input := TickInput.new()
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
@@ -46,17 +47,16 @@ var tick_msec := 0.0
 var _previous_poses: Dictionary[int, AntPose] = {}
 
 
-# Builds the World from the parsed nest map and the whole parsed tuning.json: the
-# game's, with its one ant, or one with a whole colony living in the nest by
-# itself. Returns false if the World cannot be built; it has already reported why.
+# Builds the World from the parsed nest map and the whole parsed tuning.json. Returns
+# false if the World cannot be built; it has already reported why.
 #
 # If the engine's physics tick rate is not the World's tick_hz, this reports an
 # error and the world never ticks. The ant stays frozen rather than running at
 # the wrong speed, where feel would be tuned against the wrong numbers. The
 # rate is a project setting (DESIGN.md §2.6); game/ checks it here because the
 # sim knows nothing of the engine.
-func start(nest_map: Dictionary, tuning: Dictionary, with_colony := false) -> bool:
-	world = World.colony_from_dict(nest_map, tuning) if with_colony else World.from_dict(nest_map, tuning)
+func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
+	world = World.from_dict(nest_map, tuning)
 	if world == null:
 		return false
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
@@ -80,12 +80,9 @@ func retune(tuning: Dictionary) -> bool:
 	return world.retune(tuning)
 
 
-# The scene with this id, or null if the world has none.
-func scene(scene_id: SceneSim.SceneId) -> SceneSim:
-	for scene_sim in world.scenes:
-		if scene_sim.id == scene_id:
-			return scene_sim
-	return null
+# The player's ant, or null while there is no worker alive.
+func possessed_ant() -> Ant:
+	return world.find_ant(world.possessed_id)
 
 
 # An ant as drawn this frame: blended from its pose just before the latest

@@ -123,20 +123,42 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	return nearest
 
 
-# DESIGN.md §3.3 step 6: moves every ant in id order. Returns the ants that have
-# come home, to be taken into the nest by World.
+# DESIGN.md §3.3 step 6: moves every ant in id order, the one the player steers by the
+# thumb and any other as it chooses. Returns the ants that have walked into the
+# entrance, to be taken into the nest by World.
 func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng) -> Array[Ant]:
 	var home: Array[Ant] = []
 	for ant in ants:
-		foraging.choose_way(ant, self, dt, rng)
 		var before := ant.position
-		movement.walk(ant, 1.0, dt)
+		if ant.is_steered:
+			var strength := minf(ant.move_intent.length(), 1.0)
+			if strength > 0.0:
+				ant.wanted_bearing = ant.move_intent.angle()
+				movement.walk(ant, strength, dt)
+		else:
+			foraging.choose_way(ant, self, dt, rng)
+			movement.walk(ant, 1.0, dt)
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
-		if ant.state == Ant.State.RETURNING and ant.position.distance_to(entrance) <= entrance_radius:
+		if ant.position != before and _is_going_in(ant):
 			home.append(ant)
 	return home
+
+
+# Puts an ant at the edge of the entrance, facing away from it this way.
+func place_at_entrance(ant: Ant, bearing: float) -> void:
+	ant.bearing = bearing
+	ant.wanted_bearing = bearing
+	ant.position = entrance + Vector2.from_angle(bearing) * entrance_radius
+
+
+# Whether an ant is on its way down the hole and not on its way out of it. One that
+# looks for food and walks over the entrance goes in too, and comes out again. That is
+# what happens to those that follow a trail the wrong way.
+func _is_going_in(ant: Ant) -> bool:
+	var to_middle := entrance - ant.position
+	return to_middle.length() <= entrance_radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0
 
 
 # Fills a source, somewhere by chance: anywhere but close to the entrance.

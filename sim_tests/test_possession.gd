@@ -1,0 +1,301 @@
+extends GutTest
+# Possession tests (DESIGN.md §7.4, §10.2, §15.2): the player's ant is one of the
+# colony's workers. It is steered in both scenes, goes through the entrance, picks up
+# food and puts it down, and lays a stronger trail. The player goes on as another
+# worker when it dies, and it lives by itself while the player is away.
+
+# Round numbers: 20 ticks to a second, 2 tiles crawled in one, half of that when
+# carrying. Nobody is born, nobody goes hungry and nobody scouts unless a test says so.
+const TUNING := {
+	"sim": {"tick_hz": 20, "default_seed": 8471},
+	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
+		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5},
+	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.5,
+		"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0},
+	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 1e5, "egg_interval": 1e6,
+		"intake_time": 100.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
+	"surface": {"width_tiles": 40, "height_tiles": 40, "food_source_count": 1, "food_per_source": 3,
+		"food_respawn_interval": 1e6, "food_distance_min": 10.0},
+	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 1e6,
+		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
+		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0,
+		"granary_reach": 1.0},
+	"pheromone": {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+		"gradient_sample_radius": 2.0},
+}
+# 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14, and the way
+# out up a shaft 1 tile wide around x = 12.5. The player's ant starts right under it.
+const NEST_MAP := {"width_tiles": 16, "height_tiles": 6,
+	"ant_start": [13.0, 1.5], "entrance": [12.5, 0.0], "granary": [6.0, 3.8], "nursery": [4.0, 3.8], "queen": [3.0, 3.8],
+	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}],
+	"tunnels": [{"width": 1.0, "points": [[12.5, -2.0], [12.5, 2.0]]}]}
+
+const UP := Vector2(0, -1)
+const DOWN := Vector2(0, 1)
+
+var world: World
+var ant: Ant
+
+
+func before_each():
+	_build()
+
+
+func _build(changes := {}) -> void:
+	var tuning := TUNING.duplicate(true)
+	for section: String in changes:
+		tuning[section].merge(changes[section], true)
+	world = World.from_dict(NEST_MAP, tuning)
+	ant = world.find_ant(world.possessed_id)
+
+
+# Steers the ant this way for `seconds`.
+func _steer(way: Vector2, seconds: float) -> void:
+	for i in range(roundi(seconds * 20)):
+		world.tick(TickInput.new(way))
+
+
+# The same until `is_done` says so, for 15 seconds at most. Returns whether it did.
+func _steer_until(way: Vector2, is_done: Callable) -> bool:
+	for i in range(300):
+		if is_done.call():
+			return true
+		_steer(way, 0.05)
+	return false
+
+
+func _is_in_the_nest() -> bool:
+	return ant.scene_id == SceneSim.SceneId.NEST
+
+
+func _is_on_the_surface() -> bool:
+	return ant.scene_id == SceneSim.SceneId.SURFACE
+
+
+func _leave_alone(seconds: float) -> void:
+	for i in range(roundi(seconds * 20)):
+		world.tick(TickInput.away())
+
+
+# Puts the ant on the surface, standing still.
+func _put_out(place: Vector2) -> void:
+	world._go_out(ant)
+	ant.position = place
+	world.tick(TickInput.new())
+
+
+func _events_of(type: SimEvent.Type) -> Array[SimEvent]:
+	return world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == type)
+
+
+# --- Which ant --------------------------------------------------------------------
+
+func test_the_first_worker_is_the_players_and_starts_where_the_map_says():
+	assert_eq(ant.id, 0)
+	assert_eq(ant.caste, Ant.Caste.WORKER)
+	assert_almost_eq(ant.position, Vector2(13.0, 1.5), Vector2(0.05, 0.05))
+	assert_eq(world.living_ants().size(), 5, "it is one of the colony")
+
+
+func test_it_stands_still_without_a_thumb_and_lives_by_itself_while_the_player_is_away():
+	world.tick(TickInput.new())
+	var before := ant.position
+	for i in range(100):
+		world.tick(TickInput.new())
+	assert_almost_eq(ant.position, before, Vector2(1e-4, 1e-4))
+	_leave_alone(20.0)
+	assert_ne(ant.position, before)
+	assert_false(ant.is_steered)
+	before = ant.position
+	_steer(Vector2.ZERO, 1.0)
+	assert_almost_eq(ant.position, before, Vector2(1e-4, 1e-4), "it stops as soon as the player is back")
+
+
+func test_the_nearest_worker_is_the_players_when_it_dies():
+	# Two workers on the floor, one nearer, and a soldier nearer still.
+	var places := {1: 5.0, 2: 9.0, 3: 6.0, 4: 11.0}
+	for id: int in places:
+		world._movement.place(world.find_ant(id), world.nest.terrain, Vector2(places[id], 3.9))
+	assert_eq(world.find_ant(4).caste, Ant.Caste.SOLDIER)
+	world._movement.place(ant, world.nest.terrain, Vector2(12.0, 3.9))
+	world.drain_events()
+	ant.reserve = 0.0
+	world.colony.food = 0.0
+	world.tick(TickInput.new())
+	assert_null(world.find_ant(0))
+	assert_eq(world.possessed_id, 2)
+	var deaths := _events_of(SimEvent.Type.POSSESSED_ANT_DIED)
+	assert_eq(deaths.size(), 1)
+	assert_eq(deaths[0].subject_id, 0)
+	var next := world.find_ant(2)
+	var from := next.position.x
+	_steer(Vector2(-1, 0), 1.0)
+	assert_lt(next.position.x, from - 1.0, "and the thumb steers it at once")
+
+
+func test_a_worker_in_the_other_scene_will_do_if_there_is_none_in_this_one():
+	_put_out(Vector2(20, 10))
+	world.colony.food = 0.0
+	ant.reserve = 0.0
+	world.tick(TickInput.new())
+	assert_has([1, 2, 3], world.possessed_id)
+	assert_eq(world.find_ant(world.possessed_id).scene_id, SceneSim.SceneId.NEST)
+
+
+func test_with_no_worker_left_the_next_one_born_is_the_players():
+	_build({"colony": {"starting_ants": 2, "soldier_ratio_default": 0.5}})
+	world.colony.food = 0.0
+	ant.reserve = 0.0
+	world.tick(TickInput.new())
+	assert_eq(world.possessed_id, -1, "only a soldier is left")
+	world.colony.food = 1000.0
+	world.colony.soldier_ratio = 0.0
+	world.colony._add_larva()
+	_steer(Vector2.ZERO, 10.5)
+	assert_eq(world.possessed_id, 2)
+
+
+# --- On the surface ------------------------------------------------------------------
+
+func test_it_walks_where_the_thumb_points_and_as_fast():
+	_put_out(Vector2(10, 10))
+	ant.bearing = 0.0
+	_steer(Vector2(1, 0), 1.0)
+	assert_almost_eq(ant.position, Vector2(12, 10), Vector2(1e-3, 1e-3), "2 tiles per second")
+	_steer(Vector2(0.5, 0), 1.0)
+	assert_almost_eq(ant.position, Vector2(13, 10), Vector2(1e-3, 1e-3), "half a drag, half the speed")
+	_steer(DOWN, 2.0)
+	assert_almost_eq(ant.bearing, PI / 2.0, 1e-6)
+	assert_gt(ant.position.y, 13.5)
+	var before := ant.position
+	_steer(Vector2.ZERO, 1.0)
+	assert_eq(ant.position, before)
+
+
+func test_it_stops_at_the_edge_of_the_map():
+	_put_out(Vector2(1, 10))
+	_steer(Vector2(-1, 0.5).normalized(), 3.0)
+	assert_eq(ant.position.x, 0.0)
+	assert_gt(ant.position.y, 11.0, "and slides along it")
+
+
+func test_a_held_thumb_does_nothing_out_there():
+	_put_out(Vector2(10, 10))
+	for i in range(60):
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	assert_eq(ant.position, Vector2(10, 10))
+	assert_eq(_events_of(SimEvent.Type.TILE_DUG).size(), 0)
+
+
+# --- Through the entrance ----------------------------------------------------------------
+
+func test_it_comes_out_on_the_side_the_thumb_points_to_and_stays_out():
+	for way: Vector2 in [UP, Vector2(1, -1).normalized(), Vector2(0.6, -0.8)]:
+		_build()
+		assert_true(_steer_until(way, _is_on_the_surface), "1.4 tiles up the shaft, dragged %s" % way)
+		assert_eq(world.surface.ants, [ant] as Array[Ant])
+		var out := ant.position - world.surface.entrance
+		assert_almost_eq(out.angle(), way.angle(), 0.01)
+		assert_almost_eq(out.length(), world.surface.entrance_radius, 0.11, "at its edge")
+		_steer(way, 2.0)
+		assert_true(_is_on_the_surface())
+		assert_almost_eq(ant.position.distance_to(world.surface.entrance), out.length() + 4.0, 0.05)
+
+
+func test_it_goes_in_from_every_side_and_the_same_drag_does_not_take_it_out_again():
+	for i in range(8):
+		_build()
+		var way := Vector2.from_angle(i * PI / 4.0)
+		_put_out(Vector2(20, 20) - way * 3.0)
+		assert_true(_steer_until(way, _is_in_the_nest), "dragged %s" % way)
+		_steer(way, 0.35)
+		assert_true(_is_in_the_nest(), "dragged %s still" % way)
+		assert_gt(ant.position.y, 0.5, "and on its way down")
+		# Lifted and put down again, a drag means what it says.
+		_steer(Vector2.ZERO, 0.1)
+		assert_true(_steer_until(UP, _is_on_the_surface), "after coming in dragged %s" % way)
+
+
+func test_a_thumb_that_turns_steers_again_at_once():
+	_put_out(Vector2(20, 23))
+	assert_true(_steer_until(UP, _is_in_the_nest))
+	_steer(Vector2(0.6, -0.8), 0.4)
+	assert_true(_is_in_the_nest(), "a little is not enough")
+	var deep := ant.position.y
+	assert_gt(deep, 0.5)
+	_steer(Vector2(0.9, -0.2).normalized(), 0.05)
+	assert_eq(ant.drag_in, Vector2.ZERO)
+	_steer(UP, 0.5)
+	assert_true(ant.position.y < deep or _is_on_the_surface())
+
+
+func test_no_opening_but_the_entrance_leads_out():
+	# It digs its way up from the chamber's ceiling.
+	world._movement.place(ant, world.nest.terrain, Vector2(8.0, 1.0))
+	for i in range(100):
+		world.tick(TickInput.new(Vector2.ZERO, true))
+	assert_eq(Surface.rims_at(world.nest.terrain, 8.0).size(), 2, "open to the sky")
+	_steer(UP, 3.0)
+	assert_eq(ant.scene_id, SceneSim.SceneId.NEST)
+	assert_lt(ant.position.y, 0.2)
+
+
+# --- Food --------------------------------------------------------------------------------
+
+func test_it_picks_up_a_crumb_and_puts_it_down_in_the_granary():
+	var source := world.surface.sources[0]
+	source.position = Vector2(20, 12)
+	_put_out(Vector2(20, 15))
+	_steer(UP, 1.5)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	assert_eq(source.crumbs, 2, "one, however long it stands there")
+	assert_true(_steer_until(DOWN, _is_in_the_nest))
+	# Down the shaft and on along the walls to the chamber's floor, at one end of it or
+	# the other.
+	assert_true(_steer_until(DOWN, func() -> bool: return ant.position.y > 3.9))
+	var way := Vector2(signf(6.0 - ant.position.x), 0)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	assert_eq(_events_of(SimEvent.Type.FOOD_DEPOSITED).size(), 0)
+	assert_true(_steer_until(way, func() -> bool: return ant.carried == Ant.Carried.NOTHING))
+	var deposits := _events_of(SimEvent.Type.FOOD_DEPOSITED)
+	assert_eq(deposits.size(), 1)
+	assert_almost_eq(deposits[0].position.x, 6.0 - way.x, 0.15, "within 1 tile of the granary at x = 6")
+	assert_almost_eq(world.colony.intake, 10.0 / 100.0, 0.01, "the queen hears of it")
+	_steer(way, 1.0)
+	assert_gt((ant.position.x - 6.0) * way.x, 0.0, "and it goes on wherever the thumb takes it")
+
+
+func test_it_lays_a_stronger_trail_than_the_others_but_only_while_it_is_steered():
+	_put_out(Vector2(10, 30.5))
+	ant.carried = Ant.Carried.FOOD
+	ant.bearing = 0.0
+	var scent := world.surface.forage_scent
+	_steer(Vector2(1, 0), 4.0)
+	assert_almost_eq(scent.total(), 4.0 * 5.0, 0.01, "4 tiles at half speed")
+	_leave_alone(4.0)
+	assert_eq(ant.state, Ant.State.RETURNING, "it takes its crumb home by itself")
+	assert_almost_eq(scent.total(), 4.0 * 5.0 + 4.0 * 1.0, 0.1)
+
+
+func test_left_alone_on_the_surface_with_nothing_it_looks_for_food():
+	_put_out(Vector2(10, 30))
+	_leave_alone(1.0)
+	assert_eq(ant.state, Ant.State.FORAGING)
+	_leave_alone(60.0)
+	assert_ne(ant.state, Ant.State.IDLE if ant.scene_id == SceneSim.SceneId.SURFACE else -1, "and comes home when it finds none")
+
+
+# --- Determinism ----------------------------------------------------------------------------
+
+func test_the_same_seed_and_the_same_thumb_give_byte_identical_worlds():
+	var worlds: Array[World] = []
+	for i in range(2):
+		_build({"foraging": {"scout_chance": 0.3, "join_scent": 1.0}, "surface": {"food_source_count": 4}})
+		_steer(UP, 1.5)
+		_steer(Vector2(1, 0.2).normalized(), 6.0)
+		_leave_alone(30.0)
+		_steer(Vector2(-1, 0.4).normalized(), 5.0)
+		_steer(Vector2.ZERO, 1.0)
+		worlds.append(world)
+	assert_true(Fingerprint.of(worlds[0]) == Fingerprint.of(worlds[1]))

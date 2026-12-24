@@ -1,5 +1,5 @@
 extends GutTest
-# World tests with a colony in it (DESIGN.md §3.3, §8, §13): how it starts, workers
+# World tests with a colony left to itself (DESIGN.md §3.3, §8, §13): how it starts, workers
 # crawling out and home with food, ants born and starved, the ways rebuilt once
 # after digging, and the same seed giving the same colony.
 
@@ -24,14 +24,16 @@ const TUNING := {
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "gradient_sample_radius": 2.0},
+		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0,
+		"granary_reach": 1.0},
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+		"gradient_sample_radius": 2.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
 # brood is near its left end, the granary in the middle, and the way out up a shaft
 # in its right end.
 const NEST_MAP := {"width_tiles": 16, "height_tiles": 6,
-	"entrance": [12.5, 0.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8], "queen": [3.0, 3.8],
+	"ant_start": [8.0, 3.8], "entrance": [12.5, 0.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8], "queen": [3.0, 3.8],
 	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}],
 	"tunnels": [{"width": 1.0, "points": [[12.5, -2.0], [12.5, 2.0]]}]}
 
@@ -49,13 +51,13 @@ func _tuned(changes: Dictionary) -> Dictionary:
 
 
 func _world(changes := {}) -> World:
-	return World.colony_from_dict(NEST_MAP, _tuned(changes))
+	return World.from_dict(NEST_MAP, _tuned(changes))
 
 
 # Runs the world for `seconds` and returns every event of it.
 func _run(world: World, seconds: float) -> Array[SimEvent]:
 	for i in range(roundi(seconds * world.tick_hz)):
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 	return world.drain_events()
 
 
@@ -73,14 +75,13 @@ func _as_data(events: Array[SimEvent]) -> Array:
 
 func test_the_shipped_map_and_tuning_build_a_colony():
 	var tuning := _load_json(SHIPPED_TUNING_PATH)
-	var world := World.colony_from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
+	var world := World.from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
 	assert_not_null(world)
 	if world == null:
 		return
 	assert_eq(world.living_ants().size(), int(tuning["colony"]["starting_ants"]))
 	assert_eq(world.colony.larvae.size(), int(tuning["colony"]["starting_larvae"]))
 	assert_eq(world.colony.food, float(tuning["colony"]["starting_food"]))
-	assert_eq(world.possessed_id, -1, "nobody is possessed")
 
 
 func test_the_colony_starts_split_exactly_between_the_castes():
@@ -94,17 +95,6 @@ func test_the_colony_starts_split_exactly_between_the_castes():
 		else:
 			assert_almost_eq(ant.position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3), "soldiers in the nursery")
 	assert_eq(workers, 4, "of 5, at one soldier in five")
-
-
-func test_a_world_with_one_ant_has_no_colony():
-	var map := NEST_MAP.duplicate()
-	map["ant_start"] = [8.0, 3.8]
-	var world := World.from_dict(map, TUNING)
-	assert_null(world.colony)
-	assert_null(world.surface)
-	assert_eq(world.nest.ways_built, 0, "and works out no ways for it")
-	assert_eq(_run(world, 60.0).size(), 0, "nobody is born and nobody starves")
-	assert_eq(world.living_ants().size(), 1)
 
 
 # --- Foraging -----------------------------------------------------------------
@@ -152,7 +142,7 @@ func test_a_worker_that_finds_nothing_comes_home_and_stays_for_a_while():
 	var trips := 0
 	var was_out := false
 	for i in range(2000):
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 		assert_eq(ant.carried, Ant.Carried.NOTHING)
 		var is_out := not world.surface.ants.is_empty()
 		if is_out and not was_out:
@@ -167,7 +157,7 @@ func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 	var ant := world.living_ants()[0]
 	ant.state = Ant.State.FORAGING
 	while world.surface.ants.is_empty():
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 	for side: float in [-1.0, 1.0]:
 		if world.surface.ants.is_empty():
 			world.nest.ants.erase(ant)
@@ -176,7 +166,7 @@ func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 		ant.position = Vector2(10.0 + side * 2.0, 10.0)
 		for i in range(40):
 			if world.nest.ants.is_empty():
-				world.tick(TickInput.new())
+				world.tick(TickInput.away())
 		assert_eq(world.nest.ants, [ant] as Array[Ant])
 		assert_gt((ant.position.x - 12.5) * side, 0.2, "coming from x = %.0f" % (10.0 + side * 2.0))
 
@@ -184,7 +174,7 @@ func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 func test_soldiers_stay_in_the_nest():
 	var world := _world({"colony": {"starting_ants": 4, "soldier_ratio_default": 1.0}})
 	for i in range(1200):
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 		assert_eq(world.nest.ants.size(), 4)
 	assert_ne(world.nest.ants[0].position, world.nest.ants[1].position, "but not all in one place")
 
@@ -192,7 +182,7 @@ func test_soldiers_stay_in_the_nest():
 func test_a_trail_leads_from_the_food_through_the_entrance_to_the_granary():
 	var world := _world({"colony": {"starting_ants": 1}})
 	while world.colony.food < 105.0:  # 100 at the start, and a crumb is 10
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 	var nest := world.nest
 	for place: Vector2 in [Vector2(12.5, 1.5), Vector2(10.0, 3.7), Vector2(8.3, 3.7)]:
 		assert_gt(nest.forage_scent.at(place), 0.1, "at %s in the nest" % place)
@@ -274,9 +264,9 @@ func test_ten_workers_and_100_food_survive_5000_ticks():
 	# DESIGN.md §13, on the shipped nest and tuning but for these three.
 	var tuning := _load_json(SHIPPED_TUNING_PATH)
 	tuning["colony"].merge({"starting_ants": 10, "starting_food": 100, "soldier_ratio_default": 0.0}, true)
-	var world := World.colony_from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
+	var world := World.from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
 	for i in range(5000):
-		world.tick(TickInput.new())
+		world.tick(TickInput.away())
 	assert_false(world.colony.is_dead)
 	assert_eq(_of_type(world.drain_events(), SimEvent.Type.ANT_DIED).size(), 0, "all of them")
 
@@ -293,20 +283,20 @@ func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
 	for x in range(3, 13):
 		opened += nest.terrain.apply_bite(Vector2(x, 4.3), 0.4, 1000.0).size()
 	assert_gt(opened, 20)
-	world.tick(TickInput.new())
+	world.tick(TickInput.away())
 	assert_eq(nest.ways_built, 2, "for %d cells in ten places" % opened)
-	world.tick(TickInput.new())
+	world.tick(TickInput.away())
 	assert_eq(nest.ways_built, 2)
 
 
 func test_ants_take_a_way_that_was_just_dug():
 	# Two chambers, the entrance in the right one, and soil between them.
 	var map := {"width_tiles": 16, "height_tiles": 6, "entrance": [13.0, 0.0], "granary": [3.0, 3.8], "nursery": [3.0, 3.8],
-		"queen": [3.0, 3.8],
+		"ant_start": [3.0, 3.8], "queen": [3.0, 3.8],
 		"chambers": [{"centre_x": 4, "floor_y": 4.0, "width": 6, "height": 3},
 			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}],
 		"tunnels": [{"width": 1.0, "points": [[13.0, -2.0], [13.0, 2.0]]}]}
-	var world := World.colony_from_dict(map, _tuned({"colony": {"starting_ants": 1}}))
+	var world := World.from_dict(map, _tuned({"colony": {"starting_ants": 1}}))
 	world.living_ants()[0].state = Ant.State.FORAGING
 	_run(world, 10.0)
 	assert_eq(world.surface.ants.size(), 0, "there is no way out")
@@ -352,7 +342,7 @@ func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 		"larva_starve_time": 10.0}}
 	# Left alone it would never go hungry. So its store is lost, and for a while its
 	# ants eat more than comes in.
-	var hungry := {"colony": changes["colony"].merged({"food_upkeep_per_ant": 0.25})}
+	var hungry := {"colony": changes["colony"].merged({"food_upkeep_per_ant": 0.24})}
 	var first := _world(changes)
 	var second := _world(changes)
 	for i in range(10000):
@@ -363,8 +353,8 @@ func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 		elif i == 7200:
 			for world: World in [first, second]:
 				assert_true(world.retune(_tuned(changes)))
-		first.tick(TickInput.new())
-		second.tick(TickInput.new())
+		first.tick(TickInput.away())
+		second.tick(TickInput.away())
 	var events := first.drain_events()
 	for type in [SimEvent.Type.ANT_BORN, SimEvent.Type.ANT_DIED, SimEvent.Type.LARVA_DIED, SimEvent.Type.FOOD_DEPOSITED]:
 		assert_gt(_of_type(events, type).size(), 0, "%s happened" % SimEvent.Type.keys()[type])
@@ -384,17 +374,17 @@ func test_another_seed_gives_another_colony():
 # --- Rejections ---------------------------------------------------------------
 
 func test_a_nest_without_a_place_for_the_colony_is_rejected():
-	for key in ["entrance", "granary", "nursery", "queen"]:
+	for key in ["ant_start", "entrance", "granary", "nursery", "queen"]:
 		var map := NEST_MAP.duplicate()
 		map.erase(key)
-		assert_null(World.colony_from_dict(map, TUNING), key)
+		assert_null(World.from_dict(map, TUNING), key)
 		assert_push_error("needs \"%s\"" % key)
 
 
 func test_a_nest_that_is_closed_at_its_entrance_is_rejected():
 	var map := NEST_MAP.duplicate()
 	map["entrance"] = [5.0, 0.0]
-	assert_null(World.colony_from_dict(map, TUNING))
+	assert_null(World.from_dict(map, TUNING))
 	assert_push_error("closed at its entrance")
 
 
@@ -402,7 +392,7 @@ func test_missing_sections_are_rejected():
 	for section in ["colony", "surface", "foraging", "pheromone"]:
 		var tuning := TUNING.duplicate(true)
 		tuning.erase(section)
-		assert_null(World.colony_from_dict(NEST_MAP, tuning), section)
+		assert_null(World.from_dict(NEST_MAP, tuning), section)
 		assert_push_error("tuning is missing")
 
 
@@ -410,5 +400,5 @@ func test_a_map_with_no_surface_is_rejected():
 	var map := NEST_MAP.duplicate()
 	map.erase("chambers")
 	map.erase("tunnels")
-	assert_null(World.colony_from_dict(map, TUNING))
+	assert_null(World.from_dict(map, TUNING))
 	assert_push_error("closed at its entrance")

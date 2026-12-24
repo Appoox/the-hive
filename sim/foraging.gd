@@ -14,13 +14,13 @@ extends RefCounted
 
 # The keys this class reads from the "foraging" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach", "scent_floor", "join_scent",
-	"idle_walk", "idle_rest"]
+const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach", "granary_reach", "scent_floor",
+	"join_scent", "idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
 	"trail_turn_deg", "trail_loyalty", "idle_speed_mult"]
 # And those it reads from the "pheromone" section.
 const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
-const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength"]
+const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_strength"]
 
 # An ant that comes out of the nest sniffs in this many directions all around.
 const WAYS_OUT := 16
@@ -36,8 +36,12 @@ var search_time: float
 # from the middle of the source.
 var food_sight: float
 var food_reach: float
-# How much scent an ant with food lays on every tile it walks.
+# From how close to the granary the player's ant puts its crumb down there, in tiles.
+var granary_reach: float
+# How much scent an ant with food lays on every tile it walks, and the one that the
+# player steers.
 var ai_trail_strength: float
+var player_trail_strength: float
 
 # How far ahead an ant smells the ways it could go, in tiles, how far to either side
 # of straight ahead, and how far it then turns that way, both in radians.
@@ -79,6 +83,7 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.search_time = float(foraging_tuning["search_time"])
 	foraging.food_sight = float(foraging_tuning["food_sight"])
 	foraging.food_reach = float(foraging_tuning["food_reach"])
+	foraging.granary_reach = float(foraging_tuning["granary_reach"])
 	foraging.sniff_angle = deg_to_rad(float(foraging_tuning["sniff_angle_deg"]))
 	foraging.trail_turn = deg_to_rad(float(foraging_tuning["trail_turn_deg"]))
 	foraging.scent_floor = float(foraging_tuning["scent_floor"])
@@ -90,6 +95,7 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.idle_rest = float(foraging_tuning["idle_rest"])
 	foraging.idle_speed_share = float(foraging_tuning["idle_speed_mult"])
 	foraging.ai_trail_strength = float(pheromone_tuning["ai_trail_strength"])
+	foraging.player_trail_strength = float(pheromone_tuning["player_trail_strength"])
 	foraging.sniff_distance = float(pheromone_tuning["gradient_sample_radius"])
 	return foraging
 
@@ -177,15 +183,14 @@ func _leave(ant: Ant, by_itself: bool) -> void:
 # away from it, with a search ahead of it. A scout goes whichever way chance has it.
 # Any other sniffs all around first.
 func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
-	ant.bearing = rng.float_between(-PI, PI)
+	var bearing := rng.float_between(-PI, PI)
 	if not ant.is_scouting:
 		var pulls: Array[float] = []
 		for i in range(WAYS_OUT):
-			var way := Vector2.from_angle(ant.bearing + TAU * i / WAYS_OUT)
+			var way := Vector2.from_angle(bearing + TAU * i / WAYS_OUT)
 			pulls.append(_pull(surface.forage_scent.at(surface.entrance + way * 2.0 * sniff_distance)))
-		ant.bearing = wrapf(ant.bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
-	ant.wanted_bearing = ant.bearing
-	ant.position = surface.entrance + Vector2.from_angle(ant.bearing) * surface.entrance_radius
+		bearing = wrapf(bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
+	surface.place_at_entrance(ant, bearing)
 	ant.stride_left = stride
 	ant.search_left = search_time * rng.float_between(0.5, 1.5)
 
@@ -233,8 +238,9 @@ func _turn_by_scent(ant: Ant, surface: SurfaceSim, rng: Rng) -> float:
 
 # Takes a crumb from the food an ant has got to, if it is looking for some. Then it
 # is on its way home, and its search is over: next time it goes by the trail it lays.
+# The player's ant takes one whenever it has nothing yet.
 func pick_up(ant: Ant, surface: SurfaceSim) -> void:
-	if ant.state != Ant.State.FORAGING:
+	if ant.carried != Ant.Carried.NOTHING or not (ant.is_steered or ant.state == Ant.State.FORAGING):
 		return
 	var food := surface.food_near(ant.position, food_reach)
 	if food != null:
@@ -248,7 +254,21 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 # §5.2). `nose` is where it has got to, `walked` tiles from where it was.
 func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 	if ant.carried == Ant.Carried.FOOD:
-		scene.forage_scent.lay(nose, ai_trail_strength * walked)
+		scene.forage_scent.lay(nose, (player_trail_strength if ant.is_steered else ai_trail_strength) * walked)
+
+
+# The player has let go of an ant, which goes on by itself from where it is: home with
+# what it carries, or else looking for food if it is out, or idle in the nest.
+func take_over(ant: Ant) -> void:
+	ant.is_steered = false
+	ant.is_scouting = false
+	ant.stride_left = stride
+	ant.search_left = search_time
+	ant.rest_left = 0.0
+	if ant.carried == Ant.Carried.FOOD:
+		ant.state = Ant.State.RETURNING
+	else:
+		ant.state = Ant.State.FORAGING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
 
 
 # --- Choosing -------------------------------------------------------------------

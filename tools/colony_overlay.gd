@@ -1,13 +1,16 @@
 # tools/colony_overlay.gd
-# Watching a whole colony live (DESIGN.md §12). A button beside Tune switches between
-# the game, with its one ant, and a colony living by itself. Over the colony it shows
-# how that is doing, lets its time go faster, because a colony takes 40 minutes to
-# grow up, and says which of the two scenes to look at.
+# Watching the whole colony live (DESIGN.md §12). A button beside Tune switches between
+# the player's ant and a view of everything, in which that ant lives by itself too.
+# There this shows how the colony is doing, says which of the two scenes to look at,
+# lets time go faster, because a colony takes 40 minutes to grow up, and starts another
+# colony in place of this one.
 class_name ColonyOverlay
 extends CanvasLayer
 
 # The button for the other view was tapped.
 signal switched
+# Restart was tapped, and tapped again to be sure.
+signal restarted
 # The button for the other scene was tapped.
 signal scene_chosen(scene_id: SceneSim.SceneId)
 
@@ -15,7 +18,7 @@ signal scene_chosen(scene_id: SceneSim.SceneId)
 const SPEEDS: Array[int] = [0, 1, 4, 20, 60]
 
 # Sizes in design pixels, to go with the tuning overlay's.
-const SWITCH_WIDTH := 150.0
+const SWITCH_WIDTH := 160.0
 const FONT_SIZE := 28
 # Seconds between two looks at the numbers. Any faster and nobody can read them.
 const READING_TIME := 0.25
@@ -30,6 +33,9 @@ var _speed_buttons: Array[TouchButton] = []
 # Leads to the scene that is not on screen, and says which that is.
 var _scene_button: TouchButton
 var _shown_scene := SceneSim.SceneId.NEST
+var _restart_button: TouchButton
+# Runs while Restart asks to be sure.
+var _sure_timer: Timer
 var _numbers: Label
 var _panel: PanelContainer
 # Seconds until the next look at the numbers.
@@ -44,24 +50,39 @@ var _larvae_starved := 0
 
 
 func _ready() -> void:
-	var has_colony := driver.world.colony != null
-	_switch_button = TouchButton.new()
-	_switch_button.text = "One ant" if has_colony else "Colony"
+	_switch_button = _new_button("Colony", switched.emit)
 	_switch_button.size = Vector2(SWITCH_WIDTH, TuningOverlay.BUTTON_SIZE.y)
-	_switch_button.tapped.connect(switched.emit)
 	add_child(_switch_button)
-	_scene_button = TouchButton.new()
-	_scene_button.text = "Surface"
+	_scene_button = _new_button("Surface", _choose_scene)
 	_scene_button.size = TuningOverlay.BUTTON_SIZE
-	_scene_button.tapped.connect(_choose_scene)
-	_scene_button.visible = has_colony
 	add_child(_scene_button)
-	if has_colony:
-		_build_panel()
-		driver.events_drained.connect(_count_deaths)
-	set_process(has_colony)
+	_build_panel()
+	driver.events_drained.connect(_count_deaths)
+	_sure_timer = Timer.new()
+	_sure_timer.one_shot = true
+	_sure_timer.timeout.connect(func() -> void: _restart_button.text = "Restart")
+	add_child(_sure_timer)
 	get_viewport().size_changed.connect(_fit_to_screen)
 	_fit_to_screen()
+
+
+# Which of the two views is on screen now, and which scene is in it.
+func show_watching(is_watching: bool, shown_scene: SceneSim.SceneId) -> void:
+	_switch_button.text = "Your ant" if is_watching else "Colony"
+	_scene_button.visible = is_watching
+	_panel.visible = is_watching
+	set_process(is_watching)
+	_shown_scene = shown_scene
+	_name_scene_button()
+	_set_speed(driver.speed)
+
+
+func _new_button(text: String, on_tap: Callable) -> TouchButton:
+	var button := TouchButton.new()
+	button.text = text
+	button.custom_minimum_size = TuningOverlay.BUTTON_SIZE
+	button.tapped.connect(on_tap)
+	return button
 
 
 # The numbers and the time buttons, in the corner where the hand-made nest has
@@ -90,13 +111,11 @@ func _build_panel() -> void:
 	time_row.add_theme_constant_override("separation", TuningOverlay.GAP)
 	column.add_child(time_row)
 	for speed in SPEEDS:
-		var button := TouchButton.new()
-		button.text = "%dx" % speed if speed > 0 else "Pause"
-		button.custom_minimum_size = TuningOverlay.BUTTON_SIZE
-		button.tapped.connect(_set_speed.bind(speed))
+		var button := _new_button("%dx" % speed if speed > 0 else "Pause", _set_speed.bind(speed))
 		time_row.add_child(button)
 		_speed_buttons.append(button)
-	_set_speed(driver.speed)
+	_restart_button = _new_button("Restart", _restart)
+	time_row.add_child(_restart_button)
 
 
 func _fit_to_screen() -> void:
@@ -106,21 +125,32 @@ func _fit_to_screen() -> void:
 	_switch_button.position = Vector2(area.position.x + TuningOverlay.MARGIN + TuningOverlay.BUTTON_SIZE.x + TuningOverlay.GAP,
 		TuningOverlay.MARGIN)
 	_scene_button.position = _switch_button.position + Vector2(SWITCH_WIDTH + TuningOverlay.GAP, 0.0)
-	if _panel != null:
-		# Both edges in one place: the panel grows to the left and up from there, to
-		# the size that what is in it needs.
-		var screen := get_viewport().get_visible_rect()
-		_panel.offset_right = area.end.x - screen.end.x - TuningOverlay.MARGIN
-		_panel.offset_left = _panel.offset_right
-		_panel.offset_bottom = -TuningOverlay.MARGIN
-		_panel.offset_top = _panel.offset_bottom
+	# Both edges in one place: the panel grows to the left and up from there, to
+	# the size that what is in it needs.
+	var screen := get_viewport().get_visible_rect()
+	_panel.offset_right = area.end.x - screen.end.x - TuningOverlay.MARGIN
+	_panel.offset_left = _panel.offset_right
+	_panel.offset_bottom = -TuningOverlay.MARGIN
+	_panel.offset_top = _panel.offset_bottom
 
 
 func _choose_scene() -> void:
-	var is_nest := _shown_scene == SceneSim.SceneId.NEST
-	_shown_scene = SceneSim.SceneId.SURFACE if is_nest else SceneSim.SceneId.NEST
-	_scene_button.text = "Nest" if is_nest else "Surface"
+	_shown_scene = SceneSim.SceneId.SURFACE if _shown_scene == SceneSim.SceneId.NEST else SceneSim.SceneId.NEST
+	_name_scene_button()
 	scene_chosen.emit(_shown_scene)
+
+
+func _name_scene_button() -> void:
+	_scene_button.text = "Surface" if _shown_scene == SceneSim.SceneId.NEST else "Nest"
+
+
+# Takes a second tap, because there is no way back.
+func _restart() -> void:
+	if _sure_timer.is_stopped():
+		_restart_button.text = "Sure?"
+		_sure_timer.start(TuningOverlay.NOTICE_TIME)
+	else:
+		restarted.emit()
 
 
 func _set_speed(speed: int) -> void:

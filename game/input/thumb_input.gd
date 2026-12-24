@@ -30,6 +30,13 @@ const MOUSE := -1
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
+# Whether there is an ant to steer. Off while the whole colony is watched: a thumb on
+# the screen means nothing then.
+var is_steering := true:
+	set(steers):
+		is_steering = steers
+		_gesture = Gesture.NONE
+		_aim = Vector2.ZERO
 # From the "input" section of tuning.json, which explains them. The distances
 # are in design pixels, as are the positions of events once Godot has fitted
 # the screen to the design resolution (DESIGN.md §2.6), so a drag of the same
@@ -58,7 +65,7 @@ var _aim := Vector2.ZERO
 func _unhandled_input(event: InputEvent) -> void:
 	# By default Godot sends every touch a second time as a mouse event, marked
 	# as emulated. Skipping those keeps one thumb from being followed twice.
-	if event.device == InputEvent.DEVICE_ID_EMULATION:
+	if event.device == InputEvent.DEVICE_ID_EMULATION or not is_steering:
 		return
 	if event is InputEventScreenTouch:
 		# A touch the phone takes over, for a system gesture say, also arrives
@@ -133,6 +140,8 @@ func _lift(pointer: int) -> void:
 # The only place input is handed over. Always a new TickInput, never the last
 # one changed, so each stays a record of what the ant was told (sim/tick_input.gd).
 func _tell_driver() -> void:
+	if not is_steering:
+		return
 	driver.input = TickInput.new(_steering(), _gesture == Gesture.DIG, _aim)
 
 

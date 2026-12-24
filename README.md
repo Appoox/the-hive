@@ -45,18 +45,25 @@ rebuilds caches under `.godot/` but changes no tracked file. A cold run takes
 about ten seconds. Hosted CI is deferred; the same script will move onto a
 runner unchanged.
 
-## Watching a colony
+## Playing, and watching the colony
 
-Run the project (F5), or deploy it to the phone, and tap **Colony** in the top
-left corner. The nest then shows a whole colony living in it by itself, from its
-first minute. It takes 40 minutes to grow up; at 60x that is 40 seconds. **Tune**
-has sliders for the colony's numbers, and **One ant** goes back to the game, which
-starts afresh too.
+Run the project (F5), or deploy it to the phone. You are the ant with the cyan
+outline, one of the colony's workers.
 
-The panel in the corner says how the colony is doing, how long the machine takes
-for a tick, and how many frames it draws a second. Ants that are outside are only
-counted, because the surface is not built yet. Soldiers all stand where they were
-born, on one spot, so they look like one ant.
+- **Drag** to crawl, and up the shaft to go out. On the surface you walk
+  wherever you drag. Walk onto the dark hole to go back in.
+- Walk onto **food** to pick up a crumb, and take it to the heap in the second
+  chamber. On the way you lay a trail that is five times as strong as the
+  others'. The ones that come across it follow it.
+- The button in the **top right corner** shows scent plainly.
+- **Hold still** to dig, in the nest.
+
+**Colony** in the top left corner shows the whole nest at once, and **Surface**
+the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
+a colony takes 40 minutes to grow up. **Your ant** goes back to it, and
+**Restart** begins another colony. The panel in the corner says how the colony is
+doing, how long the machine takes for a tick, and how many frames it draws a
+second. **Tune** has sliders for all of it.
 
 ## Playing colonies headless
 

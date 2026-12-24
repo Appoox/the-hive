@@ -16,9 +16,20 @@ var dig := false
 # Which way to dig, as a direction in tile space; its length does not matter.
 # Zero is not aimed: straight into the ground under the feet (§4.2).
 var aim := Vector2.ZERO
+# Whether the player has let go of the ant altogether, as when watching the whole
+# colony. Then it lives as any other does, and the rest of this means nothing. A thumb
+# that is merely not on the screen is something else: the ant stands still and waits.
+var is_away := false
 
 
 func _init(move_direction := Vector2.ZERO, dig_held := false, dig_aim := Vector2.ZERO) -> void:
 	move = move_direction
 	dig = dig_held
 	aim = dig_aim
+
+
+# What a colony is told that is left to itself.
+static func away() -> TickInput:
+	var input := TickInput.new()
+	input.is_away = true
+	return input

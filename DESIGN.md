@@ -425,6 +425,7 @@ A\* is not implemented in v1. If a case appears that genuinely needs it, that is
 - One item at a time. Food, or a larva. Corpses deferred.
 - `carry_speed_mult` ≈ 0.55, plus a turn-rate penalty.
 - Items may be dropped anywhere. Dropping a larva in a tunnel to deal with something and coming back for it is intended texture.
+- In v0.3 there is only food to carry, and no button for it. The player's ant picks up a crumb when it walks onto food with nothing in its jaws, and puts it down when it gets to the granary.
 
 ### 6.5 Spatial queries
 
@@ -501,9 +502,10 @@ So far these are all in the first three states. Soldiers, with nothing to fight 
 - The player possesses **workers only** in v1. Soldier possession is deferred.
 - **No voluntary switching.** The player cannot body-hop to another ant at will.
 - On death: **instant swap to the nearest ant**, no delay. Nearby ants emit an alarm burst — grieving as flavour, not as a control penalty.
-- The possessed ant **reverts to normal AI** when the player is in the other scene.
+- The possessed ant **reverts to normal AI** while the player is away. The view goes along with the ant, so so far that is only while the whole colony is watched (§12). Taken back, it stops and waits for the thumb.
 - Possession is **retained across scene transitions**. The ant walks through the entrance and appears on the other side, still possessed.
-- Visual marker: a reserved hue used by nothing else in the game, plus a subtle outline. The rule is that the player must find themselves on a busy screen in under half a second.
+- It is **one of the colony's workers**, the first, and starts in the top chamber. It eats and starves as the others do.
+- Visual marker: a reserved hue used by nothing else in the game, plus a subtle outline. The rule is that the player must find themselves on a busy screen in under half a second. The hue is cyan: an outline up close, and a ring as well from far away. The marked ant is drawn over all others.
 
 ---
 
@@ -584,7 +586,11 @@ Both are simulated every tick regardless of which is displayed.
 
 The player walks their ant into an entrance. No button, no menu — the entrance is a real place.
 
-Possession is retained. The same ant emerges on the other side.
+Possession is retained. The same ant emerges on the other side, and the view with it, fading in from the dark for a third of a second.
+
+**It comes out on the side the thumb points to,** so that the drag that led up the shaft leads on across the ground.
+
+**Going in, a held drag means "go on in".** On the surface the thumb points toward the entrance, and that can be any way at all, straight up included. In the nest the same drag might lead straight out again, and the view would flicker between the two. So until the thumb turns by more than 45° or lifts, the ant goes on down the shaft.
 
 ### 10.3 Entrances
 
@@ -607,7 +613,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 - **Landscape**, one thumb.
 - Movement: **drag toward a direction.** Absolute adhesion handles all vertical traversal, so there is no jump and no precision-timing input.
 - Dig: contextual action while stationary against soil. Hold the thumb still to dig straight in; then slide it without lifting to aim the dig (§4.2).
-- View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's sides and bottom, and shows sky above ground.
+- View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
 - Pick up / drop: contextual.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong.
 - Collapse tunnel: contextual, with confirmation.
@@ -645,12 +651,12 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. What only a colony uses has its sliders where a colony can be watched, 16 more. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on; a new tunable gets its slider in the same change, and by now there are about fifty, in three groups: the ant, trails and the colony. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
-- **Watching a colony** — a Colony button beside Tune switches the nest from the game to a whole colony living in it by itself, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). The whole nest is on screen, with the ants, the crumbs they carry, the food heaped up in the granary and the brood, or, with another button, the whole surface. It is the same simulation as in the colony runs, tick for tick. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
-- **Time controls** — pause, 0.25×, 4×. So far only a colony that is watched has them: pause, 1×, 4×, 20× and 60×, because it takes 40 minutes to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
+- **Watching the colony** — a Colony button beside Tune shows the whole nest at once, or, with another button, the whole surface, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). It is the same world as in the game, and it goes on meanwhile, with the player's ant living by itself. Left alone from the start it is, tick for tick, what the colony runs play. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
+- **Time controls** — pause, 0.25×, 4×. So far only for watching: pause, 1×, 4×, 20× and 60×, because a colony takes 40 minutes to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
 - **Spawner** — drop an ant, larva, worm, or food anywhere
-- **Seed field** — settable, and the current seed always displayed (so far only for a colony that is watched)
+- **Seed field** — settable, and the current seed always displayed (so far only while watching, where Restart begins another colony from the next seed)
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
 Tools live in-build behind a debug flag, on by default until ship: `debug_tools`, on the nest view's root node.

@@ -167,7 +167,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 3 — `sim/pheromone_field.gd`: forage scent in both scenes
 - [x] Item 4 — scouts and followers (`DESIGN.md` §6.3, §7.3)
 - [x] Item 5 — the surface, its ants and the scent drawn, and a button that shows scent plainly
-- [ ] Item 6 — your ant a worker of the colony, in both scenes
+- [x] Item 6 — your ant a worker of the colony, in both scenes (`DESIGN.md` §7.4, §10.2)
 - [ ] Item 7 — find the numbers again
 - [ ] Item 8 — play it on the phone
 

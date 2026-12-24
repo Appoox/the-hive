@@ -5,8 +5,10 @@
 # layer of renderers created in code (scenes are mounting points, CLAUDE.md Godot
 # file rule 1).
 #
-# For the debug tools it can show another World in the same nest: one with a whole
-# colony living in it by itself (DESIGN.md §12, tools/colony_overlay.gd).
+# In the game the view follows the player's ant, from one scene to the other when it
+# goes through the entrance (§10.2). For the debug tools it can also show all of a
+# scene at once, while the player's ant lives by itself like the others (§12,
+# tools/colony_overlay.gd). It is the same World in both, and it never stops.
 #
 # The main scene since §15 item 11. main.tscn, the deploy sanity check, stays in
 # the repo unused, so Project Settings > Application > Run > Main Scene can be
@@ -15,11 +17,15 @@ extends Node2D
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
-# How much sky is shown over a colony's nest, in tiles: enough for the entrance's
-# mound.
-const SKY_OVER_COLONY := 1.5
+# How much sky is shown over the whole nest, in tiles: enough for the entrance's mound.
+const SKY_OVER_NEST := 1.5
 # How far buttons keep from the edge of the screen, in design pixels.
 const SCREEN_MARGIN := 30.0
+# What lies over what on the screen: the dark that the view fades in from, the game's
+# own buttons, and the debug tools.
+const FADE_LAYER := 1
+const HUD_LAYER := 2
+const TOOLS_LAYER := 3
 
 # Placeholder colours (DESIGN.md §11.3: coloured shapes, no final art), for the
 # cross-section look. Exported so they can be changed in the Inspector on this
@@ -42,6 +48,8 @@ const SCREEN_MARGIN := 30.0
 # 0.75 is the 12 px ant on a 16 px tile that §2.4 and §11.3 describe.
 @export_range(0.1, 3.0) var ant_length_tiles := 0.75
 @export var ant_colour := Color(0.07, 0.05, 0.04)
+# What marks the player's ant (§7.4). Nothing else in the game may have this colour.
+@export var player_colour := Color(0.35, 0.93, 1.0)
 # The surface, seen from above.
 @export var ground_colour := Color(0.53, 0.58, 0.45)
 @export var ground_dark_colour := Color(0.4, 0.47, 0.35)
@@ -71,17 +79,21 @@ const SCREEN_MARGIN := 30.0
 # A digging ant works on the spot: its legs and body move as if it were crawling
 # at this many tiles per second. 0 keeps it still.
 @export_range(0.0, 20.0) var dig_work_speed := 2.0
+# When the ant goes through the entrance the view of the other scene fades in from the
+# dark, in this many seconds.
+@export_range(0.0, 2.0) var fade_time := 0.35
+@export var fade_colour := Color(0.06, 0.04, 0.03)
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
 # on tuning.json alone.
 @export var debug_tools := true
 
 var terrain: Terrain
-# Whether a whole colony is shown instead of the game's one ant.
-var _shows_colony := false
+# Whether all of a scene is shown instead of the player's ant.
+var _is_watching := false
 # Which scene is on screen, and what shows each: a node with all its renderers.
 var _shown_scene := SceneSim.SceneId.NEST
 var _layers: Dictionary[SceneSim.SceneId, Node2D] = {}
-# How close the game's view is to its one ant, from tuning.json.
+# How close the game's view is to the player's ant, from tuning.json.
 var _follow_zoom := 1.0
 var _driver: WorldDriver
 var _tile_size := 1.0
@@ -91,79 +103,124 @@ var _scent_overlays: Array[ScentOverlay] = []
 var _scent_button: ScentButton
 var _thumb_input: ThumbInput
 var _camera: CameraController
+var _fade: ColorRect
+var _colony_overlay: ColonyOverlay
 
 
 func _ready() -> void:
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-fit on every resize.
 	get_viewport().size_changed.connect(_fit_view)
-	_start()
+	_start(_load_json(TUNING_PATH))
 
 
-# Switches between the game's one ant and a whole colony. Each starts afresh.
-func _switch_world() -> void:
-	_shows_colony = not _shows_colony
-	_shown_scene = SceneSim.SceneId.NEST
+# Starts another colony in place of this one, from the next seed, so that it is not the
+# same again.
+func _restart() -> void:
+	var tuning := _load_json(TUNING_PATH)
+	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
 	_layers.clear()
 	_scent_overlays.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
-	_start()
+	_start(tuning)
 
 
-# Builds everything there is to see, and starts its World.
-func _start() -> void:
-	var tuning := _load_json(TUNING_PATH)
+# Builds everything there is to see, and starts the World.
+func _start(tuning: Dictionary) -> void:
 	var map := _load_json(MAP_PATH)
 
-	# sim/ reads no files, so this side parses them. The sim's sections
-	# ("sim", "terrain", "movement") are passed through to the World unread;
-	# "presentation" and "input" are the only sections game/ uses itself.
+	# sim/ reads no files, so this side parses them. The sim's sections are passed
+	# through to the World unread; "presentation" and "input" are the only sections
+	# game/ uses itself.
 	_driver = WorldDriver.new()
 	add_child(_driver)
-	if not _driver.start(map, tuning, _shows_colony):
+	if not _driver.start(map, tuning):
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
 	_build_nest(map)
-	if _driver.world.surface != null:
-		_build_surface()
+	_build_surface()
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
+	_driver.ticked.connect(_go_along)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
+	add_child(_thumb_input)
 	_camera = CameraController.new()
 	_camera.driver = _driver
-	_camera.ant_id = _driver.world.possessed_id
 	_camera.tile_render_size = _tile_size
-	add_child(_thumb_input)
 	add_child(_camera)
-	if not _scent_overlays.is_empty():
-		_build_hud()
+	_build_hud()
+	if debug_tools:
+		_build_tools()
 	_use_tuning(tuning)
-	_show_scene(SceneSim.SceneId.NEST)
-
+	_watch(_is_watching)
 	# Last, because it may change the tuning as soon as it is there: it
 	# remembers what its sliders were set to before.
 	if debug_tools:
 		var overlay := TuningOverlay.new()
+		overlay.layer = TOOLS_LAYER
 		overlay.file_tuning = tuning
-		overlay.sliders = TuningOverlay.COLONY_SLIDERS if _shows_colony else TuningOverlay.GAME_SLIDERS
 		overlay.apply = _change_tuning
 		add_child(overlay)
-		var colony_overlay := ColonyOverlay.new()
-		colony_overlay.driver = _driver
-		# Deferred, because the button that was tapped is one of the things to go.
-		colony_overlay.switched.connect(_switch_world, CONNECT_DEFERRED)
-		colony_overlay.scene_chosen.connect(_show_scene)
-		add_child(colony_overlay)
 
 
-# What lies over the game on the screen (DESIGN.md §11.2). So far only one button.
+func _build_tools() -> void:
+	_colony_overlay = ColonyOverlay.new()
+	_colony_overlay.layer = TOOLS_LAYER
+	_colony_overlay.driver = _driver
+	_colony_overlay.switched.connect(func() -> void: _watch(not _is_watching))
+	_colony_overlay.scene_chosen.connect(_show_scene)
+	# Deferred, because the button that was tapped is one of the things to go.
+	_colony_overlay.restarted.connect(_restart, CONNECT_DEFERRED)
+	add_child(_colony_overlay)
+
+
+# Shows all of a scene and leaves the player's ant to itself, or goes back to the ant.
+func _watch(is_watching: bool) -> void:
+	_is_watching = is_watching
+	_thumb_input.is_steering = not is_watching
+	_driver.input = TickInput.away() if is_watching else TickInput.new()
+	if not is_watching:
+		_driver.speed = 1
+	_camera.is_following = not is_watching
+	var ant := _driver.possessed_ant()
+	_show_scene(_shown_scene if is_watching or ant == null else ant.scene_id)
+	if _colony_overlay != null:
+		_colony_overlay.show_watching(is_watching, _shown_scene)
+
+
+# The view goes where the player's ant is. When that has gone through the entrance, or
+# has died and the nearest worker is in the other scene, that is the other scene.
+func _go_along() -> void:
+	var ant := _driver.possessed_ant()
+	if _is_watching or ant == null or ant.scene_id == _shown_scene:
+		return
+	_show_scene(ant.scene_id)
+	_fade.color.a = 1.0
+
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_fade) and _fade.color.a > 0.0:
+		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
+
+
+# What lies over the game on the screen (DESIGN.md §11.2). So far only one button, and
+# the dark that a new scene fades in from.
 func _build_hud() -> void:
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = FADE_LAYER
+	add_child(fade_layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(fade_colour, 0.0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The thumb goes on steering through it.
+	fade_layer.add_child(_fade)
 	var hud := CanvasLayer.new()
+	hud.layer = HUD_LAYER
 	add_child(hud)
 	_scent_button = ScentButton.new()
 	_scent_button.toggled.connect(_show_scent_plainly)
@@ -200,25 +257,23 @@ func _build_nest(map: Dictionary) -> void:
 	_terrain_renderer.set_entrance_x(float(map.get("entrance_x", -1000.0)))
 	layer.add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
-	if nest.forage_scent != null:
-		_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
-	if _driver.world.colony != null:
-		var colony_renderer := ColonyRenderer.new()
-		colony_renderer.world = _driver.world
-		colony_renderer.scene_sim = nest
-		colony_renderer.tile_render_size = _tile_size
-		colony_renderer.crumb_colour = crumb_colour
-		colony_renderer.larva_colour = larva_colour
-		colony_renderer.queen_length = queen_length_tiles
-		layer.add_child(colony_renderer)
-		var queen_renderer := QueenRenderer.new()
-		queen_renderer.world = _driver.world
-		queen_renderer.tile_render_size = _tile_size
-		queen_renderer.place = colony_renderer.floor_below(nest.queen)
-		queen_renderer.body_length = queen_length_tiles
-		queen_renderer.colour = queen_colour
-		queen_renderer.stripe_colour = queen_stripe_colour
-		layer.add_child(queen_renderer)
+	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
+	var colony_renderer := ColonyRenderer.new()
+	colony_renderer.world = _driver.world
+	colony_renderer.scene_sim = nest
+	colony_renderer.tile_render_size = _tile_size
+	colony_renderer.crumb_colour = crumb_colour
+	colony_renderer.larva_colour = larva_colour
+	colony_renderer.queen_length = queen_length_tiles
+	layer.add_child(colony_renderer)
+	var queen_renderer := QueenRenderer.new()
+	queen_renderer.world = _driver.world
+	queen_renderer.tile_render_size = _tile_size
+	queen_renderer.place = colony_renderer.floor_below(nest.queen)
+	queen_renderer.body_length = queen_length_tiles
+	queen_renderer.colour = queen_colour
+	queen_renderer.stripe_colour = queen_stripe_colour
+	layer.add_child(queen_renderer)
 	_add_ants(layer, nest)
 
 
@@ -272,6 +327,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.body_length = ant_length_tiles
 	renderer.colour = ant_colour
 	renderer.crumb_colour = crumb_colour
+	renderer.mark_colour = player_colour
 	renderer.leg_flicker_stride = leg_flicker_stride
 	renderer.bob_height = bob_height
 	renderer.bob_full_speed = bob_full_speed
@@ -325,8 +381,7 @@ func _change_tuning(tuning: Dictionary) -> bool:
 	return true
 
 
-# Shows what the sim reported since the last frame. Dug ground is the only
-# thing reported so far (v0.1).
+# Shows what the sim reported since the last frame. So far only dug ground is shown.
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.TILE_DUG and event.scene_id == SceneSim.SceneId.NEST:
@@ -336,7 +391,7 @@ func _show_events(events: Array[SimEvent]) -> void:
 # Shows the soil coming loose under each ant that dug on this tick, so a dig can
 # be seen to have started, and where its hole will be, before the hole opens.
 func _show_digging() -> void:
-	for ant in _driver.scene(SceneSim.SceneId.NEST).ants:
+	for ant in _driver.world.nest.ants:
 		if ant.digging:
 			_terrain_renderer.rebuild_around(ant.bite_centre, _driver.world.dig_bite_radius())
 
@@ -352,14 +407,14 @@ func _fit_view() -> void:
 		_scent_button.position = Vector2(area.end.x - SCREEN_MARGIN - ScentButton.SIZE.x, SCREEN_MARGIN)
 
 
-# How close the view is: to the one ant as tuning.json has it, and so far from a
-# colony that all of the nest or the surface is on screen, whatever the screen's shape.
+# How close the view is: to the player's ant as tuning.json has it, or so far away that
+# all of the scene is on screen, whatever the screen's shape.
 func _zoom() -> Vector2:
-	if not _shows_colony:
+	if not _is_watching:
 		return Vector2.ONE * _follow_zoom
 	var all := _map_size()
 	if _shown_scene == SceneSim.SceneId.NEST:
-		all.y += SKY_OVER_COLONY * _tile_size
+		all.y += SKY_OVER_NEST * _tile_size
 	var screen := get_viewport_rect().size
 	return Vector2.ONE * minf(screen.x / all.x, screen.y / all.y)
 

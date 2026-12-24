@@ -1,8 +1,9 @@
 # game/camera_controller.gd
-# The view of one scene (DESIGN.md §2.5, §11.1): follows one ant at a fixed
+# The view of one scene (DESIGN.md §2.5, §11.1): follows the player's ant at a fixed
 # zoom. The ant stays in the middle, the view easing after it, and the view
 # never turns: up on the screen is always up in the nest, so a drag means the
-# same thing whichever surface the ant is on.
+# same thing whichever surface the ant is on. Or it stays where it is, to show the
+# whole scene.
 #
 # At the map's edges the view stops, so it never shows ground that is not there. In
 # the nest it does not stop at the top, where there is sky.
@@ -11,8 +12,8 @@ extends Camera2D
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
-# The ant to follow, or -1 for none.
-var ant_id := -1
+# Whether it follows the player's ant.
+var is_following := true
 # Pixels per tile at 1x zoom, and seconds for the view to close about two
 # thirds of its distance to the ant (0 locks it to the ant), both from the
 # "presentation" section of tuning.json.
@@ -49,10 +50,10 @@ func view_size() -> Vector2:
 
 
 # Where the middle of the view belongs: on the ant as it is drawn this frame, as
-# nearly as the map's edges allow. If the ant has gone, or there is none to
-# follow, the view stays put.
+# nearly as the map's edges allow. If there is none, or none to follow, the view
+# stays put.
 func _target() -> Vector2:
-	var ant := driver.world.find_ant(ant_id)
+	var ant := driver.possessed_ant() if is_following else null
 	if ant == null:
 		return _held_to_map(position)
 	return _held_to_map(driver.drawn_pose(ant).position * tile_render_size)

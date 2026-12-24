@@ -61,6 +61,9 @@ var heading := 0.0
 var move_intent := Vector2.ZERO
 var dig_intent := false
 var dig_aim := Vector2.ZERO
+# The drag with which the player took it into the entrance on the surface, for as long
+# as the thumb goes on pointing that way; else zero (World._held_on).
+var drag_in := Vector2.ZERO
 
 # On the surface, where it can go any way it likes (DESIGN.md §10.1): the way it
 # faces and the way it is turning to, in radians clockwise from the right.
@@ -120,6 +123,11 @@ var full_reserve := 0.0
 
 func _init(ant_id: int) -> void:
 	id = ant_id
+
+
+# The way it faces along the surface it is on, in the nest, as a unit vector.
+func along() -> Vector2:
+	return Vector2(-normal.y, normal.x) * facing_sign
 
 
 # DESIGN.md §6.1's facing: +1 or -1 when settled, passing through 0 while

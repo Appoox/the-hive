@@ -14,8 +14,7 @@ static func of(world: World) -> PackedByteArray:
 		state.append(scene.id)
 		for ant in scene.ants:
 			state.append(_ant(ant))
-		if scene.forage_scent != null:
-			state.append(scene.forage_scent.snapshot())
+		state.append(scene.forage_scent.snapshot())
 	var terrain := world.nest.terrain
 	state.append(terrain.materials_snapshot())
 	var progress := PackedFloat64Array()
@@ -23,15 +22,13 @@ static func of(world: World) -> PackedByteArray:
 		for x in range(terrain.width):
 			progress.append(terrain.dig_progress_at(Vector2i(x, y)))
 	state.append(progress)
-	if world.surface != null:
-		state.append(world.surface.regrowth)
-		for source in world.surface.sources:
-			state.append([source.position, source.crumbs])
-	if world.colony != null:
-		state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
-			world.colony.is_dead])
-		for larva in world.colony.larvae:
-			state.append([larva.id, larva.growth, larva.hunger])
+	state.append(world.surface.regrowth)
+	for source in world.surface.sources:
+		state.append([source.position, source.crumbs])
+	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
+		world.colony.is_dead])
+	for larva in world.colony.larvae:
+		state.append([larva.id, larva.growth, larva.hunger])
 	for event in world.drain_events():
 		state.append([event.type, event.scene_id, event.position, event.subject_id])
 	return var_to_bytes(state)
@@ -42,5 +39,6 @@ static func _ant(ant: Ant) -> Array:
 		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
 		ant.digging, ant.bite_centre, ant.dig_direction, ant.crossing, ant.landing, ant.hole_distance,
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
-		ant.bearing, ant.wanted_bearing, ant.stride_left, ant.search_left,
+		ant.bearing, ant.wanted_bearing, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
+		ant.is_scouting, ant.is_steered, ant.drag_in,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]

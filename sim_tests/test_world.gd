@@ -10,17 +10,31 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 # Round numbers so timings are easy to reason about: 20 ticks is one second,
 # the ant crawls 1 tile per second, and one dig bite takes 1 second.
 # Deliberately not data/tuning.json: these tests pin behaviour, and tuning
-# values are meant to move.
+# values are meant to move. The colony is a single ant, the player's, with food for
+# ever and nobody to come after it.
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
 		"step_across_reach": 0.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
+	"colony": {"starting_ants": 1, "starting_larvae": 0, "starting_food": 1e6, "egg_interval": 1e6, "intake_time": 100.0,
+		"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+		"ant_starve_time_min": 100.0, "ant_starve_time_max": 100.0, "soldier_ratio_default": 0.0, "food_per_crumb": 10},
+	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 1, "food_per_source": 3,
+		"food_respawn_interval": 10.0, "food_distance_min": 4.0},
+	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
+		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
+		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0,
+		"granary_reach": 1.0},
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+		"gradient_sample_radius": 2.0},
 }
 # 12 x 5 tiles: a floor at y = 2 that steps down to y = 3 at x = 4, so a run
-# crosses an outside corner. The ant starts on the upper floor at x = 1.
+# crosses an outside corner. The ant starts on the upper floor at x = 1. There is
+# nothing above, so the nest is open from one side to the other.
 const STEP_MAP := {"width_tiles": 12, "height_tiles": 5, "ant_start": [1.0, 1.5],
+	"entrance": [6.0, 0.0], "granary": [10.0, 3.0], "nursery": [8.0, 3.0], "queen": [9.0, 3.0],
 	"chambers": [{"centre_x": 6, "floor_y": 2.0, "width": 40, "height": 10},
 		{"centre_x": 8, "floor_y": 3.0, "width": 8, "height": 3}]}
 
@@ -68,8 +82,8 @@ func test_shipped_map_and_tuning_build_a_world():
 		return
 	assert_eq(world.tick_hz, int(tuning["sim"]["tick_hz"]))
 	assert_eq(world.world_seed, int(tuning["sim"]["default_seed"]))
-	assert_eq(world.scenes.size(), 1, "v0.1 has the nest only")
-	assert_eq(world.scenes[0].id, SceneSim.SceneId.NEST)
+	assert_eq(world.scenes, [world.nest, world.surface] as Array[SceneSim], "each at the index of its id")
+	assert_eq(world.scenes[SceneSim.SceneId.SURFACE].id, SceneSim.SceneId.SURFACE)
 	var ant := _possessed(world)
 	assert_not_null(ant, "the possessed ant exists")
 	if ant == null:
@@ -332,8 +346,10 @@ func test_ant_start_must_be_a_pair():
 
 
 func test_a_map_with_no_surface_is_rejected():
-	assert_null(_world({"width_tiles": 4, "height_tiles": 2, "ant_start": [1, 1]}))
-	assert_push_error("no surface to put the ant on")
+	var map := STEP_MAP.duplicate(true)
+	map.erase("chambers")
+	assert_null(_world(map))
+	assert_push_error("closed at its entrance")
 
 
 func test_bad_terrain_tuning_is_rejected():

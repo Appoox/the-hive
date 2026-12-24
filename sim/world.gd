@@ -7,19 +7,20 @@
 # That is the whole interface: the sim never calls out, so it runs the same
 # headless in sim_tests/ as in the game.
 #
-# A world is built in one of two ways. from_dict() makes the one the game runs so
-# far: the nest and one ant, the possessed one (v0.1). colony_from_dict() makes a
-# whole colony living in the same nest and foraging on the surface by itself, with
-# nobody possessed; it is run by the debug tools only, headless or to be watched
-# (§12).
+# In it a whole colony lives in the nest and forages on the surface. One of its workers
+# is the player's (§7.4): each tick's TickInput steers it, or says that the player is
+# away. Then it lives as the others do, and the colony is left to itself (§12).
 class_name World
 extends RefCounted
 
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
-# The places a nest map must have for a colony to live in it, each as [x, y] in
-# tiles and put on the surface nearest that point.
-const COLONY_PLACES: Array[String] = ["entrance", "granary", "nursery", "queen"]
+# The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
+# nearest the point.
+const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
+# How far the thumb may turn, in radians, and still count as pointing the way it did
+# (_held_on).
+const STILL_HELD := PI / 4.0
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -34,12 +35,12 @@ var tick_count := 0
 # Every scene, at the index of its SceneId. Each step of the tick runs across them in
 # this order.
 var scenes: Array[SceneSim] = []
-# The same two by name. There is no surface in a world without a colony.
+# The same two by name.
 var nest: NestSim
 var surface: SurfaceSim
-# The ant each tick's TickInput steers, or -1 for none.
+# The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
-# The colony living in the nest. Null in a world without one.
+# The colony: its food, its brood and what the queen does.
 var colony: Colony
 
 var _movement: Movement
@@ -53,41 +54,38 @@ var _next_ant_id := 0
 
 # Builds a world from the parsed nest map and the whole parsed tuning.json.
 # sim/ never reads files (CLAUDE.md hard rule 1), so game/ or a test parses
-# them and passes them in; this reads the "sim", "terrain" and "movement"
-# sections, never "presentation" or "input". The map's "ant_start" is where the
-# ant starts, in tiles: it is put on the surface nearest that point. Returns
-# null after push_error if anything is missing or malformed.
+# them and passes them in; this never reads the "presentation" and "input" sections.
+# Returns null after push_error if anything is missing or malformed.
 static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
-	if not _has_place(nest_map, "ant_start"):
-		return null
-	var world := _with_empty_nest(nest_map, tuning)
-	if world == null:
-		return null
-	var ant := Ant.new(world._take_ant_id())
-	if not world._enter_nest(ant, _place(nest_map, "ant_start")):
-		push_error("World: the nest map has no surface to put the ant on.")
-		return null
-	world.possessed_id = ant.id
-	return world
-
-
-# Builds a world in which a whole colony lives in the nest by itself, from the
-# same map and tuning.json; this one reads the "colony", "surface", "foraging" and
-# "pheromone" sections too. Returns null after push_error if anything is missing or
-# malformed.
-static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
-	for key in COLONY_PLACES:
+	for key in PLACES:
 		if not _has_place(nest_map, key):
 			return null
-	var colony_tuning: Dictionary = tuning.get("colony", {})
-	var world := _with_empty_nest(nest_map, tuning)
-	if world == null:
+	var sim_tuning: Dictionary = tuning.get("sim", {})
+	if not _is_sim_tuning_valid(sim_tuning):
 		return null
-	world.colony = Colony.from_dict(colony_tuning)
+	var world := World.new()
+	world.tick_hz = int(sim_tuning["tick_hz"])
+	world.tick_seconds = 1.0 / world.tick_hz
+	world.world_seed = int(sim_tuning["default_seed"])
+	world._rng = Rng.new(world.world_seed)
+
+	# Each of these reports what is wrong with its own part.
+	var terrain_tuning: Dictionary = tuning.get("terrain", {})
 	var pheromone_tuning: Dictionary = tuning.get("pheromone", {})
+	var terrain := Terrain.from_dict(nest_map, terrain_tuning)
+	if terrain == null:
+		return null
+	world._movement = Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
+	if world._movement == null:
+		return null
 	world._foraging = Foraging.from_dict(tuning.get("foraging", {}), pheromone_tuning)
-	if world.colony == null or world._foraging == null:
-		return null  # They have already reported why.
+	if world._foraging == null:
+		return null
+	world.colony = Colony.from_dict(tuning.get("colony", {}))
+	if world.colony == null:
+		return null
+
+	world.nest = NestSim.new(terrain)
 	world.nest.entrance = _place(nest_map, "entrance")
 	world.nest.granary = _place(nest_map, "granary")
 	world.nest.nursery = _place(nest_map, "nursery")
@@ -99,65 +97,46 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	# Seen from above the entrance is a hole as wide as the shaft is at the top.
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrance_width() / 2.0, world._rng)
 	if world.surface == null:
-		return null  # It has already reported why.
-	world.scenes.append(world.surface)
-	var ground := world.nest.terrain
+		return null
+	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
-		Vector2i(ground.width_tiles(), ground.height_tiles()), ground.open_tiles, pheromone_tuning)
+		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
 	world.surface.forage_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning)
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
-		return null  # They have already reported why.
+		return null
+
 	# The first ants are split between the castes exactly, so that chance cannot
-	# start a colony off without workers. Those born later are drawn one by one.
-	var ant_count := int(colony_tuning["starting_ants"])
+	# start a colony off without workers. Those born later are drawn one by one. The
+	# first worker is the player's and starts where the map says. The others are around
+	# the granary, where they will come across a trail, and the soldiers with the brood.
+	var ant_count := int(tuning["colony"]["starting_ants"])
 	var worker_count := ant_count - roundi(ant_count * world.colony.soldier_ratio)
 	for i in range(ant_count):
-		# The workers are around the granary, where they will come across a trail, and
-		# the soldiers with the brood.
-		var is_worker := i < worker_count
-		if world._add_colony_ant(Ant.Caste.WORKER if is_worker else Ant.Caste.SOLDIER,
-				world.nest.granary if is_worker else world.nest.nursery) == null:
-			push_error("World: the nest map has no surface to put the colony on.")
-			return null
+		var place := world.nest.granary if i < worker_count else world.nest.nursery
+		if i == 0 and worker_count > 0:
+			place = _place(nest_map, "ant_start")
+		world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
 	return world
 
 
-# What both kinds of world start from: the nest dug as the map has it, and nobody
-# in it. Returns null after push_error if anything is missing or malformed.
-static func _with_empty_nest(nest_map: Dictionary, tuning: Dictionary) -> World:
-	var sim_tuning: Dictionary = tuning.get("sim", {})
+# Whether the "sim" section holds what this class reads from it. Reports what is
+# wrong.
+static func _is_sim_tuning_valid(sim_tuning: Dictionary) -> bool:
 	for key in SIM_KEYS:
 		if not sim_tuning.has(key):
 			push_error("World: sim tuning is missing \"%s\"." % key)
-			return null
+			return false
 	# JSON numbers arrive as floats, so whole numbers are checked for rather
 	# than an int type.
 	var hz := float(sim_tuning["tick_hz"])
 	if hz < 1.0 or hz != floorf(hz):
 		push_error("World: tick_hz must be a whole number of at least 1, got %s." % hz)
-		return null
+		return false
 	var seed_number := float(sim_tuning["default_seed"])
 	if seed_number != floorf(seed_number):
 		push_error("World: default_seed must be a whole number, got %s." % seed_number)
-		return null
-
-	var terrain_tuning: Dictionary = tuning.get("terrain", {})
-	var terrain := Terrain.from_dict(nest_map, terrain_tuning)
-	if terrain == null:
-		return null  # Terrain has already reported why.
-	var movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
-	if movement == null:
-		return null  # Movement has already reported why.
-
-	var world := World.new()
-	world.tick_hz = int(hz)
-	world.tick_seconds = 1.0 / hz
-	world.world_seed = int(seed_number)
-	world._rng = Rng.new(world.world_seed)
-	world._movement = movement
-	world.nest = NestSim.new(terrain)
-	world.scenes.append(world.nest)
-	return world
+		return false
+	return true
 
 
 # Advances the whole simulation by one tick, in the fixed order of DESIGN.md
@@ -168,8 +147,7 @@ func tick(input: TickInput) -> void:
 	# 1. Decay and diffuse the pheromone fields, in both scenes. Only forage scent
 	#    so far.
 	for scene in scenes:
-		if scene.forage_scent != null:
-			scene.forage_scent.update(tick_seconds)
+		scene.forage_scent.update(tick_seconds)
 	# 2. Transfer pheromone across entrance links. Not built yet: it is for alarm.
 	# 3. Update terrain. Nothing to do yet: digging happens in step 6, as
 	#    NestSim.update_ants explains.
@@ -179,15 +157,14 @@ func tick(input: TickInput) -> void:
 	# 6. Update ants, in id order within each scene, and what they feed on.
 	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _rng, _events):
 		_arrive(ant)
-	if surface != null:
-		surface.regrow(tick_seconds, _rng)
-		for ant in surface.update_ants(_movement, _foraging, tick_seconds, _rng):
-			_come_in(ant)
+	surface.regrow(tick_seconds, _rng)
+	for ant in surface.update_ants(_movement, _foraging, tick_seconds, _rng):
+		_come_in(ant)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
-	if colony != null and not colony.is_dead:
+	if not colony.is_dead:
 		_update_colony()
 	# 8. Check fail conditions. The queen cannot die yet, so there is only one.
-	if colony != null and living_ants().is_empty():
+	if living_ants().is_empty():
 		colony.is_dead = true
 	# 9. Emit events. Nothing to do: every step appends to _events as it goes,
 	#    and game/ drains them between ticks with drain_events().
@@ -214,12 +191,10 @@ func retune(tuning: Dictionary) -> bool:
 	var movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
 	if movement == null:
 		return false  # Movement has already reported why.
-	var foraging: Foraging = null
-	if colony != null:
-		foraging = Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
-		if foraging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
-				and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
-			return false  # They have already reported why.
+	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
+	if foraging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
+		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
 	if not nest.terrain.retune(terrain_tuning):
 		return false  # Terrain has already reported why.
@@ -227,14 +202,13 @@ func retune(tuning: Dictionary) -> bool:
 	var are_ways_outdated := movement.step_across_reach != _movement.step_across_reach \
 			or movement.step_cost() != _movement.step_cost()
 	_movement = movement
-	if colony != null:
-		_foraging = foraging
-		colony.retune(tuning["colony"])
-		surface.retune(tuning["surface"])
-		for scene in scenes:
-			scene.forage_scent.retune(tuning["pheromone"])
-		if are_ways_outdated:
-			nest.build_ways(_movement)
+	_foraging = foraging
+	colony.retune(tuning["colony"])
+	surface.retune(tuning["surface"])
+	for scene in scenes:
+		scene.forage_scent.retune(tuning["pheromone"])
+	if are_ways_outdated:
+		nest.build_ways(_movement)
 	return true
 
 
@@ -279,42 +253,58 @@ func dig_bite_radius() -> float:
 
 
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
-# is written onto the possessed ant before anything moves.
+# is written onto the player's ant before anything moves.
 func _apply_input(input: TickInput) -> void:
-	if possessed_id < 0:
-		return
 	var ant := find_ant(possessed_id)
 	if ant == null:
 		return
+	if input.is_away:
+		if ant.is_steered:
+			_foraging.take_over(ant)
+		return
 	ant.is_steered = true
-	ant.move_intent = input.move
+	ant.move_intent = _held_on(ant, input.move)
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
 
 
-# Puts an ant into the nest, on the surface nearest `place`. Returns false if
-# there is no surface at all.
-func _enter_nest(ant: Ant, place: Vector2) -> bool:
-	if not _movement.place(ant, nest.terrain, place):
-		return false
+# What a drag means to an ant that has just been taken into the nest. On the surface
+# the thumb pointed toward the entrance, and that can be any way at all; in the nest
+# the same drag might lead straight out again. So until the thumb turns or lifts, it
+# means what it meant: go on in.
+func _held_on(ant: Ant, drag: Vector2) -> Vector2:
+	if ant.drag_in == Vector2.ZERO:
+		return drag
+	if drag == Vector2.ZERO or absf(ant.drag_in.angle_to(drag)) > STILL_HELD:
+		ant.drag_in = Vector2.ZERO
+		return drag
+	return ant.along() * drag.length()
+
+
+# Puts an ant into the nest, on the surface nearest `place`. There always is one: a nest
+# that is open at its entrance has walls there.
+func _enter_nest(ant: Ant, place: Vector2) -> void:
+	_movement.place(ant, nest.terrain, place)
 	nest.add_ant(ant)
-	return true
 
 
-# Adds an ant to the colony, at `place` in the nest, and returns it, or null if there
-# is nowhere to put it. It is idle: soldiers have nothing to do yet but eat, and a
-# worker finds itself something to do (Foraging).
+# Adds an ant to the colony, at `place` in the nest, and returns it. It is idle:
+# soldiers have nothing to do yet but eat, and a worker finds itself something to do
+# (Foraging), unless the player has none.
 func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	var ant := colony.new_ant(_take_ant_id(), caste, _rng)
-	return ant if _enter_nest(ant, place) else null
+	_enter_nest(ant, place)
+	if possessed_id < 0 and caste == Ant.Caste.WORKER:
+		possessed_id = ant.id
+	return ant
 
 
-# What an ant does where it was going (NestSim.update_ants): out of the entrance
-# to look for food, or, back at the granary, put down what it brought and go
-# straight off again, because where that was there will be more. If it brought
-# nothing it stays.
+# What an ant does where it has got to (NestSim.update_ants). At the entrance it goes
+# out. At the granary it puts down what it has brought and goes straight off again,
+# because where that was there will be more; one that has brought nothing stays. The
+# player's ant goes wherever the player takes it next.
 func _arrive(ant: Ant) -> void:
-	if ant.state == Ant.State.FORAGING:
+	if nest.is_at_entrance(ant):
 		_go_out(ant)
 	elif ant.carried == Ant.Carried.FOOD:
 		ant.carried = Ant.Carried.NOTHING
@@ -325,19 +315,27 @@ func _arrive(ant: Ant) -> void:
 		_foraging.settle(ant, _rng)
 
 
-# Takes an ant out of the nest and onto the surface.
+# Takes an ant out of the nest and onto the surface. The player's comes out on the side
+# that the thumb points to.
 func _go_out(ant: Ant) -> void:
 	nest.ants.erase(ant)
 	_movement.leave(ant)
-	_foraging.set_out(ant, surface, _rng)
+	ant.drag_in = Vector2.ZERO
+	if ant.is_steered:
+		surface.place_at_entrance(ant, ant.move_intent.angle())
+	else:
+		_foraging.set_out(ant, surface, _rng)
 	surface.add_ant(ant)
 
 
 # Takes an ant from the surface into the nest: over the rim of the entrance on the
-# side it came from.
+# side it came from, facing down.
 func _come_in(ant: Ant) -> void:
 	surface.ants.erase(ant)
 	_enter_nest(ant, nest.rim_toward(ant.position.x - surface.entrance.x))
+	_movement.face_in(ant, nest.terrain)
+	if ant.is_steered:
+		ant.drag_in = ant.move_intent
 
 
 # DESIGN.md §3.3 step 7: the queen lays, everyone eats, larvae grow up, and
@@ -358,6 +356,20 @@ func _update_colony() -> void:
 		# Whatever it was carrying is lost with it.
 		scenes[ant.scene_id].ants.erase(ant)
 		_report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
+		if ant.id == possessed_id:
+			_report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
+			_possess_another(ant)
+
+
+# The player's ant has died, and the player goes on at once as the nearest worker
+# (DESIGN.md §7.4): one in the same scene if there is any, or else the nearest to the
+# entrance in the other. With none left at all, the next one born will do.
+func _possess_another(dead: Ant) -> void:
+	var other := scenes[1 - dead.scene_id]
+	var next := SpatialIndex.nearest(scenes[dead.scene_id].ants, Ant.Caste.WORKER, dead.position)
+	if next == null:
+		next = SpatialIndex.nearest(other.ants, Ant.Caste.WORKER, other.entrance)
+	possessed_id = next.id if next != null else -1
 
 
 func _report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id: int) -> void:

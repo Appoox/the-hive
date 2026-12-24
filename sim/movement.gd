@@ -157,6 +157,13 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 	return true
 
 
+# Turns an ant that has just come in over the rim of an opening to face inward.
+func face_in(ant: Ant, terrain: Terrain) -> void:
+	var goes_in_forward := not Surface.next_segment(terrain, ant.square, _segment(ant, terrain), true).is_empty()
+	ant.facing_sign = 1 if goes_in_forward else -1
+	ant.heading = 0.0 if goes_in_forward else PI
+
+
 # Takes an ant off the outline: it is somewhere else now.
 func leave(ant: Ant) -> void:
 	ant.segment_index = -1
@@ -247,6 +254,18 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool
 				_crawl(ant, terrain, distance, Vector2.ZERO, field)
 	_swing_body(ant, dt)
 	return ant.is_on_surface() and field.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
+
+
+# Whether an ant stands at the very end of the outline, at the rim of an opening, and
+# is told to go on: out of the nest.
+func is_going_out(ant: Ant, terrain: Terrain) -> bool:
+	if ant.move_intent == Vector2.ZERO or not ant.is_on_surface():
+		return false
+	if ant.heading != (0.0 if ant.facing_sign > 0 else PI):
+		return false  # It is still turning round.
+	var segment := _segment(ant, terrain)
+	var end := segment.to if ant.facing_sign > 0 else segment.from
+	return ant.position == end and Surface.next_segment(terrain, ant.square, segment, ant.facing_sign > 0).is_empty()
 
 
 # Takes an ant that is in no hurry one tick of `dt` seconds along the outline, the
