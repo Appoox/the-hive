@@ -135,8 +135,9 @@ res://
     terrain.gdshader
     ant_renderer.gd
     ant_pose.gd             #   How an ant is drawn, blended between ticks
+    colony_renderer.gd      #   Draws the food in the granary and the brood
     scent_overlay.gd
-    camera_controller.gd    #   Follows the possessed ant
+    camera_controller.gd    #   Follows the possessed ant, or shows a colony's whole nest
     input/
       thumb_input.gd        #   One thumb → tick_input.gd
     hud/
@@ -145,6 +146,7 @@ res://
     maps/                   #   Hand-made maps
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
+    colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
     touch_control.gd        #   What the tools' own buttons and sliders are built on
     touch_button.gd
     touch_slider.gd
@@ -604,11 +606,12 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. What only the colony uses has none yet, because the game does not run a colony yet. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. What only a colony uses has its sliders where a colony can be watched, 16 more. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
-- **Time controls** — pause, 0.25×, 4×
+- **Watching a colony** — a Colony button beside Tune switches the nest from the game to a whole colony living in it by itself, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). The whole nest is on screen, with the ants, the crumbs they carry, the food heaped up in the granary and the brood. Those that are outside are only counted. It is the same simulation as in the colony runs, tick for tick. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
+- **Time controls** — pause, 0.25×, 4×. So far only a colony that is watched has them: pause, 1×, 4×, 20× and 60×, because it takes 40 minutes to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
 - **Spawner** — drop an ant, larva, worm, or food anywhere
-- **Seed field** — settable, and the current seed always displayed
+- **Seed field** — settable, and the current seed always displayed (so far only for a colony that is watched)
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
 Tools live in-build behind a debug flag, on by default until ship: `debug_tools`, on the nest view's root node.
@@ -689,7 +692,7 @@ Ordered. Each item should be a separate commit or small series.
 
 ### 15.1 v0.2 — the colony, headless
 
-Ordered, like the list above. Nothing here is drawn: the game goes on running its one ant, and the colony runs in the same nest from the command line.
+Ordered, like the list above. The game goes on running its one ant. The colony runs in the same nest from the command line, and nothing of it is drawn before item 8.
 
 1. **`sim/surface.gd`.** Keep each worked-out piece of outline until digging changes it. Many ants on the same outline need this to run fast.
 2. **`sim/distance_field.gd`.** The ways to the entrance and to the granary (§6.3), and `sim/movement.gd` following them, slower when carrying (§6.4).
@@ -698,6 +701,7 @@ Ordered, like the list above. Nothing here is drawn: the game goes on running it
 5. **`sim/world.gd`.** A colony living in the nest: `World.colony_from_dict`. The hand-made map says where the entrance, the granary and the nursery are. The three tests of §13 that a colony makes possible.
 6. **`tools/colony_run.gd`.** Many colonies at once (§12).
 7. **Find the numbers.** Run colonies, change numbers in `tuning.json` and run again, until the colony does what §1.4, §8.4 and the note on its numbers in `tuning.json` ask: about 80 ants after 40–60 minutes of good foraging, and dead in 20–30 minutes when played badly. With nobody playing, good foraging means that food keeps growing back, and playing badly that it stops.
+8. **`tools/colony_overlay.gd`.** Watching a colony live in the nest, with buttons for its time and sliders for its numbers (§12). It is more than the "headless" of §14, and was added because numbers in a terminal were no way to see v0.2 run. v0.3 builds on it: trails are something to look at.
 
 Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digging, spoil and chamber space (v0.4).
 

@@ -171,6 +171,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 5 — `World.colony_from_dict`, and the three tests of §13 it makes possible
 - [x] Item 6 — `tools/colony_run.gd` (README: "Playing colonies headless")
 - [x] Item 7 — the numbers: about 80 ants after 40 minutes, dead about 25 minutes after food stops. For that the queen now lays by the food that comes in (`DESIGN.md` §8.3), as real queens do
+- [x] Item 8 — watching a colony live in the nest: the Colony button beside Tune (`tools/colony_overlay.gd`, `game/colony_renderer.gd`), with time up to 60x and sliders for the colony's numbers
 
 ### v0.1 — done
 

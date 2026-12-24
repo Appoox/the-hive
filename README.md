@@ -45,6 +45,19 @@ rebuilds caches under `.godot/` but changes no tracked file. A cold run takes
 about ten seconds. Hosted CI is deferred; the same script will move onto a
 runner unchanged.
 
+## Watching a colony
+
+Run the project (F5), or deploy it to the phone, and tap **Colony** in the top
+left corner. The nest then shows a whole colony living in it by itself, from its
+first minute. It takes 40 minutes to grow up; at 60x that is 40 seconds. **Tune**
+has sliders for the colony's numbers, and **One ant** goes back to the game, which
+starts afresh too.
+
+The panel in the corner says how the colony is doing, how long the machine takes
+for a tick, and how many frames it draws a second. Ants that are outside are only
+counted, because the surface is not built yet. Soldiers all stand where they were
+born, on one spot, so they look like one ant.
+
 ## Playing colonies headless
 
 `tools/colony_run.gd` plays many colonies at once, much faster than real time,

@@ -10,8 +10,8 @@
 # A world is built in one of two ways. from_dict() makes the one the game runs so
 # far: the nest and one ant, the possessed one (v0.1). colony_from_dict() makes a
 # whole colony living in the same nest by itself, with nobody possessed (v0.2); it
-# runs headless only. They become one in v0.4, along with the surface and the
-# entrance links (§2.5).
+# is run by the debug tools only, headless or to be watched (§12). They become one
+# in v0.4, along with the surface and the entrance links (§2.5).
 class_name World
 extends RefCounted
 
