@@ -31,7 +31,7 @@ const TUNING := {
 # brood is near its left end, the granary in the middle, and the way out up a shaft
 # in its right end.
 const NEST_MAP := {"width_tiles": 16, "height_tiles": 6,
-	"entrance": [12.5, 0.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8],
+	"entrance": [12.5, 0.0], "granary": [8.0, 3.8], "nursery": [4.0, 3.8], "queen": [3.0, 3.8],
 	"chambers": [{"centre_x": 8, "floor_y": 4.0, "width": 12, "height": 3}],
 	"tunnels": [{"width": 1.0, "points": [[12.5, -2.0], [12.5, 2.0]]}]}
 
@@ -302,6 +302,7 @@ func test_digging_rebuilds_the_ways_once_a_tick_and_not_once_a_cell():
 func test_ants_take_a_way_that_was_just_dug():
 	# Two chambers, the entrance in the right one, and soil between them.
 	var map := {"width_tiles": 16, "height_tiles": 6, "entrance": [13.0, 0.0], "granary": [3.0, 3.8], "nursery": [3.0, 3.8],
+		"queen": [3.0, 3.8],
 		"chambers": [{"centre_x": 4, "floor_y": 4.0, "width": 6, "height": 3},
 			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}],
 		"tunnels": [{"width": 1.0, "points": [[13.0, -2.0], [13.0, 2.0]]}]}
@@ -383,7 +384,7 @@ func test_another_seed_gives_another_colony():
 # --- Rejections ---------------------------------------------------------------
 
 func test_a_nest_without_a_place_for_the_colony_is_rejected():
-	for key in ["entrance", "granary", "nursery"]:
+	for key in ["entrance", "granary", "nursery", "queen"]:
 		var map := NEST_MAP.duplicate()
 		map.erase(key)
 		assert_null(World.colony_from_dict(map, TUNING), key)

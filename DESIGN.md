@@ -138,6 +138,7 @@ res://
     ant_renderer.gd
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary and the brood
+    queen_renderer.gd
     scent_overlay.gd        #   Shows a scene's scent, with scent.gdshader
     scent.gdshader
     camera_controller.gd    #   Follows the possessed ant, or shows a whole scene
@@ -472,6 +473,8 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - Lays by the food that comes in (§8.3).
 - Cannot be possessed — she does nothing but lay.
 - Her death is a hard fail condition.
+- She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
+- In the hand-made nest she sits beside the brood in the lowest chamber.
 
 The worker/soldier birth ratio is **player-adjustable at runtime** via a single slider. Default 4:1.
 

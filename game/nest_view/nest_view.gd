@@ -52,6 +52,10 @@ const SCREEN_MARGIN := 30.0
 @export var scent_wisp_colour := Color(1.0, 1.0, 0.97)
 @export var scent_weak_colour := Color(1.0, 0.97, 0.86)
 @export var scent_strong_colour := Color(1.0, 0.8, 0.42)
+# The queen: over twice as long as the others, and of another colour.
+@export_range(0.1, 5.0) var queen_length_tiles := 1.9
+@export var queen_colour := Color(0.36, 0.13, 0.07)
+@export var queen_stripe_colour := Color(0.86, 0.66, 0.4)
 # What a colony has in its nest besides ants.
 @export var crumb_colour := Color(0.93, 0.78, 0.38)
 @export var larva_colour := Color(0.95, 0.91, 0.8)
@@ -205,7 +209,16 @@ func _build_nest(map: Dictionary) -> void:
 		colony_renderer.tile_render_size = _tile_size
 		colony_renderer.crumb_colour = crumb_colour
 		colony_renderer.larva_colour = larva_colour
+		colony_renderer.queen_length = queen_length_tiles
 		layer.add_child(colony_renderer)
+		var queen_renderer := QueenRenderer.new()
+		queen_renderer.world = _driver.world
+		queen_renderer.tile_render_size = _tile_size
+		queen_renderer.place = colony_renderer.floor_below(nest.queen)
+		queen_renderer.body_length = queen_length_tiles
+		queen_renderer.colour = queen_colour
+		queen_renderer.stripe_colour = queen_stripe_colour
+		layer.add_child(queen_renderer)
 	_add_ants(layer, nest)
 
 

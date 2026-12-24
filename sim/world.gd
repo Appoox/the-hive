@@ -19,7 +19,7 @@ extends RefCounted
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # The places a nest map must have for a colony to live in it, each as [x, y] in
 # tiles and put on the surface nearest that point.
-const COLONY_PLACES: Array[String] = ["entrance", "granary", "nursery"]
+const COLONY_PLACES: Array[String] = ["entrance", "granary", "nursery", "queen"]
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -91,6 +91,7 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest.entrance = _place(nest_map, "entrance")
 	world.nest.granary = _place(nest_map, "granary")
 	world.nest.nursery = _place(nest_map, "nursery")
+	world.nest.queen = _place(nest_map, "queen")
 	world.nest.build_ways(world._movement)
 	if world.nest.way_out == null:
 		push_error("World: the nest is closed at its entrance. A tunnel has to reach the top of the map there.")

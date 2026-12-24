@@ -10,10 +10,11 @@ const NOSE_HEIGHT := 0.25
 
 var terrain: Terrain
 
-# Where a colony living here stores its food and has its brood, in tiles. The
-# entrance is an opening in the top of the ground.
+# Where a colony living here stores its food, has its brood and has its queen, in
+# tiles. The entrance is an opening in the top of the ground.
 var granary := Vector2.ZERO
 var nursery := Vector2.ZERO
+var queen := Vector2.ZERO
 # The way to the entrance, and to the granary, from everywhere an ant can stand
 # (DESIGN.md §6.3). Null until build_ways(): a nest with no colony does without.
 var way_out: DistanceField

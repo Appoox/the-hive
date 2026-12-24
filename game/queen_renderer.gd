@@ -1,0 +1,120 @@
+# game/queen_renderer.gd
+# Draws the queen (DESIGN.md §7.2, §11.3). Nobody should take her for one of the other
+# ants, so she is over twice as long, of another colour, and has the shape of a real
+# queen: a thorax that once held wing muscles, and an abdomen swollen with eggs, with
+# pale stripes where its plates have been pushed apart.
+#
+# She never goes anywhere. That she breathes and moves her antennae is made up here.
+class_name QueenRenderer
+extends Node2D
+
+# Her shape, in body lengths, laid out as AntRenderer's is: she faces +x, and height is
+# measured away from the ground. Body parts as [centre x, centre height, half length,
+# half height].
+const HEAD: Array[float] = [0.42, 0.235, 0.075, 0.066]
+const THORAX: Array[float] = [0.235, 0.262, 0.145, 0.098]
+const WAIST: Array[float] = [0.075, 0.215, 0.035, 0.04]
+const ABDOMEN: Array[float] = [-0.225, 0.235, 0.275, 0.172]
+# The stripes across her abdomen: how far along it each one is, from -1 at its end to
+# 1 at the waist, and how far each bulges toward the end.
+const STRIPES: Array[float] = [-0.62, -0.26, 0.1, 0.45]
+const STRIPE_BULGE := 0.05
+const STRIPE_POINTS := 10
+# The scar where her wings were, along the top of the thorax, as [x, height] by turns.
+const WING_SCAR: Array[float] = [0.31, 0.322, 0.26, 0.312, 0.2, 0.316]
+# Legs as [hip x, hip height, knee x, knee height, foot x], the far ones first, and
+# antennae as [base x, base height, elbow x, elbow height, tip x, tip height].
+const LEGS: Array[Array] = [
+	[0.31, 0.2, 0.41, 0.29, 0.51], [0.23, 0.2, 0.25, 0.3, 0.27], [0.15, 0.2, 0.07, 0.29, -0.03],
+	[0.32, 0.18, 0.43, 0.31, 0.56], [0.24, 0.18, 0.21, 0.32, 0.19], [0.16, 0.18, 0.05, 0.31, -0.09],
+]
+const ANTENNAE: Array[Array] = [
+	[0.47, 0.27, 0.51, 0.37, 0.62, 0.34],
+	[0.455, 0.28, 0.475, 0.375, 0.58, 0.365],
+]
+# Line widths, in body lengths.
+const LEG_WIDTH := 0.022
+const ANTENNA_WIDTH := 0.014
+const STRIPE_WIDTH := 0.02
+const EDGE_WIDTH := 0.012
+# How much darker her edge and her far legs are than she is.
+const EDGE_SHADE := 0.55
+# Her breathing: how much her abdomen swells, and how often, in breaths a second. And
+# how far her antennae swing, in body lengths.
+const BREATH_DEPTH := 0.035
+const BREATHS_PER_SECOND := 0.35
+const ANTENNA_SWING := 0.012
+
+# Set by the owning view before this enters the tree.
+var world: World
+# Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
+var tile_render_size: float = 0.0
+# Where she stands, in tiles: a place on the floor.
+var place := Vector2.ZERO
+# Her length in tiles and her colours: the owning view's exports.
+var body_length := 0.0
+var colour := Color.BLACK
+var stripe_colour := Color.WHITE
+
+var _seconds := 0.0
+
+
+# Without her colony she does not live either.
+func _process(delta: float) -> void:
+	if not world.colony.is_dead:
+		_seconds += delta
+		queue_redraw()
+
+
+func _draw() -> void:
+	# At the size she has on screen, then scaled back down, as in AntRenderer._draw_ant.
+	var zoom := get_canvas_transform().get_scale().x
+	var length_px := body_length * tile_render_size * zoom
+	draw_set_transform(place * tile_render_size, 0.0, Vector2(-1.0, 1.0) / zoom)
+	var edge_colour := colour.darkened(EDGE_SHADE)
+	for i in range(LEGS.size()):
+		var leg := LEGS[i]
+		_draw_line([_point(leg[0], leg[1], length_px), _point(leg[2], leg[3], length_px), _point(leg[4], 0.0, length_px)],
+			edge_colour if i < 3 else colour, LEG_WIDTH * length_px)
+	var breath := sin(_seconds * BREATHS_PER_SECOND * TAU)
+	for i in range(ANTENNAE.size()):
+		var antenna := ANTENNAE[i]
+		var swing := sin(_seconds * (1.1 + i * 0.37)) * ANTENNA_SWING
+		_draw_line([_point(antenna[0], antenna[1], length_px), _point(antenna[2], antenna[3] + swing, length_px),
+			_point(antenna[4] + swing, antenna[5] + swing * 2.0, length_px)], colour, ANTENNA_WIDTH * length_px)
+	_draw_part(WAIST, 1.0, length_px, edge_colour)
+	_draw_part(ABDOMEN, 1.0 + breath * BREATH_DEPTH, length_px, edge_colour)
+	_draw_stripes(1.0 + breath * BREATH_DEPTH, length_px)
+	_draw_part(THORAX, 1.0, length_px, edge_colour)
+	_draw_line([_point(WING_SCAR[0], WING_SCAR[1], length_px), _point(WING_SCAR[2], WING_SCAR[3], length_px),
+		_point(WING_SCAR[4], WING_SCAR[5], length_px)], edge_colour, LEG_WIDTH * length_px)
+	_draw_part(HEAD, 1.0, length_px, edge_colour)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# One part of her body, with its edge. `swell` is how much higher it is than usual.
+func _draw_part(part: Array[float], swell: float, length_px: float, edge_colour: Color) -> void:
+	var outline := AntRenderer.ellipse(_point(part[0], part[1], length_px), Vector2(part[2], part[3] * swell) * length_px)
+	draw_colored_polygon(outline, colour)
+	outline.append(outline[0])
+	draw_polyline(outline, edge_colour, maxf(EDGE_WIDTH * length_px, AntRenderer.MIN_LINE_PX), true)
+
+
+# From her back to her belly, each a little rounder than straight.
+func _draw_stripes(swell: float, length_px: float) -> void:
+	for along in STRIPES:
+		var points: Array[Vector2] = []
+		for i in range(STRIPE_POINTS + 1):
+			var up := (float(i) / STRIPE_POINTS * 2.0 - 1.0) * 0.93
+			var half_height := ABDOMEN[3] * swell * sqrt(1.0 - along * along)
+			points.append(_point(ABDOMEN[0] + ABDOMEN[2] * along - STRIPE_BULGE * (1.0 - up * up), ABDOMEN[1] + half_height * up, length_px))
+		_draw_line(points, stripe_colour, STRIPE_WIDTH * length_px)
+
+
+func _draw_line(points: Array, line_colour: Color, width: float) -> void:
+	draw_polyline(PackedVector2Array(points), line_colour, maxf(width, AntRenderer.MIN_LINE_PX), true)
+
+
+# A point of her shape, from body lengths to local pixels.
+func _point(x: float, height: float, length_px: float) -> Vector2:
+	return Vector2(x, -height) * length_px

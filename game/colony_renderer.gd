@@ -1,6 +1,7 @@
 # game/colony_renderer.gd
 # Draws what a colony has in its nest besides ants (DESIGN.md §8.1, §8.2): the
-# food in the granary, heaped up in crumbs, and the brood in the nursery.
+# food in the granary, heaped up in crumbs, and the brood in the nursery. The queen
+# is drawn by QueenRenderer.
 #
 # The sim knows how much there is of both, not where each crumb and each larva
 # lies. That is made up here, so it must never be read as something the sim said.
@@ -33,6 +34,8 @@ var world: World
 var scene_sim: NestSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
+# How much room the queen takes up, in tiles: nothing else lies there.
+var queen_length := 0.0
 # The owning view's exports.
 var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
@@ -112,7 +115,8 @@ func _draw_store(middle: Vector2) -> void:
 # on away from it. The middle itself is left free, because that is where new ants
 # stand.
 func _draw_brood(middle: Vector2) -> void:
-	var per_row := maxi(2 * floori(_floor_beside(middle) / LARVA_SPACING), 2)
+	var room := minf(_floor_beside(middle), absf(scene_sim.queen.x - middle.x) - (queen_length + LARGEST_LARVA) / 2.0)
+	var per_row := maxi(2 * floori(room / LARVA_SPACING), 2)
 	for larva in _brood:
 		var in_row := larva.x % per_row
 		var row := floori(float(larva.x) / per_row)
