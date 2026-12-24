@@ -92,18 +92,9 @@ const TOOLS_LAYER := 3
 @export var worm_edge_colour := Color(0.33, 0.16, 0.15)
 @export var worm_light_colour := Color(0.97, 0.78, 0.71)
 @export var worm_bite_colour := Color(0.45, 0.07, 0.06)
-# The two-frame leg flicker and the body bob (DESIGN.md §11.3). The legs
-# switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
-# body rises by up to bob_height tiles between switches, in proportion to
-# speed, and reaches the full height at bob_full_speed tiles per second. That
-# is set by hand to crawl_speed's starting value, because game/ may not read
-# the "movement" section of tuning.json.
-@export_range(0.0, 2.0) var leg_flicker_stride := 0.3
-@export_range(0.0, 0.5) var bob_height := 0.04
-@export_range(0.1, 20.0) var bob_full_speed := 5.2
-# A digging ant works on the spot: its legs and body move as if it were crawling
-# at this many tiles per second. 0 keeps it still.
-@export_range(0.0, 20.0) var dig_work_speed := 2.0
+# How often the front feet of an ant that goes on digging go round, in rounds a second. How
+# its legs step when it walks follows from how far it goes (AntShape).
+@export_range(0.0, 8.0) var rakes_per_second := 2.2
 # When the ant goes through the entrance the view of the other scene fades in from the
 # dark, in this many seconds.
 @export_range(0.0, 2.0) var fade_time := 0.35
@@ -128,6 +119,7 @@ var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
+var _queen_renderer: QueenRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
 var _colony_numbers: ColonyNumbers
@@ -350,14 +342,17 @@ func _build_nest() -> void:
 	colony_renderer.tile_render_size = _tile_size
 	colony_renderer.crumb_colour = crumb_colour
 	layer.add_child(colony_renderer)
-	_add_brood(layer, nest)
-	var queen_renderer := QueenRenderer.new()
+	_queen_renderer = QueenRenderer.new()
+	_add_brood(layer, nest).queen_renderer = _queen_renderer
+	var queen_renderer := _queen_renderer
+	queen_renderer.driver = _driver
 	queen_renderer.world = _driver.world
 	queen_renderer.tile_render_size = _tile_size
 	queen_renderer.place = nest.floor_below(nest.queen)
 	queen_renderer.body_length = queen_length_tiles
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
+	queen_renderer.crumb_colour = crumb_colour
 	layer.add_child(queen_renderer)
 	_add_worm(layer, nest)
 	_add_ants(layer, nest)
@@ -459,14 +454,16 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> void:
 	layer.add_child(renderer)
 
 
-func _add_brood(layer: Node2D, scene_sim: SceneSim) -> void:
+func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	var renderer := BroodRenderer.new()
+	renderer.driver = _driver
 	renderer.world = _driver.world
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.crumb_colour = crumb_colour
 	renderer.larva_colour = larva_colour
 	layer.add_child(renderer)
+	return renderer
 
 
 func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
@@ -480,10 +477,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.spoil_colour = spoil_load_colour
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
-	renderer.leg_flicker_stride = leg_flicker_stride
-	renderer.bob_height = bob_height
-	renderer.bob_full_speed = bob_full_speed
-	renderer.dig_work_speed = dig_work_speed
+	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
 
 
@@ -543,12 +537,16 @@ func _change_tuning(tuning: Dictionary) -> bool:
 
 
 # Shows what the sim reported since the last frame: ground that has been dug, filled in or
-# cleared of spoil, and that the player goes on as another ant.
+# cleared of spoil, what the queen does, and that the player goes on as another ant.
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
 				or event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+		elif event.type == SimEvent.Type.QUEEN_FED:
+			_queen_renderer.eat()
+		elif event.type == SimEvent.Type.LARVA_LAID:
+			_queen_renderer.lay(event.subject_id)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
 			# The next one is somewhere else, so the view does not glide there.
 			_fade.color.a = 1.0

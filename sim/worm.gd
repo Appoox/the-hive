@@ -139,3 +139,15 @@ func distance_to(place: Vector2, scene_id: int) -> float:
 		if path_scenes[i] == scene_id:
 			nearest = minf(nearest, path[i].distance_squared_to(place))
 	return sqrt(nearest)
+
+
+# The place on it that is nearest to somewhere in this scene, or its mouth if none of it is
+# there.
+func nearest_part(place: Vector2, scene_id: int) -> Vector2:
+	var nearest := mouth()
+	var gap := INF
+	for i in range(path.size()):
+		if path_scenes[i] == scene_id and path[i].distance_squared_to(place) < gap:
+			gap = path[i].distance_squared_to(place)
+			nearest = path[i]
+	return nearest

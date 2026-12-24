@@ -80,6 +80,7 @@ enum Type {
     LARVA_LAID,
     WORM_LEFT,
     QUEEN_DIED,
+    QUEEN_FED,
 }
 
 var type: Type
@@ -147,11 +148,12 @@ res://
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11
-    surface_view/           #   The ground, food, stones and twigs, seen from above
+    surface_view/           #   The ground, food, stones, twigs and wind, seen from above
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
     ant_renderer.gd
+    ant_shape.gd            #   What an ant looks like, from every side: legs, feelers, jaws
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary
     brood_renderer.gd       #   Draws the larvae, and crumbs that lie about
@@ -716,7 +718,14 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
 - **Vector**, 1920×1080 design resolution, `canvas_items` stretch.
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
-- **No walk cycles until v0.5.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. The reason was that at 12 pixels long nobody can see a walk cycle anyway. At the zoom chosen since, an ant is about 140 pixels long. So, decided on 24 December 2026, in v0.5 its legs really step, [three at a time](https://pubmed.ncbi.nlm.nih.gov/9317406/) as those of real ants do while the other three stand still, and digging looks more realistic too.
+- **No walk cycles until v0.5.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. The reason was that at 12 pixels long nobody can see a walk cycle anyway. At the zoom chosen since, an ant is about 140 pixels long. So, decided on 24 December 2026, in v0.5 its legs really step.
+- **How ants move, since v0.5** (`game/ant_shape.gd`, `game/ant_renderer.gd`):
+  - Legs step [three at a time](https://pubmed.ncbi.nlm.nih.gov/9317406/), as those of real ants do, while the other three stand still. A foot on the ground stays where it is while the body goes over it, however fast that is.
+  - An ant is told in space, so it can be seen from any side. One that turns round shows its face on the way, instead of flipping over like a sheet of paper, and one that crosses to the ceiling rolls over.
+  - Resting ants move their feelers, each in a rhythm of its own.
+  - A digging ant turns to where the thumb aims, leans into the ground, bites, and rakes the loose earth back under its body with its front feet. Real ants [dig with their jaws and push the soil back with their front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/).
+  - A soldier is a little longer than a worker, and has a much larger head and larger jaws.
+  - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
@@ -947,6 +956,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
 - **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that soldiers gather before they attack, that ants pass alarm on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added. Without the gathering the soldiers died one by one, and raising the alarm made no difference.
+- **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, and that it takes two or three to open a hole, are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.
 - **Chamber detection by contiguous open region** (§4.5) — Round 1 said rooms are functional entities but not how they come to exist. Detection rather than designation follows from having no designation system.

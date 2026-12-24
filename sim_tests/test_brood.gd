@@ -264,6 +264,10 @@ func test_the_player_feeds_the_queen_and_she_lays_at_once():
 	assert_eq(ant.carried, Ant.Carried.NOTHING)
 	assert_eq(world.colony.larvae.size(), 4)
 	assert_almost_eq(world.colony.food, food, 1.0, "the crumb was for her and not for the store")
+	# Both are reported, so that she can be seen to eat before she lays.
+	var types := world.drain_events().map(func(event: SimEvent) -> int: return event.type)
+	assert_lt(types.find(SimEvent.Type.QUEEN_FED), types.find(SimEvent.Type.LARVA_LAID))
+	assert_gte(types.find(SimEvent.Type.QUEEN_FED), 0)
 
 
 func test_a_queen_who_has_been_fed_waits_for_room():

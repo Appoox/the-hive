@@ -169,7 +169,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 4 — closing a tunnel (`sim/closing.gd`, `DESIGN.md` §4.6)
 - [x] Item 5 — seeing it, and the buttons (`game/worm_renderer.gd`, `game/hud/`, `DESIGN.md` §11.1). The Colony panel has a button that sends a worm at once
 - [x] Item 6 — wind that carries the smell of food (`sim/surface_sim.gd`, `DESIGN.md` §6.3)
-- [ ] Item 7 — the animations
+- [x] Item 7 — the animations (`game/ant_shape.gd`, `game/queen_renderer.gd`, `DESIGN.md` §11.3), and digging by strokes of the thumb as a switch in Tune, to be tried out (§11.1)
 - [ ] Item 8 — the numbers
 - [ ] Item 9 — play it on the phone
 

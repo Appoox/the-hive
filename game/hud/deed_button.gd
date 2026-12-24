@@ -39,7 +39,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_queen_sign = AntRenderer.sign_from_above(QUEEN_LENGTH)
+	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
 	driver.ticked.connect(_read)
 	_read()
 

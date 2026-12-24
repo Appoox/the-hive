@@ -22,6 +22,7 @@ enum Type {
 	LARVA_LAID,
 	WORM_LEFT,
 	QUEEN_DIED,
+	QUEEN_FED,
 }
 
 var type: Type

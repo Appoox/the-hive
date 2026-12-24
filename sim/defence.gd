@@ -227,7 +227,7 @@ func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	if sees:
 		var worm := raids.worm
 		var gap := worm.distance_to(ant.position, surface.id)
-		ant.wanted_bearing = (_nearest_part(worm, ant.position, surface.id) - ant.position).angle()
+		ant.wanted_bearing = (worm.nearest_part(ant.position, surface.id) - ant.position).angle()
 		if not _dares(ant, world, dt):
 			if gap >= HOLDS_BACK:
 				ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
@@ -266,16 +266,6 @@ static func _uphill(scent: PheromoneField, ant: Ant) -> float:
 	return wrapf(best, -PI, PI)
 
 
-static func _nearest_part(worm: Worm, place: Vector2, scene_id: int) -> Vector2:
-	var nearest := worm.mouth()
-	var gap := INF
-	for i in range(worm.path.size()):
-		if worm.path_scenes[i] == scene_id and worm.path[i].distance_squared_to(place) < gap:
-			gap = worm.path[i].distance_squared_to(place)
-			nearest = worm.path[i]
-	return nearest
-
-
 # A worker runs from the worm, but rather toward home than away from it. When it is far
 # enough it goes home, and has something to tell.
 func _flee_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
@@ -286,7 +276,7 @@ func _flee_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	if worm == null or ant.roused_left <= 0.0 or worm.distance_to(ant.position, surface.id) > world.raids().sight * FAR_ENOUGH:
 		_calm_down(ant)
 		return
-	var away := (ant.position - _nearest_part(worm, ant.position, surface.id)).normalized()
+	var away := (ant.position - worm.nearest_part(ant.position, surface.id)).normalized()
 	var home := (surface.entrance_of(ant).place - ant.position).normalized()
 	ant.wanted_bearing = (away + home * 0.5 if away.dot(home) > -0.5 else away).angle()
 	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
@@ -408,7 +398,7 @@ func wait_outside(ant: Ant, world: World, dt: float) -> bool:
 	var sees := world.raids().is_seen_from(ant.position, surface.id)
 	if sees:
 		world.alarm().raise(ant, world)
-		ant.wanted_bearing = (ant.position - _nearest_part(worm, ant.position, surface.id)).angle()
+		ant.wanted_bearing = (ant.position - worm.nearest_part(ant.position, surface.id)).angle()
 	elif not is_unsafe(world):
 		return true
 	else:

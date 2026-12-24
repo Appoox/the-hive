@@ -1,0 +1,346 @@
+# game/ant_shape.gd
+# The shape of an ant and how it moves (DESIGN.md §11.3, §15.4), as meshes for AntRenderer to
+# draw: walking, standing, digging and turning round, from the side and from above.
+#
+# An ant is told in space: how far ahead each point is, how high, and how far to the side. So
+# it can be drawn from any side, and an ant that turns round in the nest is seen from the
+# front on its way instead of flipping over like a sheet of paper. This is a placeholder
+# (coloured shapes, no final art), so its numbers are shape and not tuning.
+#
+# All of it is in body lengths, with the ant facing +x and its feet at height 0. A mesh is
+# made when it is first needed, for the size that ants have on screen, and kept.
+class_name AntShape
+extends RefCounted
+
+# What an ant is doing, as far as it can be seen.
+enum Pose { WALK, REST, DIG }
+
+# Body parts: how far ahead its middle is, how high, and half its length, height and width.
+# Each tapers at its ends, so the body pinches where two meet: at the neck, and at the narrow
+# waist that makes an ant read as an ant.
+const HEAD: Array[float] = [0.37, 0.31, 0.10, 0.085, 0.095]
+const BODY: Array[Array] = [
+	[0.11, 0.29, 0.17, 0.075, 0.06],    # thorax
+	[-0.065, 0.28, 0.04, 0.035, 0.03],  # waist
+	[-0.275, 0.31, 0.21, 0.13, 0.125],  # abdomen
+]
+# A soldier is a little longer, and its head and jaws are much larger, as those of real ones
+# are. So it can be told from a worker, and is seen to be the one that bites.
+const SOLDIER_HEAD: Array[float] = [0.40, 0.33, 0.155, 0.13, 0.15]
+const SOLDIER_LENGTH := 1.12
+const SOLDIER_JAWS := 1.6
+const SOLDIER_JAWS_AHEAD := 0.07
+# One side's legs, front, middle and hind: hip, knee and foot as (ahead, height, to the side).
+# The knees rise above the body, so the legs read as bent legs rather than sticks under it.
+const LEGS: Array[Array] = [
+	[Vector3(0.20, 0.24, 0.04), Vector3(0.345, 0.41, 0.21), Vector3(0.48, 0.0, 0.32)],
+	[Vector3(0.115, 0.24, 0.05), Vector3(0.07, 0.42, 0.27), Vector3(0.03, 0.0, 0.43)],
+	[Vector3(0.03, 0.24, 0.04), Vector3(-0.165, 0.41, 0.23), Vector3(-0.4, 0.0, 0.38)],
+]
+# One feeler, bent at the elbow as an ant's are, and how far its tip swings.
+const FEELER: Array[Vector3] = [Vector3(0.43, 0.36, 0.035), Vector3(0.505, 0.505, 0.12), Vector3(0.64, 0.475, 0.115)]
+const FEELER_SWING := 0.05
+# One half of its jaws, from the head to the tip, and how far they open.
+const JAW: Array[Vector3] = [Vector3(0.45, 0.285, 0.03), Vector3(0.51, 0.27, 0.05), Vector3(0.545, 0.262, 0.012)]
+const JAW_OPEN := 0.05
+# How high the middle is of what it carries in them.
+const HELD_HEIGHT := 0.3
+# From the side it is seen a little askew, so that the legs on the far side show beside the
+# near ones, and a little shorter.
+const OBLIQUE := 0.17
+const FAR_IS_LOWER := 0.12
+# How far to the side a foot is drawn in on its way forward, as a share.
+const LIFTED_IN := 0.12
+
+# WALKING. An ant steps with three legs at a time, front and hind of one side with the middle
+# one of the other, while the other three stand still. The ground that it covers with one
+# step of each, in tiles; the share of that during which a foot is on the ground; and how
+# high it is lifted on its way forward. While a foot is on the ground it moves back under
+# the body just as fast as the body moves on, so it stays where it is.
+const CYCLE := 0.56
+const ON_THE_GROUND := 0.56
+const LIFT := 0.1
+const WALK_FRAMES := 24
+# How far the body rises between two steps.
+const BOB := 0.022
+# STANDING. The feet of the two threes are this far apart, and its feelers go round once in
+# so many frames.
+const STANCE := 0.05
+const REST_FRAMES := 12
+# DIGGING. It leans into the ground, by one of so many angles, bites, and rakes what has come
+# loose back under its body with its front feet, one after the other.
+const DIG_FRAMES := 12
+const LEANS := 3
+const LEAST_LEAN := 0.12
+const MOST_LEAN := 0.6
+# With its thorax so low its knees do not stand up as high over it as they would: only this
+# high above the hip.
+const LOW_KNEE := 0.13
+# It turns round in this many steps, from facing one way to facing the other, and rolls over
+# in this many, from upside down to upright. On the way there are fewer frames of its walk.
+const YAWS := 8
+const ROLLS := 6
+const FRAMES_WHILE_TURNING := 4
+
+# Leg, feeler and jaw thickness, in body lengths, and the thinnest line drawn, in pixels, so
+# that legs stay visible on a small ant.
+const LEG_WIDTH := 0.036
+const FEELER_WIDTH := 0.024
+const JAW_WIDTH := 0.028
+const MIN_LINE_PX := 1.0
+# Points round each body part: enough to look round at the sizes drawn.
+const ELLIPSE_POINTS := 20
+# So many meshes are made in one frame at most, or the picture would stick when a whole colony
+# sets off. Beyond that an ant is drawn in its plainest pose for a moment.
+const MOST_NEW := 4
+
+# A worker's length on screen, in pixels, and in tiles. A new size drops every mesh, because
+# they are made for one size.
+var length_px := 0.0:
+	set(new_length):
+		if new_length != length_px:
+			length_px = new_length
+			_meshes.clear()
+var length_tiles := 0.75
+
+static var _circle := _unit_circle()
+var _meshes: Dictionary[Vector4i, ArrayMesh] = {}
+var _made := 0
+
+
+# Which mesh an ant needs, as a key. `frame` counts within its pose. `yaw` is how far it has
+# turned round, from 0 for facing +x to PI for facing the other way; `roll` how far it is from
+# standing upright, up to PI for upside down; and `lean`, from 0 to 1, how steeply it digs.
+static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, yaw := 0.0, roll := 0.0, lean := 0.0) -> Vector3i:
+	var yaw_step := 0 if is_from_above else roundi(yaw / PI * YAWS)
+	var roll_step := 0 if is_from_above else roundi(roll / PI * ROLLS)
+	var lean_step := roundi(lean * (LEANS - 1)) if pose == Pose.DIG else 0
+	if roll_step > 0:
+		# In the air it holds its legs still, and only faces one way or the other.
+		pose = Pose.REST
+		frame = 0
+		yaw_step = YAWS if yaw_step * 2 > YAWS else 0
+		lean_step = 0
+	elif yaw_step > 0 and yaw_step < YAWS:
+		@warning_ignore("integer_division")
+		var skipped := frames_in(pose) / FRAMES_WHILE_TURNING
+		@warning_ignore("integer_division")
+		frame = frame / skipped * skipped
+	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
+
+
+static func frames_in(pose: Pose) -> int:
+	match pose:
+		Pose.WALK:
+			return WALK_FRAMES
+		Pose.REST:
+			return REST_FRAMES
+	return DIG_FRAMES
+
+
+# A new frame begins.
+func begin_frame() -> void:
+	_made = 0
+
+
+# The mesh for a look. `edge_px` is added all round, for the edge that marks the player's ant.
+func mesh(of_look: Vector3i, edge_px := 0.0) -> ArrayMesh:
+	var key := Vector4i(of_look.x, of_look.y, of_look.z, 1 if edge_px > 0.0 else 0)
+	var found: ArrayMesh = _meshes.get(key)
+	if found != null:
+		return found
+	if _made >= MOST_NEW:
+		var view := _view(of_look)
+		var plain := look(of_look.x & 1 == 1, of_look.x & 2 == 2, Pose.REST, 0, 0.0 if view.x * 2.0 <= PI else PI)
+		found = _meshes.get(Vector4i(plain.x, plain.y, plain.z, key.w))
+		if found != null:
+			return found
+	_made += 1
+	var shape := Silhouette.new()
+	_build(shape, of_look, edge_px)
+	_meshes[key] = shape.to_mesh()
+	return _meshes[key]
+
+
+# Where it holds what it carries, in pixels, in the same space as its mesh.
+func held_at(of_look: Vector3i) -> Vector2:
+	var is_soldier := of_look.x & 2 == 2
+	var tip := JAW[2]
+	return _seen(Vector3(tip.x + (SOLDIER_JAWS_AHEAD if is_soldier else 0.0), HELD_HEIGHT + _bob(of_look), 0.0), of_look, _view(of_look))
+
+
+# A worker seen from above, standing still, as a sign: white, and `length` pixels long.
+static func sign_from_above(length: float) -> ArrayMesh:
+	var shape := AntShape.new()
+	shape.length_px = length
+	return shape.mesh(look(true, false, Pose.REST, 0))
+
+
+# The outline of a body part. The queen is made of these too (QueenRenderer).
+static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for unit in _circle:
+		points.append(centre + unit * radii)
+	return points
+
+
+# --- Building one ---------------------------------------------------------------------------
+
+func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
+	var is_soldier := of_look.x & 2 == 2
+	var pose := of_look.y / 100 as Pose
+	var frame := of_look.y % 100
+	var view := _view(of_look)
+	var bob := Vector3(0.0, _bob(of_look), 0.0)
+	var jaws := SOLDIER_JAWS if is_soldier else 1.0
+	for side: float in [1.0, -1.0]:
+		for i in range(LEGS.size()):
+			var leg := _leg(i, side, pose, frame)
+			# The body rises and leans, and the feet stay on the ground.
+			var hip := _leaned(leg[0] + bob, view.z)
+			var knee := leg[1] + bob * 0.5
+			if view.z != 0.0:
+				knee.y = maxf(lerpf(knee.y, hip.y + LOW_KNEE, view.z / MOST_LEAN), leg[2].y + 0.05)
+			shape.add_line(PackedVector2Array([_seen_upright(hip, of_look, view), _seen_upright(knee, of_look, view),
+				_seen_upright(leg[2], of_look, view)]), _width(LEG_WIDTH, edge))
+		var feeler := PackedVector2Array()
+		var jaw := PackedVector2Array()
+		for k in range(3):
+			var tip := FEELER[k]
+			if is_soldier:
+				tip += Vector3(0.03, 0.03, 0.03)  # On a head that is larger.
+			feeler.append(_seen(Vector3(tip.x, tip.y, tip.z * side) + _feeler_swing(k, side, pose, frame) + bob, of_look, view))
+			var bite := JAW[0] + (JAW[k] - JAW[0]) * jaws
+			if is_soldier:
+				bite.x += SOLDIER_JAWS_AHEAD
+			bite.z += _gape(pose, frame) * jaws * k * 0.5
+			jaw.append(_seen(Vector3(bite.x, bite.y, bite.z * side) + bob, of_look, view))
+		shape.add_line(feeler, _width(FEELER_WIDTH, edge))
+		shape.add_line(jaw, _width(JAW_WIDTH * jaws, edge))
+	for part: Array in BODY + [SOLDIER_HEAD if is_soldier else HEAD]:
+		_add_part(shape, part, of_look, view, bob, edge)
+
+
+# One part of the body: an ellipsoid, and so an ellipse from any side.
+func _add_part(shape: Silhouette, part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float) -> void:
+	var centre := _seen(Vector3(part[0], part[1], 0.0) + bob, of_look, view)
+	var half_length: float = part[2]
+	var half_height: float = part[3]
+	var half_width: float = part[4]
+	var half: Vector2
+	if of_look.x & 1 == 1:
+		half = Vector2(half_length, half_width)
+	else:
+		half = Vector2(Vector2(half_length * cos(view.x), half_width * sin(view.x)).length(),
+			Vector2(half_height * cos(view.y), half_width * sin(view.y)).length())
+	half = half * _scale(of_look) + Vector2(edge, edge)
+	var tilt := 0.0 if of_look.x & 1 == 1 else view.z * cos(view.x)
+	var outline := PackedVector2Array()
+	for unit in _circle:
+		outline.append(centre + (unit * half).rotated(tilt))
+	shape.add_shape(outline, centre)
+
+
+# A leg as hip, knee and foot, where it is in this frame of what the ant does.
+func _leg(i: int, side: float, pose: Pose, frame: int) -> Array[Vector3]:
+	var leg: Array[Vector3] = []
+	for point: Vector3 in LEGS[i]:
+		leg.append(Vector3(point.x, point.y, point.z * side))
+	# Which of the two threes it belongs to.
+	var is_second := (i % 2 == 0) != (side > 0.0)
+	var ahead := STANCE if is_second else -STANCE
+	var up := 0.0
+	if pose == Pose.WALK:
+		var step := fposmod(frame / float(WALK_FRAMES) + (0.5 if is_second else 0.0), 1.0)
+		var reach := CYCLE * ON_THE_GROUND / length_tiles
+		if step < ON_THE_GROUND:
+			ahead = reach * (0.5 - step / ON_THE_GROUND)
+		else:
+			var swung := (step - ON_THE_GROUND) / (1.0 - ON_THE_GROUND)
+			ahead = reach * (smoothstep(0.0, 1.0, swung) - 0.5)
+			up = LIFT * sin(PI * swung)
+	elif pose == Pose.DIG and i == 0:
+		# From in front of its jaws back under its body along the ground, and forward again
+		# through the air.
+		var rake := fposmod(frame / float(DIG_FRAMES) + (0.5 if side < 0.0 else 0.0), 1.0)
+		if rake < 0.5:
+			ahead = lerpf(0.16, -0.26, smoothstep(0.0, 1.0, rake * 2.0))
+		else:
+			ahead = lerpf(-0.26, 0.16, smoothstep(0.0, 1.0, rake * 2.0 - 1.0))
+			up = 0.13 * sin(PI * (rake * 2.0 - 1.0))
+		leg[2].z *= 0.6
+	leg[1] += Vector3(ahead * 0.45, up * 0.5, 0.0)
+	leg[2] += Vector3(ahead, up, 0.0)
+	leg[2].z *= 1.0 - LIFTED_IN * up / LIFT
+	return leg
+
+
+# How far a point of a feeler, from its base to its tip, is from where it is at rest.
+func _feeler_swing(k: int, side: float, pose: Pose, frame: int) -> Vector3:
+	var share := k * k * 0.25
+	var turn := TAU * frame / frames_in(pose) + (0.0 if side > 0.0 else 2.1)
+	var swing := FEELER_SWING * share * (1.0 if pose == Pose.REST else 0.6)
+	return Vector3(sin(turn) * swing * 0.6, cos(turn) * swing, sin(turn + 0.8) * swing * side)
+
+
+# How far its jaws are open. They bite twice while its feet go round once.
+func _gape(pose: Pose, frame: int) -> float:
+	return JAW_OPEN * (0.25 + absf(sin(TAU * frame / DIG_FRAMES))) if pose == Pose.DIG else JAW_OPEN * 0.25
+
+
+func _bob(of_look: Vector3i) -> float:
+	return absf(sin(TAU * (of_look.y % 100) / WALK_FRAMES)) * BOB if of_look.y < 100 else 0.0
+
+
+# --- Where it is seen -----------------------------------------------------------------------
+
+# How a look is turned, as (yaw, roll, lean) in radians.
+static func _view(of_look: Vector3i) -> Vector3:
+	@warning_ignore("integer_division")
+	var way := of_look.z / (ROLLS + 1)
+	@warning_ignore("integer_division")
+	var pose := of_look.y / 100
+	@warning_ignore("integer_division")
+	return Vector3(PI * (way / LEANS) / YAWS, PI * (of_look.z % (ROLLS + 1)) / ROLLS,
+		lerpf(LEAST_LEAN, MOST_LEAN, (way % LEANS) / float(LEANS - 1)) if pose == Pose.DIG else 0.0)
+
+
+# Where a point of its body is when that leans into the ground, about its hind legs.
+static func _leaned(point: Vector3, lean: float) -> Vector3:
+	if lean == 0.0:
+		return point
+	var from := Vector2(point.x + 0.3, point.y - 0.2)
+	return Vector3(-0.3 + from.x * cos(lean) + from.y * sin(lean), 0.2 - from.x * sin(lean) + from.y * cos(lean), point.z)
+
+
+# And where that is seen, in pixels.
+func _seen(point: Vector3, of_look: Vector3i, view: Vector3) -> Vector2:
+	return _seen_upright(_leaned(point, view.z), of_look, view)
+
+
+# The same for a point that does not lean with the body, such as a foot.
+func _seen_upright(point: Vector3, of_look: Vector3i, view: Vector3) -> Vector2:
+	if of_look.x & 1 == 1:
+		return Vector2(point.x, point.z) * _scale(of_look)
+	var height := point.y * cos(view.y) - point.z * sin(view.y)
+	var side := point.y * sin(view.y) + point.z * cos(view.y)
+	# It turns toward whoever looks on, so that its face is seen on the way.
+	var ahead := point.x * cos(view.x) - side * sin(view.x)
+	var nearer := side * cos(view.x) + point.x * sin(view.x)
+	return Vector2(ahead + nearer * OBLIQUE, -height * (1.0 + minf(nearer, 0.0) * FAR_IS_LOWER)) * _scale(of_look)
+
+
+# How many pixels a body length is.
+func _scale(of_look: Vector3i) -> float:
+	return length_px * (SOLDIER_LENGTH if of_look.x & 2 == 2 else 1.0)
+
+
+func _width(in_body_lengths: float, edge: float) -> float:
+	return maxf(in_body_lengths * length_px, MIN_LINE_PX) + edge * 2.0
+
+
+static func _unit_circle() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(ELLIPSE_POINTS):
+		points.append(Vector2.from_angle(TAU * i / ELLIPSE_POINTS))
+	return points

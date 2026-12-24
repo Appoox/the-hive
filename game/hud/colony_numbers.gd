@@ -53,9 +53,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_ant_sign = AntRenderer.sign_from_above(ANT_LENGTH)
+	_ant_sign = AntShape.sign_from_above(ANT_LENGTH)
 	var larva := Silhouette.new()
-	larva.add_shape(AntRenderer.ellipse(Vector2.ZERO, LARVA_RADII), Vector2.ZERO)
+	larva.add_shape(AntShape.ellipse(Vector2.ZERO, LARVA_RADII), Vector2.ZERO)
 	_larva_sign = larva.to_mesh()
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * 3.0 + SIGN_SIZE, HEIGHT)
 	driver.ticked.connect(_read)

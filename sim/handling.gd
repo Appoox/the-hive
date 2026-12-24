@@ -113,6 +113,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.FEED_QUEEN:
 			ant.carried = Ant.Carried.NOTHING
 			world.colony.feed_queen()
+			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
 
 
 # Takes the crumb away from wherever the ant has found it: deed_for() has made sure that

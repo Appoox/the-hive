@@ -27,8 +27,11 @@ const CRUMB_RADIUS := 0.105
 const EDGE_SHADE := 0.32
 
 # Set by the owning view before this enters the tree.
+var driver: WorldDriver
 var world: World
 var scene_sim: SceneSim
+# The queen, in the nest: a larva that she lays comes out of her as she shows it.
+var queen_renderer: QueenRenderer
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 var crumb_colour := Color.WHITE
@@ -43,7 +46,7 @@ func _ready() -> void:
 
 # Larvae wriggle all the time, so they are drawn anew in every frame. There are never many.
 func _process(delta: float) -> void:
-	_seconds += delta
+	_seconds += delta * minf(driver.speed, 1.0)  # In a pause they hold still too.
 	queue_redraw()
 
 
@@ -53,7 +56,9 @@ func _draw() -> void:
 			false, crumb_colour)
 	for larva in world.colony.larvae:
 		if larva.scene_id == scene_sim.id and not larva.is_carried:
-			_draw_larva(larva)
+			var out := queen_renderer.birth_share(larva.id) if queen_renderer != null else 1.0
+			if out > 0.0:
+				_draw_larva(larva, out)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -63,7 +68,8 @@ func _lift(half_height: float) -> Vector2:
 	return Vector2(0.0, half_height) if scene_sim.id == SceneSim.SceneId.NEST else Vector2.ZERO
 
 
-func _draw_larva(larva: Colony.Larva) -> void:
+# `out` is how much of it is out of the queen, from 0 to 1: she is drawn over it.
+func _draw_larva(larva: Colony.Larva, out: float) -> void:
 	var growth := world.colony.growth_share(larva)
 	var hunger := world.colony.hunger_share(larva)
 	var length := lerpf(SMALLEST, LARGEST, growth)
@@ -71,7 +77,10 @@ func _draw_larva(larva: Colony.Larva) -> void:
 	# Each has a rhythm of its own, and starving ones lie still.
 	var wriggle := sin((_seconds * WRIGGLES_PER_SECOND + larva.id * 0.37) * TAU) * WRIGGLE * (1.0 - hunger)
 	var bend := 0.0 if growth < EGG_UNTIL else BEND * (1.0 + wriggle)
-	draw_set_transform((larva.place - _lift(length * thick * 0.95)) * tile_render_size, 0.0, Vector2.ONE * length * tile_render_size)
+	var place := larva.place - _lift(length * thick * 0.95)
+	if out < 1.0:
+		place = queen_renderer.birth_place().lerp(place, out)
+	draw_set_transform(place * tile_render_size, 0.0, Vector2.ONE * length * tile_render_size)
 	var outline := shape(thick, bend, 0.0 if growth < EGG_UNTIL else TAPER)
 	var colour := larva_colour.lerp(Color(0.72, 0.7, 0.68), hunger)
 	draw_colored_polygon(outline, colour)
