@@ -44,6 +44,10 @@ const FEEL_STEP := PI / 12.0
 # times as far as stepping over it. Down off a ledge and on along the floor
 # below is at most 1.41 times as far as the slant, so an ant walks that.
 const GAP_RATIO := 1.5
+# How far behind the far end of a bite to look for ground, in cells, and how finely.
+# Undug ground is found within one cell of there.
+const LOOK_AHEAD_CELLS := 2.0
+const LOOK_AHEAD_STEP := 0.5
 
 # Tiles per second at full drag.
 var crawl_speed: float
@@ -208,6 +212,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 		ant.facing_gap_time = 0.0
 	if strength > 0.0 or not ant.dig_intent:
 		ant.dig_direction = Vector2.ZERO  # The next dig starts afresh.
+		ant.is_through = false
 	var turned := _turn(ant, dt)
 	var dug := {}
 	if ant.crossing:
@@ -223,7 +228,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	elif strength > 0.0:
 		if turned and not _step_across(ant, terrain, drag, dt):
 			_crawl(ant, terrain, distance * strength, drag)
-	elif ant.dig_intent and not was_crossing:
+	elif ant.dig_intent and not was_crossing and not ant.is_through:
 		# Digging is the standing-still action (DESIGN.md §11.1). An ant that has
 		# only just landed has not stood still yet.
 		dug = _dig(ant, terrain, dt)
@@ -562,7 +567,7 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	var direction := _bite_direction(ant)
 	var centre := ant.position + direction * dig_bite_radius * (1.0 - 2.0 * dig_bite_overlap)
 	# A bite may come out through the top of the ground, but only on its way up.
-	# Otherwise a held dig that has broken through would go on sideways, and scrape
+	# Otherwise a new dig from the rim of an opening would go sideways, and scrape
 	# a trench along the top.
 	if centre.y < dig_bite_radius and direction.y > -Surface.ALONG:
 		return {}
@@ -573,6 +578,7 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if opened.is_empty():
 		return {}
 	ant.dig_direction = direction
+	ant.is_through = _is_open_ahead(terrain, centre, direction)
 	# The ant goes down into its own hole: to the surface nearest the far side of
 	# the bite rather than nearest where it stood, which would be the hole's rim.
 	# That is what turns held digging into a tunnel, not a crater.
@@ -589,6 +595,24 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 		# The body starts turning to the wall as it reaches for it.
 		ant.normal = _piece(terrain, wall).normal()
 	return {"centre": centre}
+
+
+# Whether a bite that has just opened leads out into the open: a chamber, a tunnel or
+# the outside. That is so if there is no ground right behind its far end.
+#
+# An ant that went on digging from there would dig into whatever it had come to stand
+# on, which is the roof or the end wall of that chamber: sideways, or back up again.
+#
+# Asked of the smoothed ground that ants crawl on (Terrain.density_at), not of single
+# cells: what is left of a wall one cell thick is no ground to them.
+func _is_open_ahead(terrain: Terrain, centre: Vector2, direction: Vector2) -> bool:
+	var cells := 0.0
+	while cells <= LOOK_AHEAD_CELLS:
+		var place := centre + direction * (dig_bite_radius + cells / terrain.cells_per_tile)
+		if terrain.density_at(terrain.cell_at(place)) > Surface.LEVEL:
+			return false
+		cells += LOOK_AHEAD_STEP
+	return true
 
 
 # Takes an ant `distance` tiles further across a gap, or into the hole it has

@@ -90,6 +90,10 @@ var bite_centre := Vector2.ZERO
 # digging; zero before the first. Set by Movement, so that a held dig carries
 # straight on.
 var dig_direction := Vector2.ZERO
+# Whether its dig has broken through, into a chamber, a tunnel or the outside. It
+# digs no further then until it has been told to stop digging: until the thumb has
+# lifted. Set by Movement.
+var is_through := false
 
 # Its way over to another surface: across a gap (DESIGN.md §6.1), or into the
 # hole it has just dug (§4.2). While `crossing`, there is no ground under it and

@@ -516,6 +516,53 @@ func test_a_new_dig_starts_straight_into_the_ground_again():
 		"not on along the last dig's way")
 
 
+func test_a_held_dig_stops_when_it_breaks_through():
+	# From one corridor through 2.4 tiles of ground into the next, whichever way that
+	# is. Three bites are enough. Held on for as long again, there must be no more.
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	for degrees in range(0, 360, 30):
+		var inward := Vector2.from_angle(deg_to_rad(degrees))
+		var along := inward.orthogonal() * 7.0
+		var map := _corridor_map(inward)
+		var beyond := Vector2(12, 12) + inward * (1.5 + 2.4 + 1.0)
+		map["tunnels"].append({"width": 2.0, "points": [[beyond.x - along.x, beyond.y - along.y], [beyond.x + along.x, beyond.y + along.y]]})
+		terrain = Terrain.from_dict(map, TUNNEL_TUNING)
+		var ant := _ant_at(Vector2(12, 12) + inward * 1.5)
+		var bites := _bites_while_held(ant, 700)
+		assert_eq(bites, 3, "digging toward %d degrees" % degrees)
+		assert_true(ant.is_through)
+		assert_false(ant.digging, "nor does it look as if it still dug")
+		assert_lt(_distance_to_surface(ant), 1e-3)
+		assert_gt((ant.position - Vector2(12, 12)).dot(inward), 1.5 + 1.2, "it stands where it came out, not where it went in")
+		# The thumb lifts, and the ant can dig again, from where it is.
+		ant.dig_intent = false
+		_ticks(ant, 1)
+		assert_gt(_bites_while_held(ant, 200), 0, "digging toward %d degrees: a new dig" % degrees)
+
+
+func test_a_held_dig_that_passes_a_chamber_goes_on():
+	# Straight down close beside a chamber. The bites open its side wall, but there is
+	# still ground ahead.
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 24, "tunnels": [
+		{"width": 3.0, "points": [[-1, 5], [25, 5]]}, {"width": 3.0, "points": [[14, 9], [14, 14]]}]}, TUNNEL_TUNING)
+	var ant := _ant_at(Vector2(12.0, 6.5))
+	_dig_bites(ant, 7)
+	assert_almost_eq(ant.position.x, 12.0, 0.4)
+	assert_gt(ant.position.y, 11.5)
+	assert_false(terrain.is_solid(terrain.cell_at(Vector2(12.5, 10.0))), "it is open to the chamber")
+
+
+# How many bites open in this many ticks of a held dig.
+func _bites_while_held(ant: Ant, ticks: int) -> int:
+	ant.dig_intent = true
+	var bites := 0
+	for i in range(ticks):
+		if not movement.step(ant, terrain, DT).is_empty():
+			bites += 1
+	return bites
+
+
 func test_bites_overlap_by_a_share_of_their_width():
 	# A quarter of a bite 0.6 tiles wide lies behind the ant's feet: the bite is
 	# centred half a radius in, and the ant comes out a radius beyond that.

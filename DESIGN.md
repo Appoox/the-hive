@@ -246,7 +246,9 @@ Digging is gradual, not instantaneous. A digging ant takes a **round bite under 
 
 **A held dig goes straight on.** Unless it is aimed, each bite goes the same way as the last, not straight into the piece of outline the ant came out on. That can face a little off, and a tunnel that went by it would wander.
 
-**A dig can break through to the outside,** but only on its way up. A bite that would come out through the top of the ground in any other direction is not taken, or a held dig that had broken through would go on sideways and scrape a trench along the top.
+**A held dig stops when it breaks through,** into a chamber, a tunnel or the outside: when there is no ground left straight ahead. To dig on, the thumb has to lift first. An ant that went on by itself would dig into whatever it had landed on, and that is the roof or the end wall of the chamber: sideways, or back up again.
+
+**A dig can break through to the outside,** but only on its way up. A bite that would come out through the top of the ground in any other direction is not taken, or a new dig from the rim of the opening would go sideways and scrape a trench along the top.
 
 **A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 35°: from 39° a tunnel dug along under a flat floor has holes in its roof.
 

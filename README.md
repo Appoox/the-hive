@@ -57,7 +57,8 @@ outline, one of the colony's workers.
   chamber. On the way you lay a trail that is five times as strong as the
   others'. The ones that come across it follow it.
 - The button in the **top right corner** shows scent plainly.
-- **Hold still** to dig, in the nest.
+- **Hold still** to dig, in the nest. It stops when it breaks through into a
+  chamber or a tunnel. Lift your thumb and hold still again to dig on.
 
 **Colony** in the top left corner shows the whole nest at once, and **Surface**
 the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
