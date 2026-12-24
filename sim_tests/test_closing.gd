@@ -110,6 +110,25 @@ func test_an_ant_that_runs_on_meanwhile_closes_the_tunnel_behind_it():
 	assert_gt(world.nest.plugs[0].middle.y, ant.position.y + 0.7)
 
 
+func test_an_ant_that_has_run_out_of_the_tunnel_closes_the_end_of_it():
+	# Down the lower shaft and into the nursery, all with the button held.
+	_put(Vector2(31.3, 11.4), true)
+	ant.facing_sign = -ant.facing_sign
+	_wait(0.5)
+	assert_eq(world.deed(), Handling.Deed.CLOSE_TUNNEL)
+	var gap_time := 0.0
+	for i in range(21):
+		var input := TickInput.new()
+		input.act = true
+		ant.facing_gap_time = gap_time
+		world._movement.follow(ant, world.nest.terrain, world.nest.way_to_brood, 0.05)
+		gap_time = ant.facing_gap_time
+		world.tick(input)
+	assert_gt(ant.position.y, 13.0, "it is in the nursery")
+	assert_eq(world.nest.plugs.size(), 1)
+	assert_between(world.nest.plugs[0].middle.y, 10.5, 13.0, "and the shaft above it is closed")
+
+
 func test_nothing_gets_past():
 	assert_true(_has_way_to_brood(Vector2(26, 9.5)))
 	_put(LOWER_SHAFT, true)

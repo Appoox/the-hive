@@ -41,6 +41,9 @@ var close_time: float
 var tunnel_width_max: float
 var plug_radius: float
 
+# The last place that could be closed while the button has been held, or null.
+var _last: Plug
+
 
 # Reads and checks what it needs of the "nestwork" tuning section. Returns null after
 # push_error if anything is missing or out of range.
@@ -77,10 +80,14 @@ func plug_behind(ant: Ant, world: World) -> Plug:
 	var middle: Vector2 = (behind["point"] + far_side["point"]) / 2.0
 	if middle.y < BELOW_TOP + plug_radius:
 		return null
-	var worm := world.raids().worm
-	if worm != null and worm.distance_to(middle, nest.id) < plug_radius + CLEAR_OF_WORM:
+	if not _is_clear_of_worm(middle, world):
 		return null
 	return Plug.new(middle, segment.direction(), plug_radius)
+
+
+func _is_clear_of_worm(middle: Vector2, world: World) -> bool:
+	var worm := world.raids().worm
+	return worm == null or worm.distance_to(middle, world.nest.id) >= plug_radius + CLEAR_OF_WORM
 
 
 # Whether the outline soon comes round from `place` to the far side of the tunnel. That is so
@@ -99,14 +106,21 @@ func _is_dead_end(terrain: Terrain, place: Dictionary, far_side: Vector2, forwar
 
 
 # One tick with the button held. Once it has been held for long enough the earth comes down,
-# wherever that is behind the ant by then. Returns whether it has.
+# wherever that is behind the ant by then. If the ant has run out of the tunnel meanwhile, it
+# comes down at the last place that the ant came through. Returns whether it has.
 func press(ant: Ant, world: World, dt: float) -> bool:
+	if ant.closing_time <= dt:
+		_last = null  # The button has only just been pressed.
+	var here := plug_behind(ant, world)
+	if here != null:
+		_last = here
 	ant.closing_time += dt
 	if ant.closing_time < close_time:
 		return false
 	ant.closing_time = 0.0
-	var plug := plug_behind(ant, world)
-	if plug == null:
+	var plug := _last
+	_last = null
+	if plug == null or not _is_clear_of_worm(plug.middle, world) or ant.position.distance_to(plug.middle) < plug_radius:
 		return false
 	close(plug, world)
 	return true

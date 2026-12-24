@@ -37,7 +37,8 @@ static func of(world: World) -> PackedByteArray:
 		state.append([source.position, source.crumbs])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
 		world.colony.is_dead, world.colony.gifts, world.colony.alert, world.colony.is_queen_dead])
-	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits, world.alarm()._raised, world.alarm()._noted_ago])
+	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits, world.alarm()._raised, world.alarm()._noted_ago,
+		world.closing()._last.middle if world.closing()._last != null else Vector2.ZERO])
 	for plug in world.nest.plugs:
 		state.append([plug.middle, plug.ends])
 	var worm := world.raids().worm
