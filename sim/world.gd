@@ -18,9 +18,6 @@ const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
-# How far the thumb may turn, in radians, and still count as pointing the way it did
-# (_held_on).
-const STILL_HELD := PI / 4.0
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -275,7 +272,7 @@ func _apply_input(input: TickInput) -> void:
 func _held_on(ant: Ant, drag: Vector2) -> Vector2:
 	if ant.drag_in == Vector2.ZERO:
 		return drag
-	if drag == Vector2.ZERO or absf(ant.drag_in.angle_to(drag)) > STILL_HELD:
+	if drag == Vector2.ZERO or absf(ant.drag_in.angle_to(drag)) > _movement.still_held:
 		ant.drag_in = Vector2.ZERO
 		return drag
 	return ant.along() * drag.length()

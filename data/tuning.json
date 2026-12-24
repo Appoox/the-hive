@@ -8,14 +8,15 @@
   },
 
   "movement": {
-    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going, or, if it points away from the surface, takes it across to one that faces it within step_across_reach tiles. An ant also steps over a hole in its way that is no wider than that. The nest's tunnels are 1.25 tiles across; 0 keeps an ant on its surface. An ant that carries something has carry_speed_mult of its crawl_speed left, and loses carry_turn_penalty of its turn_rate.",
+    "_comment": "Feel parameters. These cannot be reasoned about, only felt. Expect to change all of them within the first hour on device. Speeds are in tiles per second. turn_rate is radians per second; turning around is 180 degrees. corner_ease is seconds for the ant's body to swing through a 90 degree change of surface. A drag within perpendicular_deadzone_deg of perpendicular to the surface keeps the ant going the way it was going, or, if it points away from the surface, takes it across to one that faces it within step_across_reach tiles. An ant also steps over a hole in its way that is no wider than that. The nest's tunnels are 1.25 tiles across; 0 keeps an ant on its surface. An ant that carries something has carry_speed_mult of its crawl_speed left, and loses carry_turn_penalty of its turn_rate. A drag that took the ant into the entrance means going on in, until the thumb turns by more than still_held_deg or lifts.",
     "crawl_speed": 5.2,
     "turn_rate": 11.5,
     "perpendicular_deadzone_deg": 20.0,
     "step_across_reach": 1.6,
     "corner_ease": 0.15,
     "carry_speed_mult": 0.55,
-    "carry_turn_penalty": 0.4
+    "carry_turn_penalty": 0.4,
+    "still_held_deg": 45.0
   },
 
   "terrain": {

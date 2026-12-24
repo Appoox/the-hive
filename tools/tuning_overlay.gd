@@ -27,10 +27,11 @@ const SLIDERS := {
 			["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
 			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
 		],
-		"carry": [
+		"fetch": [
+			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
 			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
 			["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
-			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
+			["movement", "still_held_deg", 0.0, 180.0, 5.0, "°"],
 			["foraging", "granary_reach", 0.5, 4.0, 0.5, " tiles"],
 		],
 		"dig": [

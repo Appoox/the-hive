@@ -22,8 +22,11 @@ const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discourage
 const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
 const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_strength"]
 
-# An ant that comes out of the nest sniffs in this many directions all around.
+# An ant that comes out of the nest sniffs in this many directions all around, and this
+# many times as far as it does on its way. Close to the entrance all trails run into
+# each other.
 const WAYS_OUT := 16
+const WAYS_OUT_REACH := 2.0
 
 # How far an ant walks before it chooses its way again, in tiles.
 var stride: float
@@ -188,7 +191,7 @@ func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 		var pulls: Array[float] = []
 		for i in range(WAYS_OUT):
 			var way := Vector2.from_angle(bearing + TAU * i / WAYS_OUT)
-			pulls.append(_pull(surface.forage_scent.at(surface.entrance + way * 2.0 * sniff_distance)))
+			pulls.append(_pull(surface.forage_scent.at(surface.entrance + way * WAYS_OUT_REACH * sniff_distance)))
 		bearing = wrapf(bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
 	surface.place_at_entrance(ant, bearing)
 	ant.stride_left = stride
