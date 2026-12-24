@@ -67,6 +67,16 @@ const BITES := 5
 const NOD := 0.018
 const CRUMB: Array[float] = [0.535, 0.185]
 const CRUMB_RADIUS := 0.105
+# BITTEN by the worm, she flinches: for so long, in seconds, so far, in body lengths, and so
+# often a second. Every bite leaves a wound on her, at these places on her abdomen, along it
+# and up, as shares of its size. Once the worm is gone they heal, one in so many seconds.
+# There is no other sign of how much more she can take.
+const FLINCHES_FOR := 0.5
+const FLINCH := 0.022
+const FLINCHES_PER_SECOND := 9.0
+const WOUNDS: Array[Vector2] = [Vector2(-0.55, 0.15), Vector2(-0.1, -0.35), Vector2(0.3, 0.3), Vector2(-0.3, 0.55), Vector2(0.55, -0.2)]
+const WOUND_RADIUS := 0.03
+const HEALS_IN := 10.0
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -80,6 +90,7 @@ var body_length := 0.0
 var colour := Color.BLACK
 var stripe_colour := Color.WHITE
 var crumb_colour := Color.WHITE
+var wound_colour := Color.BLACK
 
 var _seconds := 0.0
 # The larvae that she has laid but that have not come out yet, as drawn: their ids, the next
@@ -87,6 +98,11 @@ var _seconds := 0.0
 var _to_come: Array[int] = []
 var _laying_for := 0.0
 var _eats_for := 0.0
+# How often the worm that is here has bitten her, how many wounds she still has from any, and
+# how much longer she flinches, in seconds.
+var _bites := 0
+var _wounds := 0.0
+var _flinches_for := 0.0
 
 
 func _ready() -> void:
@@ -99,6 +115,7 @@ func _process(delta: float) -> void:
 		return
 	delta *= driver.speed  # In a pause everything holds still.
 	_seconds += delta
+	_feel_bites(delta)
 	if _eats_for > 0.0:
 		_eats_for = maxf(_eats_for - delta, 0.0)
 	elif not _to_come.is_empty():
@@ -107,6 +124,18 @@ func _process(delta: float) -> void:
 			_laying_for = 0.0
 			_to_come.pop_front()
 	queue_redraw()
+
+
+func _feel_bites(delta: float) -> void:
+	var worm := world.raids().worm
+	var bites := worm.queen_bites if worm != null else 0
+	if bites > _bites:
+		_flinches_for = FLINCHES_FOR
+		_wounds = maxf(_wounds, bites)
+	elif bites == 0:
+		_wounds = maxf(_wounds - delta / HEALS_IN, 0.0)
+	_bites = bites
+	_flinches_for = maxf(_flinches_for - delta, 0.0)
 
 
 # She has laid this larva. If she is eating she finishes that first.
@@ -151,7 +180,8 @@ func _draw() -> void:
 	# At the size she has on screen, then scaled back down, as in AntRenderer._draw_ant.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	var facing_left := Transform2D(0.0, Vector2(-1.0, 1.0) / zoom, 0.0, place * tile_render_size)
+	var flinch := sin(_flinches_for * FLINCHES_PER_SECOND * TAU) * FLINCH * _flinches_for / FLINCHES_FOR
+	var facing_left := Transform2D(0.0, Vector2(-1.0, 1.0) / zoom, 0.0, (place + Vector2(flinch * body_length, 0.0)) * tile_render_size)
 	draw_set_transform_matrix(facing_left)
 	var edge_colour := colour.darkened(EDGE_SHADE)
 	for i in range(LEGS.size()):
@@ -176,6 +206,9 @@ func _draw() -> void:
 	draw_set_transform_matrix(facing_left * Transform2D(-bend, joint) * Transform2D(0.0, -joint))
 	_draw_part(ABDOMEN, 1.0 + breath, length_px, edge_colour)
 	_draw_stripes(1.0 + breath, length_px)
+	for i in range(mini(ceili(_wounds), WOUNDS.size())):
+		var wound := Vector2(ABDOMEN[0] + WOUNDS[i].x * ABDOMEN[2], ABDOMEN[1] + WOUNDS[i].y * ABDOMEN[3])
+		draw_circle(_point(wound.x, wound.y, length_px), WOUND_RADIUS * length_px, Color(wound_colour, minf(_wounds - i, 1.0)), true, -1.0, true)
 	draw_set_transform_matrix(facing_left)
 	_draw_part(THORAX, 1.0, length_px, edge_colour)
 	_draw_line([_point(WING_SCAR[0], WING_SCAR[1], length_px), _point(WING_SCAR[2], WING_SCAR[3], length_px),

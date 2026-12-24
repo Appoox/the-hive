@@ -353,6 +353,7 @@ func _build_nest() -> void:
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
 	queen_renderer.crumb_colour = crumb_colour
+	queen_renderer.wound_colour = worm_bite_colour.darkened(0.75)
 	layer.add_child(queen_renderer)
 	_add_worm(layer, nest)
 	_add_ants(layer, nest)
