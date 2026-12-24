@@ -4,6 +4,9 @@
 # Terrain through a TerrainRenderer created in code (scenes are mounting
 # points, CLAUDE.md Godot file rule 1).
 #
+# For the debug tools it can show another World in the same nest: one with a whole
+# colony living in it by itself (DESIGN.md §12, tools/colony_overlay.gd).
+#
 # The main scene since §15 item 11. main.tscn, the deploy sanity check, stays in
 # the repo unused, so Project Settings > Application > Run > Main Scene can be
 # pointed back at it.
@@ -11,6 +14,9 @@ extends Node2D
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
+# How much sky is shown over a colony's nest, in tiles: enough for the entrance's
+# mound.
+const SKY_OVER_COLONY := 1.5
 
 # Placeholder colours (DESIGN.md §11.3: coloured shapes, no final art), for the
 # cross-section look. Exported so they can be changed in the Inspector on this
@@ -33,6 +39,9 @@ const TUNING_PATH := "res://data/tuning.json"
 # 0.75 is the 12 px ant on a 16 px tile that §2.4 and §11.3 describe.
 @export_range(0.1, 3.0) var ant_length_tiles := 0.75
 @export var ant_colour := Color(0.07, 0.05, 0.04)
+# What a colony has in its nest besides ants.
+@export var crumb_colour := Color(0.93, 0.78, 0.38)
+@export var larva_colour := Color(0.95, 0.91, 0.8)
 # The two-frame leg flicker and the body bob (DESIGN.md §11.3). The legs
 # switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
 # body rises by up to bob_height tiles between switches, in proportion to
@@ -50,6 +59,10 @@ const TUNING_PATH := "res://data/tuning.json"
 @export var debug_tools := true
 
 var terrain: Terrain
+# Whether a whole colony is shown instead of the game's one ant.
+var _shows_colony := false
+# How close the game's view is to its one ant, from tuning.json.
+var _follow_zoom := 1.0
 var _driver: WorldDriver
 var _terrain_renderer: TerrainRenderer
 var _ant_renderer: AntRenderer
@@ -58,6 +71,23 @@ var _camera: CameraController
 
 
 func _ready() -> void:
+	# With the "expand" stretch aspect the visible width changes with the
+	# screen (wider on the phone than on desktop), so re-fit on every resize.
+	get_viewport().size_changed.connect(_fit_view)
+	_start()
+
+
+# Switches between the game's one ant and a whole colony. Each starts afresh.
+func _switch_world() -> void:
+	_shows_colony = not _shows_colony
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_start()
+
+
+# Builds everything there is to see, and starts its World.
+func _start() -> void:
 	var tuning := _load_json(TUNING_PATH)
 	var map := _load_json(MAP_PATH)
 
@@ -66,8 +96,8 @@ func _ready() -> void:
 	# "presentation" and "input" are the only sections game/ uses itself.
 	_driver = WorldDriver.new()
 	add_child(_driver)
-	if not _driver.start(map, tuning):
-		return  # World.from_dict has already reported why.
+	if not _driver.start(map, tuning, _shows_colony):
+		return  # The World has already reported why.
 	terrain = _driver.scene(SceneSim.SceneId.NEST).terrain
 	var presentation: Dictionary = tuning.get("presentation", {})
 
@@ -95,17 +125,27 @@ func _ready() -> void:
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
 
+	if _shows_colony:
+		var colony_renderer := ColonyRenderer.new()
+		colony_renderer.world = _driver.world
+		colony_renderer.scene_sim = _driver.scene(SceneSim.SceneId.NEST)
+		colony_renderer.tile_render_size = _terrain_renderer.tile_render_size
+		colony_renderer.crumb_colour = crumb_colour
+		colony_renderer.larva_colour = larva_colour
+		add_child(colony_renderer)
+
 	_ant_renderer = AntRenderer.new()
 	_ant_renderer.driver = _driver
 	_ant_renderer.scene_sim = _driver.scene(SceneSim.SceneId.NEST)
 	_ant_renderer.tile_render_size = _terrain_renderer.tile_render_size
 	_ant_renderer.body_length = ant_length_tiles
 	_ant_renderer.colour = ant_colour
+	_ant_renderer.crumb_colour = crumb_colour
 	_ant_renderer.leg_flicker_stride = leg_flicker_stride
 	_ant_renderer.bob_height = bob_height
 	_ant_renderer.bob_full_speed = bob_full_speed
 	_ant_renderer.dig_work_speed = dig_work_speed
-	# Added after the terrain, so ants are drawn over it.
+	# Added after the terrain, so ants are drawn over it, and over food and brood.
 	add_child(_ant_renderer)
 
 	_thumb_input = ThumbInput.new()
@@ -117,12 +157,9 @@ func _ready() -> void:
 	_camera.map_size = _terrain_renderer.pixel_size()
 	# Before they enter the tree: where the camera starts depends on its zoom.
 	_use_tuning(tuning)
+	_camera.zoom = _zoom()
 	add_child(_thumb_input)
 	add_child(_camera)
-
-	# With the "expand" stretch aspect the visible width changes with the
-	# screen (wider on the phone than on desktop), so re-fit on every resize.
-	get_viewport().size_changed.connect(_cover_view)
 	_cover_view()
 
 	# Last, because it may change the tuning as soon as it is there: it
@@ -132,6 +169,11 @@ func _ready() -> void:
 		overlay.file_tuning = tuning
 		overlay.apply = _change_tuning
 		add_child(overlay)
+		var colony_overlay := ColonyOverlay.new()
+		colony_overlay.driver = _driver
+		# Deferred, because the button that was tapped is one of the things to go.
+		colony_overlay.switched.connect(_switch_world, CONNECT_DEFERRED)
+		add_child(colony_overlay)
 
 
 # Takes the values that game/ uses itself and that can change while it runs.
@@ -144,7 +186,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
 	var presentation: Dictionary = tuning.get("presentation", {})
 	_camera.smoothing = float(presentation["camera_smoothing"])
-	_camera.zoom = Vector2.ONE * float(presentation["default_zoom"])
+	_follow_zoom = float(presentation["default_zoom"])
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:
@@ -153,7 +195,7 @@ func _change_tuning(tuning: Dictionary) -> bool:
 	if not _driver.retune(tuning):
 		return false
 	_use_tuning(tuning)
-	_cover_view()  # The zoom decides how much there is to cover.
+	_fit_view()
 	return true
 
 
@@ -171,6 +213,23 @@ func _show_digging() -> void:
 	for ant in _driver.scene(SceneSim.SceneId.NEST).ants:
 		if ant.digging:
 			_terrain_renderer.rebuild_around(ant.bite_centre, _driver.world.dig_bite_radius())
+
+
+func _fit_view() -> void:
+	if not is_instance_valid(_camera):
+		return  # Nothing is shown, because the World could not be built.
+	_camera.zoom = _zoom()
+	_cover_view()  # The zoom decides how much there is to cover.
+
+
+# How close the view is: to the one ant as tuning.json has it, and so far from a
+# colony that all of its nest is on screen, whatever the screen's shape.
+func _zoom() -> Vector2:
+	if not _shows_colony:
+		return Vector2.ONE * _follow_zoom
+	var nest := _terrain_renderer.pixel_size() + Vector2(0.0, SKY_OVER_COLONY * _terrain_renderer.tile_render_size)
+	var screen := get_viewport_rect().size
+	return Vector2.ONE * minf(screen.x / nest.x, screen.y / nest.y)
 
 
 # Paints the map and one whole view beyond it on every side. That is further

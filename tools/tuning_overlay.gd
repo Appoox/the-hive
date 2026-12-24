@@ -184,11 +184,7 @@ func _keep_press(event: InputEvent) -> void:
 # On a phone held sideways the hole for its camera can be at the left edge, so
 # everything starts to the right of that.
 func _fit_to_screen() -> void:
-	var inset := 0.0
-	if OS.has_feature("mobile"):
-		# Given in the screen's own pixels.
-		var design_pixels := get_viewport().get_visible_rect().size.x / DisplayServer.window_get_size().x
-		inset = DisplayServer.get_display_safe_area().position.x * design_pixels
+	var inset := TouchControl.safe_area(get_viewport()).position.x
 	_corner_button.position = Vector2(inset + MARGIN, MARGIN)
 	_panel_box.content_margin_left = inset + MARGIN
 	_panel.custom_minimum_size.x = inset + PANEL_WIDTH

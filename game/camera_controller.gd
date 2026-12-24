@@ -11,7 +11,7 @@ extends Camera2D
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
-# The ant to follow.
+# The ant to follow, or -1 for none.
 var ant_id := -1
 # Pixels per tile at 1x zoom, and seconds for the view to close about two
 # thirds of its distance to the ant (0 locks it to the ant), both from the
@@ -43,11 +43,12 @@ func view_size() -> Vector2:
 
 
 # Where the middle of the view belongs: on the ant as it is drawn this frame, as
-# nearly as the map's edges allow. If the ant has gone, the view stays put.
+# nearly as the map's edges allow. If the ant has gone, or there is none to
+# follow, the view stays put.
 func _target() -> Vector2:
 	var ant := driver.world.find_ant(ant_id)
 	if ant == null:
-		return position
+		return _held_to_map(position)
 	return _held_to_map(driver.drawn_pose(ant).position * tile_render_size)
 
 

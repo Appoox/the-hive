@@ -17,6 +17,15 @@ signal events_drained(events: Array[SimEvent])
 # reported as events.
 signal ticked
 
+# The fastest speed at which ants are still drawn gliding from where they were to
+# where they are. Beyond it they get too far in one step: the straight line
+# between the two places leads through the soil.
+const FASTEST_BLENDED := 4
+# However fast the world should go, it stops ticking for this step after so long.
+# A step is there every 50 ms, and what is left of it goes to drawing. Without
+# this a slow phone would fall further behind with every step, until it froze.
+const LONGEST_STEP_USEC := 30_000
+
 var world: World
 # What the possessed ant is told to do on every tick. ThumbInput
 # (game/input/thumb_input.gd) replaces it whenever the thumb changes what it
@@ -25,22 +34,29 @@ var input := TickInput.new()
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
+# How many ticks the world makes in the time of one. Always 1 in the game; the
+# debug tools make a colony live faster, and 0 is a pause (DESIGN.md §12).
+var speed := 1
+# How long one tick takes to work out, in milliseconds, averaged over the last
+# few steps. Shown by the debug tools.
+var tick_msec := 0.0
 
 # Each ant's pose as it was just before the latest tick, by ant id. drawn_pose
 # blends from these to the ants' current state (§3.1).
 var _previous_poses: Dictionary[int, AntPose] = {}
 
 
-# Builds the World from the parsed nest map and the whole parsed tuning.json.
-# Returns false if the World cannot be built; it has already reported why.
+# Builds the World from the parsed nest map and the whole parsed tuning.json: the
+# game's, with its one ant, or one with a whole colony living in the nest by
+# itself. Returns false if the World cannot be built; it has already reported why.
 #
 # If the engine's physics tick rate is not the World's tick_hz, this reports an
 # error and the world never ticks. The ant stays frozen rather than running at
 # the wrong speed, where feel would be tuned against the wrong numbers. The
 # rate is a project setting (DESIGN.md §2.6); game/ checks it here because the
 # sim knows nothing of the engine.
-func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
-	world = World.from_dict(nest_map, tuning)
+func start(nest_map: Dictionary, tuning: Dictionary, with_colony := false) -> bool:
+	world = World.colony_from_dict(nest_map, tuning) if with_colony else World.from_dict(nest_map, tuning)
 	if world == null:
 		return false
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
@@ -83,7 +99,7 @@ func drawn_pose(ant: Ant) -> AntPose:
 	var current := AntPose.of(ant)
 	var previous: AntPose = _previous_poses.get(ant.id)
 	if previous == null:
-		return current  # No tick since it appeared.
+		return current  # No tick since it appeared, or the world is paused or too fast.
 	return previous.blended_to(current, Engine.get_physics_interpolation_fraction())
 
 
@@ -95,10 +111,20 @@ func _physics_process(_delta: float) -> void:
 	# Copied before the tick, so drawn_pose can blend from the tick before.
 	# Rebuilt each time, so an ant that has gone leaves nothing behind.
 	_previous_poses.clear()
-	for scene_sim in world.scenes:
-		for ant in scene_sim.ants:
-			_previous_poses[ant.id] = AntPose.of(ant)
-	world.tick(input)
+	if speed == 0:
+		return
+	if speed <= FASTEST_BLENDED:
+		for scene_sim in world.scenes:
+			for ant in scene_sim.ants:
+				_previous_poses[ant.id] = AntPose.of(ant)
+	var started := Time.get_ticks_usec()
+	var spent := 0
+	var made := 0
+	while made < speed and spent < LONGEST_STEP_USEC:
+		world.tick(input)
+		made += 1
+		spent = Time.get_ticks_usec() - started
+	tick_msec = lerpf(tick_msec, spent / 1000.0 / made, 0.1)
 	ticked.emit()
 
 

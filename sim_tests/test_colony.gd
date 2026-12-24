@@ -164,6 +164,23 @@ func test_a_larva_that_eats_again_gets_over_its_hunger():
 	assert_almost_eq(colony.larvae[0].hunger, 5.0, 1e-6, "15 seconds without, 10 with")
 
 
+func test_growth_share_goes_from_0_to_1_while_a_larva_grows_up():
+	var colony := _colony({"starting_food": 20, "starting_larvae": 1})
+	var larva := colony.larvae[0]
+	assert_eq(colony.growth_share(larva), 0.0)
+	_feed(colony, [], 2.5)
+	assert_almost_eq(colony.growth_share(larva), 0.25, 1e-6)
+	_feed(colony, [], 9.0)
+	assert_eq(colony.growth_share(larva), 1.0, "and not beyond")
+
+
+func test_the_store_amounts_to_whole_crumbs_and_perhaps_part_of_one():
+	assert_eq(_colony().crumbs_stored(), 0)
+	assert_eq(_colony({"starting_food": 20}).crumbs_stored(), 2)
+	assert_eq(_colony({"starting_food": 20.1}).crumbs_stored(), 3)
+	assert_eq(_colony({"starting_food": 20, "food_per_crumb": 0}).crumbs_stored(), 0, "crumbs without food in them")
+
+
 # --- Laying -------------------------------------------------------------------
 
 func test_with_plenty_coming_in_the_queen_lays_every_egg_interval():

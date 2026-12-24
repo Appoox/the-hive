@@ -50,6 +50,9 @@ const ANTENNAE: Array[Array] = [
 	[0.43, 0.36, 0.49, 0.51, 0.64, 0.47],
 	[0.41, 0.37, 0.45, 0.50, 0.60, 0.49],
 ]
+# The crumb an ant carries, held out in front of its head: [centre x, centre
+# height, radius].
+const CRUMB: Array[float] = [0.54, 0.30, 0.13]
 # Leg and antenna thickness, in body lengths.
 const LEG_WIDTH := 0.035
 const ANTENNA_WIDTH := 0.025
@@ -66,6 +69,7 @@ var tile_render_size: float = 0.0
 # The ant's length in tiles, and its colour: the owning view's exports.
 var body_length: float = 0.0
 var colour := Color.BLACK
+var crumb_colour := Color.WHITE
 # The leg flicker and the bob, also the owning view's exports: tiles crawled
 # per leg frame, the bob's full height in tiles, and the speed in tiles per
 # second at which the bob reaches it. A stride of 0 turns both off.
@@ -99,11 +103,13 @@ class DrawnAnt:
 	var pose: AntPose
 	var leg_frame: int  # 0 or 1
 	var lift: float     # the bob, in tiles
+	var has_crumb: bool
 
-	func _init(ant_pose: AntPose, frame: int, lift_tiles: float) -> void:
+	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool) -> void:
 		pose = ant_pose
 		leg_frame = frame
 		lift = lift_tiles
+		has_crumb = carries_crumb
 
 
 func _init() -> void:
@@ -135,7 +141,7 @@ func _process(delta: float) -> void:
 		gait.speed = moved / delta if delta > 0.0 else 0.0
 		gait.last_position = pose.position
 		gaits[ant.id] = gait
-		_drawn.append(DrawnAnt.new(pose, _leg_frame(gait), _lift(gait)))
+		_drawn.append(DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried == Ant.Carried.FOOD))
 	_gaits = gaits
 	queue_redraw()
 
@@ -217,6 +223,8 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 		# top stops small, turning shapes from shimmering.
 		outline.append(outline[0])
 		draw_polyline(outline, colour, MIN_LINE_PX, true)
+	if drawn.has_crumb:
+		draw_circle(_point(CRUMB[0], CRUMB[1] + lift, length_px), CRUMB[2] * length_px, crumb_colour, true, -1.0, true)
 
 
 # A point of the silhouette, from body lengths to local pixels.

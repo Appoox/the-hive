@@ -122,6 +122,17 @@ func store_crumb() -> void:
 	intake += _food_per_crumb / _intake_time
 
 
+# How many crumbs the store amounts to, the last of them perhaps only in part: once
+# there, food is one pool and not eaten by the crumb. For showing it (game/).
+func crumbs_stored() -> int:
+	return ceili(food / _food_per_crumb) if _food_per_crumb > 0.0 else 0
+
+
+# How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.
+func growth_share(larva: Larva) -> float:
+	return clampf(larva.growth / _larva_maturation_time, 0.0, 1.0)
+
+
 # The queen's laying (DESIGN.md §8.3). What comes in beyond what the ants eat is
 # what there is to raise larvae on, so that is how fast she lays, up to one larva
 # every egg_interval seconds. If the store then holds less than one larva needs, she

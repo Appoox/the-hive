@@ -100,3 +100,15 @@ func _moved(_to: Vector2) -> void:
 # ended unreported.
 func _lifted(_at: Vector2, _canceled: bool) -> void:
 	pass
+
+
+# The part of the screen the debug tools keep to, in design pixels: all of it, but
+# for a strip at the end where a phone held sideways has the hole for its camera.
+static func safe_area(viewport: Viewport) -> Rect2:
+	var screen := viewport.get_visible_rect()
+	if not OS.has_feature("mobile"):
+		return screen
+	# Given in the screen's own pixels.
+	var design_pixels := screen.size.x / DisplayServer.window_get_size().x
+	var area := DisplayServer.get_display_safe_area()
+	return Rect2(Vector2(area.position) * design_pixels, Vector2(area.size) * design_pixels)
