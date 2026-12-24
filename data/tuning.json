@@ -35,14 +35,14 @@
   },
 
   "nestwork": {
-    "_comment": "What idle workers do in the nest. They DIG when it is crowded: every ant needs room_per_ant square tiles of open ground, and without that for one more the queen waits. After a rest one takes it up with a chance of dig_chance, if nobody is at it, and digs worker_dig_speed times as fast as your ant. Chambers go at most chamber_width_max from the shaft, and the shaft goes down by chamber_spacing for the next one. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
+    "_comment": "What idle workers do in the nest. They DIG when it is crowded: every ant needs room_per_ant square tiles of open ground, and without that for one more the queen waits. After a rest one takes it up with a chance of dig_chance, if nobody is at it, and digs worker_dig_speed times as fast as your ant. That is slow, so digging is something that you can do for your colony: in half an hour it grows almost half as large again if you do. Chambers go at most chamber_width_max from the shaft, and the shaft goes down by chamber_spacing for the next one. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
     "spoil_load": 0.2,
     "spoil_haul_time": 1.5,
     "haul_chance": 0.3,
     "heap_spread": 0.3,
     "room_per_ant": 3.0,
     "dig_chance": 0.3,
-    "worker_dig_speed": 0.2,
+    "worker_dig_speed": 0.1,
     "chamber_width_max": 13.0,
     "chamber_spacing": 4.6
   },
@@ -62,7 +62,7 @@
   },
 
   "colony": {
-    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts for it, it does; left alone it takes about half as long again. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
+    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
@@ -80,12 +80,12 @@
   },
 
   "surface": {
-    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants have to walk round: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. Food smells, all round it alike: the chance that an ant looking for food turns toward it, each time it chooses its way, is 1 at the middle of a source and evenly less further out, to 0 at food_smell_reach tiles. It is drawn as far as that, too. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 with 40 crumbs every 240 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
+    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants have to walk round: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. Food smells, all round it alike: the chance that an ant looking for food turns toward it, each time it chooses its way, is 1 at the middle of a source and evenly less further out, to 0 at food_smell_reach tiles. It is drawn as far as that, too. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed crumbs x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 87 with the 47 crumbs that a source has on average, every 270 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
     "width_tiles": 120,
     "height_tiles": 80,
     "food_source_count": 6,
-    "food_respawn_interval": 240.0,
-    "food_per_source": 10,
+    "food_respawn_interval": 270.0,
+    "food_per_source": 20,
     "food_per_source_far": 80,
     "food_distance_min": 15.0,
     "food_smell_reach": 4.0,

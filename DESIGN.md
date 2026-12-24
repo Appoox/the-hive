@@ -122,6 +122,7 @@ res://
     surface.gd              #   The smoothed outline ants crawl on
     pheromone_field.gd      #   One channel's scent grid: lay, diffuse, decay, sample
     distance_field.gd       #   The way to one place from everywhere, rebuilt on terrain change
+    outline_graph.gd        #   The outline as a net, which all those ways are found on
     spatial_index.gd        #   Neighbour queries behind a swappable implementation
     movement.gd             #   Surface adhesion in the nest, walking on the surface
     scene_sim.gd            #   What the two simulated spaces have in common
@@ -221,7 +222,7 @@ Fixed, and documented because changing it changes behaviour:
 1. Decay and diffuse both pheromone fields, in both scenes
 2. Transfer pheromone across entrance links
 3. Update terrain (collapse resolution)
-4. Rebuild the distance fields if terrain has changed since the last time, and open the entrances that this has made
+4. Rebuild the distance fields if terrain has changed since the last time, one per tick (§6.3), and open the entrances that this has made
 5. Update worms
 6. Update ants (arrays iterated in stable id order), those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
 7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
@@ -281,7 +282,7 @@ Spoil piles do not block movement. They are a work queue with a visual.
 ### 4.4 Who digs where
 
 - **The player pioneers.** Possessed workers dig wherever they stand.
-- **Workers dig when it gets crowded** (v0.4, `sim/digging.gd`): when the nest has no room for another ant (§8.3), an idle worker takes it up after a rest, with a chance of `dig_chance`, unless it is hungry. One at a time: more do not fit at the end of a tunnel, and in real ants too [few do most of the digging](https://qbios.gatech.edu/node/351). It digs `worker_dig_speed` times as fast as the player's ant, a fifth, so the player's own digging counts for a lot.
+- **Workers dig when it gets crowded** (v0.4, `sim/digging.gd`): when the nest has no room for another ant (§8.3), an idle worker takes it up after a rest, with a chance of `dig_chance`, unless it is hungry. One at a time: more do not fit at the end of a tunnel, and in real ants too [few do most of the digging](https://qbios.gatech.edu/node/351). It digs `worker_dig_speed` times as fast as the player's ant, a tenth, so the player's own digging counts for a lot: see §15.3 for how much.
 - **What they dig keeps the shape of a real nest** (§4.8). They widen a chamber, or dig a new one across the shaft from another, or take the shaft further down for the next. Which of all that the ground has room for is left to chance, so no two nests grow alike. They leave walls standing, keep clear of rock, and only the shaft may cross what the player has dug.
 - Widening and maintaining the passages that the player has opened is not built.
 
@@ -434,7 +435,9 @@ It finds home, the entrance it came out of (§10.3), without a trail, in a strai
 
 **It goes round stones and twigs** (v0.4, §10.1), along their edge, as real ants [follow walls](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1602045/). It turns to the side that it leans to anyway, and keeps to that side until its way is clear. The shapes have no hollows and there is always room between two of them, so this needs no pathfinding either, and nobody gets stuck.
 
-**In the nest ants go by distance fields.** A single flood-fill outward from an entrance gives every ant "downhill is out" for free, with no per-ant pathfinding. Every entrance has one, and so has the granary. Recomputed when terrain changes.
+**In the nest ants go by distance fields.** A single flood-fill outward from an entrance gives every ant "downhill is out" for free, with no per-ant pathfinding. Every entrance has one, and so has the granary, and in v0.4 the next spoil and the next bite. Recomputed when terrain changes.
+
+**One field is recomputed on a tick, and they take turns** (v0.4). All of them spread along the same net of outline pieces (`sim/outline_graph.gd`), which is kept and only worked out anew around what was dug. Before that each field explored the whole outline by itself. In a nest with twelve chambers and three entrances every bite that opened then took 577 ms, which on a phone is a freeze. Now the longest tick is about 20 ms. For the few ticks until a field has had its turn, an ant that stands right where something was dug waits.
 
 The flood runs along the outline, and across every gap an ant could step over (§6.1), because that is where ants go. Open air is not a way through: a chamber's ceiling can be close to its floor and still a long crawl away. So at every point of the outline an ant knows whether to go one way, the other way, or across. Reaching the granary is a second field of the same kind.
 
@@ -540,8 +543,8 @@ Soldiers, with nothing to fight yet, are always idle.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
 - On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
-- **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 10, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays, and so does an entrance that is dug nearer to it (§10.3).
-- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: 40 crumbs, which is about the mean, every 240 seconds feed 83 ants, and every 120 seconds twice as many.
+- **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 20, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays.
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: the 47 crumbs that one has on average, every 270 seconds, feed 87 ants, and every 135 seconds twice as many.
 
 ### 8.2 Brood
 
@@ -624,9 +627,10 @@ Possession is retained. The same ant emerges on the other side, and the view wit
 ### 10.3 Entrances
 
 - One at start. The player can dig upward and break the surface to create more (v0.4, `sim/entrance.gd`): wherever the top of the ground is open there is a way out, and a hole on the surface.
-- **The nest is a slice through the ground from left to right,** and its first entrance is in the middle of the surface. So any other comes out as far left or right of that one as it is in the nest. Digging 20 tiles to the right brings the food over there 20 tiles nearer.
+- **The nest is a slice through the ground from left to right,** and its first entrance is in the middle of the surface. So any other comes out as far left or right of that one as it is in the nest.
+- **That does not bring food in faster yet.** Digging 20 tiles to the right makes the way outside 20 tiles shorter, but the way through the nest to the granary as much longer. What it saves is stones, twigs and trails that are hard to follow. Measured with a find 45 tiles away and an entrance dug 30 tiles that way, ants bring in as much as before (§15.3). What an entrance is to be good for is still to be decided.
 - **Ants go home through the entrance they came out of,** as real foragers [keep to their own](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7290572/). A worker that follows a trail goes out by the entrance that the trail runs through: where there are several, the stronger one is likelier, as at any fork (§6.3). One that goes out to scout takes the nearest. So the colony takes to a new entrance once somebody has carried food in through it, and that is the player.
-- Food grows back anywhere but near the first entrance (§8.1). Near one that was dug it may lie, and that is what digging one is good for.
+- Food grows back anywhere but near the first entrance (§8.1). Near one that was dug it may lie.
 - More entrances mean more foraging throughput and more ways in for the worm. That trade is the point.
 - Each entrance links a pheromone cell pair between the two fields (§5.4).
 
@@ -685,7 +689,7 @@ None in v1.
 
 Built **before** content, not after. This is roughly two evenings of work and it pays back for the life of the project.
 
-- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on; a new tunable gets its slider in the same change, and by now there are about fifty, in three groups: the ant, trails and the colony. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
+- **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on; a new tunable gets its slider in the same change, and by now there are about seventy, in three groups: the ant, trails and the colony. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
 - **Watching the colony** — a Colony button beside Tune shows the whole nest at once, or, with another button, the whole surface, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). It is the same world as in the game, and it goes on meanwhile, with the player's ant living by itself. Left alone from the start it is, tick for tick, what the colony runs play. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
 - **Time controls** — pause, 0.25×, 4×. So far only for watching: pause, 1×, 4×, 20× and 60×, because a colony takes 40 minutes to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
@@ -817,7 +821,7 @@ Left for later: alarm scent, and the link between the two scenes' fields that ca
 
 **The question v0.3 answers** is *is indirect control satisfying or frustrating.* The answer, played on 24 December 2026: "The animations need more work, but for this stage, everything looks good."
 
-**What the numbers do now,** measured headless with `tools/colony_run.gd` or the same simulation. "With a player" is a simple program that steers the possessed ant: it searches by what a phone's screen would show, brings home one crumb from each source it finds, and looks for the next.
+**What the numbers did in v0.3,** measured headless with `tools/colony_run.gd` or the same simulation. "With a player" is a simple program that steers the possessed ant: it searches by what a phone's screen would show, brings home one crumb from each source it finds, and looks for the next.
 
 - **The colony answers your trail.** With 5 other workers at home, one crumb that you bring home from 30 tiles away sends 3 of them out within a minute, the first usually within 10 seconds, and in two minutes they fetch 9 more. One crumb brought by another ant sends out hardly anybody.
 - **A trail five times as strong is followed far better.** Of ants that set out along a fresh trail of 40 tiles, 92% get to the food if it is yours and 34% if a single other ant laid it. After three minutes it is 39% and 7%, and 7% would get there by chance.
@@ -845,6 +849,15 @@ Ordered, like the lists above. Decided on 24 December 2026:
 7. **Play it** on the phone.
 
 **The question v0.4 answers** is *is this one game or two.*
+
+**What the numbers do now,** measured as in v0.3 (§15.2). The program that plays "with a player" brings home one crumb from each source it finds. Where it digs as well, it does so only while the nest is crowded, a bite every three seconds.
+
+- **Digging pays.** With a player who scouts and digs, a colony has about 48 ants after 30 minutes and 78 after an hour. If the player only scouts it has 34 and 58, because the queen waits two thirds of the time. Left alone it has 27 and 49. For that workers dig at a tenth of the player's speed; at a fifth, digging made only half the difference.
+- **An entrance that you dig does not bring in more food.** With a find 45 tiles away and an entrance dug 30 tiles that way, 20 ants bring in 191 crumbs in 10 minutes, and 209 by the first entrance. The way outside is shorter, but the way through the nest to the granary is as much longer (§10.3). Two ways out of that were tried: with food put down just inside the entrance it is 350, and if open ground were walked at 0.6 of the speed in tunnels it is 158 against 119. Still to be decided.
+- **The surface is worth crossing, and costs something to cross.** On bare ground the same colony has 59 ants after 30 minutes instead of 48.
+- **Trails are followed better than in v0.3,** old ones above all, because of the two rules on bends and on not turning back (§6.3): a trail of yours that is 40 tiles long brings 93% of the ants that set out along it to the food, and 52% after three minutes. It was 39%. One crumb that you bring home still sends out about 3 of 5 idle workers within a minute, stones or not.
+- **Nobody starves.** Of 8 colonies left alone for three hours none lost an ant to hunger, and they ended with 68 to 82. When food stops growing back after an hour, the colony is dead 50 to 60 minutes later.
+- **It costs as much as before.** A tick takes 1.1 ms with 83 ants and 1.7 ms with 163, on the same 2.1 GHz server core, and 3 ms on average while somebody digs. The phone has not been measured yet.
 
 ---
 
@@ -875,7 +888,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
 - **How much room there is** (§8.3) — the decision was that every ant needs room, that the queen waits when it is crowded, and that idle workers then widen chambers or dig new ones. That all open ground counts alike, shafts too, that one worker digs at a time, that the nest starts with three chambers instead of five, and by what plan it grows are defaults I added.
-- **What lies on the surface** (§10.1) — the decision was stones and twigs that ants have to walk around, and bigger finds further out. How many there are, how large, that they lie by chance, and that far finds have eight times as much as near ones are defaults I added. So is how ants find their way round a sharp bend in a trail, and that they hardly ever follow one back home (§6.3).
+- **How fast workers dig** (§4.4) — a tenth of the player's speed, so that digging is something the player can do for the colony. With the numbers in v0.4 a colony whose player digs grows almost half as large again in half an hour.
+- **What lies on the surface** (§10.1) — the decision was stones and twigs that ants have to walk around, and bigger finds further out. How many there are, how large, that they lie by chance, and that the furthest finds have four times as much as the nearest are defaults I added. So is how ants find their way round a sharp bend in a trail, and that they hardly ever follow one back home (§6.3).
 - **A number that turns amber** (§11.2) — the decision was that food, ants, larvae and what the ant carries are on the screen. That the first two change colour when they are what the colony lacks is a default I added. Without it nobody could tell that the queen is waiting for room, and that digging is what helps.
 - **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
 

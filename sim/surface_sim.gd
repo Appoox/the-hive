@@ -244,7 +244,7 @@ func _is_going_in(ant: Ant) -> bool:
 
 
 # Fills a source, somewhere by chance: anywhere but close to the first entrance. Close to
-# one that the player has dug it may lie, and that is what digging one is good for.
+# one that the player has dug it may lie.
 func _grow(source: FoodSource, rng: Rng) -> void:
 	for i in range(MOST_TRIES):
 		source.position = _somewhere(rng)

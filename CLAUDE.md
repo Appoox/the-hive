@@ -166,7 +166,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 3 — room for every ant, a queen who waits, and workers that dig (`sim/digging.gd`, `DESIGN.md` §4.4, §8.3). The nest starts with three chambers and grows
 - [x] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out (`sim/obstacle.gd`, `DESIGN.md` §10.1, §8.1). With them, ants that keep to a trail round a sharp bend (§6.3)
 - [x] Item 5 — numbers and pause on the screen (`game/hud/`, `DESIGN.md` §11.1, §11.2)
-- [ ] Item 6 — find the numbers again
+- [x] Item 6 — the numbers: with a player who scouts and digs about 48 ants after 30 minutes and 78 after an hour; one who does not dig has 34 and 58, and a colony left alone 27 and 49 (`DESIGN.md` §15.3). An entrance you dig does not bring in more food yet: to be decided. Ways through the nest no longer stop the game when something is dug (`sim/outline_graph.gd`)
 - [ ] Item 7 — play it on the phone
 
 ### v0.3 — done

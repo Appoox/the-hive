@@ -113,6 +113,7 @@ func _play(number: int) -> Dictionary:
 		if minute - 1 == _options["famine"]:
 			# What is still out there can be gathered; what grows back is nothing.
 			tuning["surface"]["food_per_source"] = 0
+			tuning["surface"]["food_per_source_far"] = 0
 			world.retune(tuning)
 		if not world.colony.is_dead:
 			for tick in range(60 * world.tick_hz):
