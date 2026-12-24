@@ -40,7 +40,7 @@ func _lifted(at: Vector2, canceled: bool) -> void:
 
 func _draw() -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = LIT_FILL_COLOUR if is_on or _is_held else FILL_COLOUR
+	box.bg_color = LIT_FILL_COLOUR if is_on or _is_held else DARK_FILL_COLOUR
 	box.set_corner_radius_all(CORNER_RADIUS)
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	for strand in range(-1, 2):

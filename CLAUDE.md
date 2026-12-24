@@ -165,7 +165,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 2 — spoil that workers carry out, and heaps that grow around the entrances (`sim/hauling.gd`, `DESIGN.md` §4.3)
 - [x] Item 3 — room for every ant, a queen who waits, and workers that dig (`sim/digging.gd`, `DESIGN.md` §4.4, §8.3). The nest starts with three chambers and grows
 - [x] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out (`sim/obstacle.gd`, `DESIGN.md` §10.1, §8.1). With them, ants that keep to a trail round a sharp bend (§6.3)
-- [ ] Item 5 — numbers and pause on the screen
+- [x] Item 5 — numbers and pause on the screen (`game/hud/`, `DESIGN.md` §11.1, §11.2)
 - [ ] Item 6 — find the numbers again
 - [ ] Item 7 — play it on the phone
 

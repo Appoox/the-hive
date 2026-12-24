@@ -20,6 +20,9 @@ const DIM_COLOUR := Color(0.93, 0.9, 0.84, 0.4)
 const CHANGED_COLOUR := Color(1.0, 0.72, 0.25)
 const FILL_COLOUR := Color(1.0, 1.0, 1.0, 0.12)
 const LIT_FILL_COLOUR := Color(1.0, 1.0, 1.0, 0.3)
+# Behind the game's own signs and numbers: dark, so that they can be read on the pale
+# surface too.
+const DARK_FILL_COLOUR := Color(0.06, 0.04, 0.03, 0.5)
 
 # Whether a finger is down here, and if so which: its touch index, or MOUSE.
 var _is_held := false

@@ -58,6 +58,8 @@ func _ready() -> void:
 	add_child(_scene_button)
 	_build_panel()
 	driver.events_drained.connect(_count_deaths)
+	# The game's own button stops the world as well.
+	driver.speed_changed.connect(_show_speed)
 	_sure_timer = Timer.new()
 	_sure_timer.one_shot = true
 	_sure_timer.timeout.connect(func() -> void: _restart_button.text = "Restart")
@@ -74,7 +76,7 @@ func show_watching(is_watching: bool, shown_scene: SceneSim.SceneId) -> void:
 	set_process(is_watching)
 	_shown_scene = shown_scene
 	_name_scene_button()
-	_set_speed(driver.speed)
+	_show_speed()
 
 
 func _new_button(text: String, on_tap: Callable) -> TouchButton:
@@ -155,10 +157,13 @@ func _restart() -> void:
 
 func _set_speed(speed: int) -> void:
 	driver.speed = speed
+
+
+func _show_speed() -> void:
 	for i in range(SPEEDS.size()):
-		_speed_buttons[i].is_chosen = SPEEDS[i] == speed
+		_speed_buttons[i].is_chosen = SPEEDS[i] == driver.speed
 	# What was reached before says nothing about the new speed.
-	_reached_speed = speed
+	_reached_speed = driver.speed
 	_measured_for = 0.0
 	_ticks_before = driver.world.tick_count
 

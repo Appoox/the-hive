@@ -16,8 +16,8 @@ extends CanvasLayer
 # has room for five.
 #
 # Not here: values nothing uses yet, and those that need a new World or a new
-# picture of the terrain, such as cells_per_tile, what a colony starts with, and how
-# large the surface is.
+# picture of the terrain, such as cells_per_tile, what a colony starts with, how large
+# the surface is and what lies about on it.
 const SLIDERS := {
 	"ant": {
 		"movement": [
@@ -74,6 +74,8 @@ const SLIDERS := {
 			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
 			["foraging", "bend_share", 0.0, 1.0, 0.05, ""],
 			["foraging", "homeward_pull", 0.0, 1.0, 0.05, ""],
+		],
+		"sniff": [
 			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
 			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
 			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],

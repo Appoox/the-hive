@@ -152,6 +152,8 @@ res://
       thumb_input.gd        #   One thumb → tick_input.gd
       touch_control.gd      #   What every button and slider is built on
     hud/
+      colony_numbers.gd     #   Food, ants, larvae and what your ant carries (§11.2)
+      pause_button.gd
       scent_button.gd       #   Shows scent plainly (§5.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
@@ -648,7 +650,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong.
 - Collapse tunnel: contextual, with confirmation.
 - Scent heatmap: toggle.
-- Pause: shipped. Fast-forward is debug-only in v1.
+- Pause: shipped (v0.4), a button beside the one for scent, in the top right corner. Everything stops just where it is drawn, and goes on from there. Fast-forward is debug-only in v1.
 - Caste ratio: one slider, in a pull-out panel.
 
 **This is already a lot of buttons for one thumb.** v0.1 ships movement and dig only. The full set is a design problem to be solved at v0.4 with a real device in hand, not specified in advance.
@@ -660,6 +662,8 @@ Permanently visible: food count, ant count, larva count, carried-item icon. Noth
 **Numbers only, no words.** No text anywhere in v1.
 
 Food running low is communicated by the food number plus larvae visibly weakening.
+
+Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. The larvae do not weaken visibly yet.
 
 ### 11.3 Art
 
@@ -872,6 +876,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
 - **How much room there is** (§8.3) — the decision was that every ant needs room, that the queen waits when it is crowded, and that idle workers then widen chambers or dig new ones. That all open ground counts alike, shafts too, that one worker digs at a time, that the nest starts with three chambers instead of five, and by what plan it grows are defaults I added.
 - **What lies on the surface** (§10.1) — the decision was stones and twigs that ants have to walk around, and bigger finds further out. How many there are, how large, that they lie by chance, and that far finds have eight times as much as near ones are defaults I added. So is how ants find their way round a sharp bend in a trail, and that they hardly ever follow one back home (§6.3).
+- **A number that turns amber** (§11.2) — the decision was that food, ants, larvae and what the ant carries are on the screen. That the first two change colour when they are what the colony lacks is a default I added. Without it nobody could tell that the queen is waiting for room, and that digging is what helps.
 - **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
 
 ---

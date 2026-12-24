@@ -53,16 +53,22 @@ outline, one of the colony's workers.
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
   wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
-- **Golden strands** are the smell of food. They lead to it.
+- **Golden strands** are the smell of food. They lead to it. The further from the
+  first entrance, the more there is.
+- **Stones and twigs** are in the way. Push against one, leaning to a side, and
+  your ant goes round it on that side.
 - Walk onto **food** to pick up a crumb, and take it to the heap in the second
   chamber. On the way you lay a trail that is five times as strong as the
   others'. The ones that come across it follow it.
-- The button in the **top right corner** shows scent plainly.
+- **At the top** you see how many crumbs, ants and larvae the colony has, and what
+  your ant carries. Crumbs turn amber when there are none left, and ants when the
+  nest has no room for another.
+- The buttons in the **top right corner** pause the game and show scent plainly.
 - **Hold still** to dig, in the nest. It stops when it breaks through into a
   chamber or a tunnel. Lift your thumb and hold still again to dig on.
   The others carry the spoil out when they have nothing better to do. When the
-  nest is crowded the queen waits, and one of them digs. Whatever you dig is room
-  too.
+  nest is crowded the queen waits, and one of them digs, five times as slowly as
+  you. Whatever you dig is room too.
 - **Dig up** through the top of the ground, and you have made another entrance. It
   comes out on the surface as far left or right of the first as it is in the nest.
   The others use it once you have carried food in through it.

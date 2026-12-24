@@ -16,6 +16,8 @@ signal events_drained(events: Array[SimEvent])
 # as soil coming loose under a dig: it is read straight from the sim, not
 # reported as events.
 signal ticked
+# The world goes faster or slower from now on, or has stopped, or goes on.
+signal speed_changed
 
 # The fastest speed at which ants are still drawn gliding from where they were to
 # where they are. Beyond it they get too far in one step: the straight line
@@ -35,9 +37,17 @@ var input := TickInput.new()
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
-# How many ticks the world makes in the time of one. Always 1 in the game; the
-# debug tools make a colony live faster, and 0 is a pause (DESIGN.md §12).
-var speed := 1
+# How many ticks the world makes in the time of one. 0 is a pause (DESIGN.md §11.1), and
+# apart from that it is always 1 in the game; the debug tools make a colony live faster
+# (§12).
+var speed := 1:
+	set(new_speed):
+		if new_speed == 0 and speed > 0:
+			_speed_before_pause = speed
+			_paused_at = Engine.get_physics_interpolation_fraction()
+			_is_held = true
+		speed = new_speed
+		speed_changed.emit()
 # How long one tick takes to work out, in milliseconds, averaged over the last
 # few steps. Shown by the debug tools.
 var tick_msec := 0.0
@@ -45,6 +55,11 @@ var tick_msec := 0.0
 # Each ant's pose as it was just before the latest tick, by ant id. drawn_pose
 # blends from these to the ants' current state (§3.1).
 var _previous_poses: Dictionary[int, AntPose] = {}
+# How fast it went before it was paused, and how far between two ticks the ants were
+# drawn then. They stay just there until the first tick after the pause.
+var _speed_before_pause := 1
+var _paused_at := 0.0
+var _is_held := false
 
 
 # Builds the World from the parsed nest map and the whole parsed tuning.json. Returns
@@ -80,6 +95,18 @@ func retune(tuning: Dictionary) -> bool:
 	return world.retune(tuning)
 
 
+# Stops the world, or lets it go on as fast as before.
+func toggle_pause() -> void:
+	speed = _speed_before_pause if speed == 0 else 0
+
+
+# Goes as fast as the game does from now on, or from the end of a pause.
+func go_at_game_speed() -> void:
+	_speed_before_pause = 1
+	if speed > 0:
+		speed = 1
+
+
 # The player's ant, or null while there is no worker alive.
 func possessed_ant() -> Ant:
 	return world.find_ant(world.possessed_id)
@@ -96,26 +123,27 @@ func drawn_pose(ant: Ant) -> AntPose:
 	var current := AntPose.of(ant)
 	var previous: AntPose = _previous_poses.get(ant.id)
 	if previous == null:
-		return current  # No tick since it appeared, or the world is paused or too fast.
+		return current  # No tick since it appeared, or the world is too fast.
 	if previous.scene_id != current.scene_id:
 		return current  # It has just gone through the entrance. There is no way between.
-	return previous.blended_to(current, Engine.get_physics_interpolation_fraction())
+	return previous.blended_to(current, _paused_at if _is_held else Engine.get_physics_interpolation_fraction())
 
 
 # Godot's delta is not passed on: the sim always advances by its own fixed
 # tick_seconds, never by a variable delta (DESIGN.md §3.2).
 func _physics_process(_delta: float) -> void:
-	if not ticking:
+	if not ticking or speed == 0:
 		return
-	# Copied before the tick, so drawn_pose can blend from the tick before.
+	# Copied before the tick, so drawn_pose can blend from the tick before. After a pause
+	# that is from where the ants have been drawn all the while, or they would jump.
 	# Rebuilt each time, so an ant that has gone leaves nothing behind.
-	_previous_poses.clear()
-	if speed == 0:
-		return
+	var poses: Dictionary[int, AntPose] = {}
 	if speed <= FASTEST_BLENDED:
 		for scene_sim in world.scenes:
 			for ant in scene_sim.ants:
-				_previous_poses[ant.id] = AntPose.of(ant)
+				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
+	_previous_poses = poses
+	_is_held = false
 	var started := Time.get_ticks_usec()
 	var spent := 0
 	var made := 0

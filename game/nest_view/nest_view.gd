@@ -19,8 +19,9 @@ const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
 # How much sky is shown over the whole nest, in tiles: enough for the entrance's mound.
 const SKY_OVER_NEST := 1.5
-# How far buttons keep from the edge of the screen, in design pixels.
+# How far buttons keep from the edge of the screen, and from each other, in design pixels.
 const SCREEN_MARGIN := 30.0
+const BUTTON_GAP := 16.0
 # What lies over what on the screen: the dark that the view fades in from, the game's
 # own buttons, and the debug tools.
 const FADE_LAYER := 1
@@ -110,6 +111,8 @@ var _ground_renderer: GroundRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _food_smell_renderer: FoodSmellRenderer
 var _scent_button: ScentButton
+var _pause_button: PauseButton
+var _colony_numbers: ColonyNumbers
 var _thumb_input: ThumbInput
 var _camera: CameraController
 var _fade: ColorRect
@@ -194,7 +197,7 @@ func _watch(is_watching: bool) -> void:
 	_thumb_input.is_steering = not is_watching
 	_driver.input = TickInput.away() if is_watching else TickInput.new()
 	if not is_watching:
-		_driver.speed = 1
+		_driver.go_at_game_speed()
 	_camera.is_following = not is_watching
 	var ant := _driver.possessed_ant()
 	_show_scene(_shown_scene if is_watching or ant == null else ant.scene_id)
@@ -217,8 +220,8 @@ func _process(delta: float) -> void:
 		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
 
 
-# What lies over the game on the screen (DESIGN.md §11.2). So far only one button, and
-# the dark that a new scene fades in from.
+# What lies over the game on the screen (DESIGN.md §11.2): how the colony is doing, two
+# buttons, and the dark that a new scene fades in from.
 func _build_hud() -> void:
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = FADE_LAYER
@@ -234,6 +237,15 @@ func _build_hud() -> void:
 	_scent_button = ScentButton.new()
 	_scent_button.toggled.connect(_show_scent_plainly)
 	hud.add_child(_scent_button)
+	_pause_button = PauseButton.new()
+	_pause_button.tapped.connect(_driver.toggle_pause)
+	_driver.speed_changed.connect(func() -> void: _pause_button.is_paused = _driver.speed == 0)
+	hud.add_child(_pause_button)
+	_colony_numbers = ColonyNumbers.new()
+	_colony_numbers.driver = _driver
+	_colony_numbers.crumb_colour = crumb_colour
+	_colony_numbers.larva_colour = larva_colour
+	hud.add_child(_colony_numbers)
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
@@ -428,9 +440,13 @@ func _fit_view() -> void:
 	_camera.zoom = _zoom()
 	_cover_view()  # The zoom decides how much there is to cover.
 	if is_instance_valid(_scent_button):
-		# The top right corner, away from where a thumb rests.
+		# The buttons in the top right corner, away from where a thumb rests, and the
+		# numbers in the middle at the top.
 		var area := TouchControl.safe_area(get_viewport())
 		_scent_button.position = Vector2(area.end.x - SCREEN_MARGIN - ScentButton.SIZE.x, SCREEN_MARGIN)
+		_pause_button.position = _scent_button.position - Vector2(PauseButton.SIZE.x + BUTTON_GAP, 0.0)
+		_colony_numbers.position = Vector2(area.get_center().x - _colony_numbers.size.x / 2.0,
+			SCREEN_MARGIN + (ScentButton.SIZE.y - _colony_numbers.size.y) / 2.0)
 
 
 # How close the view is: to the player's ant as tuning.json has it, or so far away that

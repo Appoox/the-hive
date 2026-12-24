@@ -290,7 +290,7 @@ func _mesh(drawn: DrawnAnt, is_edge: bool) -> ArrayMesh:
 		var edge := maxf(MARK_WIDTH * _meshes_length_px, MIN_MARK_PX) if is_edge else 0.0
 		var shape := Silhouette.new()
 		if is_from_above:
-			_shape_from_above(shape, drawn.leg_frame, edge)
+			_shape_from_above(shape, drawn.leg_frame, edge, _meshes_length_px)
 		else:
 			_shape_from_the_side(shape, drawn.leg_frame, bob_height * lift_step / LIFT_STEPS / body_length, edge)
 		_meshes[key] = shape.to_mesh()
@@ -306,35 +306,41 @@ func _shape_from_the_side(shape: Silhouette, leg_frame: int, lift: float, edge: 
 		var reach: float = STEP_SHIFT if leg[5] == leg_frame else -STEP_SHIFT
 		shape.add_line(PackedVector2Array([_point(leg[0], leg[1] + lift, length_px),
 			_point(leg[2] + reach * 0.5, leg[3] + lift, length_px), _point(leg[4] + reach, 0.0, length_px)]),
-			_line_width(LEG_WIDTH, edge))
+			_line_width(LEG_WIDTH, edge, length_px))
 	for antenna in ANTENNAE:
 		shape.add_line(PackedVector2Array([_point(antenna[0], antenna[1] + lift, length_px),
 			_point(antenna[2], antenna[3] + lift, length_px), _point(antenna[4], antenna[5] + lift, length_px)]),
-			_line_width(ANTENNA_WIDTH, edge))
+			_line_width(ANTENNA_WIDTH, edge, length_px))
 	for part in BODY_PARTS:
 		var centre := _point(part[0], part[1] + lift, length_px)
 		shape.add_shape(ellipse(centre, Vector2(part[2], part[3]) * length_px + Vector2(edge, edge)), centre)
 
 
-func _shape_from_above(shape: Silhouette, leg_frame: int, edge: float) -> void:
-	var length_px := _meshes_length_px
+# An ant seen from above, standing still, as a sign: white, and `length_px` long.
+static func sign_from_above(length_px: float) -> ArrayMesh:
+	var shape := Silhouette.new()
+	_shape_from_above(shape, 0, 0.0, length_px)
+	return shape.to_mesh()
+
+
+static func _shape_from_above(shape: Silhouette, leg_frame: int, edge: float, length_px: float) -> void:
 	for side: float in [1.0, -1.0]:
 		var across := Vector2(1.0, side) * length_px
 		for leg in LEGS_FROM_ABOVE:
 			var tripod: int = leg[6] if side > 0.0 else 1 - leg[6]
 			var reach: float = STEP_SHIFT if tripod == leg_frame else -STEP_SHIFT
 			shape.add_line(PackedVector2Array([Vector2(leg[0], leg[1]) * across, Vector2(leg[2] + reach * 0.5, leg[3]) * across,
-				Vector2(leg[4] + reach, leg[5]) * across]), _line_width(LEG_WIDTH, edge))
+				Vector2(leg[4] + reach, leg[5]) * across]), _line_width(LEG_WIDTH, edge, length_px))
 		var antenna := ANTENNA_FROM_ABOVE
 		shape.add_line(PackedVector2Array([Vector2(antenna[0], antenna[1]) * across, Vector2(antenna[2], antenna[3]) * across,
-			Vector2(antenna[4], antenna[5]) * across]), _line_width(ANTENNA_WIDTH, edge))
+			Vector2(antenna[4], antenna[5]) * across]), _line_width(ANTENNA_WIDTH, edge, length_px))
 	for part in BODY_PARTS_FROM_ABOVE:
 		var centre := Vector2(part[0], 0.0) * length_px
 		shape.add_shape(ellipse(centre, Vector2(part[1], part[2]) * length_px + Vector2(edge, edge)), centre)
 
 
-func _line_width(in_body_lengths: float, edge: float) -> float:
-	return maxf(in_body_lengths * _meshes_length_px, MIN_LINE_PX) + edge * 2.0
+static func _line_width(in_body_lengths: float, edge: float, length_px: float) -> float:
+	return maxf(in_body_lengths * length_px, MIN_LINE_PX) + edge * 2.0
 
 
 # Points from an ant on the surface to the nearest entrance, unless that is on the

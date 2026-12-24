@@ -13,8 +13,7 @@ extends RefCounted
 
 # The keys this class reads from the "nestwork" section of data/tuning.json: those that
 # must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["room_per_ant", "worker_dig_speed", "chamber_height", "chamber_width_max",
-	"chamber_spacing"]
+const ABOVE_ZERO: Array[String] = ["room_per_ant", "worker_dig_speed", "chamber_width_max", "chamber_spacing"]
 const ZERO_OR_MORE: Array[String] = ["dig_chance"]
 # How much ground is left standing between what is dug and anything open, in tiles.
 const WALL := 1.2
@@ -29,8 +28,10 @@ const BITE_STEP := 0.6
 # flat at its floor and its roof. So those are level, however the bites follow each other,
 # as they are in real nests.
 const BITE_ACROSS := 1.25
-# Half the width of the shaft, in tiles.
+# Half the width of the shaft, and half the height of a chamber, in tiles: about as in the
+# hand-made nest.
 const SHAFT_RADIUS := 0.62
+const CHAMBER_RADIUS := 0.8
 # How much deeper than the chamber across the shaft a new one lies, in tiles. Two at just
 # the same height look built rather than dug.
 const LOWER_BY := 0.5
@@ -107,9 +108,8 @@ var room_per_ant: float
 var worker_dig_speed: float
 # How likely an idle worker is to take it up after a rest, when somebody should.
 var dig_chance: float
-# Half the height of a chamber, how far it may go from the shaft, and how far down the
-# shaft the next one is dug, in tiles.
-var chamber_radius: float
+# How far a chamber may go from the shaft, and how far down the shaft the next one is dug,
+# in tiles.
 var chamber_width_max: float
 var chamber_spacing: float
 
@@ -126,7 +126,6 @@ static func from_dict(nestwork_tuning: Dictionary) -> Digging:
 	digging.room_per_ant = float(nestwork_tuning["room_per_ant"])
 	digging.worker_dig_speed = float(nestwork_tuning["worker_dig_speed"])
 	digging.dig_chance = float(nestwork_tuning["dig_chance"])
-	digging.chamber_radius = float(nestwork_tuning["chamber_height"]) / 2.0
 	digging.chamber_width_max = float(nestwork_tuning["chamber_width_max"])
 	digging.chamber_spacing = float(nestwork_tuning["chamber_spacing"])
 	return digging
@@ -152,7 +151,7 @@ static func layout_of(nest_map: Dictionary) -> Layout:
 
 # The radius of the largest bite that workers take, in tiles.
 func largest_bite() -> float:
-	return maxf(chamber_radius * BITE_ACROSS, SHAFT_RADIUS)
+	return maxf(CHAMBER_RADIUS * BITE_ACROSS, SHAFT_RADIUS)
 
 
 # How many ants the nest has room for.
@@ -228,7 +227,7 @@ func _widen(nest: NestSim, chamber: Chamber) -> Array[Bite]:
 		return []
 	var from := chamber.far_end
 	chamber.far_end += chamber.side * more
-	return _gallery(from - chamber.side * chamber_radius, chamber)
+	return _gallery(from - chamber.side * CHAMBER_RADIUS, chamber)
 
 
 # Digs a chamber on the other side of the shaft from this one.
@@ -247,7 +246,7 @@ func _deepen(nest: NestSim, rng: Rng) -> Array[Bite]:
 	var x := bottom.x + rng.float_between(-SHAFT_WANDER, SHAFT_WANDER)
 	for i in range(DEEPER_TRIES):
 		var floor_y := deepest.floor_y + chamber_spacing + DEEPER_BY * i
-		var end := Vector2(x, floor_y - chamber_radius)
+		var end := Vector2(x, floor_y - CHAMBER_RADIUS)
 		if _hits_rock(nest.terrain, bottom, end):
 			return []
 		layout.shaft.append(end)
@@ -270,7 +269,7 @@ func _new_chamber(nest: NestSim, side: int, floor_y: float) -> Array[Bite]:
 	for other in nest.layout.chambers:
 		if other.side == side and absf(other.floor_y - floor_y) < chamber_spacing * CLOSEST:
 			return []
-	var shaft_x := nest.layout.shaft_x(floor_y - chamber_radius)
+	var shaft_x := nest.layout.shaft_x(floor_y - CHAMBER_RADIUS)
 	var chamber := Chamber.new(side, shaft_x + side * FIRST_WIDTH, floor_y)
 	if not _is_whole(nest.terrain, shaft_x + side * (SHAFT_RADIUS + LOOK_STEP * 2.0), chamber.far_end, floor_y):
 		return []
@@ -281,11 +280,11 @@ func _new_chamber(nest: NestSim, side: int, floor_y: float) -> Array[Bite]:
 # The bites that take a chamber from `from` to its far end.
 func _gallery(from: float, chamber: Chamber) -> Array[Bite]:
 	var bites: Array[Bite] = []
-	var radius := chamber_radius * BITE_ACROSS
+	var radius := CHAMBER_RADIUS * BITE_ACROSS
 	var length := (chamber.far_end - from) * chamber.side - radius
 	for i in range(1, ceili(length / BITE_STEP) + 1):
 		var x := from + chamber.side * minf(BITE_STEP * i, length)
-		bites.append(Bite.new(Vector2(x, chamber.floor_y - chamber_radius), radius, Vector2(chamber.side, 0.0), chamber_radius))
+		bites.append(Bite.new(Vector2(x, chamber.floor_y - CHAMBER_RADIUS), radius, Vector2(chamber.side, 0.0), CHAMBER_RADIUS))
 	return bites
 
 
@@ -293,7 +292,7 @@ func _gallery(from: float, chamber: Chamber) -> Array[Bite]:
 # wall's thickness all round it but where it begins.
 func _is_whole(terrain: Terrain, from: float, to: float, floor_y: float) -> bool:
 	var side := signf(to - from)
-	return _is_whole_box(terrain, Vector2(minf(from, to + side * WALL), floor_y - chamber_radius * 2.0 - WALL),
+	return _is_whole_box(terrain, Vector2(minf(from, to + side * WALL), floor_y - CHAMBER_RADIUS * 2.0 - WALL),
 		Vector2(maxf(from, to + side * WALL), floor_y + WALL))
 
 
