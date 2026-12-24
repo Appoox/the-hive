@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dcvblqp3lnttx"]
 
-[ext_resource type="Script" path="res://game/nest_view/nest_view.gd" id="1_nest_view"]
+[ext_resource type="Script" uid="uid://dn23jt50htkv" path="res://game/nest_view/nest_view.gd" id="1_nest_view"]
 
-[node name="NestView" type="Node2D"]
+[node name="NestView" type="Node2D" unique_id=792589869]
 script = ExtResource("1_nest_view")
