@@ -841,6 +841,7 @@ Recorded so they are not forgotten, and not built:
 - Follower squad
 - Enemy tunnelling
 - Day/night, weather, seasons
+- **Wind that carries the smell of food.** Decided on 24 December 2026: later, not when. The smell would lie downwind of the food instead of all round it (§6.3), and that is how real ants find food: [desert ants](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) walk across the wind until they come into the smell, and then up the wind to the food. It takes a wind that the player can see. A wind is weather, so it is out of v1 for now (NOT_IN_V1 #2).
 - Rival colonies
 - Audio
 - Corpses as food

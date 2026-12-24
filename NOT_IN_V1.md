@@ -12,7 +12,8 @@ list, say so instead of building it.
 
 1. **No continuous zoom between nest and surface.** Discrete transition by
    walking into an entrance.
-2. **No day/night cycle, weather, or seasons.**
+2. **No day/night cycle, weather, or seasons.** No wind either: food smells the
+   same all round it.
 3. **No rival ant colonies.**
 4. **No permanent surface map change** — worn paths, cleared obstacles.
 5. **No roots, clay layers, or buried food** in the dirt. Soil, rock and air
@@ -82,3 +83,5 @@ In rough priority order, if v0.5 turns out to be worth continuing:
 5. Audio
 6. Enemy tunnelling and a second enemy type
 7. Day/night and seasons
+8. Wind that carries the smell of food, so that ants find it from downwind
+   (`DESIGN.md` §17)
