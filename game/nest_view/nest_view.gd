@@ -49,7 +49,7 @@ const TOOLS_LAYER := 3
 @export_range(0.1, 3.0) var ant_length_tiles := 0.75
 @export var ant_colour := Color(0.07, 0.05, 0.04)
 # What marks the player's ant (§7.4). Nothing else in the game may have this colour.
-@export var player_colour := Color(0.35, 0.93, 1.0)
+@export var possessed_colour := Color(0.35, 0.93, 1.0)
 # The surface, seen from above.
 @export var ground_colour := Color(0.53, 0.58, 0.45)
 @export var ground_dark_colour := Color(0.4, 0.47, 0.35)
@@ -327,7 +327,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.body_length = ant_length_tiles
 	renderer.colour = ant_colour
 	renderer.crumb_colour = crumb_colour
-	renderer.mark_colour = player_colour
+	renderer.mark_colour = possessed_colour
 	renderer.leg_flicker_stride = leg_flicker_stride
 	renderer.bob_height = bob_height
 	renderer.bob_full_speed = bob_full_speed

@@ -49,6 +49,10 @@ var _brood: Array[Vector2i] = []
 var _places: Dictionary[int, int] = {}
 
 
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
 # Drawn again only when it would look different. The heap is a few hundred shapes,
 # and it stays the same for seconds at a time.
 func _process(_delta: float) -> void:
@@ -104,7 +108,8 @@ func _draw_store(middle: Vector2) -> void:
 			# Mixed as if by chance, but always the same: presentation draws nothing at
 			# random (CLAUDE.md hard rule 3 keeps chance to the sim).
 			var shade := CRUMB_SHADES[hash(Vector2i(i, row)) % CRUMB_SHADES.size()]
-			draw_circle(place * tile_render_size, CRUMB_RADIUS * tile_render_size, crumb_colour.darkened(shade), true, -1.0, true)
+			draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place * tile_render_size, CRUMB_RADIUS * tile_render_size),
+				false, crumb_colour.darkened(shade))
 		left -= in_row
 		in_row -= CRUMBS_FEWER_PER_ROW
 		if left <= 0 or in_row <= 0:

@@ -31,6 +31,10 @@ var crumb_colour := Color.WHITE
 var _drawn: Array[Vector3] = []
 
 
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
 # Drawn again only when a crumb has gone or a source has come.
 func _process(_delta: float) -> void:
 	var now: Array[Vector3] = []
@@ -54,4 +58,5 @@ func _draw() -> void:
 				# Mixed as if by chance, but always the same: presentation draws nothing at
 				# random (CLAUDE.md hard rule 3 keeps chance to the sim).
 				var shade := 0.0 if is_shadow else CRUMB_SHADES[hash(i) % CRUMB_SHADES.size()]
-				draw_circle(place * tile_render_size, CRUMB_RADIUS * tile_render_size, pass_colour.darkened(shade), true, -1.0, true)
+				draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place * tile_render_size, CRUMB_RADIUS * tile_render_size),
+					false, pass_colour.darkened(shade))

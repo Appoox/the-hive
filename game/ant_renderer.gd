@@ -9,7 +9,8 @@
 #
 # One node draws every ant of its scene, rather than a node per ant: ants are
 # data (CLAUDE.md hard rule 6), and a colony of 80 is 80 small drawings, not 80
-# nodes.
+# nodes. Each silhouette is made once for the size it has on screen, as one mesh
+# (Silhouette), and then drawn wherever an ant is. Ants out of view are not drawn.
 class_name AntRenderer
 extends Node2D
 
@@ -78,6 +79,8 @@ const LEG_WIDTH := 0.035
 const ANTENNA_WIDTH := 0.025
 # The thinnest line drawn, in pixels, so legs stay visible on a small ant.
 const MIN_LINE_PX := 1.0
+# The bob is drawn in this many steps, too small to see. There is a silhouette for each.
+const LIFT_STEPS := 6
 # Points round each body part: enough to look round at the sizes drawn.
 const ELLIPSE_POINTS := 20
 # The player's ant is marked in a colour that nothing else has (DESIGN.md §7.4): an
@@ -117,6 +120,10 @@ static var _circle := _unit_circle()
 var _gaits: Dictionary[int, Gait] = {}
 # This frame's ants, worked out in _process and drawn in _draw.
 var _drawn: Array[DrawnAnt] = []
+# The silhouettes made so far, and the length in pixels they were made for. By scene, leg
+# frame, step of the bob, and whether it is the fatter one that shows as an edge.
+var _meshes: Dictionary[Vector4i, ArrayMesh] = {}
+var _meshes_length_px := 0.0
 
 
 class Gait:
@@ -135,12 +142,16 @@ class DrawnAnt:
 	var has_crumb: bool
 	var is_marked: bool  # the player's
 
-	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool, is_players: bool) -> void:
+	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool, is_possessed: bool) -> void:
 		pose = ant_pose
 		leg_frame = frame
 		lift = lift_tiles
 		has_crumb = carries_crumb
-		is_marked = is_players
+		is_marked = is_possessed
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # For the crumbs.
 
 
 # Works out each ant's pose, leg frame and bob for this frame. Ants move every
@@ -182,21 +193,53 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# How much the camera magnifies this drawing. Ants are drawn at the size
-	# they have on screen, then scaled back down by this in _draw_ant.
+	# How much the camera magnifies this drawing. Silhouettes are made at the size
+	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
 	if length_px <= 0.0:
 		return
+	if length_px != _meshes_length_px:
+		_meshes.clear()
+		_meshes_length_px = length_px
+	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	view = Rect2(view.position / tile_render_size, view.size / tile_render_size).grow(body_length)
 	for drawn in _drawn:
-		var draw := _draw_ant if drawn.pose.scene_id == SceneSim.SceneId.NEST else _draw_ant_from_above
+		if not view.has_point(drawn.pose.position):
+			continue
+		_place(drawn.pose, zoom)
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
-			draw.call(drawn, length_px, zoom, mark_colour, maxf(MARK_WIDTH * length_px, MIN_MARK_PX))
+			draw_mesh(_mesh(drawn, true), null, Transform2D.IDENTITY, mark_colour)
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, ELLIPSE_POINTS * 2, mark_colour, RING_WIDTH_PX, true)
-		draw.call(drawn, length_px, zoom, colour, 0.0)
+		draw_mesh(_mesh(drawn, false), null, Transform2D.IDENTITY, colour)
+		if drawn.has_crumb:
+			_draw_crumb(drawn, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# Local space has the ant's feet at the origin and +x the way it faces, in pixels.
+#
+# In the nest -y is away from the ground (screen y grows downward). Turning screen-up
+# onto the normal makes +x the outline's own direction, because the outline keeps the
+# ground on its right (sim/surface.gd). An x scale of `facing` then flips the drawing
+# to face the other way, squashing it through zero width while the ant turns round. A
+# y scale of `height` does the same for an ant that rolls over on its way to a
+# surface that faces its own.
+#
+# On the surface, seen from above, there is no ground to stand on: the ant is only
+# turned the way it goes.
+#
+# Shapes are in pixels and not scaled up by the transform, because their edges fade out
+# over a pixel of their own local space: a transform scaled up to body size would blur
+# every edge. The camera's zoom is such a scale too, so it is divided out here and is
+# in the shapes' size instead.
+func _place(pose: AntPose, zoom: float) -> void:
+	if pose.scene_id == SceneSim.SceneId.NEST:
+		draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, pose.height) / zoom)
+	else:
+		draw_set_transform(pose.position * tile_render_size, pose.bearing, Vector2.ONE / zoom)
 
 
 # The legs switch frame every leg_flicker_stride tiles crawled, so they
@@ -220,84 +263,71 @@ func _lift(gait: Gait) -> float:
 	return bob_height * speed_share * sin(PI * step)
 
 
-#
-# `edge` pixels are added all round, for the mark.
-func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float, ink: Color, edge: float) -> void:
-	var pose := drawn.pose
-	# Local space has the ant's feet at the origin, +x the way along the
-	# surface it faces and -y away from the ground (screen y grows downward),
-	# in pixels. Turning screen-up onto the normal makes +x the outline's own
-	# direction, because the outline keeps the ground on its right
-	# (sim/surface.gd). An x scale of `facing` then flips the drawing to face
-	# the other way, squashing it through zero width while the ant turns round. A
-	# y scale of `height` does the same for an ant that rolls over on its way to a
-	# surface that faces its own.
-	#
-	# Shapes are scaled to pixels here, not by the transform, because
-	# antialiased lines feather by about a pixel of their own local space: a
-	# transform scaled up to body size would blur every edge. The camera's zoom
-	# is such a scale too, so it is divided out here and is in length_px instead.
-	draw_set_transform(pose.position * tile_render_size, pose.normal.angle() + PI / 2.0, Vector2(pose.facing, pose.height) / zoom)
-	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
-	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
-	# The bob, in body lengths. Everything above the ground rises with it; the
-	# feet stay planted, so the legs stretch.
-	var lift := drawn.lift / body_length
+# The silhouette of an ant as it is drawn now, or, with `is_edge`, the fatter one behind
+# it that marks the player's.
+func _mesh(drawn: DrawnAnt, is_edge: bool) -> ArrayMesh:
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+	var lift_step := roundi(drawn.lift / bob_height * LIFT_STEPS) if bob_height > 0.0 and not is_from_above else 0
+	var key := Vector4i(drawn.pose.scene_id, drawn.leg_frame, lift_step, 1 if is_edge else 0)
+	if not _meshes.has(key):
+		var edge := maxf(MARK_WIDTH * _meshes_length_px, MIN_MARK_PX) if is_edge else 0.0
+		var shape := Silhouette.new()
+		if is_from_above:
+			_shape_from_above(shape, drawn.leg_frame, edge)
+		else:
+			_shape_from_the_side(shape, drawn.leg_frame, bob_height * lift_step / LIFT_STEPS / body_length, edge)
+		_meshes[key] = shape.to_mesh()
+	return _meshes[key]
+
+
+# `lift` is the bob, in body lengths. Everything above the ground rises with it; the
+# feet stay planted, so the legs stretch. `edge` pixels are added all round.
+func _shape_from_the_side(shape: Silhouette, leg_frame: int, lift: float, edge: float) -> void:
+	var length_px := _meshes_length_px
 	for leg in LEGS:
 		# In each leg frame one tripod reaches forward and the other back.
-		var reach: float = STEP_SHIFT if leg[5] == drawn.leg_frame else -STEP_SHIFT
-		var leg_points := PackedVector2Array([
-			_point(leg[0], leg[1] + lift, length_px),
-			_point(leg[2] + reach * 0.5, leg[3] + lift, length_px),
-			_point(leg[4] + reach, 0.0, length_px),
-		])
-		draw_polyline(leg_points, ink, leg_width, true)
+		var reach: float = STEP_SHIFT if leg[5] == leg_frame else -STEP_SHIFT
+		shape.add_line(PackedVector2Array([_point(leg[0], leg[1] + lift, length_px),
+			_point(leg[2] + reach * 0.5, leg[3] + lift, length_px), _point(leg[4] + reach, 0.0, length_px)]),
+			_line_width(LEG_WIDTH, edge))
 	for antenna in ANTENNAE:
-		var antenna_points := PackedVector2Array([
-			_point(antenna[0], antenna[1] + lift, length_px),
-			_point(antenna[2], antenna[3] + lift, length_px),
-			_point(antenna[4], antenna[5] + lift, length_px),
-		])
-		draw_polyline(antenna_points, ink, antenna_width, true)
+		shape.add_line(PackedVector2Array([_point(antenna[0], antenna[1] + lift, length_px),
+			_point(antenna[2], antenna[3] + lift, length_px), _point(antenna[4], antenna[5] + lift, length_px)]),
+			_line_width(ANTENNA_WIDTH, edge))
 	for part in BODY_PARTS:
-		_draw_body_part(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px, ink, edge)
-	if drawn.has_crumb:
-		_draw_crumb(_point(CRUMB[0], CRUMB[1] + lift, length_px), CRUMB[2] * length_px, ink, edge)
+		var centre := _point(part[0], part[1] + lift, length_px)
+		shape.add_ellipse(ellipse(centre, Vector2(part[2], part[3]) * length_px + Vector2(edge, edge)), centre)
 
 
-# Seen from above there is no ground to stand on and no bob to see: the ant is only
-# turned the way it goes.
-func _draw_ant_from_above(drawn: DrawnAnt, length_px: float, zoom: float, ink: Color, edge: float) -> void:
-	draw_set_transform(drawn.pose.position * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
-	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
-	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX) + edge * 2.0
+func _shape_from_above(shape: Silhouette, leg_frame: int, edge: float) -> void:
+	var length_px := _meshes_length_px
 	for side: float in [1.0, -1.0]:
 		var across := Vector2(1.0, side) * length_px
 		for leg in LEGS_FROM_ABOVE:
 			var tripod: int = leg[6] if side > 0.0 else 1 - leg[6]
-			var reach: float = STEP_SHIFT if tripod == drawn.leg_frame else -STEP_SHIFT
-			draw_polyline(PackedVector2Array([Vector2(leg[0], leg[1]) * across, Vector2(leg[2] + reach * 0.5, leg[3]) * across,
-				Vector2(leg[4] + reach, leg[5]) * across]), ink, leg_width, true)
+			var reach: float = STEP_SHIFT if tripod == leg_frame else -STEP_SHIFT
+			shape.add_line(PackedVector2Array([Vector2(leg[0], leg[1]) * across, Vector2(leg[2] + reach * 0.5, leg[3]) * across,
+				Vector2(leg[4] + reach, leg[5]) * across]), _line_width(LEG_WIDTH, edge))
 		var antenna := ANTENNA_FROM_ABOVE
-		draw_polyline(PackedVector2Array([Vector2(antenna[0], antenna[1]) * across, Vector2(antenna[2], antenna[3]) * across,
-			Vector2(antenna[4], antenna[5]) * across]), ink, antenna_width, true)
+		shape.add_line(PackedVector2Array([Vector2(antenna[0], antenna[1]) * across, Vector2(antenna[2], antenna[3]) * across,
+			Vector2(antenna[4], antenna[5]) * across]), _line_width(ANTENNA_WIDTH, edge))
 	for part in BODY_PARTS_FROM_ABOVE:
-		_draw_body_part(Vector2(part[0], 0.0) * length_px, Vector2(part[1], part[2]) * length_px, ink, edge)
-	if drawn.has_crumb:
-		_draw_crumb(Vector2(CRUMB[0], 0.0) * length_px, CRUMB[2] * length_px, ink, edge)
+		var centre := Vector2(part[0], 0.0) * length_px
+		shape.add_ellipse(ellipse(centre, Vector2(part[1], part[2]) * length_px + Vector2(edge, edge)), centre)
 
 
-func _draw_body_part(centre: Vector2, radii: Vector2, ink: Color, edge: float) -> void:
-	var outline := ellipse(centre, radii + Vector2(edge, edge))
-	draw_colored_polygon(outline, ink)
-	# Filled polygons are not antialiased. A hairline antialiased edge on
-	# top stops small, turning shapes from shimmering.
-	outline.append(outline[0])
-	draw_polyline(outline, ink, MIN_LINE_PX, true)
+func _line_width(in_body_lengths: float, edge: float) -> float:
+	return maxf(in_body_lengths * _meshes_length_px, MIN_LINE_PX) + edge * 2.0
 
 
-func _draw_crumb(centre: Vector2, radius: float, ink: Color, edge: float) -> void:
-	draw_circle(centre, radius + edge, ink if edge > 0.0 else crumb_colour, true, -1.0, true)
+# In front of the head, with an edge too if the ant has one.
+func _draw_crumb(drawn: DrawnAnt, length_px: float) -> void:
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+	var centre := _point(CRUMB[0], 0.0 if is_from_above else CRUMB[1] + drawn.lift / body_length, length_px)
+	var radius := CRUMB[2] * length_px
+	if drawn.is_marked:
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius + maxf(MARK_WIDTH * length_px, MIN_MARK_PX)), false, mark_colour)
+	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius), false, crumb_colour)
 
 
 # A point of the silhouette, from body lengths to local pixels.
