@@ -13,7 +13,7 @@ const TUNING := {
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.5,
 		"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 1e5, "egg_interval": 1e6,
-		"intake_time": 100.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+		"intake_time": 100.0, "intake_trusted": 1.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
 	"surface": {"width_tiles": 40, "height_tiles": 40, "food_source_count": 1, "food_per_source": 3,
 		"food_respawn_interval": 1e6, "food_distance_min": 10.0},
@@ -276,6 +276,37 @@ func test_it_lays_a_stronger_trail_than_the_others_but_only_while_it_is_steered(
 	_leave_alone(4.0)
 	assert_eq(ant.state, Ant.State.RETURNING, "it takes its crumb home by itself")
 	assert_almost_eq(scent.total(), 4.0 * 5.0 + 4.0 * 1.0, 0.1)
+
+
+func test_a_crumb_brought_by_the_player_brings_out_more_of_the_colony_than_one_brought_by_another():
+	# DESIGN.md §5.2, on the shipped nest and numbers. One ant brings home a single
+	# crumb from 30 tiles away, laying a trail as strong as the player's or as strong as
+	# any other's. Nobody scouts, and nobody is hungry. How many follow within a minute?
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["colony"]["starting_food"] = 1e5
+	var followers := {"player_trail_strength": 0, "ai_trail_strength": 0}
+	for strength: String in followers:
+		for seed_number in range(1, 5):
+			tuning["sim"]["default_seed"] = seed_number
+			world = World.from_dict(map, tuning)
+			world._foraging.ai_trail_strength = float(tuning["pheromone"][strength])
+			ant = world.find_ant(world.possessed_id)
+			world._go_out(ant)
+			ant.position = world.surface.entrance + Vector2.from_angle(seed_number) * 30.0
+			ant.carried = Ant.Carried.FOOD
+			ant.state = Ant.State.RETURNING
+			while ant.carried == Ant.Carried.FOOD:
+				world.tick(TickInput.away())
+			var gone := {}
+			for i in range(1200):
+				world.tick(TickInput.new())
+				for other in world.surface.ants:
+					gone[other.id] = true
+			followers[strength] += gone.size()
+	assert_gte(followers["player_trail_strength"], 6, "of 5 other workers in each of 4 colonies")
+	assert_lte(followers["ai_trail_strength"], 3)
 
 
 func test_left_alone_on_the_surface_with_nothing_it_looks_for_food():

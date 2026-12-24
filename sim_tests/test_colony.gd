@@ -8,7 +8,7 @@ const DT := 0.05  # one tick at 20 Hz
 # seconds. At most the queen lays one every 8 seconds.
 const TUNING := {
 	"starting_ants": 4, "starting_larvae": 0, "starting_food": 0, "egg_interval": 8.0, "intake_time": 20.0,
-	"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+	"intake_trusted": 1.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
 	"ant_starve_time_min": 50.0, "ant_starve_time_max": 150.0, "soldier_ratio_default": 0.25, "food_per_crumb": 10,
 }
 
@@ -221,6 +221,15 @@ func test_the_queen_lays_as_fast_as_the_food_left_over_can_raise_larvae():
 	assert_eq(colony.larvae.size(), 3, "20 mouths")
 
 
+func test_the_queen_counts_on_only_part_of_what_comes_in():
+	# The same 2 food a second would do for 20 ants. Counting on 60% of it she stops at
+	# 12, and the rest stays in the store.
+	var colony := _colony({"food_per_crumb": 1, "intake_trusted": 0.6})
+	_lay(colony, 200.0, 0.5, 100)
+	_lay(colony, 600.0, 0.5, 8)
+	assert_eq(8 + colony.larvae.size(), 12)
+
+
 func test_the_queen_stops_when_food_stops_coming_in_however_much_is_stored():
 	var colony := _colony({"starting_food": 1000})
 	_lay(colony, 100.0, 0.0, 4)
@@ -291,6 +300,7 @@ func test_new_values_are_in_force_and_leave_the_start_alone():
 func test_impossible_values_are_rejected():
 	for bad in [["egg_interval", 0.0, "egg_interval must be above 0"], ["food_upkeep_per_ant", 0.0, "must be above 0"],
 			["intake_time", 0.0, "intake_time must be above 0"],
+			["intake_trusted", 1.2, "intake_trusted must be at most 1"],
 			["starting_food", -1.0, "starting_food must not be negative"], ["starting_ants", 2.5, "must be a whole number"],
 			["soldier_ratio_default", 1.1, "must be at most 1"], ["ant_starve_time_max", 40.0, "must not be below"]]:
 		assert_null(_colony({bad[0]: bad[1]}), bad[0])

@@ -9,7 +9,7 @@ extends RefCounted
 
 # The keys this class reads from the "colony" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
-const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "food_per_larva",
+const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "intake_trusted", "food_per_larva",
 	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max"]
 const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "food_per_crumb"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae"]
@@ -43,6 +43,7 @@ var is_dead := false
 
 var _egg_interval: float
 var _intake_time: float
+var _intake_trusted: float
 var _food_per_larva: float
 var _larva_maturation_time: float
 var _larva_starve_time: float
@@ -74,6 +75,9 @@ static func is_tuning_valid(colony_tuning: Dictionary) -> bool:
 	if float(colony_tuning["ant_starve_time_max"]) < float(colony_tuning["ant_starve_time_min"]):
 		push_error("Colony: ant_starve_time_max must not be below ant_starve_time_min.")
 		return false
+	if float(colony_tuning["intake_trusted"]) > 1.0:
+		push_error("Colony: intake_trusted must be at most 1, got %s." % float(colony_tuning["intake_trusted"]))
+		return false
 	if float(colony_tuning["soldier_ratio_default"]) > 1.0:
 		push_error("Colony: soldier_ratio_default must be at most 1, got %s." % float(colony_tuning["soldier_ratio_default"]))
 		return false
@@ -89,6 +93,7 @@ func retune(colony_tuning: Dictionary) -> bool:
 		return false
 	_egg_interval = float(colony_tuning["egg_interval"])
 	_intake_time = float(colony_tuning["intake_time"])
+	_intake_trusted = float(colony_tuning["intake_trusted"])
 	_food_per_larva = float(colony_tuning["food_per_larva"])
 	_larva_maturation_time = float(colony_tuning["larva_maturation_time"])
 	_larva_starve_time = float(colony_tuning["larva_starve_time"])
@@ -141,11 +146,16 @@ func growth_share(larva: Larva) -> float:
 # She goes by what comes in and not by what is in the store. A full store says
 # nothing about how many ants the colony can feed for good: it would go on growing
 # on what it has stored, and starve once that is gone.
+#
+# Nor does she count on all that comes in, only on intake_trusted of it. Food comes in
+# bursts, a lot while a source lasts and then little until the next is found. Counting
+# on the bursts she would raise more ants than the lean times feed. What she does not
+# count on goes into the store, and that is what the lean times are lived on.
 func lay(dt: float, ant_count: int) -> void:
 	intake *= exp(-dt / _intake_time)
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
-	var left_over := intake - (ant_count + larvae.size()) * _food_upkeep_per_ant
+	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant
 	next_larva += clampf(left_over / _food_per_larva, 0.0, 1.0 / _egg_interval) * dt
 	if next_larva >= 1.0 and food >= _food_per_larva:
 		next_larva = 0.0

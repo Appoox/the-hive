@@ -18,7 +18,7 @@ const TUNING := {
 		"step_across_reach": 0.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
-	"colony": {"starting_ants": 1, "starting_larvae": 0, "starting_food": 1e6, "egg_interval": 1e6, "intake_time": 100.0,
+	"colony": {"starting_ants": 1, "starting_larvae": 0, "starting_food": 1e6, "egg_interval": 1e6, "intake_time": 100.0, "intake_trusted": 1.0,
 		"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
 		"ant_starve_time_min": 100.0, "ant_starve_time_max": 100.0, "soldier_ratio_default": 0.0, "food_per_crumb": 10},
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 1, "food_per_source": 3,

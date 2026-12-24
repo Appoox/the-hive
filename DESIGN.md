@@ -529,7 +529,9 @@ So far these are all in the first three states. Soldiers, with nothing to fight 
 
 ### 8.3 Birth
 
-**The queen lays by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She lays as fast as that allows, and at most one larva every `egg_interval`. What comes in is averaged over about the last `intake_time` (5 minutes). If the food pool is below `food_per_larva`, she waits until it is not.
+**The queen lays by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She lays as fast as that allows, and at most one larva every `egg_interval`. What comes in is averaged over about the last `intake_time` (10 minutes). If the food pool is below `food_per_larva`, she waits until it is not.
+
+**She counts on only part of it** (`intake_trusted`, since v0.3). Food comes in bursts now: a lot while a source lasts, and little until the next is found. A queen who counted on the bursts raised more ants than the lean times fed. After two hours the store ran dry, and half an hour later 40 of 90 ants had starved. What she does not count on fills the store, and that is what the lean times are lived on.
 
 So a colony grows to what its food can feed for good, and stays there. When less comes in she soon stops, and the colony lives on its store. Real queens go by incoming food as well: ants fed only a quarter as often [lay fewer eggs](https://zenodo.org/records/12671226), and harvester ants that cannot forage [leave their seed store alone while their larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907).
 
@@ -539,9 +541,9 @@ New larvae need chamber space. If there is none, birth waits and a worker starts
 
 ### 8.4 Population ceiling
 
-Not enforced by a hard number. The ceiling emerges from food yield and map size, landing near 80 ants on a 150×80 map.
+Not enforced by a hard number. The ceiling emerges from food yield and map size, landing near 80 ants.
 
-**About 80 is there to keep the simulation light.** It is not a goal in itself. Measured in v0.2, on one 2.1 GHz server core and not on the phone, a tick takes 0.3 ms with 84 ants and 2 ms with 600, and a frame has 16 ms. So there may be room for more, once the phone has been measured with scent, digging and drawing in. The number to change then is `food_respawn_interval` (§8.1).
+**About 80 is there to keep the simulation light.** It is not a goal in itself. Measured in v0.3, on one 2.1 GHz server core and not on the phone, a tick takes 0.8 ms with 83 ants and 1.5 ms with 163, and a frame has 16 ms. So there may be room for more, once the phone has been measured too. The number to change then is `food_respawn_interval` (§8.1).
 
 No cap displayed in the UI, no artificial wall. The colony simply cannot feed more than the map supports.
 
@@ -782,6 +784,14 @@ Left for later: alarm scent, and the link between the two scenes' fields that ca
 
 **The question v0.3 answers** is *is indirect control satisfying or frustrating.*
 
+**What the numbers do now,** measured headless with `tools/colony_run.gd` or the same simulation. "With a player" is a simple program that steers the possessed ant: it searches by what a phone's screen would show, brings home one crumb from each source it finds, and looks for the next.
+
+- **The colony answers your trail.** With 5 other workers at home, one crumb that you bring home from 30 tiles away sends 3 of them out within a minute, the first usually within 10 seconds, and in two minutes they fetch 8 more. One crumb brought by another ant sends out hardly anybody.
+- **A trail five times as strong is followed far better.** Of ants that set out along a fresh trail of 40 tiles, 91% get to the food if it is yours and 31% if a single other ant laid it. After three minutes it is 31% and 9%, and 6% would get there by chance.
+- **With a player who scouts, a colony has about 57 ants after 30 minutes and 73 after an hour.** Left alone it has 25 and 50. Both end up between 75 and 83 ants and stay there for as long as was tried, three hours. Of 8 colonies left alone one lost two ants to hunger, in its first quarter of an hour, and none lost any after that.
+- **When food stops growing back after an hour, the colony is dead 45 to 50 minutes later.** In v0.2 it was 25. The queen counts on less now and leaves more in the store. §1.4 wants a badly played colony dead in 20 to 30 minutes, but so far there is nothing a player could do badly enough to kill one. That number is worth another look once there is a worm.
+- **It costs more than in v0.2, and is still light.** A tick takes 0.8 ms with 83 ants and 1.5 ms with 163, on the same 2.1 GHz server core. On screen, 67 ants take 46 draw calls in the nest and 23 on the surface. The phone has not been measured yet.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -793,7 +803,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Food respawn on the surface** (§8.1) — Round 1 said food respawns; rate and distribution are unspecified and are in the tuning file.
 - **Spoil piles do not block movement** (§4.3) — never asked. Blocking would create pathing problems for no gain.
 - **Air pockets and the distance field** (§4.7) — the consequence of Q125 was never worked through. Unreachable open tiles need explicit handling.
-- **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong. It found two: food grew back too slowly (`food_respawn_interval` was 45, now 18), and the queen could lay too fast (`egg_interval` was 20, now 30).
+- **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong. It found two: food grew back too slowly (`food_respawn_interval` was 45 seconds for 3 crumbs), and the queen could lay too fast (`egg_interval` was 20, now 30). v0.3 found more, once there was scent to try them on: `diffusion_rate` spread a trail over 12 tiles to each side, 3 crumbs were not worth a trail, and 200 × 120 tiles of surface with 12 sources held so much food at the start that the colony grew past what it could keep (§15.2).
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
@@ -801,8 +811,15 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Every ant eats, wherever it is** (§8.6) — the decision was that ants share evenly and each lasts its own time. That those outside eat too is a default I added. If only the ants at home ate, the soldiers would get to every crumb first, and a hungry colony would end up mostly soldiers.
 - **The queen does not eat** (§8.6) — nothing says that she does, and so she cannot starve.
 - **The queen counts each larva as the ant it will be** (§8.3) — the decision was that she lays by the food that comes in beyond what the ants eat. Counting the larvae too is a default I added. Otherwise she notices them only once they are ants, and has laid a few too many by then.
-- **How a colony starts** (§15.1) — all ants in the nursery with full reserves, and split between the castes exactly at the ratio, so that chance cannot start a colony without workers. Later ants are drawn one by one.
-- **Where the entrance, granary and nursery are** (§15.1) — in the hand-made nest: the top of the entrance shaft, the chamber the shaft leads to, and the chamber left of that. Detecting chambers (§4.5) replaces the last two.
+- **How a colony starts** (§15.1) — all ants with full reserves, and split between the castes exactly at the ratio, so that chance cannot start a colony without workers. The player's ant starts in the top chamber, the other workers around the granary, where they will come across a trail, and the soldiers with the brood. Later ants are drawn one by one and born in the nursery.
+- **Where the entrance, granary, nursery and queen are** (§4.8) — in the hand-made nest: the top of the shaft, the second chamber, and the lowest one for both brood and queen. Detecting chambers (§4.5) replaces the last three.
+- **Scouts pay no heed to trails** (§7.3) — the decision was that few workers scout by themselves and the others follow trails. If scouts went by trails too, a strong one would keep them all, and nobody would look for new food.
+- **An ant that finds nothing stays at home for a while, and hunger sends out anybody** (§7.3) — both are defaults I added. Without the first nearly the whole colony was out all the time, running after trails to food that was gone. Without the second a colony whose few scouts were out of luck could starve in its first ten minutes.
+- **A successful ant goes straight back** (§7.3) — it does not wait to come across its own trail.
+- **Food that is used up grows back somewhere else** (§8.1) — Round 1 said that it respawns, not where. In the same place, one road would serve for ever.
+- **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
+- **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
+- **No sign of which way home is.** On the surface the player has the trails and their own memory, nothing else. The other ants keep track of where their nest lies (§6.3).
 
 ---
 

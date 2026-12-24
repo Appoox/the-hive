@@ -120,16 +120,24 @@ func test_an_idle_ant_turns_round_at_the_rim_of_an_opening():
 		TERRAIN_TUNING))
 	nest.forage_scent = PheromoneField.from_dict(Vector2i(6, 4), nest.terrain.open_tiles, PHEROMONE_TUNING)
 	var ant := _idler(Ant.Caste.WORKER, 2.5)
-	var at_the_rim := 0
+	var visits := 0
+	var pushing := 0
+	var longest_push := 0
 	var after_it := 0.0
 	for i in range(roundi(300.0 / DT)):
 		_idle(DT)
 		if ant.position.y < 0.13:
-			at_the_rim += 1
+			visits += 1 if pushing == 0 else 0
+			pushing += 1 if ant.rest_left <= 0.0 else 0
 			after_it = 0.0
+		else:
+			pushing = 0
+		longest_push = maxi(longest_push, pushing)
 		after_it = maxf(after_it, ant.position.y)
-	assert_gt(at_the_rim, 0, "it got there")
-	assert_gt(after_it, 1.0, "and came back down")
+	assert_gt(visits, 0, "it got there")
+	# Turning round takes a third of a second.
+	assert_lt(longest_push, 12, "and did not go on pushing against the end")
+	assert_gt(after_it, 1.0, "but came back down")
 
 
 func test_an_idle_worker_goes_to_where_it_smells_more():
