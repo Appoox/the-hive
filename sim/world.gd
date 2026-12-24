@@ -71,8 +71,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 
 
 # Builds a world in which a whole colony lives in the nest by itself, from the
-# same map and tuning.json; this one reads the "colony", "surface" and "foraging"
-# sections too. Returns null after push_error if anything is missing or malformed.
+# same map and tuning.json; this one reads the "colony", "surface", "foraging" and
+# "pheromone" sections too. Returns null after push_error if anything is missing or
+# malformed.
 static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	for key in COLONY_PLACES:
 		if not _has_place(nest_map, key):
@@ -82,7 +83,8 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world == null:
 		return null
 	world.colony = Colony.from_dict(colony_tuning)
-	world._foraging = Foraging.from_dict(tuning.get("foraging", {}))
+	var pheromone_tuning: Dictionary = tuning.get("pheromone", {})
+	world._foraging = Foraging.from_dict(tuning.get("foraging", {}), pheromone_tuning)
 	if world.colony == null or world._foraging == null:
 		return null  # They have already reported why.
 	world.nest.entrance = _place(nest_map, "entrance")
@@ -97,6 +99,12 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world.surface == null:
 		return null  # It has already reported why.
 	world.scenes.append(world.surface)
+	var ground := world.nest.terrain
+	world.nest.forage_scent = PheromoneField.from_dict(
+		Vector2i(ground.width_tiles(), ground.height_tiles()), ground.open_tiles, pheromone_tuning)
+	world.surface.forage_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning)
+	if world.nest.forage_scent == null or world.surface.forage_scent == null:
+		return null  # They have already reported why.
 	# The first ants are split between the castes exactly, so that chance cannot
 	# start a colony off without workers. Those born later are drawn one by one.
 	var ant_count := int(colony_tuning["starting_ants"])
@@ -151,15 +159,19 @@ static func _with_empty_nest(nest_map: Dictionary, tuning: Dictionary) -> World:
 # listed where they will go.
 func tick(input: TickInput) -> void:
 	_apply_input(input)
-	# 1. Decay and diffuse both pheromone fields, in both scenes. Not built yet.
-	# 2. Transfer pheromone across entrance links. Not built yet.
+	# 1. Decay and diffuse the pheromone fields, in both scenes. Only forage scent
+	#    so far.
+	for scene in scenes:
+		if scene.forage_scent != null:
+			scene.forage_scent.update(tick_seconds)
+	# 2. Transfer pheromone across entrance links. Not built yet: it is for alarm.
 	# 3. Update terrain. Nothing to do yet: digging happens in step 6, as
 	#    NestSim.update_ants explains.
 	# 4. Rebuild the distance fields if terrain changed.
 	nest.update_ways(_movement)
 	# 5. Update worms. Not built yet.
 	# 6. Update ants, in id order within each scene, and what they feed on.
-	for ant in nest.update_ants(_movement, tick_seconds, _events):
+	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _events):
 		_arrive(ant)
 	if surface != null:
 		surface.regrow(tick_seconds, _rng)
@@ -198,9 +210,9 @@ func retune(tuning: Dictionary) -> bool:
 		return false  # Movement has already reported why.
 	var foraging: Foraging = null
 	if colony != null:
-		foraging = Foraging.from_dict(tuning.get("foraging", {}))
+		foraging = Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
 		if foraging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
-				and surface.accepts(tuning.get("surface", {}))):
+				and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 			return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
 	if not nest.terrain.retune(terrain_tuning):
@@ -213,6 +225,8 @@ func retune(tuning: Dictionary) -> bool:
 		_foraging = foraging
 		colony.retune(tuning["colony"])
 		surface.retune(tuning["surface"])
+		for scene in scenes:
+			scene.forage_scent.retune(tuning["pheromone"])
 		if are_ways_outdated:
 			nest.build_ways(_movement)
 	return true

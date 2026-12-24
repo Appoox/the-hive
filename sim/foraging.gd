@@ -11,6 +11,8 @@ extends RefCounted
 # that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise"]
+# And those it reads from the "pheromone" section.
+const TRAIL_KEYS: Array[String] = ["ai_trail_strength"]
 
 # How far an ant walks before it chooses its way again, in tiles.
 var stride: float
@@ -23,12 +25,15 @@ var search_time: float
 # from the middle of the source.
 var food_sight: float
 var food_reach: float
+# How much scent an ant with food lays on every tile it walks.
+var ai_trail_strength: float
 
 
-# Reads and checks the "foraging" tuning section. Returns null after push_error if
-# anything is missing or out of range.
-static func from_dict(foraging_tuning: Dictionary) -> Foraging:
-	if not TuningCheck.passes("Foraging", foraging_tuning, ABOVE_ZERO, ZERO_OR_MORE, []):
+# Reads and checks the "foraging" and "pheromone" tuning sections. Returns null after
+# push_error if anything is missing or out of range.
+static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary) -> Foraging:
+	if not (TuningCheck.passes("Foraging", foraging_tuning, ABOVE_ZERO, ZERO_OR_MORE, []) \
+			and TuningCheck.passes("Foraging", pheromone_tuning, [], TRAIL_KEYS, [])):
 		return null
 	var foraging := Foraging.new()
 	foraging.stride = float(foraging_tuning["stride"])
@@ -36,6 +41,7 @@ static func from_dict(foraging_tuning: Dictionary) -> Foraging:
 	foraging.search_time = float(foraging_tuning["search_time"])
 	foraging.food_sight = float(foraging_tuning["food_sight"])
 	foraging.food_reach = float(foraging_tuning["food_reach"])
+	foraging.ai_trail_strength = float(pheromone_tuning["ai_trail_strength"])
 	return foraging
 
 
@@ -80,6 +86,13 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 		food.crumbs -= 1
 		ant.carried = Ant.Carried.FOOD
 		ant.state = Ant.State.RETURNING
+
+
+# An ant that carries food lays scent along its way, in the nest too (DESIGN.md
+# §5.2). `nose` is where it has got to, `walked` tiles from where it was.
+func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
+	if ant.carried == Ant.Carried.FOOD:
+		scene.forage_scent.lay(nose, ai_trail_strength * walked)
 
 
 # This bearing, or, if it would soon lead off the map, the one it bounces back in.

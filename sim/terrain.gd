@@ -47,6 +47,9 @@ var outline: Dictionary[Vector2i, Array] = {}
 # How many cells have been dug open so far. Whoever works something out from the
 # terrain can tell by it whether that still holds.
 var cells_opened := 0
+# Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
+# + x. For scent, which is kept by the tile (PheromoneField).
+var open_tiles := PackedByteArray()
 
 
 # Builds a terrain from an already-parsed map and the "terrain" tuning section.
@@ -69,6 +72,10 @@ static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
 	terrain._dig_progress.resize(terrain.width * terrain.height)
 	terrain._dig_progress.fill(0.0)
 	terrain._set_dig_times(terrain_tuning)
+	terrain.open_tiles.resize(terrain.width_tiles() * terrain.height_tiles())
+	for i in range(terrain._materials.size()):
+		if terrain._materials[i] == TileMaterial.OPEN:
+			terrain.open_tiles[terrain._tile_index(Vector2i(i % terrain.width, floori(float(i) / terrain.width)))] = 1
 	return terrain
 
 
@@ -128,6 +135,15 @@ func cell_at(pos: Vector2) -> Vector2i:
 # The centre of a cell, in tiles.
 func cell_centre(cell: Vector2i) -> Vector2:
 	return (Vector2(cell) + Vector2(0.5, 0.5)) / float(cells_per_tile)
+
+
+# The map's size in whole tiles.
+func width_tiles() -> int:
+	return floori(float(width) / cells_per_tile)
+
+
+func height_tiles() -> int:
+	return floori(float(height) / cells_per_tile)
 
 
 func in_bounds(cell: Vector2i) -> bool:
@@ -276,9 +292,15 @@ func _open(cell: Vector2i) -> void:
 	var i := _index(cell)
 	_materials[i] = TileMaterial.SPOIL_PILE
 	_dig_progress[i] = 0.0
+	open_tiles[_tile_index(cell)] = 1
 	cells_opened += 1
 	Surface.forget_around(self, cell)
 
 
 func _index(cell: Vector2i) -> int:
 	return cell.y * width + cell.x
+
+
+# Where in open_tiles the tile is that this cell is part of.
+func _tile_index(cell: Vector2i) -> int:
+	return floori(float(cell.y) / cells_per_tile) * width_tiles() + floori(float(cell.x) / cells_per_tile)

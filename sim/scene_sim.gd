@@ -20,6 +20,8 @@ var id: SceneId
 var ants: Array[Ant] = []
 # Where ants go from here to the other scene and come back, in tiles.
 var entrance := Vector2.ZERO
+# The forage scent here (DESIGN.md §5). Null in a world without a colony.
+var forage_scent: PheromoneField
 
 
 func _init(scene_id: SceneId) -> void:

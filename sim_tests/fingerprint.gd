@@ -5,8 +5,8 @@ extends RefCounted
 
 
 # Everything a world's outcome is made of, as bytes: the tick, the RNG, every
-# ant field, every cell's material and dig progress, the food on the surface, the
-# colony's food and brood, and the undrained events.
+# ant field, the scent, every cell's material and dig progress, the food on the
+# surface, the colony's food and brood, and the undrained events.
 # Drains the events, so call it once, at the end.
 static func of(world: World) -> PackedByteArray:
 	var state := [world.tick_count, world.world_seed, world.rng_state(), world.possessed_id]
@@ -14,6 +14,8 @@ static func of(world: World) -> PackedByteArray:
 		state.append(scene.id)
 		for ant in scene.ants:
 			state.append(_ant(ant))
+		if scene.forage_scent != null:
+			state.append(scene.forage_scent.snapshot())
 	var terrain := world.nest.terrain
 	state.append(terrain.materials_snapshot())
 	var progress := PackedFloat64Array()

@@ -129,8 +129,10 @@ func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng) ->
 	var home: Array[Ant] = []
 	for ant in ants:
 		foraging.choose_way(ant, self, dt, rng)
+		var before := ant.position
 		movement.walk(ant, 1.0, dt)
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
+		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
 		if ant.state == Ant.State.RETURNING and ant.position.distance_to(entrance) <= entrance_radius:
 			home.append(ant)

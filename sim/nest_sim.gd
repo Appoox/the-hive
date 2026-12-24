@@ -5,6 +5,9 @@
 class_name NestSim
 extends SceneSim
 
+# How far off the ground an ant's nose is, in tiles.
+const NOSE_HEIGHT := 0.25
+
 var terrain: Terrain
 
 # Where a colony living here stores its food and has its brood, in tiles. The
@@ -47,6 +50,12 @@ func rim_toward(side: float) -> Vector2:
 	return rims[0 if side < 0.0 else rims.size() - 1]["point"]
 
 
+# Where an ant smells and lays scent: a little off the ground it is on. The ground
+# itself can be the edge of a tile that is not open.
+static func nose_of(ant: Ant) -> Vector2:
+	return ant.position + ant.normal * NOSE_HEIGHT
+
+
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since,
 # once for everything that was dug on the last tick.
 func update_ways(movement: Movement) -> void:
@@ -63,13 +72,15 @@ func update_ways(movement: Movement) -> void:
 # An ant that is off somewhere by itself follows the way there; any other goes by
 # its intent, which is the thumb's, or none. Returns the ants that have got where
 # they were going: what they do there is up to World.
-func update_ants(movement: Movement, dt: float, events: Array[SimEvent]) -> Array[Ant]:
+func update_ants(movement: Movement, foraging: Foraging, dt: float, events: Array[SimEvent]) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
 		if ant.state == Ant.State.FORAGING or ant.state == Ant.State.RETURNING:
 			var way := way_out if ant.state == Ant.State.FORAGING else way_in
+			var before := ant.position
 			if movement.follow(ant, terrain, way, dt):
 				arrived.append(ant)
+			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 			continue
 		var dug := movement.step(ant, terrain, dt)
 		if not dug.is_empty():

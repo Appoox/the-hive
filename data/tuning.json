@@ -35,8 +35,8 @@
   },
 
   "pheromone": {
-    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency.",
-    "diffusion_rate": 0.08,
+    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks. What is about alarm, the player's trail and entrance_transfer_rate is not used yet.",
+    "diffusion_rate": 0.02,
     "forage_half_life": 180.0,
     "alarm_half_life": 25.0,
     "player_trail_strength": 5.0,

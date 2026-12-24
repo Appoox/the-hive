@@ -12,6 +12,7 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
 	"food_respawn_interval": 1000.0, "food_distance_min": 20.0}
 const TUNING := {"stride": 1.0, "wander_noise": 0.6, "search_time": 100.0, "food_sight": 3.0, "food_reach": 1.0}
+const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0}
 
 var rng: Rng
 var movement: Movement
@@ -23,7 +24,8 @@ func before_each():
 	rng = Rng.new(8471)
 	movement = Movement.from_dict(MOVEMENT_TUNING, TERRAIN_TUNING)
 	surface = SurfaceSim.from_dict(SURFACE_TUNING, 0.6, rng)
-	foraging = Foraging.from_dict(TUNING)
+	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
+	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
 
 
 # An ant that has just come out to look for food.
@@ -122,6 +124,29 @@ func test_an_ant_carries_food_straight_home_at_half_speed():
 	assert_has(_run(1.5), ant)
 
 
+func test_an_ant_lays_a_trail_all_the_way_home_but_only_with_food():
+	surface.sources[0].position = Vector2(70, 30)
+	var ant := _forager()
+	ant.position = Vector2(65.0, 30.0)
+	ant.bearing = 0.0
+	ant.wanted_bearing = 0.0
+	_run(1.0)
+	assert_eq(surface.forage_scent.total(), 0.0, "none on the way there")
+	_run(2.0)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	while ant.position.x > 51.0:
+		_run(DT)
+	for x: float in [55.0, 58.3, 61.5, 64.0]:
+		assert_almost_eq(surface.forage_scent.at(Vector2(x, 30.0)), 1.0, 0.1,
+			"2 on every tile, half of it on each side of the line between two rows, at x = %s" % x)
+	assert_eq(surface.forage_scent.at(Vector2(72, 30)), 0.0)
+	var laid := surface.forage_scent.total()
+	ant.carried = Ant.Carried.NOTHING
+	ant.position = Vector2(65.0, 40.0)
+	_run(3.0)
+	assert_almost_eq(surface.forage_scent.total(), laid, 1e-3, "an ant that comes home empty lays none")
+
+
 func test_an_ant_that_finds_nothing_gives_up_and_goes_home():
 	surface.sources[0].crumbs = 0
 	for i in range(30):
@@ -138,7 +163,9 @@ func test_an_ant_that_finds_nothing_gives_up_and_goes_home():
 func test_missing_and_impossible_values_are_rejected():
 	var tuning := TUNING.duplicate()
 	tuning.erase("food_sight")
-	assert_null(Foraging.from_dict(tuning))
+	assert_null(Foraging.from_dict(tuning, PHEROMONE_TUNING))
 	assert_push_error("missing \"food_sight\"")
-	assert_null(Foraging.from_dict(TUNING.merged({"stride": 0.0}, true)))
+	assert_null(Foraging.from_dict(TUNING.merged({"stride": 0.0}, true), PHEROMONE_TUNING))
 	assert_push_error("stride must be above 0")
+	assert_null(Foraging.from_dict(TUNING, {"ai_trail_strength": -1.0}))
+	assert_push_error("ai_trail_strength must not be negative")

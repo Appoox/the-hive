@@ -116,7 +116,7 @@ res://
     terrain.gd              #   Tile grid, dig_progress, solidity queries
     map_shapes.gd           #   Turns a hand-made map's shapes into terrain cells
     surface.gd              #   The smoothed outline ants crawl on
-    pheromone_field.gd      #   Two-channel scent grid: lay, diffuse, decay, sample
+    pheromone_field.gd      #   One channel's scent grid: lay, diffuse, decay, sample
     distance_field.gd       #   The way to one place from everywhere, rebuilt on terrain change
     spatial_index.gd        #   Neighbour queries behind a swappable implementation
     movement.gd             #   Surface adhesion in the nest, walking on the surface
@@ -316,7 +316,7 @@ The signature system. Everything about the colony's behaviour flows through it.
 
 ### 5.1 Structure
 
-- **Two channels: `FORAGE` and `ALARM`.** No others in v1.
+- **Two channels: `FORAGE` and `ALARM`.** No others in v1. (Only `FORAGE` until there is a worm to raise an alarm.)
 - One cell per terrain tile, per channel, per scene.
 - Float value per cell.
 
@@ -337,8 +337,10 @@ Trail pheromone is a volatile chemical. It evaporates into the air and forms a s
 
 Diffusion is therefore **mechanically required**, not a flourish. Gradient-following cannot work without it: an ant one cell off a zero-width trail reads zero in every direction and has no gradient at all.
 
-- **Diffusion:** each tick, each cell distributes `diffusion_rate` of its value to its four neighbours. Effective spread ~1–2 cells.
+- **Diffusion:** each second, each cell distributes `diffusion_rate` of its value to its four neighbours. Effective spread ~1–2 cells by the time half of it has faded. Scent does not spread into solid ground: what would go there stays.
 - **Decay:** exponential, per channel. `FORAGE` half-life ~3 minutes; `ALARM` half-life ~25 seconds.
+
+Both are slow, so a field is not worked out as a whole on every tick but row by row, all of it once a second. That way the surface's 24,000 cells take 0.2 ms a tick on the 2.1 GHz server core v0.2 was measured on, against 0.6 ms for everything else a colony of 83 does.
 
 The differing decay rates are where the interesting behaviour lives. Forage trails become infrastructure. Alarm stays an emergency.
 

@@ -22,6 +22,7 @@ const TUNING := {
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 4, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0},
 	"foraging": {"stride": 1.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0},
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
 # brood is near its left end, the granary in the middle, and the way out up a shaft
@@ -181,6 +182,17 @@ func test_soldiers_stay_where_they_are():
 	assert_eq(world.living_ants()[0].position, before)
 
 
+func test_a_trail_leads_from_the_food_through_the_entrance_to_the_granary():
+	var world := _world({"colony": {"starting_ants": 1}})
+	while world.colony.food < 105.0:  # 100 at the start, and a crumb is 10
+		world.tick(TickInput.new())
+	var nest := world.nest
+	for place: Vector2 in [Vector2(12.5, 1.5), Vector2(10.0, 3.7), Vector2(8.3, 3.7)]:
+		assert_gt(nest.forage_scent.at(place), 0.1, "at %s in the nest" % place)
+	assert_eq(nest.forage_scent.at(Vector2(4.5, 3.7)), 0.0, "and not beyond the granary")
+	assert_gt(world.surface.forage_scent.total(), 3.0, "food lies 4 tiles away or more")
+
+
 # --- Births and deaths --------------------------------------------------------
 
 func test_a_larva_grows_up_into_an_ant_in_the_nursery():
@@ -311,6 +323,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 	for bad in [[{"colony": {"egg_interval": 0.0, "food_upkeep_per_ant": 0.4}}, "egg_interval must be above 0"],
 			[{"surface": {"food_source_count": 9}, "colony": {"food_upkeep_per_ant": 0.4}}, "food_source_count cannot change"],
 			[{"foraging": {"stride": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "stride must be above 0"],
+			[{"pheromone": {"forage_half_life": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
 			[{"terrain": {"dig_time_base": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "dig_time_base must be above 0"]]:
 		var world := _world()
 		assert_false(world.retune(_tuned(bad[0])))
@@ -376,7 +389,7 @@ func test_a_nest_that_is_closed_at_its_entrance_is_rejected():
 
 
 func test_missing_sections_are_rejected():
-	for section in ["colony", "surface", "foraging"]:
+	for section in ["colony", "surface", "foraging", "pheromone"]:
 		var tuning := TUNING.duplicate(true)
 		tuning.erase(section)
 		assert_null(World.colony_from_dict(NEST_MAP, tuning), section)
