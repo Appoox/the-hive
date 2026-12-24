@@ -646,13 +646,13 @@ For now, checks run **locally**, not on a hosted CI runner: one script, `tools/c
 |---|---|---|
 | **v0.1** | One ant, hand-made tunnel, crawl + dig, tuning overlay, running on the phone | Does surface-crawling feel good under a thumb? |
 | **v0.2** | Headless colony sim: 20 ants, food, larvae, hunger, GUT tests | Is there an economy here, or does it always spiral? |
-| **v0.3** | Pheromone field, gradient-following, trails visible | Is indirect control satisfying or frustrating? |
-| **v0.4** | Possession, both scenes, transition, sim running underneath, full control set; workers that dig and haul spoil, and chamber space for the brood | Is this one game or two? |
+| **v0.3** | Pheromone field, gradient-following, trails visible; the surface in its plainest form, and going out onto it; your ant a worker of a living colony | Is indirect control satisfying or frustrating? |
+| **v0.4** | A surface worth crossing, entrances you dig yourself, full control set; workers that dig and haul spoil, and chamber space for the brood | Is this one game or two? |
 | **v0.5** | Procgen nest, surface map, one worm, larvae at risk | **The build you show your friend.** |
 
 Each rung is independently abandonable. If the answer to a rung's question is bad, that is a successful outcome — it was cheap to find out.
 
-v0.4 is the heaviest rung because Package B put a second scene, a second camera, and a transition in it.
+v0.4 was the heaviest rung because Package B put a second scene, a second camera, and a transition in it. On 24 December 2026 those moved to v0.3, along with possession, because trails need somewhere to lead: what is left for v0.4 is what makes the second scene more than an open plain.
 
 ### 14.1 The v0.5 target — first five minutes
 
@@ -703,7 +703,7 @@ Ordered, like the list above. The game goes on running its one ant. The colony r
 7. **Find the numbers.** Run colonies, change numbers in `tuning.json` and run again, until the colony does what §1.4, §8.4 and the note on its numbers in `tuning.json` ask: about 80 ants after 40–60 minutes of good foraging, and dead in 20–30 minutes when played badly. With nobody playing, good foraging means that food keeps growing back, and playing badly that it stops.
 8. **`tools/colony_overlay.gd`.** Watching a colony live in the nest, with buttons for its time and sliders for its numbers (§12). It is more than the "headless" of §14, and was added because numbers in a terminal were no way to see v0.2 run. v0.3 builds on it: trails are something to look at.
 
-Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digging, spoil and chamber space (v0.4).
+Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digging by workers, spoil and chamber space (v0.4).
 
 **The question v0.2 answers** is *is there an economy here, or does it always spiral.*
 
@@ -713,6 +713,29 @@ Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digg
 - When food stops growing back, the colony is dead 24 to 25 minutes later, whether that is at the start or after an hour.
 - When it stops for only 21 minutes, 25 to 36 of the 84 ants starve. Forty minutes after it is back, the colony is 84 again.
 - Eight to ten workers gather everything that grows back, and the rest of a grown colony come home with nothing. As long as that is so, better trails (v0.3) will hardly bring in more food.
+
+### 15.2 v0.3 — trails
+
+Ordered, like the lists above. Decided on 24 December 2026:
+
+- Ants find their food on the surface seen from above (§10.1), brought forward from v0.4 in its plainest form: open ground, an entrance and food.
+- The hand-made nest is rebuilt like a real one and opens to the outside.
+- Your ant is a worker of the colony. It picks up a crumb by crawling onto it and puts it down in the granary.
+- Few workers scout by themselves. The others stay in the nest until they come across a trail, and then follow it.
+- At a fork the stronger scent is likelier to be followed, but never certain.
+
+1. **The nest.** Low, flat chambers one below another on a steep shaft that is open at the top (§4.8).
+2. **The surface.** Open ground with food lying on it, ants that search it and find their way home, and the entrance that joins it to the nest. It replaces `sim/outside.gd`.
+3. **`sim/pheromone_field.gd`.** Forage scent in both scenes: laid by ants that carry food, spreading and fading (§5).
+4. **Scouts and followers.** Workers that wander in the nest until they scout or meet a trail, and ants that choose their way by scent (§6.3).
+5. **Seeing it.** The surface and its ants drawn from above, the scent in both scenes, and either scene to be watched.
+6. **Your ant.** One world for the game and the colony; your ant steered in both scenes, and the view that goes along with it.
+7. **Find the numbers** again, now that food lies at real distances.
+8. **Play it** on the phone.
+
+Left for later: alarm scent, and the link between the two scenes' fields that carries it out of the entrance (§5.4). Nothing raises an alarm before there is a worm.
+
+**The question v0.3 answers** is *is indirect control satisfying or frustrating.*
 
 ---
 

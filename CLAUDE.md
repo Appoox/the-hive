@@ -152,15 +152,31 @@ name the implication before starting.
 
 ## Current milestone
 
-<!-- Update this at every rung. Refuse work outside it. -->
+**v0.3** — Trails: a colony that finds its food by scent on a surface of its
+own, with your ant as one of its workers.
 
-**v0.2** — A whole colony living in the hand-made nest, headless: food,
-larvae, hunger, and a tool that plays many colonies at once.
-
-The question this rung answers: *is there an economy here, or does it always
-spiral?*
+The question this rung answers: *is indirect control satisfying or
+frustrating?*
 
 Anything that does not serve answering that question is out of scope for now.
+
+**Progress against `DESIGN.md` §15.2:**
+
+- [ ] Item 1 — the hand-made nest like a real one, open at the top
+- [ ] Item 2 — the surface: open ground, food, ants searching it, the entrance
+- [ ] Item 3 — `sim/pheromone_field.gd`: forage scent in both scenes
+- [ ] Item 4 — scouts and followers
+- [ ] Item 5 — the surface, its ants and the scent drawn
+- [ ] Item 6 — your ant a worker of the colony, in both scenes
+- [ ] Item 7 — find the numbers again
+- [ ] Item 8 — play it on the phone
+
+### v0.2 — done
+
+A whole colony living in the hand-made nest, headless: food, larvae, hunger, and
+a tool that plays many colonies at once. Its question was *is there an economy
+here, or does it always spiral?* There is one, and it does not spiral
+(`DESIGN.md` §15.1).
 
 **Progress against `DESIGN.md` §15.1:**
 
