@@ -113,6 +113,7 @@ var tile_render_size: float = 0.0
 var body_length: float = 0.0
 var colour := Color.BLACK
 var crumb_colour := Color.WHITE
+var spoil_colour := Color.WHITE
 var mark_colour := Color.WHITE
 # The leg flicker and the bob, also the owning view's exports: tiles crawled
 # per leg frame, the bob's full height in tiles, and the speed in tiles per
@@ -152,14 +153,14 @@ class DrawnAnt:
 	var pose: AntPose
 	var leg_frame: int  # 0 or 1
 	var lift: float     # the bob, in tiles
-	var has_crumb: bool
+	var carried: Ant.Carried
 	var is_marked: bool  # the player's
 
-	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, carries_crumb: bool, is_possessed: bool) -> void:
+	func _init(ant_pose: AntPose, frame: int, lift_tiles: float, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
 		leg_frame = frame
 		lift = lift_tiles
-		has_crumb = carries_crumb
+		carried = in_its_jaws
 		is_marked = is_possessed
 
 
@@ -192,7 +193,7 @@ func _process(delta: float) -> void:
 		gait.speed = moved / delta if delta > 0.0 else 0.0
 		gait.last_position = pose.position
 		gaits[ant.id] = gait
-		var drawn := DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried == Ant.Carried.FOOD,
+		var drawn := DrawnAnt.new(pose, _leg_frame(gait), _lift(gait), ant.carried,
 			ant.id == driver.world.possessed_id)
 		if drawn.is_marked:
 			marked = drawn
@@ -228,8 +229,8 @@ func _draw() -> void:
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, ELLIPSE_POINTS * 2, mark_colour, RING_WIDTH_PX, true)
 		draw_mesh(_mesh(drawn, false), null, Transform2D.IDENTITY, colour)
-		if drawn.has_crumb:
-			_draw_crumb(drawn, length_px)
+		if drawn.carried != Ant.Carried.NOTHING:
+			_draw_load(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -356,14 +357,16 @@ func _draw_notch(pose: AntPose, view: Rect2, zoom: float) -> void:
 	draw_mesh(_notch, null, Transform2D.IDENTITY, Color(mark_colour, minf(out_of_sight / NOTCH_FADE, 1.0)))
 
 
-# In front of the head, with an edge too if the ant has one.
-func _draw_crumb(drawn: DrawnAnt, length_px: float) -> void:
+# What it has in its jaws, a crumb or a lump of spoil: in front of the head, with an edge
+# too if the ant has one.
+func _draw_load(drawn: DrawnAnt, length_px: float) -> void:
 	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
 	var centre := _point(CRUMB[0], 0.0 if is_from_above else CRUMB[1] + drawn.lift / body_length, length_px)
 	var radius := CRUMB[2] * length_px
 	if drawn.is_marked:
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius + maxf(MARK_WIDTH * length_px, MIN_MARK_PX)), false, mark_colour)
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius), false, crumb_colour)
+	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(centre, radius), false,
+		crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour)
 
 
 # A point of the silhouette, from body lengths to local pixels.

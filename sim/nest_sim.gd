@@ -19,6 +19,11 @@ var queen := Vector2.ZERO
 # entrance has the way out by it. Null until build_ways(): a nest with no colony does
 # without.
 var way_in: DistanceField
+# The spoil that lies about, by the bites it was dug in, the oldest first (§4.3), and the
+# way to the first of those. Null if there is none, and until the next time that ways are
+# built.
+var spoil: Array[Hauling.Pile] = []
+var way_to_spoil: DistanceField
 # How often the ways have been built, and terrain.cells_opened as it was last time.
 var ways_built := 0
 var _ways_cells_opened := 0
@@ -35,9 +40,14 @@ func _init(nest_terrain: Terrain) -> void:
 func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
-	way_in = DistanceField.to(terrain, granary, movement.step_across_reach, movement.step_cost())
+	way_in = _way_to(granary, movement)
+	way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
 	ways_built += 1
 	_ways_cells_opened = terrain.cells_opened
+
+
+func _way_to(place: Vector2, movement: Movement) -> DistanceField:
+	return DistanceField.to(terrain, place, movement.step_across_reach, movement.step_cost())
 
 
 # Makes the opening in the top of the ground around `x` an entrance, and returns it. Null
@@ -107,25 +117,37 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
 		build_ways(movement)
+	elif way_to_spoil == null and not spoil.is_empty():
+		way_to_spoil = _way_to(spoil[0].place, movement)
 	return opened
+
+
+# What digging has opened: `cells`, in a bite around `centre`. It is reported, and what was
+# in there is spoil from now on.
+func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEvent]) -> void:
+	events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, centre, ant.id))
+	spoil.append(Hauling.Pile.new(centre, cells))
 
 
 # DESIGN.md §3.3 step 6: moves every ant in id order, and reports each dig
 # bite that opened ground as a TILE_DUG event. Digging happens here rather than
 # in a terrain step (§3.3 step 3) because the digging ant starts down into its
-# own hole on the tick the hole opens; the order is to be revisited at v0.4, when
-# many ants dig.
+# own hole on the tick the hole opens.
 #
 # The one the player steers goes by the thumb. Any other that is off somewhere follows
 # the way there, and those that are not are idle. Returns the ants that have got
 # somewhere, to an entrance on their way out or to the granary: what they do there is
 # up to World.
-func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
+func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
 		if not ant.is_steered:
+			if ant.state == Ant.State.HAULING_SPOIL:
+				if _haul(ant, movement, foraging, hauling, dt, events):
+					arrived.append(ant)
+				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
-				foraging.idle(ant, self, movement, dt, rng)
+				foraging.idle(ant, self, movement, hauling, dt, rng)
 				continue
 			var way := entrance_of(ant).way if ant.state == Ant.State.FORAGING else way_in
 			var before := ant.position
@@ -136,12 +158,28 @@ func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng, ev
 		var before := ant.position
 		var dug := movement.step(ant, terrain, dt)
 		if not dug.is_empty():
-			events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, dug["centre"], ant.id))
+			_dug(ant, dug["centre"], dug["cells"], events)
 		foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 		var brings_food := ant.carried == Ant.Carried.FOOD and ant.position.distance_to(granary) <= foraging.granary_reach
 		if brings_food or (entrance_at(ant) != null and movement.is_going_out(ant, terrain)):
 			arrived.append(ant)
 	return arrived
+
+
+# One tick in the life of an ant that carries spoil out: on its way to the entrance with a
+# load, on its way to the next, or gathering it. Returns whether it is at the entrance.
+func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, events: Array[SimEvent]) -> bool:
+	if ant.carried == Ant.Carried.SPOIL:
+		return movement.follow(ant, terrain, entrance_of(ant).way, dt)
+	if spoil.is_empty():
+		hauling.go_on(ant, self, foraging.stride)
+	elif way_to_spoil == null:
+		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
+	elif movement.follow(ant, terrain, way_to_spoil, dt):
+		var cleared := hauling.gather(ant, self, dt)
+		if not cleared.is_empty():
+			events.append(SimEvent.new(SimEvent.Type.SPOIL_TAKEN, id, cleared["place"], ant.id))
+	return false
 
 
 # The entrance at one of whose rims an ant is, or null. Its own, if two of them have been

@@ -39,6 +39,8 @@ const TOOLS_LAYER := 3
 @export var rock_colour := Color(0.365, 0.337, 0.314)
 @export var rock_edge_colour := Color(0.231, 0.212, 0.192)
 @export var spoil_colour := Color(0.54, 0.415, 0.275)
+# And as a lump in an ant's jaws, where it has to stand out against that.
+@export var spoil_load_colour := Color(0.66, 0.46, 0.29)
 # How far the packed-earth band reaches into the soil, and how strong the soil
 # texture is. Look, not feel.
 @export_range(0.0, 0.5) var rim_width := 0.2
@@ -333,6 +335,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.body_length = ant_length_tiles
 	renderer.colour = ant_colour
 	renderer.crumb_colour = crumb_colour
+	renderer.spoil_colour = spoil_load_colour
 	renderer.mark_colour = possessed_colour
 	renderer.leg_flicker_stride = leg_flicker_stride
 	renderer.bob_height = bob_height
@@ -388,10 +391,11 @@ func _change_tuning(tuning: Dictionary) -> bool:
 	return true
 
 
-# Shows what the sim reported since the last frame. So far only dug ground is shown.
+# Shows what the sim reported since the last frame. So far that is only ground that has
+# been dug or cleared of spoil.
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
-		if event.type == SimEvent.Type.TILE_DUG and event.scene_id == SceneSim.SceneId.NEST:
+		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 
 

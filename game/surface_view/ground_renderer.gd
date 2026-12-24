@@ -26,12 +26,11 @@ func _init() -> void:
 	material = _material
 
 
-# An entrance may have been opened, or dug wider.
+# An entrance may have been opened or dug wider, and its heap grows.
 func _process(_delta: float) -> void:
 	var now: Array[Vector4] = []
 	for entrance: Entrance in scene_sim.entrances.slice(0, MOST_ENTRANCES):
-		var heap_reach := entrance.radius * (4.5 if entrance.id == 0 else 1.8)
-		now.append(Vector4(entrance.place.x, entrance.place.y, entrance.radius, heap_reach) * tile_render_size)
+		now.append(Vector4(entrance.place.x, entrance.place.y, entrance.radius, entrance.heap_reach) * tile_render_size)
 	if now == _drawn:
 		return
 	_drawn = now

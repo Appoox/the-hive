@@ -72,6 +72,8 @@ enum Type {
     FOOD_DEPOSITED,
     TILE_DUG,
     TILE_COLLAPSED,
+    SPOIL_TAKEN,
+    SPOIL_DROPPED,
     WORM_SPAWNED,
     WORM_DIED,
     POSSESSED_ANT_DIED,
@@ -111,6 +113,7 @@ res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
     foraging.gd             #   How workers look for food and find their way
+    hauling.gd              #   How they carry spoil out
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
     terrain.gd              #   Tile grid, dig_progress, solidity queries
@@ -221,7 +224,7 @@ Fixed, and documented because changing it changes behaviour:
 8. Check fail conditions
 9. Emit accumulated events
 
-Digging is in step 6 rather than step 3 because the digging ant starts down into its own hole on the tick the hole opens (§4.2). To be revisited at v0.4, when many ants dig.
+Digging is in step 6 rather than step 3 because the digging ant starts down into its own hole on the tick the hole opens (§4.2). Looked at again in v0.4, now that workers dig too: it stays there, and whoever comes later in the same step finds the ground as it is by then.
 
 ---
 
@@ -268,6 +271,8 @@ Every dug tile produces spoil. Spoil must physically leave the nest.
 **The player never hauls spoil.** Workers do, autonomously, in the background. The player digs; a spoil pile appears; workers carry it to the surface over time. This gives the full visual — dirt piles by the entrance, ants carrying grains — with none of the labour, and it gives idle workers something visibly useful to do.
 
 Spoil piles do not block movement. They are a work queue with a visual.
+
+**Built in v0.4** (`sim/hauling.gd`). Each bite leaves its spoil where it was dug, seen as loose, lighter soil. An idle worker that has rested takes it up with a chance of `haul_chance`, unless there are ants enough on their way to it, or it is hungry: food comes first. It gathers a load for a moment, carries it out by the nearest entrance at a carrying ant's pace, drops it on the heap there and goes back for more until there is none, the oldest spoil first. Around every entrance the heap grows with each load, on the surface as in the nest. The first has all that was dug before the game begins. In real nests spoil goes up [in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/). Here one ant carries it all the way.
 
 ### 4.4 Who digs where
 
@@ -431,7 +436,7 @@ A\* is not implemented in v1. If a case appears that genuinely needs it, that is
 - One item at a time. Food, or a larva. Corpses deferred.
 - `carry_speed_mult` ≈ 0.55, plus a turn-rate penalty.
 - Items may be dropped anywhere. Dropping a larva in a tunnel to deal with something and coming back for it is intended texture.
-- In v0.3 there is only food to carry, and no button for it. The player's ant picks up a crumb when it walks onto food with nothing in its jaws, and puts it down when it gets to the granary.
+- In v0.3 there is only food to carry, and no button for it. (From v0.4 workers carry spoil too, but never the player's ant.) The player's ant picks up a crumb when it walks onto food with nothing in its jaws, and puts it down when it gets to the granary.
 
 ### 6.5 Spatial queries
 
@@ -501,7 +506,9 @@ Idle ants wander the nest and drift toward the strongest scent, resting in betwe
 - One that has found nothing stays at home for some minutes (`discouraged_time`). Otherwise the trail to a source that is used up would keep sending the whole colony there. Real foragers that keep failing [go out less, too](https://pubmed.ncbi.nlm.nih.gov/17629482/).
 - Once the store is empty, workers go out by themselves the hungrier they are, whatever they found last time. Real ants go out [the more often the hungrier their colony is](https://elifesciences.org/articles/77659).
 
-So far these are all in the first three states. Soldiers, with nothing to fight yet, are always idle.
+**When it does not go out, an idle worker may work in the nest** (v0.4): it hauls spoil (§4.3).
+
+Soldiers, with nothing to fight yet, are always idle.
 
 ### 7.4 Possession
 

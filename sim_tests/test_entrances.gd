@@ -16,6 +16,7 @@ const TUNING := {
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
 	"surface": {"width_tiles": 60, "height_tiles": 40, "food_source_count": 1, "food_per_source": 3,
 		"food_respawn_interval": 1e6, "food_distance_min": 15.0, "food_smell_reach": 3.0},
+	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 1e6,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 20.0, "food_reach": 1.0, "granary_reach": 1.0},

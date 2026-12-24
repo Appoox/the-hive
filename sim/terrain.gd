@@ -50,6 +50,8 @@ var cells_opened := 0
 # And how many of those were so close to the top that they may have opened the ground to
 # the outside (Surface.openings).
 var cells_opened_at_top := 0
+# How many cells are open altogether.
+var _open_cells := 0
 # Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
 # + x. For scent, which is kept by the tile (PheromoneField).
 var open_tiles := PackedByteArray()
@@ -78,6 +80,7 @@ static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
 	terrain.open_tiles.resize(terrain.width_tiles() * terrain.height_tiles())
 	for i in range(terrain._materials.size()):
 		if terrain._materials[i] == TileMaterial.OPEN:
+			terrain._open_cells += 1
 			terrain.open_tiles[terrain._tile_index(Vector2i(i % terrain.width, floori(float(i) / terrain.width)))] = 1
 	return terrain
 
@@ -206,6 +209,12 @@ func dig_progress_at(cell: Vector2i) -> float:
 	return _dig_progress[_index(cell)]
 
 
+# How much of the ground is open, in square tiles: chambers, tunnels and whatever has been
+# dug since.
+func open_area() -> float:
+	return float(_open_cells) / (cells_per_tile * cells_per_tile)
+
+
 # How far below the top of the map a cell is, in tiles.
 func depth_of(cell: Vector2i) -> float:
 	return float(cell.y) / cells_per_tile
@@ -271,6 +280,14 @@ func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2
 	return bite
 
 
+# Clears these cells of spoil: somebody has carried it away. That changes nothing about
+# where ants can go, because a cell with spoil in it is open already.
+func clear_spoil(cells: Array[Vector2i]) -> void:
+	for cell in cells:
+		if material_at(cell) == TileMaterial.SPOIL_PILE:
+			_materials[_index(cell)] = TileMaterial.OPEN
+
+
 # A copy of every cell's material, indexed y * width + x, for presentation to
 # draw from without reaching into the sim's arrays.
 func materials_snapshot() -> PackedByteArray:
@@ -297,6 +314,7 @@ func _open(cell: Vector2i) -> void:
 	_dig_progress[i] = 0.0
 	open_tiles[_tile_index(cell)] = 1
 	cells_opened += 1
+	_open_cells += 1
 	if cell.y <= 1:
 		cells_opened_at_top += 1
 	Surface.forget_around(self, cell)

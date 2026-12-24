@@ -25,6 +25,7 @@ var rng: Rng
 var movement: Movement
 var surface: SurfaceSim
 var foraging: Foraging
+var hauling: Hauling
 var nest: NestSim
 
 
@@ -36,6 +37,7 @@ func before_each():
 	surface = SurfaceSim.from_dict(SURFACE_TUNING, [entrance], rng)
 	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
 	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
+	hauling = Hauling.from_dict({"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1})
 	nest = NestSim.new(Terrain.from_dict(NEST_MAP, TERRAIN_TUNING))
 	# Nothing opens the top of that ground. It does as well for the way out to end at the
 	# wall below.
@@ -60,7 +62,7 @@ func _idle(seconds: float) -> void:
 	for i in range(roundi(seconds / DT)):
 		for ant in nest.ants:
 			if ant.state == Ant.State.IDLE:
-				foraging.idle(ant, nest, movement, DT, rng)
+				foraging.idle(ant, nest, movement, hauling, DT, rng)
 
 
 func _gone_out() -> Array[Ant]:
@@ -79,7 +81,7 @@ func _forager() -> Ant:
 func _run(seconds: float) -> Array[Ant]:
 	var home: Array[Ant] = []
 	for i in range(roundi(seconds / DT)):
-		home.append_array(surface.update_ants(movement, foraging, DT, rng))
+		home.append_array(surface.update_ants(movement, foraging, hauling, DT, rng, []))
 	return home
 
 

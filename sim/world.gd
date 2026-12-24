@@ -42,6 +42,7 @@ var colony: Colony
 
 var _movement: Movement
 var _foraging: Foraging
+var _hauling: Hauling
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
 var _rng: Rng
@@ -78,6 +79,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._foraging = Foraging.from_dict(tuning.get("foraging", {}), pheromone_tuning)
 	if world._foraging == null:
 		return null
+	world._hauling = Hauling.from_dict(tuning.get("nestwork", {}))
+	if world._hauling == null:
+		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
 		return null
@@ -95,6 +99,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
 		return null
+	# What was dug for the nest before the game begins lies around its entrance.
+	world._hauling.heap_up(world.nest.entrances[0], floori(terrain.open_area() / world._hauling.spoil_load))
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
@@ -154,10 +160,10 @@ func tick(input: TickInput) -> void:
 		surface.put_on_the_ground(entrance)
 	# 5. Update worms. Not built yet.
 	# 6. Update ants, in id order within each scene, and what they feed on.
-	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _rng, _events):
+	for ant in nest.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
-	for ant in surface.update_ants(_movement, _foraging, tick_seconds, _rng):
+	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		_come_in(ant)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
@@ -191,7 +197,8 @@ func retune(tuning: Dictionary) -> bool:
 	if movement == null:
 		return false  # Movement has already reported why.
 	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
-	if foraging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+	var hauling := Hauling.from_dict(tuning.get("nestwork", {}))
+	if foraging == null or hauling == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
@@ -202,6 +209,7 @@ func retune(tuning: Dictionary) -> bool:
 			or movement.step_cost() != _movement.step_cost()
 	_movement = movement
 	_foraging = foraging
+	_hauling = hauling
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])
 	for scene in scenes:
@@ -261,7 +269,12 @@ func _apply_input(input: TickInput) -> void:
 		if ant.is_steered:
 			_foraging.take_over(ant)
 		return
-	ant.is_steered = true
+	if not ant.is_steered:
+		ant.is_steered = true
+		# The player never hauls spoil (DESIGN.md §4.3). A load that it finds in the ant's
+		# jaws counts as carried out.
+		if ant.carried == Ant.Carried.SPOIL:
+			_hauling.drop(ant, surface)
 	ant.move_intent = _held_on(ant, input.move)
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
@@ -324,6 +337,8 @@ func _go_out(ant: Ant) -> void:
 	ant.drag_in = Vector2.ZERO
 	if ant.is_steered:
 		surface.place_at_entrance(ant, ant.move_intent.angle())
+	elif ant.state == Ant.State.HAULING_SPOIL:
+		_hauling.set_out(ant, surface, _rng)
 	else:
 		_foraging.set_out(ant, surface, _rng)
 	surface.add_ant(ant)
@@ -338,6 +353,8 @@ func _come_in(ant: Ant) -> void:
 	_movement.face_in(ant, nest.terrain)
 	if ant.is_steered:
 		ant.drag_in = ant.move_intent
+	elif ant.state == Ant.State.HAULING_SPOIL:
+		_hauling.go_on(ant, nest, _foraging.stride)
 
 
 # DESIGN.md §3.3 step 7: the queen lays, everyone eats, larvae grow up, and

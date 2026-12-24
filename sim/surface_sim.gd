@@ -137,7 +137,7 @@ func smell_of(source: FoodSource, place: Vector2) -> float:
 # DESIGN.md §3.3 step 6: moves every ant in id order, the one the player steers by the
 # thumb and any other as it chooses. Returns the ants that have walked into the
 # entrance, to be taken into the nest by World.
-func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng) -> Array[Ant]:
+func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var home: Array[Ant] = []
 	for ant in ants:
 		var before := ant.position
@@ -146,6 +146,12 @@ func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng) ->
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
 				movement.walk(ant, strength, dt)
+		elif ant.state == Ant.State.HAULING_SPOIL:
+			hauling.choose_way(ant, self)
+			movement.walk(ant, 1.0, dt)
+			if hauling.is_far_enough(ant, self):
+				hauling.drop(ant, self)
+				events.append(SimEvent.new(SimEvent.Type.SPOIL_DROPPED, id, ant.position, ant.id))
 		else:
 			foraging.choose_way(ant, self, dt, rng)
 			movement.walk(ant, 1.0, dt)

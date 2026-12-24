@@ -12,9 +12,11 @@ extends Node2D
 const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
 # The shader has room for this many mounds.
 const MOST_MOUNDS := 16
+# How high a mound is for how far it reaches to both sides.
+const MOUND_STEEPNESS := 0.2
 
 var terrain: Terrain
-# The nest's own list of entrances: at each there is a mound of soil on top of the ground.
+# The nest's own list of entrances: at each the spoil is heaped up on top of the ground.
 var entrances: Array[Entrance] = []
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
@@ -55,11 +57,12 @@ func set_look(look: Dictionary) -> void:
 		_material.set_shader_parameter(uniform_name, look[uniform_name])
 
 
-# An entrance may have been opened.
+# An entrance may have been opened, and its heap grows.
 func _process(_delta: float) -> void:
 	var now: Array[Vector3] = []
 	for entrance: Entrance in entrances.slice(0, MOST_MOUNDS):
-		now.append(Vector3(entrance.x, 2.5, 0.56) * tile_render_size)
+		var reach := maxf(entrance.heap_reach, entrance.radius)
+		now.append(Vector3(entrance.x, reach, reach * MOUND_STEEPNESS) * tile_render_size)
 	if now == _mounds:
 		return
 	_mounds = now

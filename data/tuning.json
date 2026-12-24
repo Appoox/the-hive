@@ -31,8 +31,15 @@
     "dig_depth_multiplier": 0.05,
     "chamber_min_tiles": 12,
     "rock_density": 0.08,
-    "air_pocket_density": 0.03,
-    "spoil_haul_time": 1.5
+    "air_pocket_density": 0.03
+  },
+
+  "nestwork": {
+    "_comment": "What idle workers do in the nest. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
+    "spoil_load": 0.2,
+    "spoil_haul_time": 1.5,
+    "haul_chance": 0.3,
+    "heap_spread": 0.3
   },
 
   "pheromone": {

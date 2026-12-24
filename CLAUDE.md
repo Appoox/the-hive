@@ -162,7 +162,7 @@ Anything that does not serve answering that question is out of scope for now.
 **Progress against `DESIGN.md` §15.3:**
 
 - [x] Item 1 — entrances you dig yourself (`sim/entrance.gd`, `DESIGN.md` §10.3)
-- [ ] Item 2 — dirt that workers carry out
+- [x] Item 2 — spoil that workers carry out, and heaps that grow around the entrances (`sim/hauling.gd`, `DESIGN.md` §4.3)
 - [ ] Item 3 — room for every ant, a queen who waits, and workers that dig
 - [ ] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out
 - [ ] Item 5 — numbers and pause on the screen

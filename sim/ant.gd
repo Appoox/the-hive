@@ -10,17 +10,17 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD }
+enum Carried { NOTHING, FOOD, SPOIL }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 enum Caste { WORKER, SOLDIER }
-# What it is doing (DESIGN.md §7.3). The whole list is here although v0.2 uses
-# only the first three: it is the agreed list, and unused names cost nothing.
+# What it is doing (DESIGN.md §7.3). The whole list is here although the last three are
+# not used yet: it is the agreed list, and unused names cost nothing.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
 	RETURNING,  # On its way home and to the granary, with food or without.
-	DIGGING,
-	HAULING_SPOIL,
+	DIGGING,        # Making room in the nest, or on its way there.
+	HAULING_SPOIL,  # Fetching spoil, carrying it out, or on its way back for more.
 	CARRYING_BROOD,
 	FLEEING,
 	ATTACKING,
@@ -121,6 +121,12 @@ var facing_gap_time := 0.0
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
+
+# When it works in the nest: how much longer it takes over what it is doing, in seconds.
+# And when it carries spoil out, how far from the entrance it drops it, in tiles
+# (Hauling).
+var work_left := 0.0
+var drop_distance := 0.0
 
 # How long it can still go without food, in seconds, and how long it can when it
 # has eaten its fill. Each ant has its own full_reserve for life (Colony.new_ant).

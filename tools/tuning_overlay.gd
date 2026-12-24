@@ -98,6 +98,12 @@ const SLIDERS := {
 			["colony", "food_per_larva", 1.0, 30.0, 1.0, ""],
 			["colony", "larva_maturation_time", 10.0, 300.0, 10.0, " s"],
 		],
+		"spoil": [
+			["nestwork", "haul_chance", 0.0, 1.0, 0.05, ""],
+			["nestwork", "spoil_load", 0.05, 1.0, 0.05, ""],
+			["nestwork", "spoil_haul_time", 0.0, 10.0, 0.5, " s"],
+			["nestwork", "heap_spread", 0.0, 1.0, 0.05, " tiles"],
+		],
 		"hunger": [
 			["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
 			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],

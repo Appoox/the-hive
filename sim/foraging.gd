@@ -108,14 +108,14 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 
 # One tick of `dt` seconds in the life of an idle ant: it wanders along the walls
 # and rests by turns (DESIGN.md §7.3). A worker may decide to go out. Its state is
-# FORAGING from then on.
-func idle(ant: Ant, nest: NestSim, movement: Movement, dt: float, rng: Rng) -> void:
+# FORAGING from then on. Or it takes up work in the nest.
+func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, dt: float, rng: Rng) -> void:
 	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
 	if ant.rest_left > 0.0:
 		ant.rest_left -= dt
 		movement.amble(ant, nest.terrain, 0.0, dt)
 		if ant.rest_left <= 0.0:
-			_get_up(ant, nest, rng)
+			_get_up(ant, nest, hauling, rng)
 		return
 	movement.amble(ant, nest.terrain, idle_speed_share, dt)
 	if ant.stride_left > 0.0:
@@ -127,9 +127,9 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, dt: float, rng: Rng) -> v
 		ant.rest_left = idle_rest * rng.float_between(0.5, 1.5)
 
 
-# An idle ant's rest is over. It goes out, or sets off along the wall, whichever of
-# the two ways it likes better.
-func _get_up(ant: Ant, nest: NestSim, rng: Rng) -> void:
+# An idle ant's rest is over. It goes out, or takes up work in the nest, or sets off along
+# the wall, whichever of the two ways it likes better. Food comes first.
+func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, rng: Rng) -> void:
 	ant.stride_left = stride
 	if rng.next_float() < _chance_to_scout(ant):
 		ant.state = Ant.State.FORAGING
@@ -138,6 +138,8 @@ func _get_up(ant: Ant, nest: NestSim, rng: Rng) -> void:
 		return
 	if _joins(ant, nest, rng):
 		_leave_by_trail(ant, nest, rng)
+		return
+	if hauling.takes_up(ant, nest, rng):
 		return
 	var along := Vector2(-ant.normal.y, ant.normal.x)
 	var nose := NestSim.nose_of(ant)

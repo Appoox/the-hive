@@ -19,6 +19,10 @@ var x: float
 # how far its edge is from there.
 var place := Vector2.ZERO
 var radius := SMALLEST_RADIUS
+# How many loads of spoil lie heaped up around it (§4.3), and how far that reaches from
+# the middle of the hole, in tiles. Hauling adds to it.
+var heap := 0
+var heap_reach := 0.0
 # The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built
 # again whenever something has been dug.
 var way: DistanceField

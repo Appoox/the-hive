@@ -185,9 +185,10 @@ func leave(ant: Ant) -> void:
 
 # Advances one ant by one tick of `dt` seconds.
 #
-# Returns what its digging opened this tick: {} if nothing, otherwise
-# {"centre": Vector2}, the centre of the bite in tiles. Movement knows nothing
-# of scenes or events; the caller turns this into a TILE_DUG event.
+# Returns what its digging opened this tick: {} if nothing, otherwise {"centre": Vector2,
+# "cells": Array[Vector2i]}, the centre of the bite in tiles and the cells that are open
+# now. Movement knows nothing of scenes or events; the caller turns this into a TILE_DUG
+# event and a pile of spoil.
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	ant.digging = false  # Until _dig finds soil to dig this tick.
 	# How far it can go this tick at full drag.
@@ -558,7 +559,7 @@ func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
 # Takes a bite out of the ground under the ant's feet: a disc reaching into the
 # ground along the normal, or toward the aim if there is one. Unaimed, standing
 # on a floor digs down; on a wall, sideways. Returns {} unless the bite opened
-# cells this tick, then {"centre": the bite's centre}, as step() describes.
+# cells this tick, then the bite as step() describes it.
 #
 # dig_bite_overlap of the disc's width lies behind the ant's feet, so each bite
 # overlaps the hole the last one left. Discs that only touched would make a
@@ -594,7 +595,7 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 		ant.segment_index = -1
 		# The body starts turning to the wall as it reaches for it.
 		ant.normal = _piece(terrain, wall).normal()
-	return {"centre": centre}
+	return {"centre": centre, "cells": opened}
 
 
 # Whether a bite that has just opened leads out into the open: a chamber, a tunnel or
