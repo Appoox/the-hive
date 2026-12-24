@@ -10,8 +10,9 @@ extends RefCounted
 # The keys this class reads from the "colony" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
 const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "intake_trusted", "food_per_larva",
-	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max"]
-const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "food_per_crumb"]
+	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max",
+	"alert_alarm", "alert_time"]
+const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "food_per_crumb"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae"]
 
 
@@ -51,10 +52,15 @@ var larvae: Array[Larva] = []
 var next_larva := 0.0
 # How many crumbs the queen has been brought that she has not laid for yet (feed_queen).
 var gifts := 0
-# The share of new ants that become soldiers.
+# The share of new ants that become soldiers as long as all is quiet, and the most it can
+# rise to when there has been a lot of alarm (soldier_share).
 var soldier_ratio := 0.0
-# Set once no ant is left, and for good (DESIGN.md §8.5).
+var soldier_ratio_most := 0.0
+# How much alarm there has been lately. It is forgotten little by little.
+var alert := 0.0
+# Set once no ant is left or the queen is dead, and for good (DESIGN.md §8.5).
 var is_dead := false
+var is_queen_dead := false
 
 var _egg_interval: float
 var _intake_time: float
@@ -66,6 +72,8 @@ var _food_upkeep_per_ant: float
 var _ant_starve_time_min: float
 var _ant_starve_time_max: float
 var _food_per_crumb: float
+var _alert_alarm: float
+var _alert_time: float
 var _next_larva_id := 0
 
 
@@ -93,9 +101,10 @@ static func is_tuning_valid(colony_tuning: Dictionary) -> bool:
 	if float(colony_tuning["intake_trusted"]) > 1.0:
 		push_error("Colony: intake_trusted must be at most 1, got %s." % float(colony_tuning["intake_trusted"]))
 		return false
-	if float(colony_tuning["soldier_ratio_default"]) > 1.0:
-		push_error("Colony: soldier_ratio_default must be at most 1, got %s." % float(colony_tuning["soldier_ratio_default"]))
-		return false
+	for key: String in ["soldier_ratio_default", "soldier_ratio_most"]:
+		if float(colony_tuning[key]) > 1.0:
+			push_error("Colony: %s must be at most 1, got %s." % [key, float(colony_tuning[key])])
+			return false
 	return true
 
 
@@ -117,6 +126,9 @@ func retune(colony_tuning: Dictionary) -> bool:
 	_ant_starve_time_max = float(colony_tuning["ant_starve_time_max"])
 	_food_per_crumb = float(colony_tuning["food_per_crumb"])
 	soldier_ratio = float(colony_tuning["soldier_ratio_default"])
+	soldier_ratio_most = float(colony_tuning["soldier_ratio_most"])
+	_alert_alarm = float(colony_tuning["alert_alarm"])
+	_alert_time = float(colony_tuning["alert_time"])
 	return true
 
 
@@ -134,7 +146,25 @@ func new_ant(ant_id: int, caste: Ant.Caste, rng: Rng) -> Ant:
 
 # The caste of the next ant, by chance, at the ratio as it is now (DESIGN.md §7.2).
 func next_caste(rng: Rng) -> Ant.Caste:
-	return Ant.Caste.SOLDIER if rng.next_float() < soldier_ratio else Ant.Caste.WORKER
+	return Ant.Caste.SOLDIER if rng.next_float() < soldier_share() else Ant.Caste.WORKER
+
+
+# The share of new ants that become soldiers now. Nobody sets it: the more alarm there has
+# been lately, the larger it is, false alarms included. Real colonies raise more soldiers,
+# too, once they have noticed enemies nearby.
+func soldier_share() -> float:
+	return lerpf(soldier_ratio, maxf(soldier_ratio_most, soldier_ratio), alert / (alert + _alert_alarm))
+
+
+# So much alarm has been laid (Alarm).
+func hear_alarm(amount: float) -> void:
+	alert += amount
+
+
+# The queen has been killed. That is the end of the colony.
+func lose_queen() -> void:
+	is_queen_dead = true
+	is_dead = true
 
 
 func store_crumb() -> void:
@@ -151,6 +181,11 @@ func has_crumb() -> bool:
 func take_crumb() -> void:
 	if has_crumb():
 		food -= _food_per_crumb
+
+
+# The worm eats this many crumbs of the store, or as many as there are.
+func lose_crumbs(count: float) -> void:
+	food = maxf(food - count * _food_per_crumb, 0.0)
 
 
 # Gives the queen a crumb, straight from the jaws. She lays for it at once, whatever comes
@@ -195,6 +230,7 @@ func hunger_share(larva: Larva) -> float:
 # Returns the larva that she has laid, or null.
 func lay(dt: float, ant_count: int, has_room := true) -> Larva:
 	intake *= exp(-dt / _intake_time)
+	alert *= exp(-dt / _alert_time)
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
 	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant

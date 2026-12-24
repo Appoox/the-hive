@@ -20,8 +20,8 @@ const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "sc
 	"granary_reach": 1.0, "take_reach": 1.0}
 # Nobody works in the nest.
 const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
-	"worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0, "chamber_spacing": 4.4}
-const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0,
+	"worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0, "chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85}
+const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 2.0,
 	"player_trail_strength": 10.0, "gradient_sample_radius": 2.0}
 # 20 x 4 tiles: one tunnel 1 tile wide right across, its floor at y = 2.5.
 const NEST_MAP := {"width_tiles": 20, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[-2, 2], [22, 2]]}]}

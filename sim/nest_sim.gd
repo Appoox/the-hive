@@ -19,7 +19,7 @@ const ERRAND_TICKS := 10
 class Errand:
 	var place: Vector2
 	var way: DistanceField
-	var cells_opened: int  # Terrain.changes() as it was when the way was worked out
+	var changes: int  # Terrain.changes() as it was when the way was worked out
 	var ticks_ago := 0
 
 var terrain: Terrain
@@ -35,8 +35,15 @@ var queen := Vector2.ZERO
 var way_in: DistanceField
 # And the way to the middle of the nursery.
 var way_to_brood: DistanceField
-# Whether there is alarm anywhere in here that ants react to (Alarm).
+# Whether there is alarm anywhere in here that ants react to, where it comes from, in tiles,
+# and the way there (Alarm). Null while there is none. If it comes from outside, that is by
+# this entrance.
 var is_alarmed := false
+var alarm_place := Vector2.ZERO
+var alarm_entrance: Entrance
+var way_to_alarm: DistanceField
+# The way to the head of a worm that is in here, and away from it (Raids). Else null.
+var way_to_worm: DistanceField
 # The spoil that lies about, by the bites it was dug in, the oldest first (§4.3), and the
 # way to the first of those. Null if there is none, and until the next time that ways are
 # built.
@@ -49,10 +56,12 @@ var is_crowded := false
 var layout: Digging.Layout
 var bites: Array[Digging.Bite] = []
 var way_to_bite: DistanceField
-# How often all the ways have been built, and terrain.cells_opened as it was when the last
+# Where tunnels have been closed and not opened again yet, the first first (Closing).
+var plugs: Array[Closing.Plug] = []
+# How often all the ways have been built, and terrain.changes() as it was when the last
 # change was noticed.
 var ways_built := 0
-var _ways_cells_opened := 0
+var _ways_changes := 0
 # How many ways are out of date, because something has been dug since, and which of them
 # was built last (_build_next_way).
 var _ways_outdated := 0
@@ -71,16 +80,16 @@ func _init(nest_terrain: Terrain) -> void:
 func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
-	way_in = _way_to(granary, movement)
-	way_to_brood = _way_to(nursery, movement)
-	way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
+	way_in = way_to(granary, movement)
+	way_to_brood = way_to(nursery, movement)
+	way_to_spoil = null if spoil.is_empty() else way_to(spoil[0].place, movement)
 	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
-	_ways_cells_opened = terrain.cells_opened
+	_ways_changes = terrain.changes()
 	_ways_outdated = 0
 
 
-func _way_to(place: Vector2, movement: Movement) -> DistanceField:
+func way_to(place: Vector2, movement: Movement) -> DistanceField:
 	return DistanceField.to(terrain, place, movement.step_across_reach, movement.step_cost())
 
 
@@ -90,7 +99,7 @@ func way_to_place(place: Vector2, movement: Movement) -> DistanceField:
 	for errand in _errands:
 		if errand.place.distance_to(place) > 0.05:
 			continue
-		if errand.cells_opened != terrain.cells_opened and errand.ticks_ago >= ERRAND_TICKS:
+		if errand.changes != terrain.changes() and errand.ticks_ago >= ERRAND_TICKS:
 			_plan(errand, movement)
 		return errand.way
 	if _errands.size() >= MOST_ERRANDS:
@@ -103,8 +112,8 @@ func way_to_place(place: Vector2, movement: Movement) -> DistanceField:
 
 
 func _plan(errand: Errand, movement: Movement) -> void:
-	errand.way = _way_to(errand.place, movement)
-	errand.cells_opened = terrain.cells_opened
+	errand.way = way_to(errand.place, movement)
+	errand.changes = terrain.changes()
 	errand.ticks_ago = 0
 
 
@@ -133,8 +142,13 @@ func floor_beside(place: Vector2) -> float:
 # has taken meanwhile are left out.
 func _way_to_next_bite(movement: Movement) -> DistanceField:
 	while not bites.is_empty() and terrain.soil_within(bites[0].centre, bites[0].radius, bites[0].half_height).is_empty():
-		bites.pop_front()
-	return null if bites.is_empty() else _way_to(bites[0].centre, movement)
+		plugs.erase(bites.pop_front().plug)
+	if bites.is_empty():
+		return null
+	if bites[0].plug != null:
+		# From either side of it.
+		return DistanceField.to_either(terrain, bites[0].plug.ends, movement.step_across_reach, movement.step_cost())
+	return way_to(bites[0].centre, movement)
 
 
 # Makes the opening in the top of the ground around `x` an entrance, and returns it. Null
@@ -211,8 +225,8 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		return opened  # Nobody lives here.
 	for errand in _errands:
 		errand.ticks_ago += 1
-	if terrain.cells_opened != _ways_cells_opened:
-		_ways_cells_opened = terrain.cells_opened
+	if terrain.changes() != _ways_changes:
+		_ways_changes = terrain.changes()
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
 			for entrance in opened:
@@ -222,7 +236,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
 	elif way_to_spoil == null and not spoil.is_empty():
-		way_to_spoil = _way_to(spoil[0].place, movement)
+		way_to_spoil = way_to(spoil[0].place, movement)
 	elif _ways_outdated > 0:
 		_build_next_way(movement)
 	return opened
@@ -236,11 +250,11 @@ func _build_next_way(movement: Movement) -> void:
 		var entrance := entrances[_last_way]
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	elif _last_way == entrances.size():
-		way_in = _way_to(granary, movement)
+		way_in = way_to(granary, movement)
 	elif _last_way == entrances.size() + 2:
-		way_to_brood = _way_to(nursery, movement)
+		way_to_brood = way_to(nursery, movement)
 	elif _last_way == entrances.size() + 1:
-		way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
+		way_to_spoil = null if spoil.is_empty() else way_to(spoil[0].place, movement)
 	else:
 		way_to_bite = _way_to_next_bite(movement)
 	_ways_outdated -= 1
@@ -265,7 +279,7 @@ func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEv
 # somewhere, to an entrance on their way out or to the granary: what they do there is
 # up to World.
 func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, digging: Digging, dt: float, rng: Rng,
-		events: Array[SimEvent]) -> Array[Ant]:
+		events: Array[SimEvent], closing: Closing = null) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
 		if not ant.is_steered:
@@ -279,9 +293,14 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				_dig(ant, movement, foraging, digging, dt, events)
 				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
-				foraging.idle(ant, self, movement, hauling, digging, dt, rng)
+				foraging.idle(ant, self, movement, hauling, digging, dt, rng, closing)
 				continue
 			var way := entrance_of(ant).way if ant.state == Ant.State.FORAGING else way_in
+			if not plugs.is_empty() and ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF:
+				# The player has closed the way. It waits here, and may help to open it again.
+				ant.state = Ant.State.IDLE
+				ant.stride_left = 0.0
+				continue
 			var before := ant.position
 			if movement.follow(ant, terrain, way, dt):
 				arrived.append(ant)
@@ -316,11 +335,14 @@ func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, d
 # One tick in the life of an ant that makes room: on its way to where the next bite goes,
 # or digging there.
 func _dig(ant: Ant, movement: Movement, foraging: Foraging, digging: Digging, dt: float, events: Array[SimEvent]) -> void:
-	if bites.is_empty() or ant.hunger() > 0.0:
+	if bites.is_empty() or (ant.hunger() > 0.0 and bites[0].plug == null):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = foraging.stride
 	elif way_to_bite == null:
 		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
+	elif not plugs.is_empty() and ant.is_on_surface() and way_to_bite.distance_from(ant.square, ant.segment_index) == INF:
+		ant.state = Ant.State.IDLE  # It is on neither side of what is to be dug.
+		ant.stride_left = 0.0
 	elif movement.follow(ant, terrain, way_to_bite, dt):
 		var centre := bites[0].centre
 		var opened := digging.work(ant, self, movement, dt)

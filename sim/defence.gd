@@ -1,0 +1,374 @@
+# sim/defence.gd
+# What ants do when there is a worm, or alarm (DESIGN.md §7.2, §15.4). An ant that sees the
+# worm raises the alarm. Soldiers go where the alarm is strongest and bite whatever is there.
+# Workers cannot fight, ever: those that see the worm run from it, and those that smell alarm
+# in the nest take a larva and carry it away.
+#
+# Where to: out by an entrance that the worm is not using, and if there is none, to the
+# chamber that is furthest from the worm. They come back when the alarm has faded.
+class_name Defence
+extends RefCounted
+
+# The keys this class reads from the "combat" section of data/tuning.json.
+const ABOVE_ZERO: Array[String] = ["roused_time", "soldier_heal_time"]
+# How often it is looked where the larvae would be safe, in seconds.
+const LOOK_INTERVAL := 1.0
+# An ant that carries a larva outside waits this far from the entrance, in tiles.
+const WAITS_FROM := Vector2(3.0, 6.0)
+# A soldier on the surface sniffs in so many directions, this far around, after so many tiles.
+const SNIFFS := 12
+const SNIFF_DISTANCE := 2.0
+const SNIFF_EVERY := 0.7
+# From how much further away than it can see the worm an ant stops running from it outside.
+const FAR_ENOUGH := 1.6
+
+# How long an ant goes on with what the alarm made it do after there is none left where it
+# is, in seconds. And how long a soldier takes to get over all that it can take, in seconds.
+var roused_time: float
+var heal_time: float
+# Where the larvae are taken: out by this entrance, or if that is null, the way to a place in
+# the nest. Both null if there is nowhere to go.
+var refuge_entrance: Entrance
+var way_to_refuge: DistanceField
+
+var _until_look := 0.0
+
+
+# Reads and checks what it needs of the "combat" tuning section. Returns null after
+# push_error if anything is missing or out of range.
+static func from_dict(combat_tuning: Dictionary) -> Defence:
+	if not TuningCheck.passes("Defence", combat_tuning, ABOVE_ZERO, [], []):
+		return null
+	var defence := Defence.new()
+	defence.roused_time = float(combat_tuning["roused_time"])
+	defence.heal_time = float(combat_tuning["soldier_heal_time"])
+	return defence
+
+
+# DESIGN.md §3.3 step 6, for the ants that alarm or the worm concerns, in id order: first
+# those in the nest, and then those outside. Those that go about their own business
+# afterwards do so in the scenes' own update_ants().
+func update(world: World, dt: float) -> void:
+	_until_look -= dt
+	if _until_look <= 0.0:
+		_until_look = LOOK_INTERVAL
+		_look_for_refuge(world)
+	# Copies, because an ant may go to the other scene or be killed.
+	for ant: Ant in world.nest.ants.duplicate():
+		if not ant.is_steered:
+			_defend_nest(ant, world, dt)
+	for ant: Ant in world.surface.ants.duplicate():
+		if not ant.is_steered:
+			_defend_outside(ant, world, dt)
+
+
+# --- In the nest ----------------------------------------------------------------------------
+
+func _defend_nest(ant: Ant, world: World, dt: float) -> void:
+	var nest := world.nest
+	var sees := world.raids().is_seen_from(ant.position, nest.id)
+	var smells := world.alarm().rouses(ant, nest)
+	if sees:
+		world.alarm().raise(ant, world)
+	if sees or smells:
+		ant.roused_left = roused_time
+		world.alarm().pass_on(ant)
+	else:
+		ant.roused_left = maxf(ant.roused_left - dt, 0.0)
+		ant.has_passed_on = ant.has_passed_on and ant.roused_left > 0.0
+	if ant.caste == Ant.Caste.SOLDIER:
+		if sees or smells:
+			ant.state = Ant.State.ATTACKING
+		if ant.state == Ant.State.ATTACKING:
+			_attack_in_nest(ant, sees, world, dt)
+		else:
+			ant.health = minf(ant.health + world.raids().soldier_health / heal_time * dt, world.raids().soldier_health)
+		return
+	if ant.state == Ant.State.CARRYING_BROOD:
+		return  # Brood takes it wherever is safe.
+	if sees and ant.state != Ant.State.FLEEING:
+		ant.state = Ant.State.FLEEING
+	if ant.state == Ant.State.FLEEING:
+		_flee_in_nest(ant, world, dt)
+		return
+	if smells:
+		_stay_in(ant)
+
+
+# A soldier goes where the alarm comes from. If the worm is there it bites it. If the alarm
+# comes from outside it goes out.
+func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
+	var nest := world.nest
+	var movement := world.movement()
+	ant.is_biting = false
+	if ant.roused_left <= 0.0:
+		_calm_down(ant)
+		return
+	if sees:
+		if world.raids().worm.distance_to(ant.position, nest.id) <= world.raids().attack_range:
+			ant.is_biting = true
+			movement.amble(ant, nest.terrain, 0.0, dt)
+		elif nest.way_to_worm != null:
+			movement.follow(ant, nest.terrain, nest.way_to_worm, dt)
+		return
+	if nest.way_to_alarm == null:
+		movement.amble(ant, nest.terrain, 0.0, dt)
+		return
+	if nest.alarm_entrance != null:
+		ant.entrance_id = nest.alarm_entrance.id
+		if movement.follow(ant, nest.terrain, nest.alarm_entrance.way, dt):
+			world.go_out(ant)
+		return
+	movement.follow(ant, nest.terrain, nest.way_to_alarm, dt)
+
+
+# A worker runs from the worm, along whatever it is on, and out of the nest if that is where
+# it leads.
+func _flee_in_nest(ant: Ant, world: World, dt: float) -> void:
+	var nest := world.nest
+	if ant.carried == Ant.Carried.SPOIL:
+		ant.carried = Ant.Carried.NOTHING  # It is loose soil, and lost among the rest.
+	if ant.roused_left <= 0.0 or nest.way_to_worm == null:
+		_calm_down(ant)
+		return
+	world.movement().flee(ant, nest.terrain, nest.way_to_worm, dt)
+	var entrance := nest.entrance_at(ant)
+	if entrance != null and world.movement().is_at_end(ant, nest.terrain):
+		ant.entrance_id = entrance.id
+		world.go_out(ant)
+
+
+# A worker that smells alarm leaves whatever it was doing, and does not go out.
+func _stay_in(ant: Ant) -> void:
+	ant.discouraged_left = maxf(ant.discouraged_left, roused_time)
+	if ant.state == Ant.State.FORAGING or ant.state == Ant.State.DIGGING \
+			or (ant.state == Ant.State.HAULING_SPOIL and ant.carried == Ant.Carried.NOTHING):
+		ant.state = Ant.State.IDLE
+
+
+# There is nothing left to be afraid of here.
+func _calm_down(ant: Ant) -> void:
+	ant.is_biting = false
+	ant.stride_left = 0.0
+	ant.rest_left = 0.0
+	if ant.scene_id == SceneSim.SceneId.SURFACE or ant.carried == Ant.Carried.FOOD:
+		ant.state = Ant.State.RETURNING
+	else:
+		ant.state = Ant.State.IDLE
+
+
+# --- Outside --------------------------------------------------------------------------------
+
+func _defend_outside(ant: Ant, world: World, dt: float) -> void:
+	var surface := world.surface
+	var sees := world.raids().is_seen_from(ant.position, surface.id)
+	if sees:
+		world.alarm().raise(ant, world)
+		ant.roused_left = roused_time
+	if ant.caste == Ant.Caste.SOLDIER:
+		if sees:
+			ant.state = Ant.State.ATTACKING
+		if ant.state == Ant.State.ATTACKING:
+			_attack_outside(ant, sees, world, dt)
+		return
+	if ant.state == Ant.State.CARRYING_BROOD:
+		return
+	if sees:
+		ant.state = Ant.State.FLEEING
+	if ant.state == Ant.State.FLEEING:
+		_flee_outside(ant, sees, world, dt)
+
+
+# A soldier follows alarm uphill, and bites the worm when it has got there.
+func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
+	var surface := world.surface
+	var raids := world.raids()
+	ant.is_biting = false
+	if sees:
+		var worm := raids.worm
+		ant.wanted_bearing = (_nearest_part(worm, ant.position, surface.id) - ant.position).angle()
+		if worm.distance_to(ant.position, surface.id) <= raids.attack_range:
+			ant.is_biting = true
+			ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
+			return
+	elif world.alarm().rouses(ant, surface):
+		ant.roused_left = roused_time
+		if ant.stride_left <= 0.0:
+			ant.stride_left = SNIFF_EVERY
+			ant.wanted_bearing = _uphill(surface.alarm_scent, ant)
+	else:
+		ant.roused_left -= dt
+		if ant.roused_left <= 0.0:
+			_calm_down(ant)
+			return
+	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
+
+
+# The direction in which there is the most alarm around an ant, or the way it faces if there
+# is nowhere more than where it is.
+static func _uphill(scent: PheromoneField, ant: Ant) -> float:
+	var best := ant.bearing
+	var strongest := scent.at(ant.position)
+	for i in range(SNIFFS):
+		var bearing := ant.bearing + TAU * i / SNIFFS
+		var there := scent.at(ant.position + Vector2.from_angle(bearing) * SNIFF_DISTANCE)
+		if there > strongest:
+			strongest = there
+			best = bearing
+	return wrapf(best, -PI, PI)
+
+
+static func _nearest_part(worm: Worm, place: Vector2, scene_id: int) -> Vector2:
+	var nearest := worm.mouth()
+	var gap := INF
+	for i in range(worm.path.size()):
+		if worm.path_scenes[i] == scene_id and worm.path[i].distance_squared_to(place) < gap:
+			gap = worm.path[i].distance_squared_to(place)
+			nearest = worm.path[i]
+	return nearest
+
+
+# A worker runs from the worm, but rather toward home than away from it. When it is far
+# enough it goes home, and has something to tell.
+func _flee_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
+	var surface := world.surface
+	var worm := world.raids().worm
+	if not sees:
+		ant.roused_left -= dt
+	if worm == null or ant.roused_left <= 0.0 or worm.distance_to(ant.position, surface.id) > world.raids().sight * FAR_ENOUGH:
+		_calm_down(ant)
+		return
+	var away := (ant.position - _nearest_part(worm, ant.position, surface.id)).normalized()
+	var home := (surface.entrance_of(ant).place - ant.position).normalized()
+	ant.wanted_bearing = (away + home * 0.5 if away.dot(home) > -0.5 else away).angle()
+	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
+	if surface.is_going_in(ant):
+		world.come_in(ant)
+
+
+# --- Where larvae are safe ------------------------------------------------------------------
+
+# Finds out where the larvae would be safe now. While there is no alarm nobody asks.
+func _look_for_refuge(world: World) -> void:
+	var nest := world.nest
+	if not nest.is_alarmed:
+		refuge_entrance = null
+		way_to_refuge = null
+		return
+	var nursery := Surface.nearest(nest.terrain, nest.floor_below(nest.nursery))
+	var worms := _entrance_of_worm(world)
+	# Out by another entrance than the worm's: the nearest that there is a way to.
+	refuge_entrance = null
+	var shortest := INF
+	for entrance in nest.entrances:
+		var way := entrance.way.distance_from(nursery["square"], nursery["index"])
+		if entrance != worms and way < shortest and not _is_behind_worm(entrance.way, nursery, way, nest, world):
+			shortest = way
+			refuge_entrance = entrance
+	if refuge_entrance != null:
+		way_to_refuge = null
+		return
+	# Or else the far end of the chamber that is furthest from it, but not where it is going
+	# to look for food anyway.
+	var furthest := 0.0
+	var best := Vector2.ZERO
+	if nest.layout != null:
+		for chamber in nest.layout.chambers:
+			var place := Vector2(chamber.far_end - chamber.side, chamber.floor_y - 0.2)
+			var from := nest.layout.shaft_x(chamber.floor_y)
+			if _is_in_chamber(nest.nursery, from, chamber) or _is_in_chamber(nest.granary, from, chamber):
+				continue
+			var there := Surface.nearest(nest.terrain, place)
+			var way := worms.way.distance_from(there["square"], there["index"])
+			if way < INF and way > furthest:
+				furthest = way
+				best = place
+	way_to_refuge = nest.way_to_place(best, world.movement()) if furthest > 0.0 else null
+	if way_to_refuge != null and _is_behind_worm(way_to_refuge, nursery,
+			way_to_refuge.distance_from(nursery["square"], nursery["index"]), nest, world):
+		way_to_refuge = null
+
+
+# The entrance that the worm goes in by, as far as anybody can tell: its own, or if there is
+# none the one that is nearest to where the alarm is strongest.
+func _entrance_of_worm(world: World) -> Entrance:
+	var nest := world.nest
+	var worm := world.raids().worm
+	if worm != null and worm.entrance_id >= 0:
+		return nest.entrances[worm.entrance_id]
+	var nearest := nest.entrances[0]
+	for entrance in nest.entrances:
+		if absf(entrance.x - nest.alarm_place.x) < absf(nearest.x - nest.alarm_place.x):
+			nearest = entrance
+	return nearest
+
+
+# Whether the way from a place to where `field` leads, `way` tiles long, goes past the worm.
+func _is_behind_worm(field: DistanceField, from: Dictionary, way: float, nest: NestSim, world: World) -> bool:
+	var worm := world.raids().worm
+	if worm == null or nest.way_to_worm == null or worm.head.scene_id != nest.id or not worm.is_alive():
+		return false
+	var to_worm := nest.way_to_worm.distance_from(from["square"], from["index"])
+	# While it reaches across a gap it is on no piece of the outline.
+	var head := Surface.nearest(nest.terrain, worm.head.position)
+	var from_worm := field.distance_from(head["square"], head["index"])
+	return to_worm < INF and from_worm < INF and to_worm + from_worm <= way + worm.length
+
+
+static func _is_in_chamber(place: Vector2, from: float, chamber: Digging.Chamber) -> bool:
+	return absf(place.y - chamber.floor_y) < 2.0 and (place.x - from) * chamber.side > 0.0 \
+		and (chamber.far_end - place.x) * chamber.side > -1.0
+
+
+# --- Carrying them there ---------------------------------------------------------------------
+
+# Whether the larvae should be anywhere but in the nursery now.
+func is_unsafe(world: World) -> bool:
+	return world.nest.is_alarmed or (world.raids().worm != null and world.raids().worm.is_alive() \
+		and world.raids().worm.head.scene_id == SceneSim.SceneId.NEST)
+
+
+# One tick in the life of an ant that takes a larva to safety in the nest, or keeps it there.
+func bring_to_safety(ant: Ant, world: World, dt: float) -> void:
+	var nest := world.nest
+	var sees := world.raids().is_seen_from(ant.position, nest.id)
+	if sees:
+		world.alarm().raise(ant, world)
+		if nest.way_to_worm != null:
+			world.movement().flee(ant, nest.terrain, nest.way_to_worm, dt)
+			var rim := nest.entrance_at(ant)
+			if rim != null and world.movement().is_at_end(ant, nest.terrain):
+				ant.entrance_id = rim.id
+				world.go_out(ant)
+		return
+	if refuge_entrance != null:
+		ant.entrance_id = refuge_entrance.id
+		if world.movement().follow(ant, nest.terrain, refuge_entrance.way, dt):
+			world.go_out(ant)
+	elif way_to_refuge != null:
+		world.movement().follow(ant, nest.terrain, way_to_refuge, dt)
+	else:
+		world.movement().amble(ant, nest.terrain, 0.0, dt)
+
+
+# The same outside: it waits a little way from its entrance until all is quiet in the nest.
+# Returns whether it can go back in.
+func wait_outside(ant: Ant, world: World, dt: float) -> bool:
+	var surface := world.surface
+	var worm := world.raids().worm
+	var sees := world.raids().is_seen_from(ant.position, surface.id)
+	if sees:
+		world.alarm().raise(ant, world)
+		ant.wanted_bearing = (ant.position - _nearest_part(worm, ant.position, surface.id)).angle()
+	elif not is_unsafe(world):
+		return true
+	else:
+		var from_home := ant.position - surface.entrance_of(ant).place
+		if from_home.length() >= lerpf(WAITS_FROM.x, WAITS_FROM.y, (ant.id % 5) / 4.0):
+			return false  # It stands there and waits.
+		ant.wanted_bearing = from_home.angle()
+	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
+	return false

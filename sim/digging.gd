@@ -94,6 +94,8 @@ class Bite:
 	var radius: float
 	var direction: Vector2
 	var half_height: float
+	# What it opens, if that is a tunnel that somebody has closed. Else null.
+	var plug: Closing.Plug
 
 	func _init(middle: Vector2, bite_radius: float, way: Vector2, flat_at := INF) -> void:
 		centre = middle
@@ -163,7 +165,12 @@ func room_for(nest: NestSim) -> int:
 # something has been begun and not finished, and nobody is at it. One ant at a time is
 # as many as there is room for at the end of a tunnel. Hungry ones have more urgent
 # things to do.
-func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
+#
+# A closed tunnel comes before everything else, and even a hungry ant digs there: its food may
+# be on the other side.
+func takes_up(ant: Ant, nest: NestSim, rng: Rng, closing: Closing = null) -> bool:
+	if ant.caste == Ant.Caste.WORKER and closing != null and not nest.plugs.is_empty() and not nest.is_alarmed:
+		return _opens_plug(ant, nest, closing)
 	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.is_crowded or not nest.bites.is_empty()):
 		return false
 	if rng.next_float() >= dig_chance:
@@ -179,13 +186,32 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 	return true
 
 
+# Whether this worker is the one that opens the first of the closed tunnels.
+func _opens_plug(ant: Ant, nest: NestSim, closing: Closing) -> bool:
+	for other in nest.ants:
+		if other.state == Ant.State.DIGGING and other != ant:
+			return false
+	if nest.bites.is_empty() or nest.bites[0].plug != nest.plugs[0]:
+		nest.bites.push_front(closing.bite_for(nest.plugs[0]))
+		nest.way_to_bite = null
+	if ant.carried == Ant.Carried.FOOD:
+		# It needs its jaws. Somebody will take the crumb to the store.
+		ant.carried = Ant.Carried.NOTHING
+		nest.loose_crumbs.append(NestSim.nose_of(ant))
+	ant.state = Ant.State.DIGGING
+	return true
+
+
 # What an ant does that has got to where the next bite goes: it digs, for `dt` seconds.
 # Returns what that has opened, as Movement.dig_at() does. Then the next one is due.
 func work(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> Array[Vector2i]:
 	var bite := nest.bites[0]
-	var opened := movement.dig_at(ant, nest.terrain, bite.centre, bite.radius, bite.direction, dt * worker_dig_speed,
+	# A closed tunnel can be opened from either side.
+	var way := bite.direction if bite.plug == null else (bite.centre - ant.position).normalized()
+	var opened := movement.dig_at(ant, nest.terrain, bite.centre, bite.radius, way, dt * worker_dig_speed,
 		bite.half_height)
 	if not opened.is_empty():
+		nest.plugs.erase(bite.plug)
 		nest.bites.pop_front()
 		nest.way_to_bite = null
 	return opened

@@ -121,6 +121,8 @@ func update(world: World, dt: float) -> void:
 			continue
 		if ant.carried != Ant.Carried.LARVA:
 			fetch(ant, world, dt)
+		elif world.defence().is_unsafe(world):
+			world.defence().bring_to_safety(ant, world, dt)
 		else:
 			bring_to_bed(ant, world, dt)
 	for ant: Ant in world.surface.ants.duplicate():
@@ -131,17 +133,18 @@ func update(world: World, dt: float) -> void:
 			_go_along(larva, world)
 
 
-# Sends an idle worker for each larva that lies about in the nest, the nearest to it. Only
-# while there is no alarm there: then Defence sends them. One that lies outside is taken up
-# by any worker that comes past with nothing in its jaws.
+# Sends an idle worker for each larva that lies about in the nest, the nearest to it, and
+# when there is alarm for those in their beds as well. One that lies outside is taken up by
+# any worker that comes past with nothing in its jaws.
 func _look_after(world: World) -> void:
+	var is_unsafe := world.defence().is_unsafe(world)
 	for larva in world.colony.larvae:
-		if larva.is_carried or larva.bed >= 0 or larva.carrier_id >= 0:
+		if larva.is_carried or larva.carrier_id >= 0 or (larva.bed >= 0 and not is_unsafe):
 			continue
 		if larva.scene_id == SceneSim.SceneId.NEST:
-			if not world.nest.is_alarmed:
-				send_for(larva, world, func(ant: Ant) -> bool:
-					return ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING)
+			# When there is alarm only those go that have smelled it.
+			send_for(larva, world, func(ant: Ant) -> bool:
+				return ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and (not is_unsafe or ant.roused_left > 0.0))
 			continue
 		for ant in world.surface.ants:
 			if ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING \
@@ -151,9 +154,12 @@ func _look_after(world: World) -> void:
 				break
 
 
-# One tick in the life of an ant that has a larva outside: it goes home with it.
+# One tick in the life of an ant that has a larva outside: it goes home with it, as soon as
+# that is safe.
 func _bring_home(ant: Ant, world: World, dt: float) -> void:
 	var surface := world.surface
+	if not world.defence().wait_outside(ant, world, dt):
+		return
 	ant.wanted_bearing = (surface.entrance_of(ant).place - ant.position).angle()
 	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
 	if surface.is_going_in(ant):
@@ -183,6 +189,11 @@ func send_for(larva: Colony.Larva, world: World, is_free: Callable) -> bool:
 func fetch(ant: Ant, world: World, dt: float) -> bool:
 	var larva := ant.larva
 	ant.work_left -= dt
+	if world.raids().is_seen_from(ant.position, world.nest.id):
+		# It is too late for this one, unless the worm goes elsewhere.
+		let_go(ant)
+		ant.state = Ant.State.FLEEING
+		return false
 	if larva.is_carried or larva.carrier_id != ant.id or not larva in world.colony.larvae or ant.work_left <= 0.0:
 		let_go(ant)
 		ant.state = Ant.State.IDLE

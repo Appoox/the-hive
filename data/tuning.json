@@ -35,7 +35,7 @@
   },
 
   "nestwork": {
-    "_comment": "What idle workers do in the nest. They DIG when it is crowded: every ant needs room_per_ant square tiles of open ground, and without that for one more the queen waits. After a rest one takes it up with a chance of dig_chance, if nobody is at it, and digs worker_dig_speed times as fast as your ant. That is slow, so digging is something that you can do for your colony: in half an hour it grows almost half as large again if you do. Chambers go at most chamber_width_max from the shaft, and the shaft goes down by chamber_spacing for the next one. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
+    "_comment": "What idle workers do in the nest. They DIG when it is crowded: every ant needs room_per_ant square tiles of open ground, and without that for one more the queen waits. After a rest one takes it up with a chance of dig_chance, if nobody is at it, and digs worker_dig_speed times as fast as your ant. That is slow, so digging is something that you can do for your colony: in half an hour it grows almost half as large again if you do. Chambers go at most chamber_width_max from the shaft, and the shaft goes down by chamber_spacing for the next one. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole. The ant you steer can CLOSE a tunnel behind it, which is anything no wider than tunnel_width_max tiles, by holding the button for close_time seconds. The earth fills plug_radius tiles around the middle of the tunnel. A worker digs it open again when there is no alarm.",
     "spoil_load": 0.2,
     "spoil_haul_time": 1.5,
     "haul_chance": 0.3,
@@ -44,25 +44,31 @@
     "dig_chance": 0.3,
     "worker_dig_speed": 0.1,
     "chamber_width_max": 13.0,
-    "chamber_spacing": 4.6
+    "chamber_spacing": 4.6,
+    "close_time": 1.0,
+    "tunnel_width_max": 1.45,
+    "plug_radius": 0.85
   },
 
   "pheromone": {
-    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength. What is about alarm and entrance_transfer_rate is not used yet.",
+    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength. ALARM: an ant that sees the worm lays ant_alarm_strength of it a second at first, wherever it goes, and evenly less over alarm_lay_time seconds. The one you steer lays player_alarm_strength, but only at the touch of the button. Where an ant is killed there is death_alarm_burst at once. In the nest alarm spreads by alarm_diffusion_rate, much faster than anything outside. entrance_transfer_rate of it goes through an entrance on every tick. Ants react to alarm_threshold of it.",
     "diffusion_rate": 0.02,
     "forage_half_life": 180.0,
-    "alarm_half_life": 25.0,
+    "alarm_half_life": 10.0,
+    "alarm_diffusion_rate": 4.0,
     "player_trail_strength": 5.0,
     "ai_trail_strength": 1.0,
-    "player_alarm_strength": 8.0,
-    "death_alarm_burst": 4.0,
-    "damage_alarm_burst": 3.0,
+    "player_alarm_strength": 40.0,
+    "ant_alarm_strength": 8.0,
+    "alarm_lay_time": 5.0,
+    "alarm_threshold": 0.1,
+    "death_alarm_burst": 10.0,
     "entrance_transfer_rate": 0.15,
     "gradient_sample_radius": 2
   },
 
   "colony": {
-    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
+    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. soldier_ratio_default of the new ants become soldiers while all is quiet, and up to soldier_ratio_most when there has been a lot of alarm: half of what lies between is reached at alert_alarm, which is forgotten over about alert_time seconds. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
@@ -76,6 +82,9 @@
     "ant_starve_time_min": 150.0,
     "ant_starve_time_max": 450.0,
     "soldier_ratio_default": 0.2,
+    "soldier_ratio_most": 0.5,
+    "alert_alarm": 200.0,
+    "alert_time": 600.0,
     "food_per_crumb": 10
   },
 
@@ -121,25 +130,34 @@
   },
 
   "worm": {
-    "_comment": "Tuned for 4-6 soldiers to kill one, losing 1-2. brood_target_weight is what makes it a threat to the colony rather than a wandering hazard that eats whichever worker was closest.",
-    "health": 200.0,
-    "damage_per_second": 15.0,
-    "move_speed": 2.5,
-    "retreat_health_pct": 0.2,
+    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth more, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second.",
+    "first_arrival": 270.0,
     "spawn_interval": 240.0,
     "spawn_interval_min": 120.0,
     "spawn_interval_decay": 0.95,
-    "brood_target_weight": 4.0,
-    "granary_target_weight": 2.0,
-    "ant_target_weight": 1.0
+    "health_first": 60.0,
+    "health_growth": 20.0,
+    "health_most": 200.0,
+    "damage_per_second": 15.0,
+    "retreat_health_pct": 0.2,
+    "move_speed": 2.5,
+    "meal": 3.0,
+    "crumbs_per_bite": 5.0,
+    "crumbs_fill": 0.5,
+    "ant_fill": 0.25,
+    "bite_time": 1.5,
+    "bite_reach": 0.8,
+    "patience": 15.0
   },
 
   "combat": {
-    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing.",
+    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing. A soldier bites whatever part of the worm is within soldier_attack_range tiles, and gets over all that it can take in soldier_heal_time seconds. Any ant sees the worm from worm_sight tiles away. It goes on with what that or alarm made it do for roused_time seconds after there is neither where it is.",
     "soldier_health": 40.0,
     "soldier_damage_per_second": 8.0,
     "soldier_attack_range": 1.0,
-    "alarm_response_radius": 20.0
+    "soldier_heal_time": 90.0,
+    "worm_sight": 3.0,
+    "roused_time": 4.0
   },
 
   "input": {

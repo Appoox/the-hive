@@ -1,0 +1,244 @@
+extends GutTest
+# Defence tests (DESIGN.md §7.2, §15.4): soldiers go to the alarm and fight, workers never do.
+# They run from the worm, and carry the larvae out by an entrance that it is not using, or to
+# another chamber, and back again afterwards.
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+
+var tuning: Dictionary
+var world: World
+
+
+func before_each():
+	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["worm"]["first_arrival"] = 1e9
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["colony"]["starting_food"] = 1000.0
+	tuning["surface"]["stone_count"] = 0
+	tuning["surface"]["twig_count"] = 0
+	_build()
+
+
+func _build() -> void:
+	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+
+
+func _tick(seconds: float) -> void:
+	for i in range(roundi(seconds * 20)):
+		world.tick(TickInput.away())
+
+
+func _tick_until(is_done: Callable, seconds := 60.0) -> bool:
+	for i in range(roundi(seconds * 20)):
+		if is_done.call():
+			return true
+		world.tick(TickInput.away())
+	return false
+
+
+func _send_close() -> Worm:
+	var input := TickInput.away()
+	input.send_worm = true
+	world.tick(input)
+	var worm := world.raids().worm
+	worm.head.position = world.surface.entrances[0].place + Vector2(2.0, 0.0)
+	worm.entrance_id = 0
+	return worm
+
+
+func _of(caste: Ant.Caste) -> Array:
+	return world.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == caste)
+
+
+# The player's ant raises the alarm here, and stays.
+func _raise_at(place: Vector2) -> void:
+	var ant := world.find_ant(world.possessed_id)
+	world._movement.place(ant, world.nest.terrain, place)
+	ant.is_steered = true
+	world.alarm().raise(ant, world)
+	world.alarm().lay(world, 1.0)
+	ant.is_steered = false
+
+
+# A second entrance, dug from the end of the top chamber.
+func _dig_second_entrance() -> void:
+	for i in range(40):
+		world.nest.terrain.apply_bite(Vector2(37.0, 4.6).lerp(Vector2(44.0, -0.5), i / 39.0), 0.65, 1e6)
+	_tick(1.0)
+	assert_eq(world.nest.entrances.size(), 2)
+
+
+# --- Soldiers -------------------------------------------------------------------------
+
+func test_soldiers_go_to_where_the_alarm_was_raised():
+	var from := Vector2(30.6, 4.0)
+	_raise_at(from)
+	var there := {}
+	for i in range(20 * 40):
+		world.tick(TickInput.away())
+		for ant: Ant in _of(Ant.Caste.SOLDIER):
+			if ant.position.distance_to(from) < 2.0:
+				there[ant.id] = true
+	assert_eq(there.size(), 2, "from the nursery all the way up")
+
+
+func test_a_false_alarm_brings_them_out_and_they_go_home_again():
+	var entrance := world.surface.entrances[0]
+	for i in range(6):
+		world.surface.alarm_scent.lay(entrance.place + Vector2(i, 0), 30.0 + 10.0 * i)
+	# Somebody comes home with it, as far as the nursery.
+	world.nest.alarm_scent.lay(Vector2(31.0, 13.5), 60.0)
+	assert_true(_tick_until(func() -> bool: return _of(Ant.Caste.SOLDIER).any(func(ant: Ant) -> bool: return ant.scene_id == 1)))
+	assert_true(_tick_until(func() -> bool: return _of(Ant.Caste.SOLDIER).all(func(ant: Ant) -> bool:
+		return ant.scene_id == 0 and ant.state == Ant.State.IDLE), 240.0))
+
+
+func test_two_soldiers_drive_off_the_first_worm_if_they_are_there_together():
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for soldier: Ant in _of(Ant.Caste.SOLDIER):
+		world._movement.place(soldier, world.nest.terrain, worm.mouth() + Vector2(0, 1.0))
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING or worm.state == Worm.State.DEAD, 10.0))
+	assert_eq(world.colony.larvae.size(), 3)
+	assert_gte(_of(Ant.Caste.SOLDIER).size(), 1)
+
+
+func test_a_worm_as_strong_as_they_come_kills_them_both():
+	tuning["worm"]["health_first"] = 200.0
+	_build()
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for soldier: Ant in _of(Ant.Caste.SOLDIER):
+		world._movement.place(soldier, world.nest.terrain, worm.mouth() + Vector2(0, 1.0))
+	assert_true(_tick_until(func() -> bool: return _of(Ant.Caste.SOLDIER).is_empty(), 10.0))
+	# 40 health at 15 a second is 2.7 seconds, and each of them does 8 a second meanwhile.
+	assert_almost_eq(worm.health, 200.0 - 8.0 * (2.67 * 2 + 2.67), 6.0)
+
+
+func test_a_wounded_soldier_gets_over_it():
+	var soldier: Ant = _of(Ant.Caste.SOLDIER)[0]
+	soldier.health = 10.0
+	_tick(45.0)
+	assert_almost_eq(soldier.health, 30.0, 0.5, "half of it in half of 90 seconds")
+
+
+# --- Workers --------------------------------------------------------------------------
+
+func test_a_worker_never_bites():
+	var worm := _send_close()
+	for i in range(20 * 40):
+		world.tick(TickInput.away())
+		for ant: Ant in _of(Ant.Caste.WORKER):
+			assert_false(ant.is_biting)
+			assert_ne(ant.state, Ant.State.ATTACKING)
+	assert_true(worm != null)
+
+
+func test_a_worker_that_sees_the_worm_runs_and_raises_the_alarm():
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	var ant: Ant = _of(Ant.Caste.WORKER)[1]
+	world._movement.place(ant, world.nest.terrain, worm.mouth() + Vector2(0, 2.2))
+	var before := ant.position.distance_to(worm.mouth())
+	_tick(0.05)
+	assert_eq(ant.state, Ant.State.FLEEING)
+	assert_gt(ant.alarm_left, 4.8)
+	_tick(0.8)
+	assert_gt(ant.position.distance_to(worm.mouth()), before)
+	assert_gt(world.nest.alarm_scent.total(), 1.0)
+
+
+func test_a_forager_outside_runs_too_and_then_goes_home():
+	var ant: Ant = _of(Ant.Caste.WORKER)[1]
+	world.go_out(ant)
+	ant.state = Ant.State.FORAGING
+	ant.position = Vector2(80, 40)
+	ant.search_left = 100.0
+	var input := TickInput.away()
+	input.send_worm = true
+	world.tick(input)
+	world.raids().worm.head.position = Vector2(82.5, 40)
+	world.raids().worm.drag_body()
+	_tick(0.1)
+	assert_eq(ant.state, Ant.State.FLEEING)
+	assert_true(_tick_until(func() -> bool: return ant.state == Ant.State.RETURNING, 20.0))
+	assert_not_null(world.find_ant(ant.id))
+
+
+func test_nobody_goes_out_while_there_is_alarm():
+	world.nest.forage_scent.lay(Vector2(26, 9.4), 1e4)
+	for i in range(20 * 10):
+		if i % 20 == 0:
+			world.nest.alarm_scent.lay(Vector2(27, 9.0), 60.0)
+		world.tick(TickInput.away())
+	assert_eq(_of(Ant.Caste.WORKER).filter(func(ant: Ant) -> bool: return ant.scene_id == 1).size(), 0)
+
+
+# --- The brood ------------------------------------------------------------------------
+
+# Alarm at the way in, as strong as the player's, that has got to the brood too.
+func _raise_alarm() -> void:
+	_raise_at(Vector2(29.0, 2.0))
+	world.nest.alarm_scent.lay(Vector2(30.5, 12.8), 30.0)
+
+
+func test_with_a_second_entrance_the_larvae_are_carried_out_by_it_and_back():
+	_dig_second_entrance()
+	_send_close()
+	_raise_alarm()
+	var most_out := 0
+	for i in range(20 * 50):
+		world.tick(TickInput.away())
+		most_out = maxi(most_out, world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.scene_id == 1).size())
+		for larva in world.colony.larvae:
+			if larva.scene_id == 1:
+				assert_gt(world.find_ant(larva.carrier_id).position.distance_to(world.surface.entrances[1].place), 0.3)
+				assert_eq(world.find_ant(larva.carrier_id).entrance_id, 1, "not by the worm's")
+	assert_gte(most_out, 2)
+	assert_true(_tick_until(func() -> bool: return world.colony.larvae.all(func(larva: Colony.Larva) -> bool: return larva.bed >= 0), 200.0),
+		"back in their beds when all is quiet")
+
+
+func test_with_one_entrance_they_are_carried_to_another_chamber():
+	_raise_alarm()
+	assert_true(_tick_until(func() -> bool: return world.colony.larvae.any(func(larva: Colony.Larva) -> bool:
+		return larva.is_carried and larva.place.distance_to(Vector2(36.5, 5.2)) < 1.5)), "the end of the top chamber")
+	assert_true(_tick_until(func() -> bool: return world.colony.larvae.all(func(larva: Colony.Larva) -> bool: return larva.bed >= 0), 200.0))
+
+
+func test_nobody_carries_a_larva_past_the_worm():
+	# It is in the shaft already, between the nursery and everything else.
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for soldier: Ant in _of(Ant.Caste.SOLDIER):
+		world._die(soldier)
+	world._movement.place(worm.head, world.nest.terrain, Vector2(30.4, 11.0))
+	worm.path.clear()
+	worm.path_scenes.clear()
+	worm.drag_body()
+	worm.swallowing = 3.0
+	_raise_alarm()
+	_tick(2.5)
+	for larva in world.colony.larvae:
+		assert_gt(larva.place.y, 12.0, "it stays in the nursery")
+
+
+# --- The same run twice -----------------------------------------------------------------
+
+func test_the_same_seed_with_a_worm_in_it_gives_byte_identical_worlds():
+	tuning["worm"]["first_arrival"] = 10.0
+	tuning["foraging"]["scout_chance"] = 0.05
+	var ends: Array[PackedByteArray] = []
+	var has_fought := false
+	for run in range(2):
+		_build()
+		for tick in range(20 * 60):
+			var input := TickInput.new(Vector2.from_angle(tick * 0.011) if tick % 300 < 200 else Vector2.ZERO)
+			input.alarm = tick % 400 == 390
+			input.act = tick % 150 < 30
+			world.tick(input)
+			has_fought = has_fought or (world.raids().worm != null and world.raids().worm.health < world.raids().worm.full_health)
+		ends.append(Fingerprint.of(world))
+	assert_true(has_fought, "or this proves little")
+	assert_eq(ends[0], ends[1])

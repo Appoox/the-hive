@@ -1,0 +1,451 @@
+# sim/raids.gd
+# When a worm comes, and what it does (DESIGN.md §9, §15.4).
+#
+# It comes out of the ground at the edge of the map and makes for the nest. Once it crosses
+# a trail it follows that home, as real wormsnakes do: so the trail that ants lay for each
+# other leads the worm too, and it goes in by the entrance that most of them use. In the
+# nest it goes for the brood, then for the store, and for the queen last. When it has eaten
+# its fill it leaves the way it came. Soldiers can drive it off before that, or kill it.
+#
+# The first one is small, and each that comes after it is bigger. There is never more than
+# one.
+class_name Raids
+extends RefCounted
+
+# The keys this class reads from the "worm" and the "combat" sections of data/tuning.json:
+# those that must be above 0, and those that may be 0 too.
+const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
+	"move_speed", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach"]
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "patience"]
+const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "worm_sight"]
+const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second"]
+# Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
+# at so many angles to either side of the way to the entrance, this far apart in degrees.
+const STRIDE := 1.0
+const SNIFF_DISTANCE := 2.0
+const SNIFFS := 3
+const SNIFF_STEP_DEG := 22.0
+# As much forage scent as this is a trail to it. And how much it makes of no scent at all,
+# next to that (Foraging does the same for ants).
+const TRAIL := 0.3
+const SCENT_FLOOR := 0.2
+# How far around an entrance it goes by to tell how much is carried in there, in tiles.
+const AROUND_ENTRANCE := 1.5
+# It takes so many bites to kill the queen.
+const QUEEN_BITES := 3
+# The way to it, for ants, is worked out again after so many ticks.
+const WAY_TICKS := 10
+# It comes out of the ground this far from the edge of the map, in tiles, and goes back in
+# there.
+const EDGE := 0.6
+# How long a dead one lies there, in seconds.
+const LIES_FOR := 12.0
+
+var worm: Worm
+# Seconds until the next one comes, while there is none. And how many have come so far.
+var next_in: float
+var visits := 0
+
+var sight: float
+var attack_range: float
+var soldier_health: float
+
+var _tuning := {}
+var _combat := {}
+var _ticks_until_way := 0
+
+
+# Reads and checks the "worm" and "combat" tuning sections. Returns null after push_error if
+# anything is missing or out of range.
+static func from_dict(worm_tuning: Dictionary, combat_tuning: Dictionary) -> Raids:
+	if not is_tuning_valid(worm_tuning, combat_tuning):
+		return null
+	var raids := Raids.new()
+	raids.next_in = float(worm_tuning["first_arrival"])
+	raids.retune(worm_tuning, combat_tuning)
+	return raids
+
+
+# Whether from_dict() would take these values. Reports what is wrong with them.
+static func is_tuning_valid(worm_tuning: Dictionary, combat_tuning: Dictionary) -> bool:
+	if not (TuningCheck.passes("Raids", worm_tuning, WORM_ABOVE_ZERO, WORM_ZERO_OR_MORE, []) \
+			and TuningCheck.passes("Raids", combat_tuning, COMBAT_ABOVE_ZERO, COMBAT_ZERO_OR_MORE, [])):
+		return false
+	if float(worm_tuning["retreat_health_pct"]) >= 1.0:
+		push_error("Raids: retreat_health_pct must be under 1, got %s." % float(worm_tuning["retreat_health_pct"]))
+		return false
+	return true
+
+
+# Takes new values between ticks (World.retune). A worm that is there already stays as strong
+# as it is, and one that is on its way comes when it was going to.
+func retune(worm_tuning: Dictionary, combat_tuning: Dictionary) -> void:
+	_tuning = worm_tuning.duplicate()
+	_combat = combat_tuning.duplicate()
+	sight = float(combat_tuning["worm_sight"])
+	attack_range = float(combat_tuning["soldier_attack_range"])
+	soldier_health = float(combat_tuning["soldier_health"])
+
+
+# Whether an ant at this place notices the worm: whether any part of it is close enough.
+func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
+	return worm != null and worm.is_alive() and worm.distance_to(place, scene_id) <= sight
+
+
+# Lets the next worm come now, if there is none.
+func send(world: World, rng: Rng) -> void:
+	if worm != null:
+		return
+	var strength := minf(float(_tuning["health_first"]) + float(_tuning["health_growth"]) * visits, float(_tuning["health_most"]))
+	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
+	worm.meal = float(_tuning["meal"])
+	visits += 1
+	# Somewhere on the edge, any of it as likely as any other.
+	var size := world.surface.size
+	var along := rng.float_between(0.0, 2.0 * (size.x + size.y))
+	var place := Vector2(along, EDGE)
+	if along > size.x * 2.0 + size.y:
+		place = Vector2(EDGE, along - size.x * 2.0 - size.y)
+	elif along > size.x * 2.0:
+		place = Vector2(size.x - EDGE, along - size.x * 2.0)
+	elif along > size.x:
+		place = Vector2(along - size.x, size.y - EDGE)
+	var head := worm.head
+	head.scene_id = SceneSim.SceneId.SURFACE
+	head.position = place.clamp(Vector2.ONE * EDGE, size - Vector2.ONE * EDGE)
+	head.bearing = (size / 2.0 - head.position).angle()
+	head.wanted_bearing = head.bearing
+	worm.drag_body()
+	world.report(SimEvent.Type.WORM_SPAWNED, head.scene_id, head.position, worm.id)
+
+
+# DESIGN.md §3.3 step 5.
+func update(world: World, dt: float, rng: Rng) -> void:
+	if worm == null:
+		next_in -= dt
+		if next_in <= 0.0:
+			send(world, rng)
+		return
+	if worm.state == Worm.State.DEAD:
+		worm.dead_for += dt
+		if worm.dead_for >= LIES_FOR:
+			_forget(world)
+		return
+	_fight(world, dt)
+	if worm.state == Worm.State.DEAD:
+		return
+	worm.bite_rest = maxf(worm.bite_rest - dt, 0.0)
+	_snap(world)
+	if worm.is_fighting and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING:
+		pass  # It stands and fights.
+	elif worm.swallowing > 0.0:
+		worm.swallowing -= dt
+		if worm.swallowing <= 0.0 and worm.state == Worm.State.EATING:
+			_swallow(world)
+	else:
+		match worm.state:
+			Worm.State.COMING:
+				_come(world, dt, rng)
+			Worm.State.HUNTING:
+				_hunt(world, dt)
+			Worm.State.LEAVING:
+				_leave(world, dt)
+			Worm.State.SINKING:
+				worm.sunk += _speed() * dt
+				if worm.sunk >= worm.length:
+					world.report(SimEvent.Type.WORM_LEFT, SceneSim.SceneId.SURFACE, worm.head.position, worm.id)
+					_forget(world)
+					return
+	if worm.state != Worm.State.SINKING:
+		worm.drag_body()
+	_show_way(world)
+
+
+# --- Out on the surface -------------------------------------------------------------------
+
+func _speed() -> float:
+	return float(_tuning["move_speed"])
+
+
+# How fast it goes, as a share of how fast an ant crawls. Movement has only that one speed.
+func _share(world: World) -> float:
+	return _speed() / maxf(world.movement().crawl_speed, 0.01)
+
+
+func _come(world: World, dt: float, rng: Rng) -> void:
+	var surface := world.surface
+	var head := worm.head
+	if worm.entrance_id < 0:
+		worm.entrance_id = surface.nearest_entrance(head.position).id
+	if head.stride_left <= 0.0:
+		head.stride_left = STRIDE
+		if not worm.is_on_trail and surface.forage_scent.at(head.position) >= TRAIL:
+			worm.is_on_trail = true
+			worm.entrance_id = _entrance_by_scent(surface, head.position, rng)
+		head.wanted_bearing = _way_by_scent(surface, head.position, surface.entrances[worm.entrance_id].place)
+	world.movement().walk(head, _share(world), dt, surface.obstacle_near(head.position))
+	var entrance := surface.entrances[worm.entrance_id]
+	if head.position.distance_to(entrance.place) <= entrance.radius:
+		_go_in(world, entrance)
+
+
+# Which entrance the trails around here lead to: the nearer it is and the more is carried in
+# there, the likelier.
+func _entrance_by_scent(surface: SurfaceSim, place: Vector2, rng: Rng) -> int:
+	var pulls: Array[float] = []
+	for entrance in surface.entrances:
+		var traffic := 0.0
+		for i in range(8):
+			traffic += surface.forage_scent.at(entrance.place + Vector2.from_angle(TAU * i / 8.0) * (entrance.radius + AROUND_ENTRANCE))
+		pulls.append(pow((SCENT_FLOOR + traffic) / maxf(place.distance_to(entrance.place), 1.0), 2.0))
+	return surface.entrances[rng.pick(pulls)].id
+
+
+# Which way it goes to get to this place: straight there where it smells nothing, and
+# wherever else the scent is strongest, as long as that is more or less the way there.
+func _way_by_scent(surface: SurfaceSim, place: Vector2, goal: Vector2) -> float:
+	var straight := (goal - place).angle()
+	var best := straight
+	var strongest := -1.0
+	for i in range(SNIFFS * 2 + 1):
+		var turn := deg_to_rad(SNIFF_STEP_DEG) * (ceili(i / 2.0) * (1 if i % 2 == 1 else -1))
+		var scent := (SCENT_FLOOR + surface.forage_scent.at(place + Vector2.from_angle(straight + turn) * SNIFF_DISTANCE)) * cos(turn * 0.8)
+		if scent > strongest:
+			strongest = scent
+			best = straight + turn
+	return best
+
+
+func _go_in(world: World, entrance: Entrance) -> void:
+	var head := worm.head
+	var side := head.position.x - entrance.place.x
+	world.movement().place(head, world.nest.terrain, world.nest.rim_toward(entrance, side))
+	world.movement().face_in(head, world.nest.terrain)
+	head.scene_id = SceneSim.SceneId.NEST
+	worm.state = Worm.State.HUNTING
+	worm.prey = Worm.Prey.NONE
+	worm.patience = float(_tuning["patience"])
+	_ticks_until_way = 0
+
+
+# --- In the nest --------------------------------------------------------------------------
+
+func _hunt(world: World, dt: float) -> void:
+	var nest := world.nest
+	if nest.way_to_worm == null:
+		return  # It is worked out at the end of this step.
+	if not _is_prey_there(world):
+		_choose_prey(world)
+	if worm.prey == Worm.Prey.NONE:
+		# Nothing that it can get at, because there is nothing or the way is closed.
+		worm.patience -= dt
+		if worm.patience <= 0.0:
+			worm.state = Worm.State.LEAVING
+		return
+	var place := _prey_place(world)
+	if worm.mouth().distance_to(place) <= float(_tuning["bite_reach"]):
+		worm.state = Worm.State.EATING
+		worm.swallowing = float(_tuning["bite_time"])
+		return
+	var way := nest.way_to_place(place, world.movement())
+	if world.movement().follow(worm.head, nest.terrain, way, dt, _share(world)):
+		worm.state = Worm.State.EATING
+		worm.swallowing = float(_tuning["bite_time"])
+
+
+# What it is after may have been carried away, or eaten up, since it chose it.
+func _is_prey_there(world: World) -> bool:
+	match worm.prey:
+		Worm.Prey.LARVA:
+			return worm.larva.is_at_home() and worm.larva in world.colony.larvae
+		Worm.Prey.STORE:
+			# Brood comes first, if any has been brought back.
+			return world.colony.has_crumb() and _nearest_larva(world) == null
+		Worm.Prey.QUEEN:
+			return not world.colony.is_queen_dead and _nearest_larva(world) == null
+	return false
+
+
+func _choose_prey(world: World) -> void:
+	worm.larva = _nearest_larva(world)
+	if worm.larva != null:
+		worm.prey = Worm.Prey.LARVA
+	elif world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF:
+		worm.prey = Worm.Prey.STORE
+	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen) < INF:
+		worm.prey = Worm.Prey.QUEEN
+	else:
+		worm.prey = Worm.Prey.NONE
+
+
+# The larva lying in the nest that it has the shortest way to, or null.
+func _nearest_larva(world: World) -> Colony.Larva:
+	var found: Colony.Larva = null
+	var shortest := INF
+	for larva in world.colony.larvae:
+		if not larva.is_at_home():
+			continue
+		var way := _way_there(world, larva.place)
+		if way < shortest:
+			shortest = way
+			found = larva
+	return found
+
+
+# How far it is from the worm to a place in the nest, in tiles of crawling. INF if there is
+# no way.
+func _way_there(world: World, place: Vector2) -> float:
+	var nearest := Surface.nearest(world.nest.terrain, place)
+	return world.nest.way_to_worm.distance_from(nearest["square"], nearest["index"])
+
+
+func _prey_place(world: World) -> Vector2:
+	match worm.prey:
+		Worm.Prey.LARVA:
+			return worm.larva.place
+		Worm.Prey.STORE:
+			return world.nest.floor_below(world.nest.granary)
+	return world.nest.floor_below(world.nest.queen)
+
+
+# It has finished its mouthful.
+func _swallow(world: World) -> void:
+	worm.state = Worm.State.HUNTING
+	if not _is_prey_there(world):
+		return
+	match worm.prey:
+		Worm.Prey.LARVA:
+			world.colony.larvae.erase(worm.larva)
+			world.report(SimEvent.Type.LARVA_DIED, SceneSim.SceneId.NEST, worm.larva.place, worm.larva.id)
+			worm.larva = null
+			worm.prey = Worm.Prey.NONE
+			worm.eaten += 1.0
+		Worm.Prey.STORE:
+			world.colony.lose_crumbs(float(_tuning["crumbs_per_bite"]))
+			worm.eaten += float(_tuning["crumbs_fill"])
+		Worm.Prey.QUEEN:
+			worm.queen_bites += 1
+			if worm.queen_bites >= QUEEN_BITES:
+				world.colony.lose_queen()
+				world.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, world.nest.queen)
+				worm.eaten = worm.meal
+	if worm.eaten >= worm.meal:
+		worm.state = Worm.State.LEAVING
+
+
+# --- Teeth ---------------------------------------------------------------------------------
+
+# A worker that comes too close to its head is eaten, the player's at once (DESIGN.md §9).
+# It fills the worm much less than a larva does, or it would be content with whoever came by
+# first.
+func _snap(world: World) -> void:
+	if worm.bite_rest > 0.0 or worm.state == Worm.State.SINKING:
+		return
+	var scene := world.scenes[worm.head.scene_id]
+	var caught := SpatialIndex.nearest(scene.ants, Ant.Caste.WORKER, worm.mouth())
+	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]):
+		return
+	world.kill(caught)
+	worm.eaten += float(_tuning["ant_fill"])
+	worm.bite_rest = float(_tuning["bite_time"])
+	if worm.swallowing <= 0.0:
+		worm.swallowing = float(_tuning["bite_time"]) * 0.5
+	if worm.eaten >= worm.meal and worm.state != Worm.State.EATING:
+		worm.state = Worm.State.LEAVING
+
+
+# Every soldier that is biting it hurts it, and it hurts the one that is nearest to its head.
+func _fight(world: World, dt: float) -> void:
+	worm.is_fighting = false
+	var victim: Ant = null
+	for scene in world.scenes:
+		for ant in scene.ants:
+			if not ant.is_biting:
+				continue
+			worm.is_fighting = true
+			worm.health -= float(_combat["soldier_damage_per_second"]) * dt
+			if victim == null or ant.position.distance_to(worm.mouth()) < victim.position.distance_to(worm.mouth()):
+				victim = ant
+	if victim != null:
+		victim.health -= float(_tuning["damage_per_second"]) * dt
+		if victim.health <= 0.0:
+			world.kill(victim)
+	if worm.health <= 0.0:
+		worm.state = Worm.State.DEAD
+		world.nest.way_to_worm = null
+		world.report(SimEvent.Type.WORM_DIED, worm.head.scene_id, worm.mouth(), worm.id)
+	elif worm.health < worm.full_health * float(_tuning["retreat_health_pct"]) and worm.state != Worm.State.SINKING:
+		worm.state = Worm.State.LEAVING
+
+
+# --- Away again ----------------------------------------------------------------------------
+
+func _leave(world: World, dt: float) -> void:
+	var head := worm.head
+	worm.swallowing = 0.0
+	if head.scene_id == SceneSim.SceneId.NEST:
+		# While it reaches across a gap there is no telling how far it is to anywhere.
+		var entrance := _way_out(world) if head.is_on_surface() else world.nest.entrances[worm.entrance_id]
+		if entrance == null:
+			# The player has shut it in. It gets hungry again after a while.
+			worm.patience = float(_tuning["patience"])
+			worm.eaten = 0.0
+			worm.state = Worm.State.HUNTING
+			return
+		worm.entrance_id = entrance.id
+		if world.movement().follow(head, world.nest.terrain, entrance.way, dt, _share(world)):
+			_go_out(world, entrance)
+		return
+	var size := world.surface.size
+	var edge := _nearest_edge(head.position, size)
+	head.wanted_bearing = (edge - head.position).angle()
+	world.movement().walk(head, _share(world), dt, world.surface.obstacle_near(head.position))
+	if head.position.distance_to(edge) <= EDGE:
+		worm.state = Worm.State.SINKING
+
+
+# The entrance it leaves by: its own, or if that is closed the nearest that is not. Null if
+# there is none.
+func _way_out(world: World) -> Entrance:
+	var head := worm.head
+	var nest := world.nest
+	if worm.entrance_id >= 0 and nest.distance_to(nest.entrances[worm.entrance_id], head) < INF:
+		return nest.entrances[worm.entrance_id]
+	var nearest := nest.nearest_entrance(head)
+	return nearest if nest.distance_to(nearest, head) < INF else null
+
+
+func _go_out(world: World, entrance: Entrance) -> void:
+	var head := worm.head
+	world.movement().leave(head)
+	head.scene_id = SceneSim.SceneId.SURFACE
+	head.bearing = (_nearest_edge(entrance.place, world.surface.size) - entrance.place).angle()
+	head.wanted_bearing = head.bearing
+	head.position = entrance.place + Vector2.from_angle(head.bearing) * entrance.radius
+	world.nest.way_to_worm = null
+
+
+static func _nearest_edge(place: Vector2, size: Vector2) -> Vector2:
+	var edges: Array[Vector2] = [Vector2(EDGE, place.y), Vector2(size.x - EDGE, place.y), Vector2(place.x, EDGE), Vector2(place.x, size.y - EDGE)]
+	var nearest := edges[0]
+	for edge in edges:
+		if edge.distance_to(place) < nearest.distance_to(place):
+			nearest = edge
+	return nearest
+
+
+# The worm is gone. The next one comes after a while, a shorter one each time.
+func _forget(world: World) -> void:
+	worm = null
+	world.nest.way_to_worm = null
+	next_in = maxf(float(_tuning["spawn_interval"]) * pow(float(_tuning["spawn_interval_decay"]), visits), float(_tuning["spawn_interval_min"]))
+
+
+# Finds the way to its head, for the soldiers, for those that flee from it, and for itself.
+func _show_way(world: World) -> void:
+	if worm.head.scene_id != SceneSim.SceneId.NEST or not worm.head.is_on_surface():
+		return
+	_ticks_until_way -= 1
+	if _ticks_until_way <= 0 or world.nest.way_to_worm == null:
+		_ticks_until_way = WAY_TICKS
+		world.nest.way_to_worm = world.nest.way_to(worm.head.position, world.movement())

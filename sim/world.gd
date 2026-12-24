@@ -46,6 +46,10 @@ var _hauling: Hauling
 var _digging: Digging
 var _brood: Brood
 var _handling: Handling
+var _alarm: Alarm
+var _raids: Raids
+var _defence: Defence
+var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
 var _rng: Rng
@@ -92,6 +96,12 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world._handling == null:
 		return null
 	world._brood = Brood.new()
+	world._alarm = Alarm.from_dict(pheromone_tuning)
+	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
+	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
+	world._closing = Closing.from_dict(tuning["nestwork"])
+	if world._alarm == null or world._defence == null or world._closing == null:
+		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
 		return null
@@ -116,6 +126,10 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
 	world.surface.forage_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning)
+	world.nest.alarm_scent = PheromoneField.from_dict(Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles,
+		pheromone_tuning, PheromoneField.Kind.ALARM_IN_NEST)
+	world.surface.alarm_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning,
+		PheromoneField.Kind.ALARM_OUTSIDE)
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
 		return null
 
@@ -161,30 +175,38 @@ static func _is_sim_tuning_valid(sim_tuning: Dictionary) -> bool:
 # listed where they will go.
 func tick(input: TickInput) -> void:
 	_apply_input(input)
-	# 1. Decay and diffuse the pheromone fields, in both scenes. Only forage scent
-	#    so far.
+	# 1. Decay and diffuse the pheromone fields, in both scenes.
 	for scene in scenes:
 		scene.forage_scent.update(tick_seconds)
-	# 2. Transfer pheromone across entrance links. Not built yet: it is for alarm.
-	# 3. Update terrain. Nothing to do yet: digging happens in step 6, as
-	#    NestSim.update_ants explains.
+		scene.alarm_scent.update(tick_seconds)
+	# 2. Transfer pheromone across entrance links. Only alarm: ants look for food by the
+	#    trails in one scene at a time.
+	_alarm.pass_through(nest, surface)
+	_alarm.look(nest, surface, _movement, tick_seconds)
+	# 3. Update terrain. The player closes a tunnel as the input is read, before step 1, and
+	#    digging happens in step 6, as NestSim.update_ants explains.
 	# 4. Rebuild the distance fields if terrain changed. A shaft that has been dug up
 	#    through the top of the ground comes out on the surface from here on.
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
-	# 5. Update worms. Not built yet.
+	# 5. Update the worm, if there is one, or how long it is until the next.
+	if input.send_worm:
+		_raids.send(self, _rng)
+	_raids.update(self, tick_seconds, _rng)
 	# 6. Update ants, in id order within each scene, and what they feed on. Those that
-	#    carry larvae come first, in the same order.
+	#    alarm or the worm concerns come first, then those that carry larvae.
+	_defence.update(self, tick_seconds)
 	_brood.update(self, tick_seconds)
-	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events):
+	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
+	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
 		_update_colony()
-	# 8. Check fail conditions. The queen cannot die yet, so there is only one.
+	# 8. Check fail conditions. The queen's death is one, and Raids sees to that.
 	if living_ants().is_empty():
 		colony.is_dead = true
 	# 9. Emit events. Nothing to do: every step appends to _events as it goes,
@@ -216,7 +238,10 @@ func retune(tuning: Dictionary) -> bool:
 	var hauling := Hauling.from_dict(tuning.get("nestwork", {}))
 	var digging := Digging.from_dict(tuning.get("nestwork", {})) if hauling != null else null
 	var handling := Handling.from_dict(tuning.get("foraging", {})) if foraging != null else null
-	if handling == null or digging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+	var alarm := Alarm.from_dict(tuning.get("pheromone", {})) if handling != null else null
+	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
+	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
+	if defence == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
@@ -230,10 +255,16 @@ func retune(tuning: Dictionary) -> bool:
 	_hauling = hauling
 	_digging = digging
 	_handling = handling
+	_alarm = alarm
+	_closing = closing
+	_defence.roused_time = defence.roused_time
+	_defence.heal_time = defence.heal_time
+	_raids.retune(tuning["worm"], tuning["combat"])
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])
 	for scene in scenes:
 		scene.forage_scent.retune(tuning["pheromone"])
+		scene.alarm_scent.retune(tuning["pheromone"])
 	if are_ways_outdated:
 		nest.build_ways(_movement)
 	return true
@@ -292,7 +323,8 @@ func deed() -> Handling.Deed:
 
 # How far the player's ant has got with closing a tunnel, from 0 to 1.
 func closing_share() -> float:
-	return 0.0
+	var ant := find_ant(possessed_id)
+	return ant.closing_time / _closing.close_time if ant != null and _closing.close_time > 0.0 else 0.0
 
 
 # How ants move and how larvae are carried, for the other rules (Brood, Defence, Handling).
@@ -304,10 +336,33 @@ func brood() -> Brood:
 	return _brood
 
 
+func alarm() -> Alarm:
+	return _alarm
+
+
+func raids() -> Raids:
+	return _raids
+
+
+func defence() -> Defence:
+	return _defence
+
+
+func closing() -> Closing:
+	return _closing
+
+
+# The worm has killed this ant. Whoever is near smells it.
+func kill(ant: Ant) -> void:
+	var scene := scenes[ant.scene_id]
+	_alarm.burst(self, scene, scene.nose_place(ant))
+	_die(ant)
+
+
 # An ant has brought a crumb to the store.
 func store_crumb(ant: Ant) -> void:
 	colony.store_crumb()
-	_report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
+	report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
 
 
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
@@ -334,6 +389,8 @@ func _apply_input(input: TickInput) -> void:
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
 	_handling.act(ant, input.act, self)
+	if input.alarm:
+		_alarm.raise(ant, self)
 
 
 # What a drag means to an ant that has just been taken into the nest. On the surface
@@ -361,6 +418,7 @@ func _enter_nest(ant: Ant, place: Vector2) -> void:
 # (Foraging), unless the player has none.
 func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	var ant := colony.new_ant(_take_ant_id(), caste, _rng)
+	ant.health = _raids.soldier_health
 	_enter_nest(ant, place)
 	if possessed_id < 0 and caste == Ant.Caste.WORKER:
 		possessed_id = ant.id
@@ -408,6 +466,8 @@ func come_in(ant: Ant) -> void:
 	var entrance := nest.entrance_of(ant)
 	_enter_nest(ant, nest.rim_toward(entrance, ant.position.x - entrance.place.x))
 	_movement.face_in(ant, nest.terrain)
+	if ant.alarm_left > 0.0:
+		_alarm.hear_from_outside(nest, entrance)
 	if ant.is_steered:
 		ant.drag_in = ant.move_intent
 	elif ant.state == Ant.State.HAULING_SPOIL:
@@ -422,14 +482,14 @@ func _update_colony() -> void:
 	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded)
 	if laid != null:
 		laid.place = Brood.birth_place(nest)
-		_report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
+		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
 	colony.feed(ants, tick_seconds)
 	for larva in colony.take_grown():
-		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
+		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
 		var ant := _add_colony_ant(colony.next_caste(_rng), larva.place)
-		_report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
+		report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
-		_report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
+		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
 		if ant.reserve > 0.0:
 			continue
@@ -441,9 +501,9 @@ func _update_colony() -> void:
 func _die(ant: Ant) -> void:
 	_brood.let_go(ant)
 	scenes[ant.scene_id].ants.erase(ant)
-	_report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
+	report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
 	if ant.id == possessed_id:
-		_report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
+		report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
 		_possess_another(ant)
 
 
@@ -451,7 +511,21 @@ func _die(ant: Ant) -> void:
 # (DESIGN.md §7.4): one in the same scene if there is any, or else the nearest in the
 # other to the entrance that the dead one used last. With none left at all, the next one
 # born will do.
+#
+# If the worm has killed it, the nearest is likely to be next. So those that see the worm
+# are only taken when there are no others.
 func _possess_another(dead: Ant) -> void:
+	var others := living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER \
+		and not _raids.is_seen_from(ant.position, ant.scene_id))
+	if not others.is_empty():
+		var here := others.filter(func(ant: Ant) -> bool: return ant.scene_id == dead.scene_id)
+		if not here.is_empty():
+			possessed_id = SpatialIndex.nearest(here, Ant.Caste.WORKER, dead.position).id
+			return
+		var by := nest.entrance_of(dead)
+		possessed_id = SpatialIndex.nearest(others, Ant.Caste.WORKER,
+			Vector2(by.x, 0.0) if dead.scene_id == SceneSim.SceneId.SURFACE else by.place).id
+		return
 	var next := SpatialIndex.nearest(scenes[dead.scene_id].ants, Ant.Caste.WORKER, dead.position)
 	if next == null:
 		var entrance := nest.entrance_of(dead)
@@ -462,7 +536,7 @@ func _possess_another(dead: Ant) -> void:
 	possessed_id = next.id if next != null else -1
 
 
-func _report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id: int) -> void:
+func report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id := -1) -> void:
 	_events.append(SimEvent.new(type, scene_id, position, subject_id))
 
 

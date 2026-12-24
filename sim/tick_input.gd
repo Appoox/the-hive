@@ -20,6 +20,8 @@ var aim := Vector2.ZERO
 # for alarm has been tapped since the last tick (Alarm).
 var act := false
 var alarm := false
+# Sends the next worm at once, for trying things out (tools/colony_overlay.gd).
+var send_worm := false
 # Whether the player has let go of the ant altogether, as when watching the whole
 # colony. Then it lives as any other does, and the rest of this means nothing. A thumb
 # that is merely not on the screen is something else: the ant stands still and waits.

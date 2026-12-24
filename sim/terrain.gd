@@ -54,6 +54,8 @@ var cells_opened := 0
 # And how many of those were so close to the top that they may have opened the ground to
 # the outside (Surface.openings).
 var cells_opened_at_top := 0
+# How many cells have been filled in again (fill_in).
+var cells_closed := 0
 # How many cells are open altogether.
 var _open_cells := 0
 # Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
@@ -284,11 +286,56 @@ func apply_bite(centre: Vector2, radius: float, seconds: float, half_height := I
 	for cell in bite:
 		_open(cell)
 	if outline_graph != null and not bite.is_empty():
-		var area := Rect2i(bite[0], Vector2i.ONE)
-		for cell in bite:
-			area = area.merge(Rect2i(cell, Vector2i.ONE))
-		dug_areas.append(area)
+		dug_areas.append(_area_of(bite))
 	return bite
+
+
+# How often anything has been dug or filled in, in cells. Whoever works something out from
+# the terrain can tell by it whether that still holds.
+func changes() -> int:
+	return cells_opened + cells_closed
+
+
+# Fills every open cell with soil whose centre lies within `radius` tiles of `centre`, for a
+# tunnel that is closed. Returns those cells, in row-major order.
+func fill_in(centre: Vector2, radius: float) -> Array[Vector2i]:
+	var filled: Array[Vector2i] = []
+	var low := cell_at(centre - Vector2(radius, radius))
+	var high := cell_at(centre + Vector2(radius, radius))
+	for y in range(maxi(low.y, 0), mini(high.y, height - 1) + 1):
+		for x in range(maxi(low.x, 0), mini(high.x, width - 1) + 1):
+			var cell := Vector2i(x, y)
+			if is_solid(cell) or cell_centre(cell).distance_to(centre) > radius:
+				continue
+			_materials[_index(cell)] = TileMaterial.SOIL
+			_dig_progress[_index(cell)] = 0.0
+			_open_cells -= 1
+			cells_closed += 1
+			Surface.forget_around(self, cell)
+			filled.append(cell)
+	for cell in filled:
+		open_tiles[_tile_index(cell)] = 1 if _has_open_cell(_tile_index(cell)) else 0
+	if outline_graph != null and not filled.is_empty():
+		dug_areas.append(_area_of(filled))
+	return filled
+
+
+# Whether there is any open cell in a tile, given as its place in open_tiles.
+func _has_open_cell(tile: int) -> bool:
+	var corner := Vector2i(tile % width_tiles(), floori(float(tile) / width_tiles())) * cells_per_tile
+	for y in range(corner.y, corner.y + cells_per_tile):
+		for x in range(corner.x, corner.x + cells_per_tile):
+			if not is_solid(Vector2i(x, y)):
+				return true
+	return false
+
+
+# The smallest rectangle that all these cells are in.
+static func _area_of(cells: Array[Vector2i]) -> Rect2i:
+	var area := Rect2i(cells[0], Vector2i.ONE)
+	for cell in cells:
+		area = area.merge(Rect2i(cell, Vector2i.ONE))
+	return area
 
 
 # Clears these cells of spoil: somebody has carried it away. That changes nothing about

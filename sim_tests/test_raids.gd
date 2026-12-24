@@ -1,0 +1,257 @@
+extends GutTest
+# Worm tests (DESIGN.md §9, §15.4): when it comes, how it finds the nest, what it eats and in
+# which order, and when it leaves. How ants defend themselves is in test_defence.gd.
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+
+var tuning: Dictionary
+var world: World
+
+
+func before_each():
+	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["worm"]["first_arrival"] = 1e9
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["colony"]["starting_food"] = 1000.0
+	tuning["surface"]["stone_count"] = 0
+	tuning["surface"]["twig_count"] = 0
+	_build()
+
+
+func _build() -> void:
+	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+
+
+# A colony in which nobody gets in the worm's way: one worker, in the end of the top chamber.
+func _build_defenceless() -> void:
+	tuning["colony"]["starting_ants"] = 1
+	_build()
+	world._movement.place(world.nest.ants[0], world.nest.terrain, Vector2(37.0, 5.3))
+
+
+func _tick(seconds: float) -> void:
+	for i in range(roundi(seconds * 20)):
+		world.tick(TickInput.new())
+
+
+func _send() -> Worm:
+	var input := TickInput.new()
+	input.send_worm = true
+	world.tick(input)
+	return world.raids().worm
+
+
+func _tick_until(is_done: Callable, seconds := 120.0) -> bool:
+	for i in range(roundi(seconds * 20)):
+		if is_done.call():
+			return true
+		world.tick(TickInput.new())
+	return false
+
+
+# Puts the worm right beside an entrance, so that it goes in soon.
+func _bring_close(worm: Worm, entrance := 0) -> void:
+	worm.head.position = world.surface.entrances[entrance].place + Vector2(2.0, 0.0)
+	worm.entrance_id = entrance
+
+
+# --- Coming ---------------------------------------------------------------------------
+
+func test_the_first_worm_comes_after_first_arrival_at_the_edge_of_the_map():
+	tuning["worm"]["first_arrival"] = 3.0
+	_build()
+	_tick(2.9)
+	assert_null(world.raids().worm)
+	_tick(0.2)
+	var worm := world.raids().worm
+	assert_not_null(worm)
+	var size := world.surface.size
+	var to_edge := minf(minf(worm.head.position.x, size.x - worm.head.position.x), minf(worm.head.position.y, size.y - worm.head.position.y))
+	assert_lt(to_edge, 1.0)
+	var events := world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_SPAWNED)
+	assert_eq(events.size(), 1)
+
+
+func test_each_one_is_bigger_than_the_last_up_to_a_limit():
+	var strengths: Array[float] = []
+	var lengths: Array[float] = []
+	for i in range(9):
+		var worm := _send()
+		strengths.append(worm.health)
+		lengths.append(worm.length)
+		world.raids().worm = null
+	assert_eq(strengths, [60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0, 200.0] as Array[float])
+	assert_lt(lengths[0], lengths[7])
+	assert_eq(lengths[7], 8.0)
+
+
+func test_there_is_never_more_than_one():
+	var worm := _send()
+	assert_eq(_send(), worm)
+
+
+func test_the_next_one_comes_sooner_than_the_last_did_but_not_too_soon():
+	var waits: Array[float] = []
+	for i in range(20):
+		_send()
+		world.raids()._forget(world)
+		waits.append(world.raids().next_in)
+	assert_almost_eq(waits[0], 240.0 * 0.95, 1e-6)
+	assert_lt(waits[5], waits[4])
+	assert_eq(waits[19], 120.0)
+
+
+func test_without_a_trail_it_goes_straight_to_the_nearest_entrance():
+	_build_defenceless()
+	var worm := _send()
+	var from := worm.head.position
+	var goal := world.surface.entrances[0].place
+	_tick(from.distance_to(goal) / 2.5 * 0.5)
+	assert_almost_eq(worm.head.position.distance_to(from) + worm.head.position.distance_to(goal), from.distance_to(goal), 0.3)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST, 30.0))
+
+
+func test_it_follows_a_trail_to_the_entrance_that_the_trail_leads_to():
+	# A second entrance 20 tiles to the right of the first, and a trail that comes from above
+	# and ends there. The worm comes from the left, over the first one's side of it.
+	for i in range(30):
+		world.nest.terrain.apply_bite(Vector2(50.0, -0.4 + 0.1 * i), 0.65, 1e6)
+	_tick(0.3)
+	var entrances := world.surface.entrances
+	assert_eq(entrances.size(), 2)
+	assert_almost_eq(entrances[1].place.x - entrances[0].place.x, 20.2, 0.6)
+	var counts := [0, 0]
+	for run in range(20):
+		var worm := _send()
+		worm.head.position = Vector2(entrances[0].place.x + 9.0, 14.0)
+		worm.entrance_id = -1
+		worm.head.stride_left = 0.0
+		# The trail bends over to the second entrance from where the worm meets it.
+		for i in range(130):
+			world.surface.forage_scent.lay(Vector2(entrances[0].place.x + 9.0, 14.0).lerp(entrances[1].place, i / 129.0), 1.0)
+		_tick(0.1)
+		counts[worm.entrance_id] += 1
+		world.raids().worm = null
+	assert_gt(counts[1], 16, "out of 20, though the first one is about as near")
+
+
+# --- Eating ---------------------------------------------------------------------------
+
+func test_it_eats_larvae_first_until_it_has_had_its_fill_and_leaves():
+	_build_defenceless()
+	var worm := _send()
+	_bring_close(worm)
+	var food := world.colony.food
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 60.0))
+	assert_eq(world.colony.larvae.size(), 0, "all three")
+	assert_almost_eq(world.colony.food, food, 10.0, "and nothing from the store")
+	assert_eq(worm.eaten, 3.0)
+	assert_true(_tick_until(func() -> bool: return world.raids().worm == null, 90.0), "off the map again")
+	var events := world.drain_events()
+	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DIED).size(), 3)
+	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_LEFT).size(), 1)
+	assert_gt(world.raids().next_in, 200.0)
+
+
+func test_without_brood_it_goes_for_the_store():
+	_build_defenceless()
+	world.colony.larvae.clear()
+	var worm := _send()
+	_bring_close(worm)
+	var food := world.colony.food
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 60.0))
+	assert_almost_eq(world.colony.food, food - 6 * 5 * 10.0, 10.0, "six bites of five crumbs")
+	assert_false(world.colony.is_dead)
+
+
+func test_with_nothing_else_to_eat_it_kills_the_queen_and_that_is_the_end():
+	_build_defenceless()
+	world.colony.larvae.clear()
+	world.colony.food = 0.0
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return world.colony.is_queen_dead, 60.0))
+	assert_true(world.colony.is_dead)
+	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_DIED).size(), 1)
+
+
+func test_a_worker_that_gets_too_close_is_eaten_and_fills_it_only_a_little():
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for soldier in world.nest.ants.filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER):
+		world._die(soldier)
+	worm.bite_rest = 0.0
+	worm.eaten = 0.0
+	var victim := world.nest.ants[3]
+	world._movement.place(victim, world.nest.terrain, worm.mouth())
+	_tick(0.05)
+	assert_null(world.find_ant(victim.id))
+	assert_eq(worm.eaten, 0.25)
+
+
+func test_the_players_ant_is_eaten_at_once_and_the_player_goes_on_out_of_its_sight():
+	_send()
+	var worm := world.raids().worm
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	var mine := world.find_ant(world.possessed_id)
+	var close_by := world.nest.ants[1]
+	worm.bite_rest = 0.0
+	world._movement.place(close_by, world.nest.terrain, worm.mouth() + Vector2(0, 1.6))
+	world._movement.place(mine, world.nest.terrain, worm.mouth())
+	world.tick(TickInput.new())
+	assert_null(world.find_ant(mine.id))
+	assert_ne(world.possessed_id, close_by.id, "not the nearest, who is likely to be next")
+	assert_false(world.raids().is_seen_from(world.find_ant(world.possessed_id).position, world.find_ant(world.possessed_id).scene_id))
+
+
+# --- Its body --------------------------------------------------------------------------
+
+func test_its_body_follows_wherever_its_head_has_been():
+	var worm := Worm.new(0, 60.0, 0.0)
+	worm.head.scene_id = SceneSim.SceneId.SURFACE
+	for i in range(101):
+		worm.head.position = Vector2(i * 0.1, 0.0) if i <= 50 else Vector2(5.0, (i - 50) * 0.1)
+		worm.drag_body()
+	# 4 tiles long, and the head is 5 tiles past the corner.
+	var body := worm.body(SceneSim.SceneId.SURFACE, 9)
+	assert_eq(body.size(), 9)
+	for i in range(9):
+		assert_almost_eq(body[i], Vector3(5.0, 5.0 - i * 0.5, i), Vector3.ONE * 0.02)
+	assert_lt(worm.path.size(), 45, "what is behind its tail is forgotten")
+
+
+func test_it_comes_out_of_the_ground_bit_by_bit_and_goes_back_in_the_same_way():
+	var worm := Worm.new(0, 60.0, 0.0)
+	worm.head.scene_id = SceneSim.SceneId.SURFACE
+	for i in range(11):
+		worm.head.position = Vector2(i * 0.1, 0.0)
+		worm.drag_body()
+	assert_eq(worm.body(SceneSim.SceneId.SURFACE, 9).size(), 3, "one tile of four")
+	for i in range(11, 101):
+		worm.head.position = Vector2(i * 0.1, 0.0)
+		worm.drag_body()
+	worm.sunk = 3.0
+	var body := worm.body(SceneSim.SceneId.SURFACE, 9)
+	assert_eq(body.size(), 3)
+	assert_almost_eq(body[0], Vector3(10.0, 0.0, 6.0), Vector3.ONE * 0.02, "its tail is still to come")
+
+
+func test_part_of_it_can_be_in_the_nest_and_the_rest_still_outside():
+	var worm := Worm.new(0, 60.0, 0.0)
+	worm.head.scene_id = SceneSim.SceneId.SURFACE
+	for i in range(61):
+		worm.head.position = Vector2(i * 0.1, 0.0)
+		worm.drag_body()
+	worm.head.scene_id = SceneSim.SceneId.NEST
+	worm.head.display_normal = Vector2.ZERO
+	for i in range(16):
+		worm.head.position = Vector2(30.0, i * 0.1)
+		worm.drag_body()
+	var inside := worm.body(SceneSim.SceneId.NEST, 9).size()
+	assert_almost_eq(inside, 4, 1)
+	assert_almost_eq(inside + worm.body(SceneSim.SceneId.SURFACE, 9).size(), 9, 1)
+	assert_lt(worm.distance_to(Vector2(5.5, 0.5), SceneSim.SceneId.SURFACE), 0.6)
+	assert_lt(worm.distance_to(Vector2(30.5, 0.5), SceneSim.SceneId.NEST), 0.6)

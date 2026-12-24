@@ -23,6 +23,8 @@ var ants: Array[Ant] = []
 var entrances: Array[Entrance] = []
 # The forage scent here (DESIGN.md §5). Null in a world without a colony.
 var forage_scent: PheromoneField
+# And the alarm scent.
+var alarm_scent: PheromoneField
 # Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
 # that lies in sources and in the granary is not among them.
 var loose_crumbs := PackedVector2Array()

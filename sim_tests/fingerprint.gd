@@ -16,6 +16,7 @@ static func of(world: World) -> PackedByteArray:
 			state.append(_ant(ant))
 		state.append(scene.forage_scent.snapshot())
 		state.append(scene.loose_crumbs)
+		state.append(scene.alarm_scent.snapshot())
 	var terrain := world.nest.terrain
 	state.append(terrain.materials_snapshot())
 	var progress := PackedFloat64Array()
@@ -35,7 +36,14 @@ static func of(world: World) -> PackedByteArray:
 	for source in world.surface.sources:
 		state.append([source.position, source.crumbs])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
-		world.colony.is_dead, world.colony.gifts])
+		world.colony.is_dead, world.colony.gifts, world.colony.alert, world.colony.is_queen_dead])
+	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits])
+	for plug in world.nest.plugs:
+		state.append([plug.middle, plug.ends])
+	var worm := world.raids().worm
+	if worm != null:
+		state.append([worm.id, worm.state, worm.health, worm.eaten, worm.prey, worm.swallowing, worm.entrance_id, worm.path,
+			worm.path_scenes, worm.sunk, _ant(worm.head)])
 	for larva in world.colony.larvae:
 		state.append([larva.id, larva.growth, larva.hunger, larva.place, larva.scene_id, larva.bed, larva.carrier_id, larva.is_carried])
 	for event in world.drain_events():
@@ -51,4 +59,5 @@ static func _ant(ant: Ant) -> Array:
 		ant.bearing, ant.wanted_bearing, ant.round_side, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
 		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id, ant.work_left, ant.drop_distance,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve,
-		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time]
+		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time,
+		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.health, ant.is_biting]

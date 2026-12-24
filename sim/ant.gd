@@ -122,6 +122,16 @@ var followed_normal := Vector2(0, -1)
 # How long it has been turning to face a gap, in seconds.
 var facing_gap_time := 0.0
 
+# How much longer it lays alarm, in seconds (Alarm). And how much longer it does what alarm
+# or the sight of the worm made it do, now that there is neither where it is (Defence).
+var alarm_left := 0.0
+var roused_left := 0.0
+# Whether it has passed on the alarm that it smells (Alarm.pass_on).
+var has_passed_on := false
+# How much a soldier can still take from the worm, and whether it is biting it now.
+var health := 0.0
+var is_biting := false
+
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
 # The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.

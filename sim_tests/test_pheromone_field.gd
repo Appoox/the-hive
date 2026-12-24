@@ -8,7 +8,12 @@ const LASTING := 1e9
 
 
 func _field(rate: float, half_life: float, size := Vector2i(21, 15), open_tiles := PackedByteArray()) -> PheromoneField:
-	return PheromoneField.from_dict(size, open_tiles, {"diffusion_rate": rate, "forage_half_life": half_life})
+	return PheromoneField.from_dict(size, open_tiles, _tuning(rate, half_life))
+
+
+# Alarm fades twice as fast and spreads twice as fast, in the nest.
+func _tuning(rate: float, half_life: float) -> Dictionary:
+	return {"diffusion_rate": rate, "forage_half_life": half_life, "alarm_half_life": half_life / 2.0, "alarm_diffusion_rate": rate * 2.0}
 
 
 func _run(field: PheromoneField, seconds: float) -> void:
@@ -147,14 +152,64 @@ func test_a_trail_is_gone_altogether_in_the_end():
 func test_new_rates_are_taken_between_ticks():
 	var field := _field(0.0, LASTING)
 	field.lay(_tile(10, 7), 100.0)
-	assert_true(field.retune({"diffusion_rate": 0.0, "forage_half_life": 10.0}))
+	assert_true(field.retune(_tuning(0.0, 10.0)))
 	_run(field, 10.0)
 	assert_almost_eq(field.total(), 50.0, 0.5)
 
 
 func test_impossible_rates_are_rejected():
 	for bad in [[{"diffusion_rate": 0.1}, "missing \"forage_half_life\""],
-			[{"diffusion_rate": 0.1, "forage_half_life": 0.0}, "forage_half_life must be above 0"],
-			[{"diffusion_rate": 0.9, "forage_half_life": 60.0}, "diffusion_rate must be at most 0.8"]]:
+			[_tuning(0.1, 0.0), "forage_half_life must be above 0"],
+			[_tuning(0.9, 60.0), "diffusion_rate must be at most 0.8"]]:
 		assert_null(PheromoneField.from_dict(Vector2i(4, 4), PackedByteArray(), bad[0]))
 		assert_push_error(bad[1])
+
+
+# --- Alarm ---------------------------------------------------------------------
+
+func test_alarm_fades_and_spreads_at_rates_of_its_own():
+	var fields: Array[PheromoneField] = []
+	for kind: PheromoneField.Kind in [PheromoneField.Kind.FORAGE, PheromoneField.Kind.ALARM_OUTSIDE, PheromoneField.Kind.ALARM_IN_NEST]:
+		var field := PheromoneField.from_dict(Vector2i(41, 41), PackedByteArray(), _tuning(0.2, 60.0), kind)
+		field.lay(_tile(20, 20), 100.0)
+		_run(field, 30.0)
+		fields.append(field)
+	assert_almost_eq(fields[0].total(), 100.0 * pow(0.5, 0.5), 2.5, "half of its half-life of 60 seconds")
+	assert_almost_eq(fields[1].total(), 50.0, 2.5, "all of its half-life")
+	assert_almost_eq(fields[2].total(), 50.0, 2.5)
+	assert_gt(fields[2].at(_tile(25, 20)), fields[1].at(_tile(25, 20)) * 3.0, "and in the nest it has got much further")
+
+
+func test_a_field_without_any_scent_is_empty_and_so_is_one_that_has_faded():
+	var field := PheromoneField.from_dict(Vector2i(9, 9), PackedByteArray(), _tuning(0.1, 2.0), PheromoneField.Kind.ALARM_IN_NEST)
+	assert_true(field.is_empty)
+	field.lay(_tile(4, 4), 5.0)
+	assert_false(field.is_empty)
+	_run(field, 5.0)
+	assert_false(field.is_empty)
+	_run(field, 40.0)
+	assert_true(field.is_empty)
+	assert_eq(field.total(), 0.0)
+
+
+func test_strongest_finds_the_tile_with_the_most():
+	var field := _field(0.0, LASTING)
+	assert_eq(field.strongest(), Vector3.ZERO)
+	field.lay(_tile(3, 4), 2.0)
+	field.lay(_tile(12, 9), 5.0)
+	assert_almost_eq(field.strongest(), Vector3(12.5, 9.5, 5.0), Vector3.ONE * 1e-5)
+
+
+func test_scent_shared_between_two_fields_evens_out_and_none_is_lost():
+	var one := _field(0.0, LASTING)
+	var other := _field(0.0, LASTING, Vector2i(5, 5))
+	one.lay(_tile(3, 3), 8.0)
+	one.share_with(other, _tile(3, 3), Vector2(2.0, 2.0), 0.25)
+	assert_between(other.total(), 2.0, 4.0)
+	assert_almost_eq(one.total() + other.total(), 8.0, 1e-5)
+	for i in range(100):
+		one.share_with(other, _tile(3, 3), Vector2(2.0, 2.0), 0.25)
+	assert_almost_eq(one.at(_tile(3, 3)), 1.6, 1e-3, "as much on this side as in each of the four tiles there")
+	for tile: Vector2 in [_tile(1, 1), _tile(2, 1), _tile(1, 2), _tile(2, 2)]:
+		assert_almost_eq(other.at(tile), 1.6, 1e-3)
+	assert_false(other.is_empty)

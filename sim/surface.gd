@@ -96,7 +96,7 @@ static func segments_in(terrain: Terrain, square: Vector2i) -> Array[Segment]:
 	return segments
 
 
-# Drops the pieces kept around a cell that has just gone from solid to open.
+# Drops the pieces kept around a cell that has just gone from solid to open, or back.
 # Terrain calls this whenever that happens; the pieces are worked out afresh the
 # next time they are asked for.
 #
@@ -275,6 +275,27 @@ static func way_to(terrain: Terrain, goal: Dictionary, pos: Vector2, length: flo
 		segment = before["segment"]
 		end = start
 	return best
+
+
+# The place on the outline that lies `length` tiles further on from `place`, forward or
+# backward, both as nearest() returns one. {} if the outline ends before that, at a rim.
+static func along(terrain: Terrain, place: Dictionary, length: float, forward: bool) -> Dictionary:
+	var square: Vector2i = place["square"]
+	var index: int = place["index"]
+	var start: Vector2 = place["point"]
+	while true:
+		var segment := segments_in(terrain, square)[index]
+		var end := segment.to if forward else segment.from
+		if start.distance_to(end) >= length:
+			return {"square": square, "index": index, "point": start.move_toward(end, length), "distance": 0.0}
+		length -= start.distance_to(end)
+		var next := next_segment(terrain, square, segment, forward)
+		if next.is_empty():
+			break
+		square = next["square"]
+		index = next["index"]
+		start = end
+	return {}
 
 
 # What a straight line through the air from `pos` runs into: the first place

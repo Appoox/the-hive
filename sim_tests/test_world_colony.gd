@@ -19,21 +19,26 @@ const TUNING := {
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 100, "egg_interval": 1000.0,
 		"intake_time": 100.0, "intake_trusted": 1.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
-		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
+		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0, "food_per_crumb": 10},
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 4, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0,
 		"food_smell_reach": 3.0,
 		"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
 		"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3},
+	"worm": {"first_arrival": 1e9, "spawn_interval": 1e9, "spawn_interval_min": 1.0, "spawn_interval_decay": 1.0, "health_first": 60.0,
+		"health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2, "move_speed": 1.5, "meal": 3.0,
+		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "patience": 5.0},
+	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0,
+		"worm_sight": 3.0, "roused_time": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
-		"chamber_spacing": 4.4},
+		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0, "take_reach": 1.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
@@ -179,7 +184,7 @@ func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 
 
 func test_soldiers_stay_in_the_nest():
-	var world := _world({"colony": {"starting_ants": 4, "soldier_ratio_default": 1.0}})
+	var world := _world({"colony": {"starting_ants": 4, "soldier_ratio_default": 1.0, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0}})
 	for i in range(1200):
 		world.tick(TickInput.away())
 		assert_eq(world.nest.ants.size(), 4)
@@ -270,7 +275,7 @@ func test_a_colony_settles_at_what_its_food_can_feed_and_nobody_starves():
 func test_ten_workers_and_100_food_survive_5000_ticks():
 	# DESIGN.md §13, on the shipped nest and tuning but for these three.
 	var tuning := _load_json(SHIPPED_TUNING_PATH)
-	tuning["colony"].merge({"starting_ants": 10, "starting_food": 100, "soldier_ratio_default": 0.0}, true)
+	tuning["colony"].merge({"starting_ants": 10, "starting_food": 100, "soldier_ratio_default": 0.0, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0}, true)
 	var world := World.from_dict(_load_json(SHIPPED_MAP_PATH), tuning)
 	for i in range(5000):
 		world.tick(TickInput.away())
@@ -356,7 +361,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 	for bad in [[{"colony": {"egg_interval": 0.0, "food_upkeep_per_ant": 0.4}}, "egg_interval must be above 0"],
 			[{"surface": {"food_source_count": 9}, "colony": {"food_upkeep_per_ant": 0.4}}, "food_source_count cannot change"],
 			[{"foraging": {"stride": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "stride must be above 0"],
-			[{"pheromone": {"forage_half_life": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
+			[{"pheromone": {"forage_half_life": 0.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
 			[{"terrain": {"dig_time_base": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "dig_time_base must be above 0"]]:
 		var world := _world()
 		assert_false(world.retune(_tuned(bad[0])))

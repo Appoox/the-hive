@@ -65,15 +65,26 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
 	if ant.position.distance_to(world.nest.granary) <= granary_reach and world.colony.has_crumb():
 		return Deed.TAKE_FOOD
-	return Deed.NONE
+	return Deed.CLOSE_TUNNEL if world.closing().plug_behind(ant, world) != null else Deed.NONE
 
 
 # One tick with the button held or not. Whatever is done in one go is done as the finger
 # lands. Nothing else happens until it has lifted, so that a crumb is not taken up and put
 # down again by turns.
+#
+# Closing a tunnel takes a while, so that nobody does it by mistake. While the button is held
+# for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
-	if is_held and not ant.was_acting:
-		_do(deed_for(ant, world), ant, world)
+	if not is_held:
+		ant.closing_time = 0.0
+	elif not ant.was_acting:
+		var deed := deed_for(ant, world)
+		if deed == Deed.CLOSE_TUNNEL:
+			ant.closing_time = 1e-6
+		else:
+			_do(deed, ant, world)
+	elif ant.closing_time > 0.0:
+		world.closing().press(ant, world, world.tick_seconds)
 	ant.was_acting = is_held
 
 

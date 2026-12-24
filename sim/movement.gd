@@ -246,10 +246,13 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 #
 # The field has chosen for every piece of outline, so there is no drag to read and
 # no gap to feel for. From a piece it does not reach, the ant stays where it is.
-func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool:
+#
+# `share` is how fast it goes, as a share of its full speed: a worm's head is moved like
+# this too (Raids).
+func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share := 1.0) -> bool:
 	ant.digging = false
 	ant.hole_distance = 0.0  # If it has just dug, the field knows how to go on from there.
-	var distance := _full_speed(ant) * dt
+	var distance := _full_speed(ant) * share * dt
 	if ant.crossing:
 		distance = _cross(ant, terrain, distance)
 	else:
@@ -271,6 +274,36 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool
 				_crawl(ant, terrain, distance, Vector2.ZERO, field)
 	_swing_body(ant, dt)
 	return ant.is_on_surface() and field.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
+
+
+# Takes an ant one tick of `dt` seconds away from where `field` leads, along the outline, as
+# fast as it can. Where neither way leads further from there it stays.
+func flee(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> void:
+	ant.digging = false
+	ant.hole_distance = 0.0
+	var distance := _full_speed(ant) * dt
+	if ant.crossing:
+		_cross(ant, terrain, distance)
+	else:
+		_stay_on_surface(ant, terrain)
+	if not ant.crossing and ant.is_on_surface():
+		ant.facing_sign = -_facing_along(field.way_from(ant.square, ant.segment_index), -ant.facing_sign)
+		var next := Surface.next_segment(terrain, ant.square, _segment(ant, terrain), ant.facing_sign > 0)
+		var is_furthest := not next.is_empty() \
+			and field.distance_from(next["square"], next["index"]) < field.distance_from(ant.square, ant.segment_index)
+		if _turn(ant, dt) and not is_furthest:
+			_crawl(ant, terrain, distance)
+	_swing_body(ant, dt)
+
+
+# Whether an ant has got to the very end of the outline, at the rim of an opening, and faces
+# out of the nest.
+func is_at_end(ant: Ant, terrain: Terrain) -> bool:
+	if not ant.is_on_surface():
+		return false
+	var segment := _segment(ant, terrain)
+	return ant.position == (segment.to if ant.facing_sign > 0 else segment.from) \
+		and Surface.next_segment(terrain, ant.square, segment, ant.facing_sign > 0).is_empty()
 
 
 # Whether an ant stands at the very end of the outline, at the rim of an opening, and

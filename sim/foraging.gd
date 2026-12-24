@@ -115,13 +115,18 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 # One tick of `dt` seconds in the life of an idle ant: it wanders along the walls
 # and rests by turns (DESIGN.md §7.3). A worker may decide to go out. Its state is
 # FORAGING from then on. Or it takes up work in the nest.
-func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging: Digging, dt: float, rng: Rng) -> void:
+func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging: Digging, dt: float, rng: Rng,
+		closing: Closing = null) -> void:
+	if ant.carried == Ant.Carried.FOOD and ant.is_on_surface() and nest.way_in.distance_from(ant.square, ant.segment_index) < INF:
+		# The way to the store was closed, and is open again.
+		ant.state = Ant.State.RETURNING
+		return
 	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
 	if ant.rest_left > 0.0:
 		ant.rest_left -= dt
 		movement.amble(ant, nest.terrain, 0.0, dt)
 		if ant.rest_left <= 0.0:
-			_get_up(ant, nest, hauling, digging, rng)
+			_get_up(ant, nest, hauling, digging, rng, closing)
 		return
 	movement.amble(ant, nest.terrain, idle_speed_share, dt)
 	if ant.stride_left > 0.0:
@@ -151,8 +156,10 @@ func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
 
 # An idle ant's rest is over. It goes out, or takes up work in the nest, or sets off along
 # the wall, whichever of the two ways it likes better. Food comes first.
-func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: Rng) -> void:
+func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: Rng, closing: Closing) -> void:
 	ant.stride_left = stride
+	if not nest.plugs.is_empty() and digging.takes_up(ant, nest, rng, closing):
+		return
 	if rng.next_float() < _chance_to_scout(ant):
 		ant.state = Ant.State.FORAGING
 		ant.is_scouting = true
