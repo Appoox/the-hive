@@ -24,7 +24,7 @@
     "nest_width_tiles": 150,
     "nest_height_tiles": 80,
     "cells_per_tile": 8,
-    "dig_time_base": 3.3,
+    "dig_time_base": 1.0,
     "dig_bite_radius": 0.6,
     "dig_bite_overlap": 0.25,
     "dig_aim_limit_deg": 35.0,
