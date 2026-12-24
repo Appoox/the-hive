@@ -167,7 +167,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 3 — `sim/pheromone_field.gd`: forage scent in both scenes
 - [x] Item 4 — scouts and followers (`DESIGN.md` §6.3, §7.3)
 - [x] Item 5 — the surface, its ants and the scent drawn, and a button that shows scent plainly
-- [x] Item 6 — your ant a worker of the colony, in both scenes (`DESIGN.md` §7.4, §10.2)
+- [x] Item 6 — your ant a worker of the colony, in both scenes (`DESIGN.md` §7.4, §10.2), with a notch beside its outline that points home
 - [x] Item 7 — the numbers: one crumb you bring home sends 3 of 5 idle workers out along your trail within a minute. With a player who scouts, about 57 ants after 30 minutes and 73 after an hour; left alone, 25 and 50 (`DESIGN.md` §15.2). For that the queen counts on only 70% of what comes in
 - [ ] Item 8 — play it on the phone
 

@@ -91,6 +91,18 @@ const MIN_MARK_PX := 2.5
 const RING_BELOW_PX := 45.0
 const RING_RADIUS_PX := 26.0
 const RING_WIDTH_PX := 4.0
+# On the surface a notch beside that edge points home: ants keep track of where their
+# nest lies (DESIGN.md §7.4). Where it starts and ends, from the ant's middle, how far
+# its back is dented, and half its width, in body lengths. It is beyond the feet and
+# whatever the ant carries, so that nothing hides it, and much longer than it is wide,
+# so that there is no doubt which way it points.
+const NOTCH_FROM := 0.72
+const NOTCH_TO := 1.08
+const NOTCH_DENT := 0.1
+const NOTCH_HALF_WIDTH := 0.115
+# It is for when the entrance is out of sight. It fades in while that goes this far off
+# the screen, in tiles.
+const NOTCH_FADE := 1.0
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -123,6 +135,7 @@ var _drawn: Array[DrawnAnt] = []
 # The silhouettes made so far, and the length in pixels they were made for. By scene, leg
 # frame, step of the bob, and whether it is the fatter one that shows as an edge.
 var _meshes: Dictionary[Vector4i, ArrayMesh] = {}
+var _notch: ArrayMesh
 var _meshes_length_px := 0.0
 
 
@@ -201,11 +214,12 @@ func _draw() -> void:
 		return
 	if length_px != _meshes_length_px:
 		_meshes.clear()
+		_notch = null
 		_meshes_length_px = length_px
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
-	view = Rect2(view.position / tile_render_size, view.size / tile_render_size).grow(body_length)
+	view = Rect2(view.position / tile_render_size, view.size / tile_render_size)
 	for drawn in _drawn:
-		if not view.has_point(drawn.pose.position):
+		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
 		_place(drawn.pose, zoom)
 		if drawn.is_marked:
@@ -216,6 +230,8 @@ func _draw() -> void:
 		draw_mesh(_mesh(drawn, false), null, Transform2D.IDENTITY, colour)
 		if drawn.has_crumb:
 			_draw_crumb(drawn, length_px)
+		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
+			_draw_notch(drawn.pose, view, zoom)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -296,7 +312,7 @@ func _shape_from_the_side(shape: Silhouette, leg_frame: int, lift: float, edge: 
 			_line_width(ANTENNA_WIDTH, edge))
 	for part in BODY_PARTS:
 		var centre := _point(part[0], part[1] + lift, length_px)
-		shape.add_ellipse(ellipse(centre, Vector2(part[2], part[3]) * length_px + Vector2(edge, edge)), centre)
+		shape.add_shape(ellipse(centre, Vector2(part[2], part[3]) * length_px + Vector2(edge, edge)), centre)
 
 
 func _shape_from_above(shape: Silhouette, leg_frame: int, edge: float) -> void:
@@ -313,11 +329,31 @@ func _shape_from_above(shape: Silhouette, leg_frame: int, edge: float) -> void:
 			Vector2(antenna[4], antenna[5]) * across]), _line_width(ANTENNA_WIDTH, edge))
 	for part in BODY_PARTS_FROM_ABOVE:
 		var centre := Vector2(part[0], 0.0) * length_px
-		shape.add_ellipse(ellipse(centre, Vector2(part[1], part[2]) * length_px + Vector2(edge, edge)), centre)
+		shape.add_shape(ellipse(centre, Vector2(part[1], part[2]) * length_px + Vector2(edge, edge)), centre)
 
 
 func _line_width(in_body_lengths: float, edge: float) -> float:
 	return maxf(in_body_lengths * _meshes_length_px, MIN_LINE_PX) + edge * 2.0
+
+
+# Points from an ant on the surface to the entrance, unless that is on the screen.
+# `view` is what is, in tiles.
+func _draw_notch(pose: AntPose, view: Rect2, zoom: float) -> void:
+	var home := scene_sim.entrance
+	var out_of_sight := home.distance_to(home.clamp(view.position, view.end))
+	if out_of_sight <= 0.0:
+		return
+	if _notch == null:
+		var from := NOTCH_FROM * _meshes_length_px
+		var to := NOTCH_TO * _meshes_length_px
+		var half_width := NOTCH_HALF_WIDTH * _meshes_length_px
+		var dent := from + NOTCH_DENT * _meshes_length_px
+		var arrowhead := PackedVector2Array([Vector2(from, -half_width), Vector2(to, 0.0), Vector2(from, half_width), Vector2(dent, 0.0)])
+		var shape := Silhouette.new()
+		shape.add_shape(arrowhead, Vector2(lerpf(dent, to, 0.2), 0.0))
+		_notch = shape.to_mesh()
+	draw_set_transform(pose.position * tile_render_size, (home - pose.position).angle(), Vector2.ONE / zoom)
+	draw_mesh(_notch, null, Transform2D.IDENTITY, Color(mark_colour, minf(out_of_sight / NOTCH_FADE, 1.0)))
 
 
 # In front of the head, with an edge too if the ant has one.

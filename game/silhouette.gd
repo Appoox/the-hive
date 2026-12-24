@@ -16,8 +16,9 @@ var _colours := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
-# A filled ellipse. `outline` is its edge, going round once.
-func add_ellipse(outline: PackedVector2Array, centre: Vector2) -> void:
+# A filled shape, such as an ellipse or a wedge. `outline` is its edge, going round
+# once, and all of it must be in plain sight of `centre`.
+func add_shape(outline: PackedVector2Array, centre: Vector2) -> void:
 	var count := outline.size()
 	var first := _points.size()
 	_add_point(centre, 1.0)

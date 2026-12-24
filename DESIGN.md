@@ -506,6 +506,7 @@ So far these are all in the first three states. Soldiers, with nothing to fight 
 - Possession is **retained across scene transitions**. The ant walks through the entrance and appears on the other side, still possessed.
 - It is **one of the colony's workers**, the first, and starts in the top chamber. It eats and starves as the others do.
 - Visual marker: a reserved hue used by nothing else in the game, plus a subtle outline. The rule is that the player must find themselves on a busy screen in under half a second. The hue is cyan: an outline up close, and a ring as well from far away. The marked ant is drawn over all others.
+- **On the surface a notch beside the outline points home** while the entrance is off the screen. The view shows only 13 × 6 tiles of it, and real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) (§6.3). It is part of the ant and not of the screen, and it says nothing about how the nest is doing: that is what the entrance glow is for (§10.4). In the nest there is none.
 
 ---
 
@@ -819,7 +820,6 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Food that is used up grows back somewhere else** (§8.1) — Round 1 said that it respawns, not where. In the same place, one road would serve for ever.
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
-- **No sign of which way home is.** On the surface the player has the trails and their own memory, nothing else. The other ants keep track of where their nest lies (§6.3).
 
 ---
 

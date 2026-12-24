@@ -51,7 +51,8 @@ Run the project (F5), or deploy it to the phone. You are the ant with the cyan
 outline, one of the colony's workers.
 
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
-  wherever you drag. Walk onto the dark hole to go back in.
+  wherever you drag. Walk onto the dark hole to go back in. While it is off
+  the screen, a notch beside your outline points there.
 - Walk onto **food** to pick up a crumb, and take it to the heap in the second
   chamber. On the way you lay a trail that is five times as strong as the
   others'. The ones that come across it follow it.
