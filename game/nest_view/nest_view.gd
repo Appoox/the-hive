@@ -58,6 +58,11 @@ const TOOLS_LAYER := 3
 @export var ground_dry_colour := Color(0.66, 0.64, 0.5)
 @export var heap_colour := Color(0.56, 0.42, 0.28)
 @export var hole_colour := Color(0.06, 0.04, 0.03)
+# And the stones and twigs on it.
+@export var stone_colour := Color(0.6, 0.605, 0.575)
+@export var lichen_colour := Color(0.6, 0.62, 0.4)
+@export var twig_colour := Color(0.46, 0.345, 0.235)
+@export var shadow_colour := Color(0.05, 0.08, 0.04, 0.45)
 # Forage scent: the strands of vapour, and the plain picture from weak to strong.
 @export var scent_wisp_colour := Color(1.0, 1.0, 0.97)
 @export var scent_weak_colour := Color(1.0, 0.97, 0.86)
@@ -296,6 +301,16 @@ func _build_surface() -> void:
 	})
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
+	var obstacle_renderer := ObstacleRenderer.new()
+	obstacle_renderer.scene_sim = surface
+	obstacle_renderer.tile_render_size = _tile_size
+	obstacle_renderer.set_look({
+		"stone_colour": stone_colour,
+		"lichen_colour": lichen_colour,
+		"twig_colour": twig_colour,
+		"shadow_colour": shadow_colour,
+	})
+	layer.add_child(obstacle_renderer)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
 	_food_smell_renderer.tile_render_size = _tile_size

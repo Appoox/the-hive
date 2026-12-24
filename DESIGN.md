@@ -127,6 +127,7 @@ res://
     scene_sim.gd            #   What the two simulated spaces have in common
     nest_sim.gd             #   The nest: terrain, granary, nursery, the ways there
     surface_sim.gd          #   The surface: open ground with food on it
+    obstacle.gd             #   A stone or a twig that lies there
     entrance.gd             #   One opening between the two
     world.gd                #   Owns both scene_sims, the tick loop
     sim_event.gd            #   Event data types
@@ -136,7 +137,7 @@ res://
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11
-    surface_view/           #   The ground and the food on it, seen from above
+    surface_view/           #   The ground, food, stones and twigs, seen from above
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -423,9 +424,13 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 **The stronger scent is likelier, never certain.** Once every stride an ant on the surface sniffs ahead and to both sides, and takes each way in proportion to `(scent_floor + scent) ^ trail_loyalty`. That is how the paths of real ants at a fork are described ([Deneubourg's choice function](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3400603/)). With the numbers in `tuning.json` a trail twice as strong as another gets about three ants out of four, one five times as strong nearly all of them, and a few always go astray and may find something new. An ant that has just come out of the nest chooses among all directions in the same way. Where it smells nothing it wanders.
 
+**A trail may bend sharply** (v0.4), as one does that ants with food have laid close round the end of a twig. Turning a little to one side each time is not enough there: the ant runs past the bend and loses the trail. So where it smells less ahead than `bend_share` of what it does right where it is, it sniffs straight to its left and right as well, and turns all the way at once. **And it hardly ever follows a trail back home**: a way within 60° of straight home draws it only `homeward_pull` times as much. Real ants notice, too, when they follow a trail the wrong way: [they tell it from the angles of its forks, and turn round](https://pubmed.ncbi.nlm.nih.gov/15602563/). Without these two, a twig right across a trail let only 22% of the ants that followed it get to the food in time; with them it is 84%.
+
 **Food smells, and that comes before any trail.** Every source can be smelled as far as `food_smell_reach`, 4 tiles, all round it alike. Each time an ant that looks for food chooses its way, a scout too, it may turn straight toward food that it smells. The chance is 1 at the middle of the source and evenly less further out, to 0 at the reach. Real ants smell food from afar as well: the further away a dead insect lay, the fewer [desert ants noticed it](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf), half of them at 3.3 m and none beyond 5.9 m. But they notice it only downwind, and on the other side pass it within centimetres. Here there is no wind yet (§17). The reach is not to scale either: at the size of a real ant the whole surface is about 60 cm across, and every ant would smell everything.
 
 It finds home, the entrance it came out of (§10.3), without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
+
+**It goes round stones and twigs** (v0.4, §10.1), along their edge, as real ants [follow walls](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1602045/). It turns to the side that it leans to anyway, and keeps to that side until its way is clear. The shapes have no hollows and there is always room between two of them, so this needs no pathfinding either, and nobody gets stuck.
 
 **In the nest ants go by distance fields.** A single flood-fill outward from an entrance gives every ant "downhill is out" for free, with no per-ant pathfinding. Every entrance has one, and so has the granary. Recomputed when terrain changes.
 
@@ -532,8 +537,9 @@ Soldiers, with nothing to fight yet, are always idle.
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
-- On the surface it lies in **sources**, `food_per_source` crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
-- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: 40 crumbs every 240 seconds feed 83 ants, and every 120 seconds twice as many.
+- On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
+- **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 10, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays, and so does an entrance that is dug nearer to it (§10.3).
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: 40 crumbs, which is about the mean, every 240 seconds feed 83 ants, and every 120 seconds twice as many.
 
 ### 8.2 Brood
 
@@ -596,7 +602,10 @@ One enemy type in v1. One.
 Two scenes with separate coordinate spaces:
 
 - **Nest** — side-view cross-section. Tile grid, digging, chambers, brood, queen, granary.
-- **Surface** — top-down. Foraging, food sources, worm arrival. In v0.3 it is open ground with nothing on it but food and the entrance, in its middle. An ant walks in any direction there and swings round in a curve, rather than turning on the spot.
+- **Surface** — top-down. Foraging, food sources, worm arrival. An ant walks in any direction there and swings round in a curve, rather than turning on the spot. In v0.3 it was open ground with nothing on it but food and the entrance, in its middle.
+  - **Stones and twigs lie in the way** (v0.4, `sim/obstacle.gd`), which ants have to walk round (§6.3). There are 26 stones, from the size of an ant to nine tiles across, with many small ones for every large one, and 12 twigs, 8 to 20 tiles long. They lie anew in every colony, and stay where they are as long as it lives. On an average way to food there is about one.
+  - They keep clear of the entrance and of the line on which others may open (§10.3), of the map's edge, and of each other, so that there is always a way through. No food lies underneath.
+  - They do not stop scent from spreading, and the player's ant goes round them too: to the side that the thumb leans to, and if that points straight at the edge it stops there, as it does at a wall in the nest.
 
 Both are simulated every tick regardless of which is displayed.
 
@@ -658,7 +667,7 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
 - **No walk cycles until v0.5.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. The reason was that at 12 pixels long nobody can see a walk cycle anyway. At the zoom chosen since, an ant is about 140 pixels long. So, decided on 24 December 2026, in v0.5 its legs really step, [three at a time](https://pubmed.ncbi.nlm.nih.gov/9317406/) as those of real ants do while the other three stand still, and digging looks more realistic too.
-- **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up.
+- **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
@@ -862,6 +871,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
 - **How much room there is** (§8.3) — the decision was that every ant needs room, that the queen waits when it is crowded, and that idle workers then widen chambers or dig new ones. That all open ground counts alike, shafts too, that one worker digs at a time, that the nest starts with three chambers instead of five, and by what plan it grows are defaults I added.
+- **What lies on the surface** (§10.1) — the decision was stones and twigs that ants have to walk around, and bigger finds further out. How many there are, how large, that they lie by chance, and that far finds have eight times as much as near ones are defaults I added. So is how ants find their way round a sharp bend in a trail, and that they hardly ever follow one back home (§6.3).
 - **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
 
 ---

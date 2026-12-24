@@ -1,25 +1,45 @@
 # sim/surface_sim.gd
 # The surface: open ground above the nest, seen from above (DESIGN.md §10.1), with
-# holes that lead into the nest, and food lying on it here and there.
+# holes that lead into the nest, food lying on it here and there, and stones and twigs
+# in the way.
 #
 # Not to be confused with Surface, the outline ants crawl on in the nest. Out here
-# there is nothing to crawl along: an ant walks wherever it likes (Movement.walk).
+# there is nothing to crawl along: an ant walks wherever it likes (Movement.walk), only
+# not over a stone or a twig.
 class_name SurfaceSim
 extends SceneSim
 
 # The keys this class reads from the "surface" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
 const ABOVE_ZERO: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_respawn_interval",
-	"food_smell_reach"]
-const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_distance_min"]
-const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_per_source"]
+	"food_smell_reach", "stone_radius_min", "stone_radius_max", "twig_length_min", "twig_length_max", "twig_radius"]
+const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_per_source_far", "food_distance_min", "stone_count", "twig_count"]
+const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_per_source", "food_per_source_far",
+	"stone_count", "twig_count"]
 # What a surface is built with and keeps.
-const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count"]
+const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "stone_count", "stone_radius_min",
+	"stone_radius_max", "twig_count", "twig_length_min", "twig_length_max", "twig_radius"]
 # Food lies at least this far from the edge, in tiles, so that it is never half
 # hidden there.
 const EDGE_MARGIN := 3.0
 # How often to look for a better place for food before making do with the last.
 const MOST_TRIES := 100
+# Stones and twigs lie at least this far from each other, in tiles, so that ants always
+# get through between two of them, and never have to do with more than one at a time.
+const OBSTACLE_GAP := 3.6
+# An ant is told of an obstacle if the middle of its tile is no further than this from the
+# edge. That is less than half the gap, so no tile is that close to two of them.
+const OBSTACLE_NEAR := 1.7
+# They keep this far from the first entrance, and from the line on which any other may
+# open one day (put_on_the_ground).
+const OBSTACLE_TO_ENTRANCE := 7.0
+const OBSTACLE_TO_OPENINGS := 2.5
+# And food keeps this far from them, so that none of it lies underneath.
+const FOOD_TO_OBSTACLE := 1.5
+# A stone is at most this much longer than it is wide, as a share of its width. And twigs
+# are thicker or thinner than twig_radius by up to this share.
+const STONE_STRETCH := 0.45
+const TWIG_SPREAD := 0.25
 
 
 # One place where food lies: crumbs, close together.
@@ -29,6 +49,7 @@ class FoodSource:
 
 
 var size := Vector2.ZERO
+var obstacles: Array[Obstacle] = []
 var sources: Array[FoodSource] = []
 # How far from the middle of a source its smell can still be made out, in tiles.
 var food_smell_reach: float
@@ -36,13 +57,18 @@ var food_smell_reach: float
 var regrowth := 0.0
 
 var _food_per_source: int
+var _food_per_source_far: int
 var _food_respawn_interval: float
 var _food_distance_min: float
+# The values of FIXED it was built with.
+var _built_with := {}
+# For each tile, indexed y * width + x, which of the obstacles is near it, or -1.
+var _obstacle_near := PackedInt32Array()
 
 
 # Builds the surface from the "surface" tuning section, with the first of the nest's
-# entrances in the middle and every source full. Returns null after push_error if
-# anything is missing or out of range.
+# entrances in the middle, stones and twigs lying about, and every source full. Returns
+# null after push_error if anything is missing or out of range.
 static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance], rng: Rng) -> SurfaceSim:
 	if not is_tuning_valid(surface_tuning):
 		return null
@@ -51,6 +77,9 @@ static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance
 	surface.entrances = nest_entrances
 	for entrance in nest_entrances:
 		surface.put_on_the_ground(entrance)
+	for key in FIXED:
+		surface._built_with[key] = float(surface_tuning[key])
+	surface._strew(surface_tuning, rng)
 	surface._take(surface_tuning)
 	for i in range(int(surface_tuning["food_source_count"])):
 		surface.sources.append(FoodSource.new())
@@ -68,17 +97,21 @@ static func is_tuning_valid(surface_tuning: Dictionary) -> bool:
 	if float(surface_tuning["food_distance_min"]) > maxf(furthest.x, furthest.y):
 		push_error("SurfaceSim: food_distance_min leaves no room for food on ground of this size.")
 		return false
+	for keys in [["stone_radius_min", "stone_radius_max"], ["twig_length_min", "twig_length_max"]]:
+		if float(surface_tuning[keys[0]]) > float(surface_tuning[keys[1]]):
+			push_error("SurfaceSim: %s must not be above %s." % keys)
+			return false
 	return true
 
 
 # Whether retune() would take these values: those from_dict() would, on ground of
-# the same size and with as many sources. Reports what is wrong.
+# the same size, with as many sources and the same things in the way. Reports what is
+# wrong.
 func accepts(surface_tuning: Dictionary) -> bool:
 	if not is_tuning_valid(surface_tuning):
 		return false
 	for key in FIXED:
-		var is_now: float = {"width_tiles": size.x, "height_tiles": size.y, "food_source_count": sources.size()}[key]
-		if float(surface_tuning[key]) != is_now:
+		if float(surface_tuning[key]) != _built_with[key]:
 			push_error("SurfaceSim: %s cannot change while the world runs." % key)
 			return false
 	return true
@@ -145,22 +178,31 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			var strength := minf(ant.move_intent.length(), 1.0)
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
-				movement.walk(ant, strength, dt)
+				movement.walk(ant, strength, dt, obstacle_near(ant.position))
 		elif ant.state == Ant.State.HAULING_SPOIL:
 			hauling.choose_way(ant, self)
-			movement.walk(ant, 1.0, dt)
+			movement.walk(ant, 1.0, dt, obstacle_near(ant.position))
 			if hauling.is_far_enough(ant, self):
 				hauling.drop(ant, self)
 				events.append(SimEvent.new(SimEvent.Type.SPOIL_DROPPED, id, ant.position, ant.id))
 		else:
 			foraging.choose_way(ant, self, dt, rng)
-			movement.walk(ant, 1.0, dt)
+			movement.walk(ant, 1.0, dt, obstacle_near(ant.position))
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
 		if ant.position != before and _is_going_in(ant):
 			home.append(ant)
 	return home
+
+
+# The stone or twig that is close to this place, or null. There is never more than one.
+func obstacle_near(place: Vector2) -> Obstacle:
+	var tile := Vector2i(place.floor())
+	if obstacles.is_empty() or tile.x < 0 or tile.y < 0 or tile.x >= int(size.x) or tile.y >= int(size.y):
+		return null
+	var index := _obstacle_near[tile.y * int(size.x) + tile.x]
+	return obstacles[index] if index >= 0 else null
 
 
 # Says where on the surface an entrance comes out. The nest is a slice through the ground
@@ -204,16 +246,104 @@ func _is_going_in(ant: Ant) -> bool:
 # Fills a source, somewhere by chance: anywhere but close to the first entrance. Close to
 # one that the player has dug it may lie, and that is what digging one is good for.
 func _grow(source: FoodSource, rng: Rng) -> void:
-	source.crumbs = _food_per_source
 	for i in range(MOST_TRIES):
-		source.position = Vector2(rng.float_between(EDGE_MARGIN, size.x - EDGE_MARGIN),
-			rng.float_between(EDGE_MARGIN, size.y - EDGE_MARGIN))
-		if source.position.distance_to(entrances[0].place) >= _food_distance_min:
+		source.position = _somewhere(rng)
+		if source.position.distance_to(entrances[0].place) >= _food_distance_min and _is_clear(source.position):
+			break
+	# If all of them were bad it lies beside a stone at least, and not underneath.
+	for obstacle in obstacles:
+		source.position = obstacle.beside(source.position, FOOD_TO_OBSTACLE)
+	source.crumbs = _crumbs_at(source.position)
+
+
+# How many crumbs a source has that lies here. The further from the first entrance, the
+# more: food_per_source at food_distance_min, and food_per_source_far in the corners.
+func _crumbs_at(place: Vector2) -> int:
+	var furthest := (size / 2.0 - Vector2(EDGE_MARGIN, EDGE_MARGIN)).length()
+	var beyond := place.distance_to(entrances[0].place) - _food_distance_min
+	var share := clampf(beyond / maxf(furthest - _food_distance_min, 1.0), 0.0, 1.0)
+	return roundi(lerpf(_food_per_source, _food_per_source_far, share))
+
+
+func _is_clear(place: Vector2) -> bool:
+	for obstacle in obstacles:
+		if obstacle.distance_to(place) < FOOD_TO_OBSTACLE:
+			return false
+	return true
+
+
+# Any place that is not close to the edge of the map.
+func _somewhere(rng: Rng) -> Vector2:
+	return Vector2(rng.float_between(EDGE_MARGIN, size.x - EDGE_MARGIN), rng.float_between(EDGE_MARGIN, size.y - EDGE_MARGIN))
+
+
+# --- Stones and twigs ---------------------------------------------------------------
+
+# Lays stones and twigs about, by chance. The long ones first, while there is room for
+# them. One that finds no place is left out.
+func _strew(surface_tuning: Dictionary, rng: Rng) -> void:
+	for i in range(int(surface_tuning["twig_count"])):
+		_lay_down(Obstacle.Kind.TWIG, rng, func() -> Vector2: return Vector2(
+			rng.float_between(float(surface_tuning["twig_length_min"]), float(surface_tuning["twig_length_max"])),
+			float(surface_tuning["twig_radius"]) * rng.float_between(1.0 - TWIG_SPREAD, 1.0 + TWIG_SPREAD)))
+	var smallest := float(surface_tuning["stone_radius_min"])
+	var times_as_large := float(surface_tuning["stone_radius_max"]) / smallest
+	for i in range(int(surface_tuning["stone_count"])):
+		_lay_down(Obstacle.Kind.STONE, rng, func() -> Vector2:
+			# For every large one there are many small ones.
+			var radius := smallest * pow(times_as_large, rng.next_float())
+			return Vector2(radius * 2.0 * STONE_STRETCH * rng.next_float(), radius))
+	_obstacle_near.resize(int(size.x) * int(size.y))
+	_obstacle_near.fill(-1)
+	for index in range(obstacles.size()):
+		_note_tiles(index)
+
+
+# Lays one obstacle down where there is room for it. measure() says how long its line is
+# (x) and what its radius is (y).
+func _lay_down(kind: Obstacle.Kind, rng: Rng, measure: Callable) -> void:
+	var measures: Vector2 = measure.call()
+	for i in range(MOST_TRIES):
+		var middle := _somewhere(rng)
+		var half := Vector2.from_angle(rng.float_between(-PI, PI)) * measures.x / 2.0
+		var obstacle := Obstacle.new(kind, middle - half, middle + half, measures.y)
+		if _has_room(obstacle):
+			obstacles.append(obstacle)
 			return
+
+
+func _has_room(obstacle: Obstacle) -> bool:
+	# All of it is on the map, and ants get past it there.
+	var ground := Rect2(Vector2.ZERO, size).grow(-EDGE_MARGIN - obstacle.radius)
+	if not (ground.has_point(obstacle.from) and ground.has_point(obstacle.to)):
+		return false
+	# Neither end is close to the line on which entrances open, and both are on one side.
+	var line := size.y / 2.0
+	if minf(absf(obstacle.from.y - line), absf(obstacle.to.y - line)) < obstacle.radius + OBSTACLE_TO_OPENINGS \
+			or (obstacle.from.y > line) != (obstacle.to.y > line):
+		return false
+	if obstacle.distance_to(entrances[0].place) < OBSTACLE_TO_ENTRANCE:
+		return false
+	for other in obstacles:
+		if not obstacle.is_clear_of(other, OBSTACLE_GAP):
+			return false
+	return true
+
+
+# Notes down which tiles are near one of the obstacles.
+func _note_tiles(index: int) -> void:
+	var obstacle := obstacles[index]
+	var reach := obstacle.radius + OBSTACLE_NEAR
+	var area := Rect2(obstacle.from, Vector2.ZERO).expand(obstacle.to).grow(reach)
+	for y in range(maxi(floori(area.position.y), 0), mini(ceili(area.end.y), int(size.y))):
+		for x in range(maxi(floori(area.position.x), 0), mini(ceili(area.end.x), int(size.x))):
+			if obstacle.distance_to(Vector2(x + 0.5, y + 0.5)) <= OBSTACLE_NEAR:
+				_obstacle_near[y * int(size.x) + x] = index
 
 
 func _take(surface_tuning: Dictionary) -> void:
 	_food_per_source = int(surface_tuning["food_per_source"])
+	_food_per_source_far = int(surface_tuning["food_per_source_far"])
 	_food_respawn_interval = float(surface_tuning["food_respawn_interval"])
 	_food_distance_min = float(surface_tuning["food_distance_min"])
 	food_smell_reach = float(surface_tuning["food_smell_reach"])

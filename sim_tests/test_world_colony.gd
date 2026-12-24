@@ -22,13 +22,16 @@ const TUNING := {
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 4, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0,
-		"food_smell_reach": 3.0},
+		"food_smell_reach": 3.0,
+		"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
+		"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_height": 1.6, "chamber_width_max": 12.0,
 		"chamber_spacing": 4.4},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
+		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
+		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0},
 	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
@@ -343,7 +346,7 @@ func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 	# A colony that goes through everything: births, hunger, and ants coming and
 	# going, with the tick order and every draw from the RNG in play. With this seed it
 	# loses some ants to hunger and gets over it; with some others it dies out.
-	var changes := {"sim": {"default_seed": 4}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
+	var changes := {"sim": {"default_seed": 14}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
 		"larva_maturation_time": 40.0, "larva_starve_time": 10.0}}
 	# Left alone it would never go hungry. So its store is lost, and for a while its
 	# ants eat more than comes in.

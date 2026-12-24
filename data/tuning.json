@@ -81,18 +81,26 @@
   },
 
   "surface": {
-    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. Food lies in food_source_count places, food_per_source crumbs in each, nowhere nearer to the entrance than food_distance_min tiles. Food smells, all round it alike: the chance that an ant looking for food turns toward it, each time it chooses its way, is 1 at the middle of a source and evenly less further out, to 0 at food_smell_reach tiles. It is drawn as far as that, too. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 with 40 crumbs every 240 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
+    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants have to walk round: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. Food smells, all round it alike: the chance that an ant looking for food turns toward it, each time it chooses its way, is 1 at the middle of a source and evenly less further out, to 0 at food_smell_reach tiles. It is drawn as far as that, too. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 with 40 crumbs every 240 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
     "width_tiles": 120,
     "height_tiles": 80,
     "food_source_count": 6,
     "food_respawn_interval": 240.0,
-    "food_per_source": 40,
+    "food_per_source": 10,
+    "food_per_source_far": 80,
     "food_distance_min": 15.0,
-    "food_smell_reach": 4.0
+    "food_smell_reach": 4.0,
+    "stone_count": 26,
+    "stone_radius_min": 0.8,
+    "stone_radius_max": 4.5,
+    "twig_count": 12,
+    "twig_length_min": 8.0,
+    "twig_length_max": 20.0,
+    "twig_radius": 0.35
   },
 
   "foraging": {
-    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. The ant you steer puts its crumb down once it is within granary_reach of the middle of the granary; the others go right there.",
+    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. The ant you steer puts its crumb down once it is within granary_reach of the middle of the granary; the others go right there.",
     "idle_walk": 8.0,
     "idle_rest": 8.0,
     "idle_speed_mult": 0.4,
@@ -104,6 +112,8 @@
     "trail_turn_deg": 25.0,
     "scent_floor": 0.2,
     "trail_loyalty": 2.0,
+    "bend_share": 0.5,
+    "homeward_pull": 0.1,
     "wander_noise": 0.3,
     "search_time": 40.0,
     "food_reach": 1.0,

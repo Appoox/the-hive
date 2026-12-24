@@ -11,10 +11,12 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
 # One source, far from the entrance in the middle, at (50, 30).
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
-	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 3.0}
+	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 3.0,
+	"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
+	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
 const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-	"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
+	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
 	"granary_reach": 1.0}
 # Nobody works in the nest.
 const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
@@ -97,6 +99,15 @@ func _lay_trail(strength: float) -> void:
 	surface.sources[0].crumbs = 10000
 	for x in range(51, 90):
 		surface.forage_scent.lay(Vector2(x, 30.0), strength)
+
+
+# How many of `count` ants that come out find the food in `seconds`.
+func _finders(count: int, seconds: float) -> int:
+	var before := surface.crumbs_left()
+	for i in range(count):
+		_forager()
+	_run(seconds)
+	return before - surface.crumbs_left()
 
 
 # --- Idle in the nest -----------------------------------------------------------
@@ -422,12 +433,13 @@ func test_a_scout_that_has_found_food_goes_by_its_trail_from_then_on():
 
 
 func test_at_a_fork_the_stronger_trail_is_likelier_but_never_certain():
-	# From the ant at (50, 10) one trail goes off to the left and one to the right.
+	# From the ant at (70, 30) one trail goes off to the left and one to the right, and
+	# neither leads back home.
 	for case: Array in [[1.0, 1.0, 0.4, 0.6], [2.0, 1.0, 0.6, 0.9], [5.0, 1.0, 0.85, 0.999]]:
 		before_each()
 		var ant := Ant.new(0)
 		ant.state = Ant.State.FORAGING
-		ant.position = Vector2(50, 10)
+		ant.position = Vector2(70, 30)
 		surface.forage_scent.lay(ant.position + Vector2.from_angle(-PI / 4.0) * 2.0, case[0])
 		surface.forage_scent.lay(ant.position + Vector2.from_angle(PI / 4.0) * 2.0, case[1])
 		var left := 0
@@ -451,6 +463,41 @@ func test_an_ant_that_finds_nothing_gives_up_and_goes_home():
 	for ant in surface.ants:
 		assert_eq(ant.state, Ant.State.RETURNING, "and 150 at most")
 		assert_eq(ant.carried, Ant.Carried.NOTHING)
+
+
+func test_ants_get_round_a_sharp_bend_in_a_trail():
+	# 15 tiles to the right, and then 15 straight up.
+	var found := []
+	for bend_share in [0.0, 0.5]:
+		foraging.bend_share = bend_share
+		surface.ants.clear()
+		surface.sources[0].position = Vector2(65, 15)
+		surface.sources[0].crumbs = 10000
+		surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
+		for i in range(1, 16):
+			surface.forage_scent.lay(Vector2(50.0 + i, 30.0), 5.0)
+			surface.forage_scent.lay(Vector2(65.0, 30.0 - i), 5.0)
+		found.append(_finders(100, 25.0))
+	assert_gt(found[1], 85, "of 100")
+	assert_lt(found[0], found[1] - 15, "and far fewer that do not sniff to their sides")
+
+
+func test_an_ant_that_gets_onto_a_trail_hardly_ever_goes_back_home_along_it():
+	# The trail leads from the entrance to the right. They come onto it from the side.
+	_lay_trail(5.0)
+	surface.sources[0].crumbs = 0
+	var ants: Array[Ant] = []
+	for i in range(100):
+		var ant := _forager()
+		ant.position = Vector2(70.0, 33.0)
+		ant.bearing = -PI / 2.0
+		ant.wanted_bearing = ant.bearing
+		ants.append(ant)
+	_run(7.0)
+	var outward := ants.filter(func(ant: Ant) -> bool: return ant.position.x > 72.0 and absf(ant.position.y - 30.0) < 3.0).size()
+	var homeward := ants.filter(func(ant: Ant) -> bool: return ant.position.x < 68.0 and absf(ant.position.y - 30.0) < 3.0).size()
+	assert_gt(outward, 60)
+	assert_lt(homeward, 12)
 
 
 func test_missing_and_impossible_values_are_rejected():

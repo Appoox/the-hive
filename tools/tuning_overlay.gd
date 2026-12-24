@@ -72,6 +72,8 @@ const SLIDERS := {
 		"follow": [
 			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],
 			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
+			["foraging", "bend_share", 0.0, 1.0, 0.05, ""],
+			["foraging", "homeward_pull", 0.0, 1.0, 0.05, ""],
 			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
 			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
 			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
@@ -88,6 +90,7 @@ const SLIDERS := {
 		"food": [
 			["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
 			["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
+			["surface", "food_per_source_far", 0.0, 200.0, 10.0, ""],
 			["surface", "food_distance_min", 0.0, 50.0, 5.0, " tiles"],
 			["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
 		],

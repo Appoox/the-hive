@@ -48,6 +48,9 @@ const GAP_RATIO := 1.5
 # Undug ground is found within one cell of there.
 const LOOK_AHEAD_CELLS := 2.0
 const LOOK_AHEAD_STEP := 0.5
+# An ant begins to turn aside this far before it would touch a stone or a twig, in tiles.
+# At the speeds ants have it needs about that much to swing round.
+const TURN_ASIDE_FROM := 0.5
 
 # Tiles per second at full drag.
 var crawl_speed: float
@@ -304,12 +307,47 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 
 # Takes an ant one tick of `dt` seconds across open ground: it swings round to its
 # wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
-# speed. So it goes round in a curve rather than turning on the spot.
-func walk(ant: Ant, share: float, dt: float) -> void:
-	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
+# speed. So it goes round in a curve rather than turning on the spot. If it is close to
+# an obstacle it goes round that, never over it.
+func walk(ant: Ant, share: float, dt: float, obstacle: Obstacle = null) -> void:
+	var wanted := ant.wanted_bearing if obstacle == null else _way_round(ant, obstacle)
+	if obstacle == null:
+		ant.round_side = 0
+	ant.bearing = wrapf(rotate_toward(ant.bearing, wanted, _turn_rate(ant) * dt), -PI, PI)
 	var distance := _full_speed(ant) * share * dt
 	ant.position += Vector2.from_angle(ant.bearing) * distance
+	if obstacle != null:
+		ant.position = obstacle.beside(ant.position, Obstacle.ANT_HALF_WIDTH)
 	ant.stride_left -= distance
+
+
+# Which way an ant goes that has an obstacle near it: where it wants to, or, if the
+# obstacle is in the way, along its edge.
+#
+# It turns to the side that it leans to anyway, and then keeps to that side until the way
+# is clear. Without that, one that wants to get to the far side of a long twig would run
+# to and fro in front of it: whichever way it goes, its goal soon lies the other way.
+func _way_round(ant: Ant, obstacle: Obstacle) -> float:
+	var gap := obstacle.distance_to(ant.position) - Obstacle.ANT_HALF_WIDTH
+	var away := obstacle.away_from(ant.position)
+	var way := Vector2.from_angle(ant.wanted_bearing)
+	# Obstacles have no hollows. So where the way leads away from the edge it does not
+	# lead back into it further on.
+	if gap > TURN_ASIDE_FROM or way.dot(away) >= 0.0:
+		ant.round_side = 0
+		return ant.wanted_bearing
+	var along := away.orthogonal()
+	var lean := along.dot(way)
+	if ant.is_steered:
+		# The thumb decides anew all the time. If it points almost straight at the edge the
+		# ant stops there, as it does in the nest.
+		ant.round_side = 0 if absf(lean) <= keep_going_below else (1 if lean > 0.0 else -1)
+		if ant.round_side == 0:
+			return ant.wanted_bearing
+	elif ant.round_side == 0:
+		ant.round_side = 1 if lean >= 0.0 else -1
+	# A little toward the edge too, by as much as there is room, so that it keeps close.
+	return (along * ant.round_side - away * gap).angle()
 
 
 # How far an ant could crawl in the time it takes to face a gap, in tiles: what

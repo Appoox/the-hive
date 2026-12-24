@@ -29,6 +29,8 @@ static func of(world: World) -> PackedByteArray:
 	for bite in world.nest.bites:
 		state.append([bite.centre, bite.radius, bite.direction])
 	state.append(world.surface.regrowth)
+	for obstacle in world.surface.obstacles:
+		state.append([obstacle.kind, obstacle.from, obstacle.to, obstacle.radius])
 	for source in world.surface.sources:
 		state.append([source.position, source.crumbs])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
@@ -45,6 +47,6 @@ static func _ant(ant: Ant) -> Array:
 		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
 		ant.digging, ant.bite_centre, ant.dig_direction, ant.is_through, ant.crossing, ant.landing, ant.hole_distance,
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
-		ant.bearing, ant.wanted_bearing, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
+		ant.bearing, ant.wanted_bearing, ant.round_side, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
 		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id, ant.work_left, ant.drop_distance,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]

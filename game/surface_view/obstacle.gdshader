@@ -1,0 +1,110 @@
+// game/surface_view/obstacle.gdshader
+// Draws the stones and twigs on the surface (DESIGN.md §11.3), and their shadows. The
+// light comes from the top left, as it does on the heaps around the entrances.
+//
+// UV says where on the thing a pixel is, seen from its middle line: which way out from
+// it, and how far, from 0 on that line to 1 at the edge. COLOR says what it is: r is
+// 0 for a stone, 0.5 for a twig and 1 for a shadow, g is which way a twig points, from
+// 0 to 1 for half a turn, and b is how light this one is among its kind.
+shader_type canvas_item;
+
+uniform vec4 stone_colour : source_color;
+uniform vec4 lichen_colour : source_color;
+uniform vec4 twig_colour : source_color;
+uniform vec4 shadow_colour : source_color;
+
+const vec3 LIGHT_FROM = vec3(-0.46, -0.6, 0.65);
+// Look constants in pixels at 1x zoom: how large the facets of a stone are, its bumps
+// and its grains, and how long and how wide the streaks in bark.
+const float FACET_PX = 46.0;
+const float BUMP_PX = 17.0;
+const float GRAIN_PX = 1.6;
+const float LICHEN_PX = 30.0;
+const vec2 STREAK_PX = vec2(34.0, 2.6);
+
+varying vec2 local_px;
+
+void vertex() {
+	local_px = VERTEX;
+}
+
+// As in terrain.gdshader: no sin(), which breaks up on mobile GPUs at large
+// coordinates.
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(vec2 p) {
+	return value_noise(p) * 0.6 + value_noise(p * 2.1 + 11.7) * 0.28 + value_noise(p * 4.3 + 5.1) * 0.12;
+}
+
+// Which way the facet leans that a place on a stone belongs to: a stone is not round, but
+// broken into flat faces, one around each of some points strewn about.
+vec2 facet_lean(vec2 p) {
+	vec2 cell = floor(p);
+	float nearest = 10.0;
+	vec2 lean = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 other = cell + vec2(float(x), float(y));
+			vec2 off = other + vec2(hash(other), hash(other + 19.7)) - p;
+			float far = dot(off, off);
+			if (far < nearest) {
+				nearest = far;
+				lean = vec2(hash(other + 7.3), hash(other + 41.9)) - 0.5;
+			}
+		}
+	}
+	return lean;
+}
+
+vec3 stone(vec2 p, vec2 out_from, float rim, float lightness) {
+	// The faces wander a little, so that their borders are not ruled lines.
+	vec2 lean = facet_lean(p / FACET_PX + (vec2(value_noise(p / 9.0), value_noise(p / 9.0 + 3.7)) - 0.5) * 0.16);
+	vec3 normal = normalize(vec3(out_from * 0.95 + lean * 0.62, sqrt(max(1.0 - rim * rim, 0.0)) + 0.4));
+	float light = max(dot(normal, LIGHT_FROM), 0.0);
+	// A bump is lighter where it rises away from the light.
+	float relief = fbm((p + vec2(2.0, 2.6)) / BUMP_PX) - fbm(p / BUMP_PX);
+	float grain = value_noise(p / GRAIN_PX) - 0.5;
+	vec3 colour = stone_colour.rgb * mix(0.8, 1.15, lightness);
+	float lichen = smoothstep(0.6, 0.72, fbm(p / LICHEN_PX + 40.0) + (value_noise(p / 3.0) - 0.5) * 0.14);
+	colour = mix(colour, lichen_colour.rgb, lichen * 0.45);
+	return colour * (0.42 + 0.82 * light + relief * 1.5 + grain * 0.13);
+}
+
+vec3 twig(vec2 p, vec2 out_from, float rim, float turn, float lightness) {
+	vec2 along = vec2(cos(turn), sin(turn));
+	vec2 on_bark = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
+	float streaks = fbm(on_bark / STREAK_PX);
+	vec3 normal = normalize(vec3(out_from, sqrt(max(1.0 - rim * rim, 0.0)) + 0.12));
+	float light = max(dot(normal, LIGHT_FROM), 0.0);
+	float grain = value_noise(p / GRAIN_PX) - 0.5;
+	vec3 colour = twig_colour.rgb * mix(0.82, 1.18, lightness) * mix(0.62, 1.3, streaks);
+	return colour * (0.42 + 0.92 * light + grain * 0.12);
+}
+
+void fragment() {
+	float rim = length(UV);
+	// How much of the way out a pixel of the screen is. Asked before any branch: inside
+	// one, what neighbouring pixels do cannot be compared.
+	float pixel_size = max(fwidth(rim), 1e-4);
+	vec4 what = COLOR;
+	if (what.r > 0.75) {
+		COLOR = vec4(shadow_colour.rgb, shadow_colour.a * (1.0 - smoothstep(0.72, 1.0, rim)));
+	} else {
+		vec3 colour = what.r > 0.25 ? twig(local_px, UV, rim, what.g * PI, what.b) : stone(local_px, UV, rim, what.b);
+		// Darker where it meets the ground.
+		colour *= 1.0 - 0.35 * smoothstep(0.86, 1.0, rim);
+		COLOR = vec4(colour, clamp((1.0 - rim) / pixel_size, 0.0, 1.0));
+	}
+}

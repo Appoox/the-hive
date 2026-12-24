@@ -18,7 +18,7 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "granary_reach", "scent_floor", "join_scent",
 	"idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
-	"trail_turn_deg", "trail_loyalty", "idle_speed_mult"]
+	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull"]
 # And those it reads from the "pheromone" section.
 const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
 const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_strength"]
@@ -28,6 +28,9 @@ const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_st
 # each other.
 const WAYS_OUT := 16
 const WAYS_OUT_REACH := 2.0
+# A way leads back home if it is no further off straight home than this: the cosine of 60
+# degrees.
+const HOMEWARD_COS := 0.5
 # How far below the top of an entrance an ant that goes by the trail judges how strong
 # that is there, in tiles. All that come in with food pass there.
 const TRAIL_DEPTH := 1.0
@@ -57,6 +60,11 @@ var trail_turn: float
 # from none, and how much more a stronger one counts than a weaker.
 var scent_floor: float
 var trail_loyalty: float
+# How little it has to smell ahead, as a share of what it smells right where it is, to
+# take it that the trail bends sharply there.
+var bend_share: float
+# How much a way that leads back home draws it, as a share of what any other would.
+var homeward_pull: float
 
 # The scent at which an idle worker is as likely to go out and follow it as not, each
 # time it sniffs.
@@ -92,6 +100,8 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.trail_turn = deg_to_rad(float(foraging_tuning["trail_turn_deg"]))
 	foraging.scent_floor = float(foraging_tuning["scent_floor"])
 	foraging.trail_loyalty = float(foraging_tuning["trail_loyalty"])
+	foraging.bend_share = float(foraging_tuning["bend_share"])
+	foraging.homeward_pull = float(foraging_tuning["homeward_pull"])
 	foraging.join_scent = float(foraging_tuning["join_scent"])
 	foraging.scout_chance = float(foraging_tuning["scout_chance"])
 	foraging.discouraged_time = float(foraging_tuning["discouraged_time"])
@@ -248,19 +258,37 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 # It sniffs ahead and to both sides, and the more scent there is somewhere, the
 # likelier it goes there, but never for certain (DESIGN.md §6.3). So at a fork most
 # ants take the stronger trail and some the other.
+#
+# If there is much less ahead than where it is, the trail bends sharply, as it does round
+# the end of a twig. Then it sniffs straight to its left and right too, and turns all the
+# way at once.
 func _turn_by_scent(ant: Ant, surface: SurfaceSim, rng: Rng) -> float:
 	if ant.is_scouting:
 		return 0.0
-	var pulls: Array[float] = []
+	var turns: Array[float] = [-sniff_angle, 0.0, sniff_angle]
 	var strongest := 0.0
-	for side: float in [-1.0, 0.0, 1.0]:
-		var there := ant.position + Vector2.from_angle(ant.bearing + side * sniff_angle) * sniff_distance
-		var scent := surface.forage_scent.at(there)
-		strongest = maxf(strongest, scent)
-		pulls.append(_pull(scent))
-	if strongest <= 0.0:
+	for turn in turns:
+		strongest = maxf(strongest, _scent_toward(ant, surface, turn))
+	var here := surface.forage_scent.at(ant.position)
+	var is_at_bend := here > scent_floor and strongest < here * bend_share
+	if is_at_bend:
+		turns.append_array([-PI / 2.0, PI / 2.0])
+	elif strongest <= 0.0:
 		return 0.0
-	return (rng.pick(pulls) - 1) * trail_turn
+	# It is on its way out, and knows where home is. So where a trail leads both ways it
+	# hardly ever goes back.
+	var home := (surface.entrance_of(ant).place - ant.position).normalized()
+	var pulls: Array[float] = []
+	for turn in turns:
+		var leads_home := Vector2.from_angle(ant.bearing + turn).dot(home) > HOMEWARD_COS
+		pulls.append(_pull(_scent_toward(ant, surface, turn)) * (homeward_pull if leads_home else 1.0))
+	var taken := turns[rng.pick(pulls)]
+	return taken if is_at_bend else signf(taken) * trail_turn
+
+
+# What an ant smells this far round from the way it faces.
+func _scent_toward(ant: Ant, surface: SurfaceSim, turn: float) -> float:
+	return surface.forage_scent.at(ant.position + Vector2.from_angle(ant.bearing + turn) * sniff_distance)
 
 
 # Takes a crumb from the food an ant has got to, if it is looking for some. Then it

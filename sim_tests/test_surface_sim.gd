@@ -4,7 +4,9 @@ extends GutTest
 
 const DT := 0.05  # one tick at 20 Hz
 const TUNING := {"width_tiles": 40, "height_tiles": 30, "food_source_count": 5, "food_per_source": 6,
-	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 4.0}
+	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 4.0,
+	"food_per_source_far": 6, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
+	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
 
 var rng: Rng
 
@@ -44,6 +46,20 @@ func test_food_lies_on_the_map_and_not_close_to_the_entrance():
 		for place: Vector2 in _positions(surface):
 			assert_true(ground.has_point(place), "%s is well inside the map" % place)
 			assert_gte(place.distance_to(surface.entrances[0].place), 8.0)
+
+
+func test_the_further_out_food_lies_the_more_of_it_there_is():
+	# 6 crumbs at 8 tiles from the entrance, and 40 in the corners, 20.8 tiles from it.
+	var least := 1000
+	var most := 0
+	for i in range(30):
+		for source in _surface({"food_per_source_far": 40}).sources:
+			var distance := source.position.distance_to(Vector2(20, 15))
+			assert_almost_eq(float(source.crumbs), 6.0 + 34.0 * (distance - 8.0) / 12.81, 0.51, "%.1f tiles out" % distance)
+			least = mini(least, source.crumbs)
+			most = maxi(most, source.crumbs)
+	assert_lt(least, 10)
+	assert_gt(most, 30)
 
 
 func test_the_seed_decides_where_food_lies():
@@ -109,13 +125,13 @@ func test_new_values_are_taken_but_not_another_ground():
 	var surface := _surface()
 	assert_true(surface.retune(TUNING.merged({"food_smell_reach": 8.0}, true)))
 	assert_eq(surface.food_smell_reach, 8.0)
-	assert_true(surface.retune(TUNING.merged({"food_per_source": 9, "food_respawn_interval": 1.0}, true)))
+	assert_true(surface.retune(TUNING.merged({"food_per_source": 9, "food_per_source_far": 9, "food_respawn_interval": 1.0}, true)))
 	assert_eq(surface.crumbs_left(), 30, "food that is there stays as it is")
 	surface.sources[2].crumbs = 0
 	for i in range(21):
 		surface.regrow(DT, rng)
 	assert_eq(surface.sources[2].crumbs, 9)
-	for key in ["width_tiles", "height_tiles", "food_source_count"]:
+	for key in ["width_tiles", "height_tiles", "food_source_count", "stone_count", "twig_count"]:
 		assert_false(surface.retune(TUNING.merged({key: 50}, true)))
 		assert_push_error("%s cannot change" % key)
 
@@ -125,7 +141,10 @@ func test_impossible_values_are_rejected():
 			[{"food_per_source": 1.5}, "food_per_source must be a whole number"],
 			[{"food_respawn_interval": 0.0}, "food_respawn_interval must be above 0"],
 			[{"food_smell_reach": 0.0}, "food_smell_reach must be above 0"],
-			[{"food_distance_min": 18.0}, "leaves no room for food"]]:
+			[{"food_distance_min": 18.0}, "leaves no room for food"],
+			[{"stone_radius_min": 3.0}, "stone_radius_min must not be above stone_radius_max"],
+			[{"twig_length_max": 2.0}, "twig_length_min must not be above twig_length_max"],
+			[{"twig_count": 0.5}, "twig_count must be a whole number"]]:
 		assert_null(_surface(bad[0]))
 		assert_push_error(bad[1])
 	var tuning := TUNING.duplicate()
