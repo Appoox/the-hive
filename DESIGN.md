@@ -731,13 +731,16 @@ For now, checks run **locally**, not on a hosted CI runner: one script, `tools/c
 | **v0.2** | Headless colony sim: 20 ants, food, larvae, hunger, GUT tests | Is there an economy here, or does it always spiral? |
 | **v0.3** | Pheromone field, gradient-following, trails visible; the surface in its plainest form, and going out onto it; your ant a worker of a living colony | Is indirect control satisfying or frustrating? |
 | **v0.4** | Entrances you dig yourself, workers that dig and haul spoil, room for every ant, a surface worth crossing, numbers on screen and pause | Is this one game or two? |
-| **v0.5** | Procgen nest, surface map, one worm, larvae at risk; alarm, collapse and the share of soldiers; ants that really step, and dig more realistically | **The build you show your friend.** |
+| **v0.5** | One worm, larvae at risk, alarm, closing a tunnel, soldiers that fight; two buttons for your ant; wind; ants that really step, and dig more realistically | Does the worm make it a real bet how far out you go? |
+| **v0.6** | A nest of its own for every game; how a game begins, ends and is kept when you leave | **The build you show your friend.** |
 
 Each rung is independently abandonable. If the answer to a rung's question is bad, that is a successful outcome — it was cheap to find out.
 
 v0.4 was the heaviest rung because Package B put a second scene, a second camera, and a transition in it. On 24 December 2026 those moved to v0.3, along with possession, because trails need somewhere to lead: what is left for v0.4 is what makes the second scene more than an open plain.
 
-### 14.1 The v0.5 target — first five minutes
+v0.5 was cut in two on 24 December 2026 (§15.4). The worm is what the whole design rests on (§1.1), and nobody has felt it yet. So it comes first, and the build for your friend after it, as v0.6. The surface map that v0.5 was to bring is there already: since v0.4 every colony has stones, twigs and food of its own.
+
+### 14.1 The v0.6 target — first five minutes
 
 | Time | Beat |
 |---|---|
@@ -859,6 +862,39 @@ Ordered, like the lists above. Decided on 24 December 2026:
 - **Nobody starves.** Of 8 colonies left alone for three hours none lost an ant to hunger, and they ended with 68 to 82. When food stops growing back after an hour, the colony is dead 50 to 60 minutes later.
 - **It costs as much as before.** A tick takes 1.1 ms with 83 ants and 1.7 ms with 163, on the same 2.1 GHz server core, and 3 ms on average while somebody digs. The phone has not been measured yet.
 
+### 15.4 v0.5 — the worm
+
+Ordered, like the lists above. Decided on 24 December 2026:
+
+- **v0.5 is the worm and all that belongs to it, wind, and the animations.** A nest of its own for every game, how a game begins and ends, and the build for your friend are v0.6. A colony is then also kept when you leave the app, and goes on the next time.
+- A real animal does what our worm does: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/). So the worm finds the nest by your trails: an entrance without a trail is mostly left alone.
+- It eats its fill and leaves, unless soldiers drive it off sooner. The first one is small, and each that comes after it is bigger. The queen is the last thing it goes for, but it can kill her.
+- A larva takes about five minutes to grow up instead of 90 seconds. Until now there were never more than three at once, and often none, so there was nothing to lose.
+- Workers carry the larvae out by an entrance that the worm is not using, and back when the alarm has faded. That is what an entrance you dig is good for. With only one entrance they take them to the chamber that is furthest from the worm.
+- Every ant that meets the worm raises the alarm, weakly, and you about five times as strongly. One tap, and your ant lays alarm for about five seconds wherever it goes.
+- There is no slider for the share of soldiers. The more alarm there has been lately, the more of the new ants become soldiers.
+- Only you can close a tunnel: hold a button that is only there while your ant is in one, and the earth comes down behind you. The workers dig it open again later. The worm cannot dig: an enemy that tunnels is left for v2.
+- Taking something up and putting it down is an interaction, so it has a button, food and larvae alike. It is the same button as for closing a tunnel, and its sign says what it does. It and the alarm button are in the bottom corner on the side of the thumb that is not steering, and change sides when you do.
+- The queen can be fed: bring her a crumb, and she lays at once. You see her lay, and a worker takes the young one to the others.
+- You see more of the digging. Digging by strokes of the thumb, a bite for every stroke, is a switch in Tune, to be tried.
+- Legs that step, an ant that turns round instead of flipping over, and feelers that move.
+- Wind comes now, not in v2. It turns slowly, and food smells in a strip downwind of it.
+- Playable as soon as possible: what makes the worm playable is built first, and the wind and the animations after that.
+
+1. **The brood.** Larvae that lie somewhere, five minutes to grow up, and workers and you who carry them. With it the button that takes up and puts down, and feeding the queen.
+2. **Alarm** in both scenes, the link that carries it through an entrance (§5.4), and the share of soldiers that follows from it.
+3. **The worm** (§9), soldiers that fight it, and workers that flee and bring the larvae to safety.
+4. **Closing a tunnel** (§4.6), and workers that open it again.
+5. **Seeing it**: the worm, alarm and the glow at the entrance, the two buttons, and a button in the Colony panel that sends a worm at once.
+6. **Wind** (§6.3).
+7. **The animations** (§11.3).
+8. **Find the numbers** again.
+9. **Play it** on the phone.
+
+**The question v0.5 answers** is *does the worm make it a real bet how far out you go.*
+
+**Why the worm is not the one that was planned.** Before anything was built, the worm of `tuning.json` was worked out on 80 colonies of half an hour each: 200 health every time, the first at the nest after five minutes, one about every three and a half minutes after that. The nest then has two to four soldiers, and it takes four. Not one of 64 raids was driven off, even with every soldier there at once. With a first worm of 60 health, and 20 more each time, 57 of 64 were. Such a colony had 46 ants after half an hour, against 35 if its soldiers never came, and 50 without worms. So the alarm is worth raising, and a raid that gets through is not the end.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -904,9 +940,8 @@ Recorded so they are not forgotten, and not built:
 - Messenger ants replacing entrance glow
 - Soldier possession
 - Follower squad
-- Enemy tunnelling
+- **An enemy that tunnels.** Asked for on 24 December 2026, and left for v2 so that the worm is playable sooner. Wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia), so big worms could dig from the side of the map straight to the brood, and a tunnel that you closed would hold any of them up only for a while. Or a second enemy: thief ants, whose nests are [connected to those they rob by galleries that are too small for the other ants](https://animaldiversity.org/accounts/Solenopsis_molesta/).
 - Day/night, weather, seasons
-- **Wind that carries the smell of food.** Decided on 24 December 2026: later, not when; and when v0.4 was planned, later still. The smell would lie downwind of the food instead of all round it (§6.3), and that is how real ants find food: [desert ants](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) walk across the wind until they come into the smell, and then up the wind to the food. It takes a wind that the player can see. A wind is weather, so it is out of v1 for now (NOT_IN_V1 #2).
 - **Three ways of bringing food in, each with a food of its own.** Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Rival colonies

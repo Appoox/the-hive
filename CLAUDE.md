@@ -152,12 +152,35 @@ name the implication before starting.
 
 ## Current milestone
 
-**v0.4** — One game: digging that pays off on the surface, food that makes the
-nest grow, and workers that dig and carry the dirt out.
+**v0.5** — The worm: it finds the nest by your trails, and there are larvae to
+lose, alarm to raise, soldiers that fight and tunnels to close. With it wind,
+and ants that really step.
 
-The question this rung answers: *is this one game or two?*
+The question this rung answers: *does the worm make it a real bet how far out
+you go?*
 
 Anything that does not serve answering that question is out of scope for now.
+
+**Progress against `DESIGN.md` §15.4:**
+
+- [ ] Item 1 — the brood, and the button that takes up and puts down
+- [ ] Item 2 — alarm, and the share of soldiers that follows from it
+- [ ] Item 3 — the worm, soldiers that fight it, workers that bring the larvae to safety
+- [ ] Item 4 — closing a tunnel
+- [ ] Item 5 — seeing it, and the buttons
+- [ ] Item 6 — wind
+- [ ] Item 7 — the animations
+- [ ] Item 8 — the numbers
+- [ ] Item 9 — play it on the phone
+
+After it comes **v0.6**: a nest of its own for every game, how a game begins, ends
+and is kept, and the build for your friend.
+
+### v0.4 — built
+
+One game: digging that pays off on the surface, food that makes the nest grow,
+and workers that dig and carry the dirt out. Its question was *is this one game
+or two?* It has not been answered yet.
 
 **Progress against `DESIGN.md` §15.3:**
 

@@ -12,8 +12,8 @@ list, say so instead of building it.
 
 1. **No continuous zoom between nest and surface.** Discrete transition by
    walking into an entrance.
-2. **No day/night cycle, weather, or seasons.** No wind either: food smells the
-   same all round it.
+2. **No day/night cycle, weather, or seasons.** Wind is the exception: decided on
+   24 December 2026, it comes in v0.5 and carries the smell of food.
 3. **No rival ant colonies.**
 4. **No permanent surface map change** — worn paths, cleared obstacles.
 5. **No roots, clay layers, or buried food** in the dirt. Soil, rock and air
@@ -42,7 +42,8 @@ list, say so instead of building it.
 ## Enemies
 
 19. **No second enemy type.** One worm.
-20. **No enemy tunnelling.** Worms use existing tunnels and entrances.
+20. **No enemy tunnelling.** Worms use existing tunnels and entrances. Asked for
+    again on 24 December 2026, and left for v2 (`DESIGN.md` §17).
 21. **No environmental or spontaneous tunnel collapse.** Player-triggered only.
 
 ## Presentation
@@ -76,7 +77,7 @@ list, say so instead of building it.
 
 ## Held for v2
 
-In rough priority order, if v0.5 turns out to be worth continuing:
+In rough priority order, if v0.6 turns out to be worth continuing:
 
 1. Satellite colonies via alates
 2. Designation-based digging
@@ -85,8 +86,6 @@ In rough priority order, if v0.5 turns out to be worth continuing:
 5. Audio
 6. Enemy tunnelling and a second enemy type
 7. Day/night and seasons
-8. Wind that carries the smell of food, so that ants find it from downwind
-   (`DESIGN.md` §17)
-9. Food that is brought in in three ways, each with a food of its own: from mouth
+8. Food that is brought in in three ways, each with a food of its own: from mouth
    to mouth, dropped near the entrance for others to carry on, and all the way
    (`DESIGN.md` §17)
