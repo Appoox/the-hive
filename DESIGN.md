@@ -487,7 +487,11 @@ v0.2 uses the first three. Its workers forage all the time, and its soldiers, wi
 
 ### 8.3 Birth
 
-Timer plus food gate. The queen lays on `egg_interval`; if the food pool is below `food_per_larva`, the timer stalls rather than resetting.
+**The queen lays by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She lays as fast as that allows, and at most one larva every `egg_interval`. What comes in is averaged over about the last `intake_time` (5 minutes). If the food pool is below `food_per_larva`, she waits until it is not.
+
+So a colony grows to what its food can feed for good, and stays there. When less comes in she soon stops, and the colony lives on its store. Real queens go by incoming food as well: ants fed only a quarter as often [lay fewer eggs](https://zenodo.org/records/12671226), and harvester ants that cannot forage [leave their seed store alone while their larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907).
+
+Two other rules were tried in v0.2 and dropped. A queen who lays on a timer, as long as there is food for one larva, overshoots, and then half the colony starves. One who waits until the store would last another 15 minutes does the same when there is twice the food.
 
 New larvae need chamber space. If there is none, birth waits and a worker starts digging — chamber space is a **lag** on growth, not a ceiling. (From v0.4, when workers dig.)
 
@@ -715,6 +719,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How an ant steps across a gap** (§6.1) — the decision was that it can step to a surface that faces it. Stepping over a hole in its way, facing the gap for a moment first, and stepping across rather than being turned back are defaults I added: without them it still got stuck, or set off when it was not asked to.
 - **Every ant eats, wherever it is** (§8.6) — the decision was that ants share evenly and each lasts its own time. That those outside eat too is a default I added. If only the ants at home ate, the soldiers would get to every crumb first, and a hungry colony would end up mostly soldiers.
 - **The queen does not eat** (§8.6) — nothing says that she does, and so she cannot starve.
+- **The queen counts each larva as the ant it will be** (§8.3) — the decision was that she lays by the food that comes in beyond what the ants eat. Counting the larvae too is a default I added. Otherwise she notices them only once they are ants, and has laid a few too many by then.
 - **How a colony starts** (§15.1) — all ants in the nursery with full reserves, and split between the castes exactly at the ratio, so that chance cannot start a colony without workers. Later ants are drawn one by one.
 - **Where the entrance, granary and nursery are** (§15.1) — in the hand-made nest: the top of the entrance shaft, the chamber the shaft leads to, and the chamber left of that. Detecting chambers (§4.5) replaces the last two.
 

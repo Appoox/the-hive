@@ -50,11 +50,12 @@
   },
 
   "colony": {
-    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks.",
+    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
     "egg_interval": 20.0,
+    "intake_time": 300.0,
     "food_per_larva": 5,
     "larva_maturation_time": 90.0,
     "larva_starve_time": 180.0,

@@ -15,7 +15,7 @@ const TUNING := {
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 100, "egg_interval": 1000.0,
-		"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+		"intake_time": 100.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
 	"surface": {"food_source_count": 4, "food_per_source": 3, "food_respawn_interval": 10.0, "time_outside_min": 5.0,
 		"time_outside_max": 10.0},
@@ -205,6 +205,26 @@ func test_a_dead_colony_stays_dead():
 	assert_true(world.colony.is_dead)
 
 
+func test_a_colony_settles_at_what_its_food_can_feed_and_nobody_starves():
+	# DESIGN.md §8.3 and §8.4. One source of 3 crumbs grows back every 10 seconds,
+	# which is 3 food a second and feeds 30 ants.
+	var changes := {"colony": {"egg_interval": 5.0, "intake_time": 50.0}}
+	var world := _world(changes)
+	var events := _run(world, 300.0)
+	assert_between(world.living_ants().size(), 29, 33)
+	events.append_array(_run(world, 300.0))
+	assert_between(world.living_ants().size(), 29, 33, "and there it stays")
+	assert_eq(_of_type(events, SimEvent.Type.ANT_DIED).size(), 0)
+	assert_eq(_of_type(events, SimEvent.Type.LARVA_DIED).size(), 0)
+	# Then no more food grows back.
+	changes["surface"] = {"food_per_source": 0}
+	assert_true(world.retune(_tuned(changes)))
+	_run(world, 30.0)
+	assert_gt(world.colony.food, 50.0, "there is enough in store for many larvae")
+	assert_eq(_of_type(_run(world, 300.0), SimEvent.Type.ANT_BORN).size(), 0, "but the queen has stopped")
+	assert_true(world.colony.is_dead)
+
+
 func test_ten_workers_and_100_food_survive_5000_ticks():
 	# DESIGN.md §13, on the shipped nest and tuning but for these three.
 	var tuning := _load_json(SHIPPED_TUNING_PATH)
@@ -278,10 +298,20 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 	# A colony that goes through everything: births, hunger, and ants coming and
 	# going, with the tick order and every draw from the RNG in play.
-	var changes := {"colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2}}
+	var changes := {"colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2, "larva_maturation_time": 40.0}}
+	# Left alone it would never go hungry. So its store is lost, and for a while its
+	# ants eat more than comes in.
+	var hungry := {"colony": changes["colony"].merged({"food_upkeep_per_ant": 0.25})}
 	var first := _world(changes)
 	var second := _world(changes)
 	for i in range(10000):
+		if i == 4000:
+			for world: World in [first, second]:
+				world.colony.food = 0.0
+				assert_true(world.retune(_tuned(hungry)))
+		elif i == 7000:
+			for world: World in [first, second]:
+				assert_true(world.retune(_tuned(changes)))
 		first.tick(TickInput.new())
 		second.tick(TickInput.new())
 	var events := first.drain_events()

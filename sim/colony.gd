@@ -9,8 +9,8 @@ extends RefCounted
 
 # The keys this class reads from the "colony" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
-const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "food_per_larva", "larva_maturation_time",
-	"larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max"]
+const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "food_per_larva",
+	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max"]
 const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "food_per_crumb"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae"]
 
@@ -29,16 +29,20 @@ class Larva:
 
 # The food in the granary. It arrives in crumbs and is one pool from then on.
 var food := 0.0
+# The food that has been coming in lately, per second: an average over about the
+# last intake_time seconds, in which what came in longer ago counts for less.
+var intake := 0.0
 # The brood, oldest first.
 var larvae: Array[Larva] = []
-# Seconds since the queen last laid.
-var since_laying := 0.0
+# How near the queen is to laying the next larva, from 0 to 1.
+var next_larva := 0.0
 # The share of new ants that become soldiers.
 var soldier_ratio := 0.0
 # Set once no ant is left, and for good (DESIGN.md §8.5).
 var is_dead := false
 
 var _egg_interval: float
+var _intake_time: float
 var _food_per_larva: float
 var _larva_maturation_time: float
 var _larva_starve_time: float
@@ -84,6 +88,7 @@ func retune(colony_tuning: Dictionary) -> bool:
 	if not is_tuning_valid(colony_tuning):
 		return false
 	_egg_interval = float(colony_tuning["egg_interval"])
+	_intake_time = float(colony_tuning["intake_time"])
 	_food_per_larva = float(colony_tuning["food_per_larva"])
 	_larva_maturation_time = float(colony_tuning["larva_maturation_time"])
 	_larva_starve_time = float(colony_tuning["larva_starve_time"])
@@ -114,15 +119,25 @@ func next_caste(rng: Rng) -> Ant.Caste:
 
 func store_crumb() -> void:
 	food += _food_per_crumb
+	intake += _food_per_crumb / _intake_time
 
 
-# The birth timer (DESIGN.md §8.3): the queen lays a larva every egg_interval
-# seconds. If the store then holds less than one larva needs, she waits until it
-# holds enough, and lays at once.
-func lay(dt: float) -> void:
-	since_laying += dt
-	if since_laying >= _egg_interval and food >= _food_per_larva:
-		since_laying = 0.0
+# The queen's laying (DESIGN.md §8.3). What comes in beyond what the ants eat is
+# what there is to raise larvae on, so that is how fast she lays, up to one larva
+# every egg_interval seconds. If the store then holds less than one larva needs, she
+# waits until it holds enough, and lays at once.
+#
+# She goes by what comes in and not by what is in the store. A full store says
+# nothing about how many ants the colony can feed for good: it would go on growing
+# on what it has stored, and starve once that is gone.
+func lay(dt: float, ant_count: int) -> void:
+	intake *= exp(-dt / _intake_time)
+	# Each larva counts as the ant it will be. Without that the queen would only
+	# notice them once they have grown up, and by then have laid too many.
+	var left_over := intake - (ant_count + larvae.size()) * _food_upkeep_per_ant
+	next_larva += clampf(left_over / _food_per_larva, 0.0, 1.0 / _egg_interval) * dt
+	if next_larva >= 1.0 and food >= _food_per_larva:
+		next_larva = 0.0
 		_add_larva()
 
 

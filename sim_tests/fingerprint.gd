@@ -25,7 +25,8 @@ static func of(world: World) -> PackedByteArray:
 		for trip in world.outside.trips:
 			state.append([_ant(trip.ant), trip.seconds_left])
 	if world.colony != null:
-		state.append([world.colony.food, world.colony.since_laying, world.colony.soldier_ratio, world.colony.is_dead])
+		state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
+			world.colony.is_dead])
 		for larva in world.colony.larvae:
 			state.append([larva.id, larva.growth, larva.hunger])
 	for event in world.drain_events():

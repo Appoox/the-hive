@@ -5,10 +5,10 @@ extends GutTest
 
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers: an ant eats 0.1 food a second, and a larva 0.5 a second for 10
-# seconds.
+# seconds. At most the queen lays one every 8 seconds.
 const TUNING := {
-	"starting_ants": 4, "starting_larvae": 0, "starting_food": 0, "egg_interval": 8.0, "food_per_larva": 5,
-	"larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
+	"starting_ants": 4, "starting_larvae": 0, "starting_food": 0, "egg_interval": 8.0, "intake_time": 20.0,
+	"food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
 	"ant_starve_time_min": 50.0, "ant_starve_time_max": 150.0, "soldier_ratio_default": 0.25, "food_per_crumb": 10,
 }
 
@@ -36,6 +36,16 @@ func _ant(hungry_for := 0.0) -> Ant:
 func _feed(colony: Colony, ants: Array[Ant], seconds: float) -> void:
 	for i in range(roundi(seconds / DT)):
 		colony.feed(ants, DT)
+
+
+# Lets the queen lay for `seconds` while a crumb comes in every `crumb_every`
+# seconds (0 for none), in a colony of `ant_count` ants. Nobody eats, so no larva
+# grows up.
+func _lay(colony: Colony, seconds: float, crumb_every := 0.0, ant_count := 0) -> void:
+	for i in range(1, roundi(seconds / DT) + 1):
+		if crumb_every > 0.0 and i % roundi(crumb_every / DT) == 0:
+			colony.store_crumb()
+		colony.lay(DT, ant_count)
 
 
 # --- Ants eating --------------------------------------------------------------
@@ -156,26 +166,68 @@ func test_a_larva_that_eats_again_gets_over_its_hunger():
 
 # --- Laying -------------------------------------------------------------------
 
-func test_the_queen_lays_every_egg_interval():
-	var colony := _colony({"starting_food": 100})
-	for i in range(roundi(33.0 / DT)):
-		colony.lay(DT)
+func test_with_plenty_coming_in_the_queen_lays_every_egg_interval():
+	var colony := _colony()
+	for i in range(5):
+		colony.store_crumb()
+	_lay(colony, 33.0, 1.0)
 	assert_eq(colony.larvae.size(), 4, "at 8, 16, 24 and 32 seconds")
-	assert_almost_eq(colony.food, 100.0, 1e-9, "laying itself costs nothing")
+	assert_almost_eq(colony.food, 380.0, 1e-9, "38 crumbs: laying itself costs nothing")
 	for i in range(4):
 		assert_eq(colony.larvae[i].id, i)
 
 
+func test_what_comes_in_is_an_average_over_intake_time():
+	var colony := _colony({"food_per_crumb": 1})
+	_lay(colony, 200.0, 0.5)
+	assert_almost_eq(colony.intake, 2.0, 0.05, "1 food every half second")
+	_lay(colony, 20.0)
+	assert_almost_eq(colony.intake, 2.0 * exp(-1.0), 0.05, "and it is forgotten as slowly")
+
+
+func test_the_queen_lays_as_fast_as_the_food_left_over_can_raise_larvae():
+	# 2 food a second come in, enough for 20 ants. The 17 there are leave 0.3 a second,
+	# and a larva takes 5, so the first comes after 17 seconds. It will eat as much as
+	# an ant, so the second takes 25 seconds, the third 50, and there it ends.
+	var colony := _colony({"food_per_crumb": 1})
+	_lay(colony, 200.0, 0.5, 100)
+	assert_eq(colony.larvae.size(), 0, "a hundred ants would leave nothing")
+	_lay(colony, 15.0, 0.5, 17)
+	assert_eq(colony.larvae.size(), 0, "not yet, though 8 seconds are over")
+	_lay(colony, 15.0, 0.5, 17)
+	assert_eq(colony.larvae.size(), 1)
+	_lay(colony, 25.0, 0.5, 17)
+	assert_eq(colony.larvae.size(), 2)
+	_lay(colony, 60.0, 0.5, 17)
+	assert_eq(colony.larvae.size(), 3)
+	_lay(colony, 300.0, 0.5, 17)
+	assert_eq(colony.larvae.size(), 3, "20 mouths")
+
+
+func test_the_queen_stops_when_food_stops_coming_in_however_much_is_stored():
+	var colony := _colony({"starting_food": 1000})
+	_lay(colony, 100.0, 0.0, 4)
+	assert_eq(colony.larvae.size(), 0, "nothing has ever come in")
+	_lay(colony, 40.0, 1.0, 4)
+	assert_gt(colony.larvae.size(), 2)
+	_lay(colony, 100.0, 0.0, 4)
+	var laid := colony.larvae.size()
+	_lay(colony, 1000.0, 0.0, 4)
+	assert_eq(colony.larvae.size(), laid)
+	assert_gt(colony.food, 1000.0)
+
+
 func test_the_queen_waits_until_there_is_food_for_a_larva():
-	var colony := _colony({"starting_food": 4.9})
-	for i in range(roundi(30.0 / DT)):
-		colony.lay(DT)
+	var colony := _colony()
+	for i in range(10):
+		colony.store_crumb()
+	colony.food = 4.9  # The rest has been eaten.
+	_lay(colony, 30.0)
 	assert_eq(colony.larvae.size(), 0)
 	colony.store_crumb()
-	colony.lay(DT)
-	assert_eq(colony.larvae.size(), 1, "at once: the timer stalled, it did not start again")
-	for i in range(roundi(7.0 / DT)):
-		colony.lay(DT)
+	_lay(colony, DT)
+	assert_eq(colony.larvae.size(), 1, "at once: she was ready, and only waited for food")
+	_lay(colony, 7.0)
 	assert_eq(colony.larvae.size(), 1, "and one at a time, whatever was missed")
 
 
@@ -221,6 +273,7 @@ func test_new_values_are_in_force_and_leave_the_start_alone():
 
 func test_impossible_values_are_rejected():
 	for bad in [["egg_interval", 0.0, "egg_interval must be above 0"], ["food_upkeep_per_ant", 0.0, "must be above 0"],
+			["intake_time", 0.0, "intake_time must be above 0"],
 			["starting_food", -1.0, "starting_food must not be negative"], ["starting_ants", 2.5, "must be a whole number"],
 			["soldier_ratio_default", 1.1, "must be at most 1"], ["ant_starve_time_max", 40.0, "must not be below"]]:
 		assert_null(_colony({bad[0]: bad[1]}), bad[0])

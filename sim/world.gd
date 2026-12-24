@@ -308,8 +308,8 @@ func _arrive(ant: Ant) -> void:
 # whoever has gone without food for too long dies.
 func _update_colony() -> void:
 	var nursery := _nest().nursery
-	colony.lay(tick_seconds)
 	var ants := living_ants()
+	colony.lay(tick_seconds, ants.size())
 	colony.feed(ants, tick_seconds)
 	for larva in colony.take_grown():
 		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, nursery, larva.id)
