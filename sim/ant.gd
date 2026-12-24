@@ -34,6 +34,9 @@ var is_steered := false
 
 # Which scene it is in. Set by the scene it is added to.
 var scene_id := SceneSim.SceneId.NEST
+# The entrance that it is on its way out by, or came out of and goes home by (DESIGN.md
+# §10.3): its id.
+var entrance_id := 0
 
 # Where it is, in tiles. In the nest that is a point on the terrain's outline
 # (Surface), and these say which piece of outline it lies on. segment_index is -1

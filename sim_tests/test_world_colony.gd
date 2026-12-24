@@ -105,7 +105,7 @@ func test_a_worker_goes_out_and_brings_a_crumb_home():
 	var ant := world.living_ants()[0]
 	ant.state = Ant.State.FORAGING
 	var nest := world.nest
-	var out := nest.way_out.distance_from(ant.square, ant.segment_index) / 2.0
+	var out := nest.entrances[0].way.distance_from(ant.square, ant.segment_index) / 2.0
 	_run(world, out - 0.5)
 	assert_eq(nest.ants.size(), 1, "still on its way")
 	_run(world, 1.0)

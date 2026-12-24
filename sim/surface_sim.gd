@@ -1,6 +1,6 @@
 # sim/surface_sim.gd
 # The surface: open ground above the nest, seen from above (DESIGN.md §10.1), with
-# food lying on it here and there. So far that is all there is to it.
+# holes that lead into the nest, and food lying on it here and there.
 #
 # Not to be confused with Surface, the outline ants crawl on in the nest. Out here
 # there is nothing to crawl along: an ant walks wherever it likes (Movement.walk).
@@ -29,8 +29,6 @@ class FoodSource:
 
 
 var size := Vector2.ZERO
-# How far from the middle of the entrance its edge is.
-var entrance_radius := 0.0
 var sources: Array[FoodSource] = []
 # How far from the middle of a source its smell can still be made out, in tiles.
 var food_smell_reach: float
@@ -42,16 +40,17 @@ var _food_respawn_interval: float
 var _food_distance_min: float
 
 
-# Builds the surface from the "surface" tuning section, with the entrance in the
-# middle and every source full. Returns null after push_error if anything is
-# missing or out of range.
-static func from_dict(surface_tuning: Dictionary, radius: float, rng: Rng) -> SurfaceSim:
+# Builds the surface from the "surface" tuning section, with the first of the nest's
+# entrances in the middle and every source full. Returns null after push_error if
+# anything is missing or out of range.
+static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance], rng: Rng) -> SurfaceSim:
 	if not is_tuning_valid(surface_tuning):
 		return null
 	var surface := SurfaceSim.new(SceneId.SURFACE)
 	surface.size = Vector2(float(surface_tuning["width_tiles"]), float(surface_tuning["height_tiles"]))
-	surface.entrance = surface.size / 2.0
-	surface.entrance_radius = radius
+	surface.entrances = nest_entrances
+	for entrance in nest_entrances:
+		surface.put_on_the_ground(entrance)
 	surface._take(surface_tuning)
 	for i in range(int(surface_tuning["food_source_count"])):
 		surface.sources.append(FoodSource.new())
@@ -158,28 +157,52 @@ func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng) ->
 	return home
 
 
-# Puts an ant at the edge of the entrance, facing away from it this way.
+# Says where on the surface an entrance comes out. The nest is a slice through the ground
+# from left to right, and the first entrance is in the middle of the surface. So any
+# other is as far left or right of that as it is in the nest (DESIGN.md §10.3).
+func put_on_the_ground(entrance: Entrance) -> void:
+	var edge := Vector2(EDGE_MARGIN, EDGE_MARGIN)
+	entrance.place = (size / 2.0 + Vector2(entrance.x - entrances[0].x, 0.0)).clamp(edge, size - edge)
+
+
+# The entrance nearest to a place, as the crow flies.
+func nearest_entrance(place: Vector2) -> Entrance:
+	var nearest := entrances[0]
+	for entrance in entrances:
+		if entrance.place.distance_to(place) < nearest.place.distance_to(place):
+			nearest = entrance
+	return nearest
+
+
+# Puts an ant at the edge of the entrance it has come out of, facing away from it this
+# way.
 func place_at_entrance(ant: Ant, bearing: float) -> void:
 	ant.bearing = bearing
 	ant.wanted_bearing = bearing
-	ant.position = entrance + Vector2.from_angle(bearing) * entrance_radius
+	ant.position = entrance_of(ant).place + Vector2.from_angle(bearing) * entrance_of(ant).radius
 
 
-# Whether an ant is on its way down the hole and not on its way out of it. One that
-# looks for food and walks over the entrance goes in too, and comes out again. That is
-# what happens to those that follow a trail the wrong way.
+# Whether an ant is on its way down a hole and not on its way out of it. If so, that is
+# its entrance from then on. One that looks for food and walks over an entrance goes in
+# too, and comes out again. That is what happens to those that follow a trail the wrong
+# way.
 func _is_going_in(ant: Ant) -> bool:
-	var to_middle := entrance - ant.position
-	return to_middle.length() <= entrance_radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0
+	for entrance in entrances:
+		var to_middle := entrance.place - ant.position
+		if to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
+			ant.entrance_id = entrance.id
+			return true
+	return false
 
 
-# Fills a source, somewhere by chance: anywhere but close to the entrance.
+# Fills a source, somewhere by chance: anywhere but close to the first entrance. Close to
+# one that the player has dug it may lie, and that is what digging one is good for.
 func _grow(source: FoodSource, rng: Rng) -> void:
 	source.crumbs = _food_per_source
 	for i in range(MOST_TRIES):
 		source.position = Vector2(rng.float_between(EDGE_MARGIN, size.x - EDGE_MARGIN),
 			rng.float_between(EDGE_MARGIN, size.y - EDGE_MARGIN))
-		if source.position.distance_to(entrance) >= _food_distance_min:
+		if source.position.distance_to(entrances[0].place) >= _food_distance_min:
 			return
 
 

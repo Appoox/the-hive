@@ -2,7 +2,7 @@
 // Draws the nest as a cross-section through the soil (DESIGN.md §11.3):
 // grainy soil darkening with depth, a darker band of packed earth around every
 // cavity, air lighter than the soil so near-black ants stay readable, rounded
-// rocks, and a strip of sky with the entrance mound above ground level.
+// rocks, and a strip of sky with a mound at every entrance above ground level.
 //
 // The terrain arrives as a texture with one texel per terrain cell, holding the
 // same 3x3-smoothed densities the sim traces its outline from (R: solid,
@@ -13,7 +13,10 @@ shader_type canvas_item;
 
 uniform sampler2D terrain_data : filter_linear, repeat_disable;
 uniform vec2 map_size_px = vec2(1.0);
-uniform float entrance_x_px = 0.0;
+// The mounds of soil on top of the ground: where the middle of each is (x), how far it
+// reaches to both sides (y) and how high it is (z), in pixels at 1x zoom.
+uniform vec3 mounds[16];
+uniform int mound_count = 0;
 
 uniform vec4 sky_colour : source_color;
 uniform vec4 soil_colour : source_color;       // at ground level
@@ -30,8 +33,8 @@ uniform float grain_strength = 0.18;
 uniform float clump_strength = 0.22;
 
 // Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
-// a few tiles across, a slight wave along the ground, and the mound's size. Art,
-// not feel or balance, so they live here rather than in tuning.json.
+// a few tiles across, and a slight wave along the ground. Art, not feel or balance, so
+// they live here rather than in tuning.json.
 const float GRAIN_SCALE_PX = 2.0;
 const float FINE_GRAIN_SCALE_PX = 0.85;
 const float CLUMP_SCALE_PX = 60.0;
@@ -39,8 +42,6 @@ const float CLUMP_SCALE_PX = 60.0;
 const float CRUMB_SCALE = 0.8;
 const float GROUND_WAVE_PX = 4.0;
 const float GROUND_WAVE_LENGTH_PX = 300.0;
-const float MOUND_WIDTH_PX = 80.0;
-const float MOUND_HEIGHT_PX = 18.0;
 // How far daylight reaches down an opening, and how much wider it has spread by
 // there, to each side, for every pixel down.
 const float DAYLIGHT_PX = 80.0;
@@ -99,6 +100,16 @@ float top_density(float x) {
 	return texture(terrain_data, vec2(x / map_size_px.x, 0.0)).r;
 }
 
+// How high soil is heaped up at `x` on top of the ground.
+float mound_at(float x) {
+	float height = 0.0;
+	for (int i = 0; i < mound_count; i++) {
+		float dx = (x - mounds[i].x) / mounds[i].y;
+		height = max(height, mounds[i].z * pow(max(1.0 - dx * dx, 0.0), 2.0));
+	}
+	return height;
+}
+
 // How much daylight falls in at `p` through the openings above, from 0 to 1. It
 // spreads on its way down, and is gone at DAYLIGHT_PX.
 float daylight(vec2 p) {
@@ -116,14 +127,13 @@ float daylight(vec2 p) {
 void fragment() {
 	vec2 p = local_px;
 
-	// Ground level is the map's top edge, with a gentle wave and the mound
-	// heaped around the entrance. Above it is sky. At an opening nothing is heaped
-	// up, so the mound becomes a crater around it. Its wall starts where the outline
+	// Ground level is the map's top edge, with a gentle wave and the mounds
+	// heaped around the entrances. Above it is sky. At an opening nothing is heaped
+	// up, so a mound becomes a crater around it. Its wall starts where the outline
 	// ends, and is at its full height once the ground is as solid as its top gets:
 	// with three cells of air above, two thirds.
 	float wave = GROUND_WAVE_PX * (0.5 + 0.5 * sin(p.x / GROUND_WAVE_LENGTH_PX * 6.2831853));
-	float dx = (p.x - entrance_x_px) / MOUND_WIDTH_PX;
-	float mound = MOUND_HEIGHT_PX * pow(max(1.0 - dx * dx, 0.0), 2.0);
+	float mound = p.y < 0.0 ? mound_at(p.x) : 0.0;
 	float top = top_density(p.x);
 	float ground = -(wave + mound) * smoothstep(0.5, 0.66, top);
 

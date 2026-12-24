@@ -47,6 +47,9 @@ var outline: Dictionary[Vector2i, Array] = {}
 # How many cells have been dug open so far. Whoever works something out from the
 # terrain can tell by it whether that still holds.
 var cells_opened := 0
+# And how many of those were so close to the top that they may have opened the ground to
+# the outside (Surface.openings).
+var cells_opened_at_top := 0
 # Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
 # + x. For scent, which is kept by the tile (PheromoneField).
 var open_tiles := PackedByteArray()
@@ -294,6 +297,8 @@ func _open(cell: Vector2i) -> void:
 	_dig_progress[i] = 0.0
 	open_tiles[_tile_index(cell)] = 1
 	cells_opened += 1
+	if cell.y <= 1:
+		cells_opened_at_top += 1
 	Surface.forget_around(self, cell)
 
 

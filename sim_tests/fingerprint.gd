@@ -22,6 +22,8 @@ static func of(world: World) -> PackedByteArray:
 		for x in range(terrain.width):
 			progress.append(terrain.dig_progress_at(Vector2i(x, y)))
 	state.append(progress)
+	for entrance in world.nest.entrances:
+		state.append([entrance.id, entrance.x, entrance.place, entrance.radius])
 	state.append(world.surface.regrowth)
 	for source in world.surface.sources:
 		state.append([source.position, source.crumbs])
@@ -40,5 +42,5 @@ static func _ant(ant: Ant) -> Array:
 		ant.digging, ant.bite_centre, ant.dig_direction, ant.is_through, ant.crossing, ant.landing, ant.hole_distance,
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
 		ant.bearing, ant.wanted_bearing, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,
-		ant.is_scouting, ant.is_steered, ant.drag_in,
+		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve]

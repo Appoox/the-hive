@@ -14,7 +14,14 @@ func before_each():
 
 
 func _surface(changes := {}) -> SurfaceSim:
-	return SurfaceSim.from_dict(TUNING.merged(changes, true), 0.6, rng)
+	return SurfaceSim.from_dict(TUNING.merged(changes, true), _entrance(0.6), rng)
+
+
+# The nest's one entrance, with a hole this large.
+func _entrance(radius: float) -> Array[Entrance]:
+	var entrance := Entrance.new(0, 0.0)
+	entrance.radius = radius
+	return [entrance]
 
 
 func _positions(surface: SurfaceSim) -> Array:
@@ -25,7 +32,7 @@ func test_the_entrance_is_in_the_middle_and_every_source_is_full():
 	var surface := _surface()
 	assert_eq(surface.id, SceneSim.SceneId.SURFACE)
 	assert_eq(surface.size, Vector2(40, 30))
-	assert_eq(surface.entrance, Vector2(20, 15))
+	assert_eq(surface.entrances[0].place, Vector2(20, 15))
 	assert_eq(surface.sources.size(), 5)
 	assert_eq(surface.crumbs_left(), 30)
 
@@ -36,13 +43,13 @@ func test_food_lies_on_the_map_and_not_close_to_the_entrance():
 		var surface := _surface()
 		for place: Vector2 in _positions(surface):
 			assert_true(ground.has_point(place), "%s is well inside the map" % place)
-			assert_gte(place.distance_to(surface.entrance), 8.0)
+			assert_gte(place.distance_to(surface.entrances[0].place), 8.0)
 
 
 func test_the_seed_decides_where_food_lies():
-	var first := SurfaceSim.from_dict(TUNING, 0.6, Rng.new(1))
-	var again := SurfaceSim.from_dict(TUNING, 0.6, Rng.new(1))
-	var other := SurfaceSim.from_dict(TUNING, 0.6, Rng.new(2))
+	var first := SurfaceSim.from_dict(TUNING, _entrance(0.6), Rng.new(1))
+	var again := SurfaceSim.from_dict(TUNING, _entrance(0.6), Rng.new(1))
+	var other := SurfaceSim.from_dict(TUNING, _entrance(0.6), Rng.new(2))
 	assert_eq(_positions(first), _positions(again))
 	assert_ne(_positions(first), _positions(other))
 
@@ -123,5 +130,5 @@ func test_impossible_values_are_rejected():
 		assert_push_error(bad[1])
 	var tuning := TUNING.duplicate()
 	tuning.erase("width_tiles")
-	assert_null(SurfaceSim.from_dict(tuning, 0.6, rng))
+	assert_null(SurfaceSim.from_dict(tuning, _entrance(0.6), rng))
 	assert_push_error("missing \"width_tiles\"")

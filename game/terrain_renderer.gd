@@ -10,8 +10,12 @@ class_name TerrainRenderer
 extends Node2D
 
 const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
+# The shader has room for this many mounds.
+const MOST_MOUNDS := 16
 
 var terrain: Terrain
+# The nest's own list of entrances: at each there is a mound of soil on top of the ground.
+var entrances: Array[Entrance] = []
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 # The area to paint, in this node's local pixels. The owning view makes it
@@ -19,6 +23,8 @@ var tile_render_size: float = 0.0
 var cover_rect := Rect2()
 
 var _material := ShaderMaterial.new()
+# The mounds as they are drawn now, as the shader takes them.
+var _mounds: Array[Vector3] = []
 # What the texture holds, one pixel per cell. Kept so that rebuild_around() can
 # change a few cells of it and leave the rest as they are.
 var _image: Image
@@ -49,9 +55,19 @@ func set_look(look: Dictionary) -> void:
 		_material.set_shader_parameter(uniform_name, look[uniform_name])
 
 
-# Where the entrance mound goes, in tiles from the map's left edge.
-func set_entrance_x(entrance_x_tiles: float) -> void:
-	_material.set_shader_parameter("entrance_x_px", entrance_x_tiles * tile_render_size)
+# An entrance may have been opened.
+func _process(_delta: float) -> void:
+	var now: Array[Vector3] = []
+	for entrance: Entrance in entrances.slice(0, MOST_MOUNDS):
+		now.append(Vector3(entrance.x, 2.5, 0.56) * tile_render_size)
+	if now == _mounds:
+		return
+	_mounds = now
+	_material.set_shader_parameter("mound_count", _mounds.size())
+	# The shader's list always has the same length.
+	var filled := _mounds.duplicate()
+	filled.resize(MOST_MOUNDS)
+	_material.set_shader_parameter("mounds", filled)
 
 
 # Rebuilds the terrain texture from the sim's current state.

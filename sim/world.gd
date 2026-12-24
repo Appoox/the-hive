@@ -83,16 +83,16 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		return null
 
 	world.nest = NestSim.new(terrain)
-	world.nest.entrance = _place(nest_map, "entrance")
 	world.nest.granary = _place(nest_map, "granary")
 	world.nest.nursery = _place(nest_map, "nursery")
 	world.nest.queen = _place(nest_map, "queen")
-	world.nest.build_ways(world._movement)
-	if world.nest.way_out == null:
+	# The one that the map names is the first.
+	if world.nest.open_entrance(_place(nest_map, "entrance").x) == null:
 		push_error("World: the nest is closed at its entrance. A tunnel has to reach the top of the map there.")
 		return null
-	# Seen from above the entrance is a hole as wide as the shaft is at the top.
-	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrance_width() / 2.0, world._rng)
+	world.nest.look_for_entrances()
+	world.nest.build_ways(world._movement)
+	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
 		return null
 	world.scenes = [world.nest, world.surface]
@@ -148,8 +148,10 @@ func tick(input: TickInput) -> void:
 	# 2. Transfer pheromone across entrance links. Not built yet: it is for alarm.
 	# 3. Update terrain. Nothing to do yet: digging happens in step 6, as
 	#    NestSim.update_ants explains.
-	# 4. Rebuild the distance fields if terrain changed.
-	nest.update_ways(_movement)
+	# 4. Rebuild the distance fields if terrain changed. A shaft that has been dug up
+	#    through the top of the ground comes out on the surface from here on.
+	for entrance in nest.update_ways(_movement):
+		surface.put_on_the_ground(entrance)
 	# 5. Update worms. Not built yet.
 	# 6. Update ants, in id order within each scene, and what they feed on.
 	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _rng, _events):
@@ -296,12 +298,14 @@ func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	return ant
 
 
-# What an ant does where it has got to (NestSim.update_ants). At the entrance it goes
+# What an ant does where it has got to (NestSim.update_ants). At an entrance it goes
 # out. At the granary it puts down what it has brought and goes straight off again,
 # because where that was there will be more; one that has brought nothing stays. The
 # player's ant goes wherever the player takes it next.
 func _arrive(ant: Ant) -> void:
-	if nest.is_at_entrance(ant):
+	var entrance := nest.entrance_at(ant)
+	if entrance != null:
+		ant.entrance_id = entrance.id
 		_go_out(ant)
 	elif ant.carried == Ant.Carried.FOOD:
 		ant.carried = Ant.Carried.NOTHING
@@ -312,8 +316,8 @@ func _arrive(ant: Ant) -> void:
 		_foraging.settle(ant, _rng)
 
 
-# Takes an ant out of the nest and onto the surface. The player's comes out on the side
-# that the thumb points to.
+# Takes an ant out of the nest and onto the surface, by its entrance. The player's comes
+# out on the side that the thumb points to.
 func _go_out(ant: Ant) -> void:
 	nest.ants.erase(ant)
 	_movement.leave(ant)
@@ -325,11 +329,12 @@ func _go_out(ant: Ant) -> void:
 	surface.add_ant(ant)
 
 
-# Takes an ant from the surface into the nest: over the rim of the entrance on the
-# side it came from, facing down.
+# Takes an ant from the surface into the nest: over the rim of its entrance on the side
+# it came from, facing down.
 func _come_in(ant: Ant) -> void:
 	surface.ants.erase(ant)
-	_enter_nest(ant, nest.rim_toward(ant.position.x - surface.entrance.x))
+	var entrance := nest.entrance_of(ant)
+	_enter_nest(ant, nest.rim_toward(entrance, ant.position.x - entrance.place.x))
 	_movement.face_in(ant, nest.terrain)
 	if ant.is_steered:
 		ant.drag_in = ant.move_intent
@@ -359,13 +364,17 @@ func _update_colony() -> void:
 
 
 # The player's ant has died, and the player goes on at once as the nearest worker
-# (DESIGN.md §7.4): one in the same scene if there is any, or else the nearest to the
-# entrance in the other. With none left at all, the next one born will do.
+# (DESIGN.md §7.4): one in the same scene if there is any, or else the nearest in the
+# other to the entrance that the dead one used last. With none left at all, the next one
+# born will do.
 func _possess_another(dead: Ant) -> void:
-	var other := scenes[1 - dead.scene_id]
 	var next := SpatialIndex.nearest(scenes[dead.scene_id].ants, Ant.Caste.WORKER, dead.position)
 	if next == null:
-		next = SpatialIndex.nearest(other.ants, Ant.Caste.WORKER, other.entrance)
+		var entrance := nest.entrance_of(dead)
+		if dead.scene_id == SceneSim.SceneId.SURFACE:
+			next = SpatialIndex.nearest(nest.ants, Ant.Caste.WORKER, Vector2(entrance.x, 0.0))
+		else:
+			next = SpatialIndex.nearest(surface.ants, Ant.Caste.WORKER, entrance.place)
 	possessed_id = next.id if next != null else -1
 
 

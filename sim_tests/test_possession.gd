@@ -196,12 +196,12 @@ func test_it_comes_out_on_the_side_the_thumb_points_to_and_stays_out():
 		_build()
 		assert_true(_steer_until(way, _is_on_the_surface), "1.4 tiles up the shaft, dragged %s" % way)
 		assert_eq(world.surface.ants, [ant] as Array[Ant])
-		var out := ant.position - world.surface.entrance
+		var out := ant.position - world.surface.entrances[0].place
 		assert_almost_eq(out.angle(), way.angle(), 0.01)
-		assert_almost_eq(out.length(), world.surface.entrance_radius, 0.11, "at its edge")
+		assert_almost_eq(out.length(), world.surface.entrances[0].radius, 0.11, "at its edge")
 		_steer(way, 2.0)
 		assert_true(_is_on_the_surface())
-		assert_almost_eq(ant.position.distance_to(world.surface.entrance), out.length() + 4.0, 0.05)
+		assert_almost_eq(ant.position.distance_to(world.surface.entrances[0].place), out.length() + 4.0, 0.05)
 
 
 func test_it_goes_in_from_every_side_and_the_same_drag_does_not_take_it_out_again():
@@ -229,17 +229,6 @@ func test_a_thumb_that_turns_steers_again_at_once():
 	assert_eq(ant.drag_in, Vector2.ZERO)
 	_steer(UP, 0.5)
 	assert_true(ant.position.y < deep or _is_on_the_surface())
-
-
-func test_no_opening_but_the_entrance_leads_out():
-	# It digs its way up from the chamber's ceiling.
-	world._movement.place(ant, world.nest.terrain, Vector2(8.0, 1.0))
-	for i in range(100):
-		world.tick(TickInput.new(Vector2.ZERO, true))
-	assert_eq(Surface.rims_at(world.nest.terrain, 8.0).size(), 2, "open to the sky")
-	_steer(UP, 3.0)
-	assert_eq(ant.scene_id, SceneSim.SceneId.NEST)
-	assert_lt(ant.position.y, 0.2)
 
 
 # --- Food --------------------------------------------------------------------------------
@@ -295,7 +284,7 @@ func test_a_crumb_brought_by_the_player_brings_out_more_of_the_colony_than_one_b
 			world._foraging.ai_trail_strength = float(tuning["pheromone"][strength])
 			ant = world.find_ant(world.possessed_id)
 			world._go_out(ant)
-			ant.position = world.surface.entrance + Vector2.from_angle(seed_number) * 30.0
+			ant.position = world.surface.entrances[0].place + Vector2.from_angle(seed_number) * 30.0
 			ant.carried = Ant.Carried.FOOD
 			ant.state = Ant.State.RETURNING
 			while ant.carried == Ant.Carried.FOOD:

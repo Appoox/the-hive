@@ -161,7 +161,7 @@ Anything that does not serve answering that question is out of scope for now.
 
 **Progress against `DESIGN.md` §15.3:**
 
-- [ ] Item 1 — entrances you dig yourself
+- [x] Item 1 — entrances you dig yourself (`sim/entrance.gd`, `DESIGN.md` §10.3)
 - [ ] Item 2 — dirt that workers carry out
 - [ ] Item 3 — room for every ant, a queen who waits, and workers that dig
 - [ ] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out

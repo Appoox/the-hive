@@ -123,7 +123,8 @@ res://
     scene_sim.gd            #   What the two simulated spaces have in common
     nest_sim.gd             #   The nest: terrain, granary, nursery, the ways there
     surface_sim.gd          #   The surface: open ground with food on it
-    world.gd                #   Owns both scene_sims, the entrance links, the tick loop
+    entrance.gd             #   One opening between the two
+    world.gd                #   Owns both scene_sims, the tick loop
     sim_event.gd            #   Event data types
     tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
@@ -213,7 +214,7 @@ Fixed, and documented because changing it changes behaviour:
 1. Decay and diffuse both pheromone fields, in both scenes
 2. Transfer pheromone across entrance links
 3. Update terrain (collapse resolution)
-4. Rebuild the distance fields if terrain has changed since the last time
+4. Rebuild the distance fields if terrain has changed since the last time, and open the entrances that this has made
 5. Update worms
 6. Update ants (arrays iterated in stable id order), those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
 7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
@@ -417,9 +418,9 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 **Food smells, and that comes before any trail.** Every source can be smelled as far as `food_smell_reach`, 4 tiles, all round it alike. Each time an ant that looks for food chooses its way, a scout too, it may turn straight toward food that it smells. The chance is 1 at the middle of the source and evenly less further out, to 0 at the reach. Real ants smell food from afar as well: the further away a dead insect lay, the fewer [desert ants noticed it](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf), half of them at 3.3 m and none beyond 5.9 m. But they notice it only downwind, and on the other side pass it within centimetres. Here there is no wind yet (§17). The reach is not to scale either: at the size of a real ant the whole surface is about 60 cm across, and every ant would smell everything.
 
-It finds home without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
+It finds home, the entrance it came out of (§10.3), without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
 
-**Homing uses a distance field.** A single flood-fill outward from the nest entrance gives every ant "downhill is home" for free, with no per-ant pathfinding. Recomputed when terrain changes.
+**In the nest ants go by distance fields.** A single flood-fill outward from an entrance gives every ant "downhill is out" for free, with no per-ant pathfinding. Every entrance has one, and so has the granary. Recomputed when terrain changes.
 
 The flood runs along the outline, and across every gap an ant could step over (§6.1), because that is where ants go. Open air is not a way through: a chamber's ceiling can be close to its floor and still a long crawl away. So at every point of the outline an ant knows whether to go one way, the other way, or across. Reaching the granary is a second field of the same kind.
 
@@ -511,7 +512,7 @@ So far these are all in the first three states. Soldiers, with nothing to fight 
 - Possession is **retained across scene transitions**. The ant walks through the entrance and appears on the other side, still possessed.
 - It is **one of the colony's workers**, the first, and starts in the top chamber. It eats and starves as the others do.
 - Visual marker: a reserved hue used by nothing else in the game, plus a subtle outline. The rule is that the player must find themselves on a busy screen in under half a second. The hue is cyan: an outline up close, and a ring as well from far away. The marked ant is drawn over all others.
-- **On the surface a notch beside the outline points home** while the entrance is off the screen. The view shows only 13 × 6 tiles of it, and real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) (§6.3). It is part of the ant and not of the screen, and it says nothing about how the nest is doing: that is what the entrance glow is for (§10.4). In the nest there is none.
+- **On the surface a notch beside the outline points home,** to the nearest entrance, while that is off the screen. The view shows only 13 × 6 tiles of it, and real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) (§6.3). It is part of the ant and not of the screen, and it says nothing about how the nest is doing: that is what the entrance glow is for (§10.4). In the nest there is none.
 
 ---
 
@@ -602,7 +603,10 @@ Possession is retained. The same ant emerges on the other side, and the view wit
 
 ### 10.3 Entrances
 
-- One at start. The player can dig upward and break the surface to create more. (From v0.4: until then a tunnel dug up through the ground is open at the top, but only the nest's own entrance leads out.)
+- One at start. The player can dig upward and break the surface to create more (v0.4, `sim/entrance.gd`): wherever the top of the ground is open there is a way out, and a hole on the surface.
+- **The nest is a slice through the ground from left to right,** and its first entrance is in the middle of the surface. So any other comes out as far left or right of that one as it is in the nest. Digging 20 tiles to the right brings the food over there 20 tiles nearer.
+- **Ants go home through the entrance they came out of,** as real foragers [keep to their own](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7290572/). A worker that follows a trail goes out by the entrance that the trail runs through: where there are several, the stronger one is likelier, as at any fork (§6.3). One that goes out to scout takes the nearest. So the colony takes to a new entrance once somebody has carried food in through it, and that is the player.
+- Food grows back anywhere but near the first entrance (§8.1). Near one that was dug it may lie, and that is what digging one is good for.
 - More entrances mean more foraging throughput and more ways in for the worm. That trade is the point.
 - Each entrance links a pheromone cell pair between the two fields (§5.4).
 
@@ -848,6 +852,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Food that is used up grows back somewhere else** (§8.1) — Round 1 said that it respawns, not where. In the same place, one road would serve for ever.
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
+- **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
 
 ---
 

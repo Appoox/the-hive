@@ -1,0 +1,29 @@
+# sim/entrance.gd
+# One opening between the nest and the surface (DESIGN.md §10.3): the top of a shaft in
+# the one, and a hole in the ground in the other. Both scenes hold the same ones, in the
+# order they were opened.
+class_name Entrance
+extends RefCounted
+
+# A hole in the ground is at least this large, from its middle to its edge in tiles,
+# however little has been dug open so far. Ants have to find their way into it.
+const SMALLEST_RADIUS := 0.5
+
+# Its place in SceneSim.entrances. An entrance never closes, so that never changes. The
+# first is the nest's own.
+var id: int
+# Where it is in the nest, in tiles from the left: somewhere in the opening, not
+# necessarily in its middle once that has been dug wider.
+var x: float
+# Where it is on the surface: the middle of the hole (SurfaceSim.put_on_the_ground), and
+# how far its edge is from there.
+var place := Vector2.ZERO
+var radius := SMALLEST_RADIUS
+# The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built
+# again whenever something has been dug.
+var way: DistanceField
+
+
+func _init(entrance_id: int, nest_x: float) -> void:
+	id = entrance_id
+	x = nest_x

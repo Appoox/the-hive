@@ -231,6 +231,21 @@ static func rims_at(terrain: Terrain, x: float) -> Array[Dictionary]:
 	return rims
 
 
+# Every opening to the outside, from left to right: where it begins and where it ends,
+# in tiles from the left.
+static func openings(terrain: Terrain) -> PackedVector2Array:
+	var found := PackedVector2Array()
+	var from := -1
+	for column in range(terrain.width + 1):
+		var is_open := column < terrain.width and terrain.density_at(Vector2i(column, 0)) <= LEVEL
+		if is_open and from < 0:
+			from = column
+		elif not is_open and from >= 0:
+			found.append(Vector2(from, column) / terrain.cells_per_tile)
+			from = -1
+	return found
+
+
 # Where to step onto the outline from `pos` to get to `goal`, a place on it as
 # nearest() returns one, by crawling forward or backward: the closest place to
 # `pos` within the last `length` tiles of the way there. Returned as nearest()

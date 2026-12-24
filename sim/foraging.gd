@@ -28,6 +28,9 @@ const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_st
 # each other.
 const WAYS_OUT := 16
 const WAYS_OUT_REACH := 2.0
+# How far below the top of an entrance an ant that goes by the trail judges how strong
+# that is there, in tiles. All that come in with food pass there.
+const TRAIL_DEPTH := 1.0
 
 # How far an ant walks before it chooses its way again, in tiles.
 var stride: float
@@ -119,7 +122,7 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, dt: float, rng: Rng) -> v
 		return
 	ant.stride_left = stride
 	if _joins(ant, nest, rng):
-		_leave(ant, false)
+		_leave_by_trail(ant, nest, rng)
 	elif rng.next_float() < stride / idle_walk:
 		ant.rest_left = idle_rest * rng.float_between(0.5, 1.5)
 
@@ -129,10 +132,12 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, dt: float, rng: Rng) -> v
 func _get_up(ant: Ant, nest: NestSim, rng: Rng) -> void:
 	ant.stride_left = stride
 	if rng.next_float() < _chance_to_scout(ant):
-		_leave(ant, true)
+		ant.state = Ant.State.FORAGING
+		ant.is_scouting = true
+		ant.entrance_id = nest.nearest_entrance(ant).id
 		return
 	if _joins(ant, nest, rng):
-		_leave(ant, false)
+		_leave_by_trail(ant, nest, rng)
 		return
 	var along := Vector2(-ant.normal.y, ant.normal.x)
 	var nose := NestSim.nose_of(ant)
@@ -173,23 +178,39 @@ func settle(ant: Ant, rng: Rng) -> void:
 	ant.discouraged_left = discouraged_time * rng.float_between(0.5, 1.5)
 
 
-func _leave(ant: Ant, by_itself: bool) -> void:
+# Sends an idle ant out along a trail. If there are several entrances it goes by how
+# strong the trail through each of them is, as at any fork: a stronger one is likelier,
+# but never certain.
+func _leave_by_trail(ant: Ant, nest: NestSim, rng: Rng) -> void:
 	ant.state = Ant.State.FORAGING
-	ant.is_scouting = by_itself
+	ant.is_scouting = false
+	ant.entrance_id = nest.nearest_entrance(ant).id
+	if nest.entrances.size() == 1:
+		return
+	var pulls: Array[float] = []
+	var strongest := 0.0
+	for entrance in nest.entrances:
+		var scent := nest.forage_scent.at(Vector2(entrance.x, TRAIL_DEPTH))
+		var is_in_reach := nest.distance_to(entrance, ant) < INF
+		strongest = maxf(strongest, scent if is_in_reach else 0.0)
+		pulls.append(_pull(scent) if is_in_reach else 0.0)
+	if strongest > 0.0:
+		ant.entrance_id = _choose(pulls, rng)
 
 
 # --- On the surface -------------------------------------------------------------
 
-# Puts an ant that has just come out of the nest at the edge of the entrance, facing
+# Puts an ant that has just come out of the nest at the edge of its entrance, facing
 # away from it, with a search ahead of it. A scout goes whichever way chance has it.
 # Any other sniffs all around first.
 func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 	var bearing := rng.float_between(-PI, PI)
 	if not ant.is_scouting:
 		var pulls: Array[float] = []
+		var middle := surface.entrance_of(ant).place
 		for i in range(WAYS_OUT):
 			var way := Vector2.from_angle(bearing + TAU * i / WAYS_OUT)
-			pulls.append(_pull(surface.forage_scent.at(surface.entrance + way * WAYS_OUT_REACH * sniff_distance)))
+			pulls.append(_pull(surface.forage_scent.at(middle + way * WAYS_OUT_REACH * sniff_distance)))
 		bearing = wrapf(bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
 	surface.place_at_entrance(ant, bearing)
 	ant.stride_left = stride
@@ -204,8 +225,9 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 		if ant.search_left <= 0.0:
 			ant.state = Ant.State.RETURNING
 	if ant.state == Ant.State.RETURNING:
-		# Ants find home without a trail: they keep track of where it lies.
-		ant.wanted_bearing = (surface.entrance - ant.position).angle()
+		# Ants find home without a trail: they keep track of where it lies. Home is the
+		# entrance that they came out of (DESIGN.md §10.3).
+		ant.wanted_bearing = (surface.entrance_of(ant).place - ant.position).angle()
 		return
 	if ant.stride_left > 0.0:
 		return

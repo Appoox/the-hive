@@ -31,10 +31,16 @@ var nest: NestSim
 func before_each():
 	rng = Rng.new(8471)
 	movement = Movement.from_dict(MOVEMENT_TUNING, TERRAIN_TUNING)
-	surface = SurfaceSim.from_dict(SURFACE_TUNING, 0.6, rng)
+	var entrance := Entrance.new(0, 10.0)
+	entrance.radius = 0.6
+	surface = SurfaceSim.from_dict(SURFACE_TUNING, [entrance], rng)
 	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
 	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
 	nest = NestSim.new(Terrain.from_dict(NEST_MAP, TERRAIN_TUNING))
+	# Nothing opens the top of that ground. It does as well for the way out to end at the
+	# wall below.
+	nest.entrances = surface.entrances
+	entrance.way = DistanceField.to(nest.terrain, Vector2(10.0, 1.5), 1.0, 0.0)
 	nest.forage_scent = PheromoneField.from_dict(Vector2i(20, 4), nest.terrain.open_tiles, PHEROMONE_TUNING)
 
 
@@ -235,8 +241,8 @@ func test_ants_come_out_at_the_edge_of_the_entrance_facing_every_way():
 	var sum := Vector2.ZERO
 	for i in range(200):
 		var ant := _forager()
-		assert_almost_eq(ant.position.distance_to(surface.entrance), 0.6, 1e-4)
-		assert_almost_eq(Vector2.from_angle(ant.bearing).dot((ant.position - surface.entrance).normalized()), 1.0, 1e-4,
+		assert_almost_eq(ant.position.distance_to(surface.entrances[0].place), 0.6, 1e-4)
+		assert_almost_eq(Vector2.from_angle(ant.bearing).dot((ant.position - surface.entrances[0].place).normalized()), 1.0, 1e-4,
 			"straight away from it")
 		sum += Vector2.from_angle(ant.bearing)
 	assert_lt(sum.length() / 200.0, 0.15, "no way more than another")
@@ -253,7 +259,7 @@ func test_a_searching_ant_wanders_and_covers_ground():
 		_run(DT)
 		assert_almost_eq(ant.position.distance_to(before), 2.0 * DT, 1e-4, "2 tiles per second, all the time")
 		turned += absf(angle_difference(bearing, ant.bearing))
-		furthest = maxf(furthest, ant.position.distance_to(surface.entrance))
+		furthest = maxf(furthest, ant.position.distance_to(surface.entrances[0].place))
 	assert_gt(furthest, 15.0, "of the 80 tiles it has walked")
 	assert_gt(turned, PI, "and not in a straight line")
 

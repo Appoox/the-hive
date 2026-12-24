@@ -142,7 +142,7 @@ func _start(tuning: Dictionary) -> void:
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
-	_build_nest(map)
+	_build_nest()
 	_build_surface()
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
@@ -235,7 +235,7 @@ func _show_scent_plainly(is_plain: bool) -> void:
 
 
 # Everything there is to see in the nest, from the back to the front.
-func _build_nest(map: Dictionary) -> void:
+func _build_nest() -> void:
 	var nest := _driver.world.nest
 	var layer := _add_layer(nest)
 	_terrain_renderer = TerrainRenderer.new()
@@ -255,8 +255,7 @@ func _build_nest(map: Dictionary) -> void:
 		"grain_strength": grain_strength,
 		"clump_strength": clump_strength,
 	})
-	# The map file's entrance_x only places the mound; the sim ignores it.
-	_terrain_renderer.set_entrance_x(float(map.get("entrance_x", -1000.0)))
+	_terrain_renderer.entrances = nest.entrances
 	layer.add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())

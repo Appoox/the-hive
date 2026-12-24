@@ -91,16 +91,16 @@ const MIN_MARK_PX := 2.5
 const RING_BELOW_PX := 45.0
 const RING_RADIUS_PX := 26.0
 const RING_WIDTH_PX := 4.0
-# On the surface a notch beside that edge points home: ants keep track of where their
-# nest lies (DESIGN.md §7.4). Where it starts and ends, from the ant's middle, how far
-# its back is dented, and half its width, in body lengths. It is beyond the feet and
-# whatever the ant carries, so that nothing hides it, and much longer than it is wide,
-# so that there is no doubt which way it points.
+# On the surface a notch beside that edge points home, to the nearest entrance: ants keep
+# track of where their nest lies (DESIGN.md §7.4). Where it starts and ends, from the
+# ant's middle, how far its back is dented, and half its width, in body lengths. It is
+# beyond the feet and whatever the ant carries, so that nothing hides it, and much
+# longer than it is wide, so that there is no doubt which way it points.
 const NOTCH_FROM := 0.72
 const NOTCH_TO := 1.08
 const NOTCH_DENT := 0.1
 const NOTCH_HALF_WIDTH := 0.115
-# It is for when the entrance is out of sight. It fades in while that goes this far off
+# It is for when that entrance is out of sight. It fades in while that goes this far off
 # the screen, in tiles.
 const NOTCH_FADE := 1.0
 
@@ -336,10 +336,10 @@ func _line_width(in_body_lengths: float, edge: float) -> float:
 	return maxf(in_body_lengths * _meshes_length_px, MIN_LINE_PX) + edge * 2.0
 
 
-# Points from an ant on the surface to the entrance, unless that is on the screen.
-# `view` is what is, in tiles.
+# Points from an ant on the surface to the nearest entrance, unless that is on the
+# screen. `view` is what is, in tiles.
 func _draw_notch(pose: AntPose, view: Rect2, zoom: float) -> void:
-	var home := scene_sim.entrance
+	var home := (scene_sim as SurfaceSim).nearest_entrance(pose.position).place
 	var out_of_sight := home.distance_to(home.clamp(view.position, view.end))
 	if out_of_sight <= 0.0:
 		return
