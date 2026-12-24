@@ -27,9 +27,9 @@ const TUNING := {
 		"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
 		"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3},
 	"worm": {"first_arrival": 1e9, "spawn_interval": 1e9, "spawn_interval_min": 1.0, "spawn_interval_decay": 1.0, "health_first": 60.0,
-		"health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2, "move_speed": 1.5, "meal": 3.0,
-		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_reach": 0.6, "snap_rest": 5.0, "patience": 5.0},
-	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0, "soldier_patience": 8.0,
+		"health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2, "move_speed": 1.5, "nest_speed_mult": 1.0, "meal": 3.0,
+		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_rest": 5.0, "patience": 5.0, "queen_from": 0.0},
+	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0,
 		"worm_sight": 3.0, "roused_time": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
@@ -39,7 +39,7 @@ const TUNING := {
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0, "take_reach": 1.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
 # 12 x 5 tiles: a floor at y = 2 that steps down to y = 3 at x = 4, so a run

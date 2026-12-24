@@ -132,8 +132,10 @@ var facing_gap_time := 0.0
 # or the sight of the worm made it do, now that there is neither where it is (Defence).
 var alarm_left := 0.0
 var roused_left := 0.0
-# Whether it has passed on the alarm that it smells (Alarm.pass_on).
+# Whether it has passed on the alarm that it smells (Alarm.pass_on), and whether that is what
+# it is laying now.
 var has_passed_on := false
+var is_passing_on := false
 # How much a soldier can still take from the worm, and whether it is biting it now.
 var health := 0.0
 var is_biting := false

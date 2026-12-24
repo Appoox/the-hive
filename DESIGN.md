@@ -366,7 +366,7 @@ The signature system. Everything about the colony's behaviour flows through it.
 | Any other ant, alarm | `ant_alarm_strength`, a fifth of that | In the same way, whenever it sees the worm. One that only smells alarm passes it on, once |
 | Any ant, alarm | `death_alarm_burst` | Where the worm has killed it |
 
-**Alarm is passed on** (v0.5, `sim/alarm.gd`). By itself it never got from the top of the shaft down to the brood. So every ant that smells it lays a little of its own as it runs, but only once and only while the alarm is fresh, or a large colony would alarm itself for ever. With 12 ants in the nest 84% are roused six seconds after the player has tapped, if the player's ant runs through the nest to the brood meanwhile, and 20% if it stays at the top. All is quiet again after about 45 seconds.
+**Alarm is passed on** (v0.5, `sim/alarm.gd`). By itself it never got from the top of the shaft down to the brood. So every ant that smells it lays a little of its own as it runs, but only once, and only while there is an **uproar**: while more alarm has just been raised than a single worker makes (`uproar_from`). The player makes an uproar alone, and within two seconds. Others only do once several of them have met the worm, and by then it is deep in the nest. That is what the player's alarm is worth. With 12 ants in the nest 84% are roused six seconds after the player has tapped at the top of the shaft and run down to the brood, and 18% if it stays at the top. All is quiet again after about half a minute.
 
 The ratio matters: `player_trail_strength` is roughly 4–5× `ai_trail_strength`. **The player is the scout who establishes a road; the colony reinforces and maintains it.** Without AI trail-laying the player becomes a manual logistics operator; without the strength gap possession becomes decorative.
 
@@ -520,8 +520,8 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - Fights
 - Cannot carry brood
 - **Forage scent:** ignores it
-- **Alarm scent:** moves toward the source and attacks what is there. If the alarm comes from outside it goes out and follows it uphill. [Real ones are fetched by a scent trail too](https://pubmed.ncbi.nlm.nih.gov/1198097/)
-- **The worm in sight:** waits just out of its reach until there are enough soldiers to drive it off, or all there are, or it begins to eat, but no longer than `soldier_patience`. One after the other they would all be killed. Real ants [judge how many of them there are](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1635503/) before they fight, too
+- **Alarm scent:** moves toward the source and attacks what is there. [Real ones are fetched by a scent trail too](https://pubmed.ncbi.nlm.nih.gov/1198097/). If the alarm comes from outside, soldiers wait for the worm inside the entrance and are all at it as soon as it puts its head in. When they went out to it they met it one by one, and an early alarm did more harm than good. The largest soldiers of a real ant do the same when army ants come: they [retreat into the nest and block the entrance with their heads](https://pmc.ncbi.nlm.nih.gov/articles/PMC3014660/)
+- **The worm in sight:** goes for it at once and bites whatever part of it is nearest. Soldiers that hang on to it also hold it back: enough of them hold it fast, and fewer only slow it down
 
 **Queen**
 - Not an ant agent. A static object in the queen chamber.
@@ -633,8 +633,9 @@ One enemy type in v1. One.
 **Built in v0.5** (`sim/raids.gd`, `sim/worm.gd`), after a real animal: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
 
 - **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
-- **What it eats, in this order:** larvae, then crumbs from the store, and if there is neither, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and that is the end of the colony. A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
-- **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map.
+- **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and that is the end of the colony. The first two worms are too small to do anything to her (`queen_from`). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
+- **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
+- **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
 - **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 60 health at first, 25 more each time, 500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones sooner.
 - **Two soldiers drive the first one off** without losing anybody, if they bite it together. For one of 200 health it takes eight, and for the biggest thirty.
 - **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.

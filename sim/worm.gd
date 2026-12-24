@@ -16,7 +16,10 @@ enum State {
 	DEAD,
 }
 # What it is after.
-enum Prey { NONE, LARVA, STORE, QUEEN }
+#
+# Larvae that lie in the nest come first. CARRIED is for when workers have all of them in their
+# jaws: then it follows them to where they are taken.
+enum Prey { NONE, LARVA, CARRIED, STORE, QUEEN }
 
 # How long it is and how thick, from its middle to its side, when it is as small and when it
 # is as large as they come, in tiles. A tunnel is 1.25 tiles wide.
@@ -24,6 +27,8 @@ const LENGTH := Vector2(4.0, 8.0)
 const RADIUS := Vector2(0.27, 0.46)
 # How far apart the places are kept that its head has been at, in tiles.
 const POINT_EVERY := 0.2
+# Larva.carrier_id of a larva that a worm has in its mouth: no ant has this id.
+const IN_ITS_MOUTH := -2
 
 var id: int
 var state := State.COMING
@@ -39,6 +44,9 @@ var head := Ant.new(-1)
 var eaten := 0.0
 var meal := 0.0
 var prey := Prey.NONE
+# Whether it has followed the larvae that are carried away as far as it could, and caught none
+# there.
+var has_lost_them := false
 var larva: Colony.Larva
 # How long it still takes over its mouthful, and until it can snap at another ant, in
 # seconds. How often it has bitten the queen, and how much longer it waits in the nest when
@@ -51,8 +59,11 @@ var patience := 0.0
 # mind. And whether it has come across a trail.
 var entrance_id := -1
 var is_on_trail := false
-# Whether soldiers are at it. Then it stands and fights, unless it is leaving.
+# Whether soldiers are at it, how many, and how many it takes to hold it fast. Fewer only slow
+# it down.
 var is_fighting := false
+var biters := 0
+var holds_against := 1
 # How much of it has gone into the ground, in tiles, and how long it has been dead.
 var sunk := 0.0
 var dead_for := 0.0

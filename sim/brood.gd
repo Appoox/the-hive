@@ -238,6 +238,8 @@ func go_to(ant: Ant, place: Vector2, world: World, dt: float) -> bool:
 
 # A larva that is carried is where its ant is.
 func _go_along(larva: Colony.Larva, world: World) -> void:
+	if larva.carrier_id == Worm.IN_ITS_MOUTH:
+		return
 	var ant := world.find_ant(larva.carrier_id)
 	if ant == null:
 		larva.is_carried = false

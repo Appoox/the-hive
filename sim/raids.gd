@@ -15,9 +15,9 @@ extends RefCounted
 # The keys this class reads from the "worm" and the "combat" sections of data/tuning.json:
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
-	"move_speed", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach", "snap_reach"]
-const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience"]
-const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "worm_sight"]
+	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach"]
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience", "queen_from"]
+const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "soldier_holds", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second"]
 # Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
 # at so many angles to either side of the way to the entrance, this far apart in degrees.
@@ -31,6 +31,9 @@ const TRAIL := 0.3
 const SCENT_FLOOR := 0.2
 # How far around an entrance it goes by to tell how much is carried in there, in tiles.
 const AROUND_ENTRANCE := 1.5
+# It snaps at workers that come this close to it, as a share of how far it reaches for what it
+# is after.
+const SNAPS_WITHIN := 0.75
 # It takes so many bites to kill the queen.
 const QUEEN_BITES := 6
 # The way to it, for ants, is worked out again after so many ticks.
@@ -71,6 +74,9 @@ static func is_tuning_valid(worm_tuning: Dictionary, combat_tuning: Dictionary) 
 	if not (TuningCheck.passes("Raids", worm_tuning, WORM_ABOVE_ZERO, WORM_ZERO_OR_MORE, []) \
 			and TuningCheck.passes("Raids", combat_tuning, COMBAT_ABOVE_ZERO, COMBAT_ZERO_OR_MORE, [])):
 		return false
+	if float(worm_tuning["health_growth"]) < 1.0:
+		push_error("Raids: health_growth must be at least 1, got %s." % float(worm_tuning["health_growth"]))
+		return false
 	if float(worm_tuning["retreat_health_pct"]) >= 1.0:
 		push_error("Raids: retreat_health_pct must be under 1, got %s." % float(worm_tuning["retreat_health_pct"]))
 		return false
@@ -92,12 +98,9 @@ func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
 	return worm != null and worm.is_alive() and worm.distance_to(place, scene_id) <= sight
 
 
-# How many soldiers it takes to drive the worm off before it kills any of them, if they all
-# bite it at once.
-func soldiers_needed() -> int:
-	var to_do := worm.health - worm.full_health * float(_tuning["retreat_health_pct"])
-	var lasts := soldier_health / maxf(_bite_strength(), 0.01)  # how long one of them does, in seconds
-	return ceili(to_do / maxf(float(_combat["soldier_damage_per_second"]) * lasts, 0.01))
+# How far soldiers hold it back now, from not at all, 0, to 1, when it cannot move any more.
+func _held_share() -> float:
+	return clampf(float(worm.biters) / maxi(worm.holds_against, 1), 0.0, 1.0)
 
 
 # How much the worm hurts a soldier in a second. A small one does not bite as hard as a big
@@ -110,9 +113,10 @@ func _bite_strength() -> float:
 func send(world: World, rng: Rng) -> void:
 	if worm != null:
 		return
-	var strength := minf(float(_tuning["health_first"]) + float(_tuning["health_growth"]) * visits, float(_tuning["health_most"]))
+	var strength := minf(float(_tuning["health_first"]) * pow(float(_tuning["health_growth"]), visits), float(_tuning["health_most"]))
 	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
 	worm.meal = float(_tuning["meal"])
+	worm.holds_against = ceili(strength / float(_combat["soldier_holds"]))
 	visits += 1
 	# Somewhere on the edge, any of it as likely as any other.
 	var size := world.surface.size
@@ -150,9 +154,13 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		return
 	worm.bite_rest = maxf(worm.bite_rest - dt, 0.0)
 	_snap(world)
-	if worm.is_fighting and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING:
-		pass  # It stands and fights.
-	elif worm.swallowing > 0.0:
+	# Soldiers that hang on to it hold it back, and enough of them hold it fast. If there are
+	# too few it goes on to where it was going, only more slowly, and eats what it finds there.
+	if worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING:
+		dt *= 1.0 - _held_share()
+	if worm.state == Worm.State.LEAVING or worm.state == Worm.State.SINKING:
+		_drop(world)
+	if worm.swallowing > 0.0:
 		worm.swallowing -= dt
 		if worm.swallowing <= 0.0 and worm.state == Worm.State.EATING:
 			_swallow(world)
@@ -177,8 +185,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 # --- Out on the surface -------------------------------------------------------------------
 
+# In the nest it is slower: it has to squeeze through the tunnels.
 func _speed() -> float:
-	return float(_tuning["move_speed"])
+	return float(_tuning["move_speed"]) * (float(_tuning["nest_speed_mult"]) if worm.head.scene_id == SceneSim.SceneId.NEST else 1.0)
 
 
 # How fast it goes, as a share of how fast an ant crawls. Movement has only that one speed.
@@ -256,27 +265,82 @@ func _hunt(world: World, dt: float) -> void:
 		if worm.patience <= 0.0:
 			worm.state = Worm.State.LEAVING
 		return
+	# Whoever it comes past with a larva in its jaws loses it.
+	var in_reach := _carried_larva_in_reach(world)
+	if in_reach != null:
+		worm.prey = Worm.Prey.LARVA
+		worm.larva = in_reach
+		_begin_to_eat(world)
+		return
+	if worm.prey == Worm.Prey.CARRIED:
+		# To where they are taken, or if there is nowhere to take them, to where they were.
+		var refuge := world.defence().way_to_refuge
+		if world.movement().follow(worm.head, nest.terrain, refuge if refuge != null else nest.way_to_brood, dt, _share(world)):
+			worm.has_lost_them = true
+			worm.prey = Worm.Prey.NONE
+		return
 	var place := _prey_place(world)
 	if worm.mouth().distance_to(place) <= float(_tuning["bite_reach"]):
-		worm.state = Worm.State.EATING
-		worm.swallowing = float(_tuning["bite_time"])
+		_begin_to_eat(world)
 		return
 	var way := nest.way_to_place(place, world.movement())
 	if world.movement().follow(worm.head, nest.terrain, way, dt, _share(world)):
-		worm.state = Worm.State.EATING
-		worm.swallowing = float(_tuning["bite_time"])
+		_begin_to_eat(world)
+
+
+# It has got to what it was after. A larva it takes in its mouth, out of the jaws of an ant if
+# need be. From then on nobody can take it away, but it drops it if it is driven off.
+func _begin_to_eat(world: World) -> void:
+	worm.state = Worm.State.EATING
+	worm.swallowing = float(_tuning["bite_time"])
+	if worm.prey != Worm.Prey.LARVA:
+		return
+	var carrier := world.find_ant(worm.larva.carrier_id)
+	if carrier != null:
+		world.brood().let_go(carrier)
+		if carrier.state == Ant.State.CARRYING_BROOD:
+			carrier.state = Ant.State.FLEEING
+	worm.larva.is_carried = true
+	worm.larva.carrier_id = Worm.IN_ITS_MOUTH
+	worm.larva.bed = -1
+	worm.larva.place = worm.mouth()
+
+
+# The larva in its mouth falls out, where it is now, and lives.
+func _drop(world: World) -> void:
+	if worm.larva == null:
+		return
+	if worm.larva.carrier_id == Worm.IN_ITS_MOUTH:
+		worm.larva.is_carried = false
+		worm.larva.carrier_id = -1
+		worm.larva.scene_id = worm.head.scene_id
+		worm.larva.place = world.nest.floor_below(worm.mouth()) if worm.head.scene_id == SceneSim.SceneId.NEST else worm.mouth()
+	worm.larva = null
+
+
+# The nearest larva that a worker has in its jaws within reach of its mouth, or null.
+func _carried_larva_in_reach(world: World) -> Colony.Larva:
+	var found: Colony.Larva = null
+	var reach := float(_tuning["bite_reach"])
+	for larva in world.colony.larvae:
+		if larva.is_carried and larva.scene_id == SceneSim.SceneId.NEST and larva.place.distance_to(worm.mouth()) <= reach:
+			reach = larva.place.distance_to(worm.mouth())
+			found = larva
+	return found
 
 
 # What it is after may have been carried away, or eaten up, since it chose it.
 func _is_prey_there(world: World) -> bool:
 	match worm.prey:
 		Worm.Prey.LARVA:
-			return worm.larva.is_at_home() and worm.larva in world.colony.larvae
+			return worm.larva in world.colony.larvae and (worm.larva.is_at_home() or worm.larva.carrier_id == Worm.IN_ITS_MOUTH)
+		Worm.Prey.CARRIED:
+			return _nearest_larva(world) == null and _can_follow_brood(world)
 		Worm.Prey.STORE:
 			# Brood comes first, if any has been brought back.
 			return world.colony.has_crumb() and _nearest_larva(world) == null
 		Worm.Prey.QUEEN:
-			return not world.colony.is_queen_dead and _nearest_larva(world) == null
+			return _is_queen_in_danger(world) and _nearest_larva(world) == null
 	return false
 
 
@@ -284,12 +348,26 @@ func _choose_prey(world: World) -> void:
 	worm.larva = _nearest_larva(world)
 	if worm.larva != null:
 		worm.prey = Worm.Prey.LARVA
+	elif _can_follow_brood(world):
+		worm.prey = Worm.Prey.CARRIED
 	elif world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF:
 		worm.prey = Worm.Prey.STORE
-	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen) < INF:
+	elif _is_queen_in_danger(world) and _way_there(world, world.nest.queen) < INF:
 		worm.prey = Worm.Prey.QUEEN
 	else:
 		worm.prey = Worm.Prey.NONE
+
+
+# The first ones are too small to do anything to the queen. Otherwise a young colony, which has
+# no brood for a while and hardly anything in its store, would be dead after six minutes.
+func _is_queen_in_danger(world: World) -> bool:
+	return not world.colony.is_queen_dead and worm.full_health >= float(_tuning["queen_from"])
+
+
+# Whether workers have larvae in their jaws somewhere in the nest, and it has not looked there
+# yet. What the player does with one it does not know.
+func _can_follow_brood(world: World) -> bool:
+	return not worm.has_lost_them and world.nest.ants.any(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.LARVA and not ant.is_steered)
 
 
 # The larva lying in the nest that it has the shortest way to, or null.
@@ -357,7 +435,7 @@ func _snap(world: World) -> void:
 		return
 	var scene := world.scenes[worm.head.scene_id]
 	var caught := SpatialIndex.nearest(scene.ants, Ant.Caste.WORKER, worm.mouth())
-	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["snap_reach"]):
+	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]) * SNAPS_WITHIN:
 		return
 	world.kill(caught)
 	worm.eaten += float(_tuning["ant_fill"])
@@ -368,21 +446,23 @@ func _snap(world: World) -> void:
 
 # Every soldier that is biting it hurts it, and it hurts the one that is nearest to its head.
 func _fight(world: World, dt: float) -> void:
-	worm.is_fighting = false
+	worm.biters = 0
 	var victim: Ant = null
 	for scene in world.scenes:
 		for ant in scene.ants:
 			if not ant.is_biting:
 				continue
-			worm.is_fighting = true
+			worm.biters += 1
 			worm.health -= float(_combat["soldier_damage_per_second"]) * dt
 			if victim == null or ant.position.distance_to(worm.mouth()) < victim.position.distance_to(worm.mouth()):
 				victim = ant
+	worm.is_fighting = worm.biters > 0
 	if victim != null:
 		victim.health -= _bite_strength() * dt
 		if victim.health <= 0.0:
 			world.kill(victim)
 	if worm.health <= 0.0:
+		_drop(world)
 		worm.state = Worm.State.DEAD
 		world.nest.way_to_worm = null
 		world.report(SimEvent.Type.WORM_DIED, worm.head.scene_id, worm.mouth(), worm.id)

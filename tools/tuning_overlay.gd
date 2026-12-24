@@ -76,6 +76,7 @@ const SLIDERS := {
 			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
 			["foraging", "bend_share", 0.0, 1.0, 0.05, ""],
 			["foraging", "homeward_pull", 0.0, 1.0, 0.05, ""],
+			["worm", "queen_from", 0.0, 2000.0, 10.0, ""],
 		],
 		"sniff": [
 			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
@@ -110,6 +111,7 @@ const SLIDERS := {
 			["nestwork", "spoil_load", 0.05, 1.0, 0.05, ""],
 			["nestwork", "spoil_haul_time", 0.0, 10.0, 0.5, " s"],
 			["nestwork", "heap_spread", 0.0, 1.0, 0.05, " tiles"],
+			["presentation", "entrance_glow_scale", 0.0, 3.0, 0.1, "x"],
 		],
 		"room": [
 			["nestwork", "room_per_ant", 0.5, 10.0, 0.5, " tiles²"],
@@ -123,6 +125,7 @@ const SLIDERS := {
 			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
 			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
+			["combat", "soldier_heal_time", 5.0, 600.0, 5.0, " s"],
 		],
 	},
 	"worm": {
@@ -130,7 +133,7 @@ const SLIDERS := {
 			["worm", "spawn_interval", 30.0, 900.0, 10.0, " s"],
 			["worm", "spawn_interval_min", 30.0, 600.0, 10.0, " s"],
 			["worm", "health_first", 10.0, 400.0, 10.0, ""],
-			["worm", "health_growth", 0.0, 100.0, 5.0, ""],
+			["worm", "health_growth", 1.0, 2.0, 0.05, "x"],
 			["worm", "move_speed", 0.5, 6.0, 0.1, " tiles/s"],
 		],
 		"meal": [
@@ -143,22 +146,22 @@ const SLIDERS := {
 		"fight": [
 			["worm", "damage_per_second", 0.0, 60.0, 1.0, ""],
 			["combat", "soldier_health", 5.0, 200.0, 5.0, ""],
-			["combat", "soldier_damage_per_second", 0.0, 40.0, 1.0, ""],
-			["combat", "soldier_patience", 0.0, 30.0, 1.0, " s"],
+			["combat", "soldier_damage_per_second", 0.0, 20.0, 0.5, ""],
+			["combat", "soldier_holds", 1.0, 100.0, 1.0, ""],
 			["worm", "retreat_health_pct", 0.0, 0.9, 0.05, ""],
 		],
 		"close": [
 			["nestwork", "close_time", 0.0, 4.0, 0.1, " s"],
 			["nestwork", "tunnel_width_max", 1.0, 1.6, 0.05, " tiles"],
 			["nestwork", "plug_radius", 0.7, 1.5, 0.05, " tiles"],
-			["worm", "snap_reach", 0.2, 2.0, 0.1, " tiles"],
 			["worm", "snap_rest", 0.0, 30.0, 0.5, " s"],
+			["worm", "patience", 0.0, 60.0, 1.0, " s"],
 		],
 		"rest": [
-			["worm", "health_most", 50.0, 2000.0, 50.0, ""],
+			["worm", "health_most", 50.0, 5000.0, 50.0, ""],
 			["worm", "spawn_interval_decay", 0.5, 1.0, 0.01, "x"],
 			["worm", "crumbs_fill", 0.1, 2.0, 0.1, ""],
-			["worm", "patience", 0.0, 60.0, 1.0, " s"],
+			["worm", "nest_speed_mult", 0.1, 1.5, 0.05, "x"],
 			["combat", "worm_sight", 1.0, 8.0, 0.5, " tiles"],
 		],
 	},
@@ -168,6 +171,7 @@ const SLIDERS := {
 			["terrain", "stroke_dig_time", 0.1, 2.0, 0.05, " s"],
 			["input", "stroke_length", 15.0, 150.0, 5.0, " px"],
 			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
+			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
 		],
 		"wind": [
 			["surface", "food_smell_reach", 1.0, 30.0, 0.5, " tiles"],
@@ -181,21 +185,21 @@ const SLIDERS := {
 			["pheromone", "ant_alarm_strength", 0.0, 50.0, 1.0, " /s"],
 			["pheromone", "alarm_half_life", 2.0, 60.0, 1.0, " s"],
 			["pheromone", "alarm_diffusion_rate", 0.0, 8.0, 0.1, " /s"],
-			["pheromone", "alarm_threshold", 0.02, 2.0, 0.02, ""],
+			["pheromone", "alarm_threshold", 0.05, 3.0, 0.05, ""],
 		],
 		"roused": [
 			["pheromone", "alarm_lay_time", 0.5, 15.0, 0.5, " s"],
 			["pheromone", "death_alarm_burst", 0.0, 60.0, 1.0, ""],
 			["pheromone", "entrance_transfer_rate", 0.0, 0.5, 0.01, ""],
 			["combat", "roused_time", 0.5, 20.0, 0.5, " s"],
-			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
+			["pheromone", "uproar_from", 5.0, 300.0, 5.0, ""],
 		],
 		"soldiers": [
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
 			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
 			["colony", "alert_alarm", 10.0, 2000.0, 10.0, ""],
 			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
-			["combat", "soldier_heal_time", 5.0, 600.0, 5.0, " s"],
+			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
 		],
 	},
 }

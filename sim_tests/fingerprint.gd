@@ -37,7 +37,7 @@ static func of(world: World) -> PackedByteArray:
 		state.append([source.position, source.crumbs])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
 		world.colony.is_dead, world.colony.gifts, world.colony.alert, world.colony.is_queen_dead])
-	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits])
+	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits, world.alarm()._raised, world.alarm()._noted_ago])
 	for plug in world.nest.plugs:
 		state.append([plug.middle, plug.ends])
 	var worm := world.raids().worm
@@ -60,4 +60,4 @@ static func _ant(ant: Ant) -> Array:
 		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id, ant.work_left, ant.drop_distance,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve,
 		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time,
-		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.health, ant.is_biting]
+		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.is_passing_on, ant.health, ant.is_biting]

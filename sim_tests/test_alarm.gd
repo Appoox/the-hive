@@ -117,6 +117,34 @@ func test_alarm_that_comes_from_outside_is_known_to():
 
 # --- Passing it on --------------------------------------------------------------------
 
+func test_a_second_alarm_elsewhere_does_not_call_soldiers_away():
+	var ant := world.find_ant(world.possessed_id)
+	var first := Vector2(29.0, 1.0)
+	world._movement.place(ant, world.nest.terrain, first)
+	_tap()
+	assert_lt(world.nest.alarm_place.distance_to(first), 1.0)
+	_tick(3.0)
+	world._movement.place(ant, world.nest.terrain, Vector2(33.0, 13.9))
+	_tap()
+	assert_lt(world.nest.alarm_place.distance_to(first), 1.0, "nobody has seen a worm down there")
+	_tick(9.0)
+	_tap()
+	assert_gt(world.nest.alarm_place.y, 12.0, "but by now that may be another one")
+
+
+func test_the_player_makes_an_uproar_alone_and_a_single_worker_does_not():
+	var worker: Ant = world.living_ants().filter(func(ant: Ant) -> bool: return ant.id != world.possessed_id and ant.caste == Ant.Caste.WORKER)[0]
+	world.alarm().raise(worker, world)
+	for i in range(20 * 6):
+		_tick(0.05)
+		assert_false(world.alarm().is_uproar())
+	_tick(60.0)
+	_tap()
+	assert_false(world.alarm().is_uproar(), "it takes a moment")
+	_tick(2.5)
+	assert_true(world.alarm().is_uproar())
+
+
 func test_ants_that_smell_alarm_pass_it_on_and_so_it_gets_through_the_whole_nest():
 	for file_tuning: Dictionary in [JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))]:
 		file_tuning["worm"]["first_arrival"] = 1e9

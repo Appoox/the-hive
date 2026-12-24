@@ -7,11 +7,10 @@ const TUNING_PATH := "res://data/tuning.json"
 
 # The numbers these tests go by, so that finding better ones for the game changes nothing here.
 const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
-	"health_first": 60.0, "health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
-	"move_speed": 2.5, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
-	"bite_reach": 0.8, "snap_reach": 0.6, "snap_rest": 5.0, "patience": 15.0}
-const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0,
-	"soldier_patience": 8.0, "worm_sight": 3.0, "roused_time": 4.0}
+	"health_first": 60.0, "health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
+	"move_speed": 2.5, "nest_speed_mult": 1.0, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
+	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "queen_from": 0.0}
+const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "roused_time": 4.0}
 
 var tuning: Dictionary
 var world: World
@@ -90,7 +89,9 @@ func test_each_one_is_bigger_than_the_last_up_to_a_limit():
 		strengths.append(worm.health)
 		lengths.append(worm.length)
 		world.raids().worm = null
-	assert_eq(strengths, [60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 180.0, 200.0, 200.0] as Array[float])
+	for i in range(9):
+		assert_almost_eq(strengths[i], minf(60.0 * pow(1.2, i), 200.0), 1e-3)
+	assert_eq(strengths[7], 200.0)
 	assert_lt(lengths[0], lengths[7])
 	assert_eq(lengths[7], 8.0)
 
@@ -163,6 +164,80 @@ func test_it_eats_larvae_first_until_it_has_had_its_fill_and_leaves():
 	assert_gt(world.raids().next_in, 200.0)
 
 
+func test_it_is_slower_in_the_nest_than_outside():
+	tuning["worm"]["nest_speed_mult"] = 0.4
+	_build_defenceless()
+	var worm := _send()
+	_bring_close(worm)
+	worm.head.position = world.surface.entrances[0].place + Vector2(8.0, 0.0)
+	var from := worm.head.position
+	_tick(1.0)
+	assert_almost_eq(worm.head.position.distance_to(from), 2.5, 0.2)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST and worm.mouth().y > 1.0))
+	var gone := 0.0
+	for i in range(20):
+		from = worm.head.position
+		_tick(0.05)
+		gone += worm.head.position.distance_to(from)
+	assert_almost_eq(gone, 1.0, 0.1)
+
+
+# A worm in a nest with two workers. The player's is out of the way, and the other has just
+# taken the only larva in its jaws, at the end of the nursery. Returns that one.
+func _send_after_a_carrier() -> Ant:
+	tuning["colony"]["starting_ants"] = 2
+	tuning["colony"]["soldier_ratio_default"] = 0.0
+	tuning["colony"]["starting_larvae"] = 1
+	_build()
+	world._movement.place(world.find_ant(world.possessed_id), world.nest.terrain, Vector2(37.0, 5.3))
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for ant in world.nest.ants:
+		if ant.id != world.possessed_id:
+			world.brood().let_go(ant)
+			world._movement.place(ant, world.nest.terrain, Vector2(37.0, 13.9))
+			world.brood().take(ant, world.colony.larvae[0])
+			ant.state = Ant.State.CARRYING_BROOD
+			return ant
+	return null
+
+
+# Until the worm eats. The ant with the larva is cornered: it cannot get away over the ceiling.
+func _until_it_eats(carrier: Ant) -> bool:
+	return _tick_until(func() -> bool:
+		if carrier.carried == Ant.Carried.LARVA:
+			world._movement.place(carrier, world.nest.terrain, world.nest.floor_below(world.nest.nursery))
+		return world.raids().worm.state == Worm.State.EATING)
+
+
+func test_it_follows_a_larva_that_is_carried_and_takes_it_out_of_the_jaws():
+	var carrier := _send_after_a_carrier()
+	var worm := world.raids().worm
+	_tick(0.1)
+	assert_eq(worm.prey, Worm.Prey.CARRIED)
+	assert_true(_until_it_eats(carrier))
+	assert_eq(worm.prey, Worm.Prey.LARVA)
+	assert_ne(carrier.carried, Ant.Carried.LARVA)
+	assert_eq(world.colony.larvae.size(), 1, "it is still in its mouth")
+	_tick(1.6)
+	assert_eq(world.colony.larvae.size(), 0)
+	assert_eq(worm.eaten, 1.0)
+
+
+func test_it_drops_the_larva_in_its_mouth_when_it_is_driven_off():
+	var carrier := _send_after_a_carrier()
+	var worm := world.raids().worm
+	assert_true(_until_it_eats(carrier))
+	worm.state = Worm.State.LEAVING
+	_tick(0.05)
+	var larva := world.colony.larvae[0]
+	assert_eq(worm.eaten, 0.0)
+	assert_lt(larva.place.distance_to(worm.mouth()), 1.0)
+	_tick(1.6)
+	assert_eq(world.colony.larvae.size(), 1, "and it lives")
+
+
 func test_without_brood_it_goes_for_the_store():
 	_build_defenceless()
 	world.colony.larvae.clear()
@@ -183,6 +258,19 @@ func test_with_nothing_else_to_eat_it_kills_the_queen_and_that_is_the_end():
 	assert_true(_tick_until(func() -> bool: return world.colony.is_queen_dead, 60.0))
 	assert_true(world.colony.is_dead)
 	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_DIED).size(), 1)
+
+
+func test_a_small_one_leaves_the_queen_alone():
+	tuning["worm"]["queen_from"] = 100.0
+	tuning["worm"]["patience"] = 3.0
+	tuning["colony"]["starting_larvae"] = 0
+	tuning["colony"]["starting_food"] = 0.0
+	_build_defenceless()
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 10.0), "there is nothing for it here")
+	assert_eq(worm.queen_bites, 0)
 
 
 func test_a_worker_that_gets_too_close_is_eaten_and_fills_it_only_a_little():

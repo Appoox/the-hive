@@ -261,7 +261,6 @@ func retune(tuning: Dictionary) -> bool:
 	_closing = closing
 	_defence.roused_time = defence.roused_time
 	_defence.heal_time = defence.heal_time
-	_defence.soldier_patience = defence.soldier_patience
 	_raids.retune(tuning["worm"], tuning["combat"])
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])

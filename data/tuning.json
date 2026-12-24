@@ -52,7 +52,7 @@
   },
 
   "pheromone": {
-    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength. ALARM: an ant that sees the worm lays ant_alarm_strength of it a second at first, wherever it goes, and evenly less over alarm_lay_time seconds. The one you steer lays player_alarm_strength, but only at the touch of the button. Where an ant is killed there is death_alarm_burst at once. In the nest alarm spreads by alarm_diffusion_rate, much faster than anything outside. entrance_transfer_rate of it goes through an entrance on every tick. Ants react to alarm_threshold of it.",
+    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength. ALARM: an ant that sees the worm lays ant_alarm_strength of it a second at first, wherever it goes, and evenly less over alarm_lay_time seconds. The one you steer lays player_alarm_strength, but only at the touch of the button. Where an ant is killed there is death_alarm_burst at once. In the nest alarm spreads by alarm_diffusion_rate, much faster than anything outside. entrance_transfer_rate of it goes through an entrance on every tick. Ants react to alarm_threshold of it. They pass it on as long as there is an UPROAR: while uproar_from of it has been raised lately, which the one you steer does alone, and others only if several of them have met the worm.",
     "diffusion_rate": 0.02,
     "forage_half_life": 180.0,
     "alarm_half_life": 10.0,
@@ -62,7 +62,8 @@
     "player_alarm_strength": 40.0,
     "ant_alarm_strength": 8.0,
     "alarm_lay_time": 5.0,
-    "alarm_threshold": 0.1,
+    "alarm_threshold": 0.3,
+    "uproar_from": 60.0,
     "death_alarm_burst": 10.0,
     "entrance_transfer_rate": 0.15,
     "gradient_sample_radius": 2
@@ -136,35 +137,36 @@
   },
 
   "worm": {
-    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth more, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes within snap_reach of that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is.",
+    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. One that comes with less health than queen_from is too small to do anything to the queen. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is.",
     "first_arrival": 270.0,
     "spawn_interval": 300.0,
     "spawn_interval_min": 180.0,
     "spawn_interval_decay": 0.97,
-    "health_first": 60.0,
-    "health_growth": 25.0,
-    "health_most": 500.0,
-    "damage_per_second": 24.0,
+    "health_first": 100.0,
+    "health_growth": 1.4,
+    "health_most": 1500.0,
+    "damage_per_second": 15.0,
     "retreat_health_pct": 0.2,
     "move_speed": 2.5,
+    "nest_speed_mult": 0.5,
     "meal": 3.0,
     "crumbs_per_bite": 5.0,
     "crumbs_fill": 0.5,
     "ant_fill": 0.25,
     "bite_time": 1.5,
     "bite_reach": 0.8,
-    "snap_reach": 0.6,
     "snap_rest": 5.0,
-    "patience": 15.0
+    "patience": 15.0,
+    "queen_from": 190.0
   },
 
   "combat": {
-    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing. A soldier bites whatever part of the worm is within soldier_attack_range tiles, and gets over all that it can take in soldier_heal_time seconds. One that sees the worm waits out of its reach until there are enough of them, but no longer than soldier_patience seconds. Any ant sees the worm from worm_sight tiles away. It goes on with what that or alarm made it do for roused_time seconds after there is neither where it is.",
+    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing. A soldier bites whatever part of the worm is within soldier_attack_range tiles, and gets over all that it can take in soldier_heal_time seconds. Each holds soldier_holds of the worm's health fast: soldiers that hold half of it halve its speed, and those that hold all of it stop it. Any ant sees the worm from worm_sight tiles away. It goes on with what that or alarm made it do for roused_time seconds after there is neither where it is.",
     "soldier_health": 40.0,
-    "soldier_damage_per_second": 8.0,
+    "soldier_damage_per_second": 3.0,
     "soldier_attack_range": 1.0,
+    "soldier_holds": 10.0,
     "soldier_heal_time": 90.0,
-    "soldier_patience": 8.0,
     "worm_sight": 3.0,
     "roused_time": 4.0
   },

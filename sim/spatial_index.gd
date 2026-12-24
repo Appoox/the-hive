@@ -10,15 +10,6 @@ class_name SpatialIndex
 extends RefCounted
 
 
-# How many ants of this caste are within `radius` tiles of `place`.
-static func count_near(ants: Array[Ant], caste: Ant.Caste, place: Vector2, radius: float) -> int:
-	var count := 0
-	for ant in ants:
-		if ant.caste == caste and ant.position.distance_to(place) <= radius:
-			count += 1
-	return count
-
-
 # The ant of this caste nearest to `place`, or null if there is none. Of two just as
 # near, the one that comes first.
 static func nearest(ants: Array[Ant], caste: Ant.Caste, place: Vector2) -> Ant:
