@@ -15,7 +15,7 @@ const PADDING := 24.0
 const CORNER_RADIUS := 18
 const SIGN_SIZE := 48.0
 const SIGN_GAP := 12.0
-const NEXT_GAP := 30.0
+const NEXT_GAP := 42.0
 const FONT_SIZE := 40
 # Room for so many digits, so that nothing moves about while the numbers change.
 const DIGITS := 3

@@ -44,8 +44,19 @@ float value_noise(vec2 p) {
 			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// Every finer layer is turned, or their common grid shows as squares close up.
+vec2 turned(vec2 p) {
+	return vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+}
+
 float fbm(vec2 p) {
-	return value_noise(p) * 0.6 + value_noise(p * 2.1 + 11.7) * 0.28 + value_noise(p * 4.3 + 5.1) * 0.12;
+	vec2 finer = turned(p) * 2.1 + 11.7;
+	return value_noise(p) * 0.56 + value_noise(finer) * 0.28 + value_noise(turned(finer) * 2.1 + 5.1) * 0.16;
+}
+
+// Around zero, and mostly within -0.5 to 0.5.
+float fine_grain(vec2 p) {
+	return (value_noise(p / GRAIN_PX) + value_noise(turned(p) / (GRAIN_PX * 0.45) + 31.7) - 1.0) * 0.85;
 }
 
 // Which way the facet leans that a place on a stone belongs to: a stone is not round, but
@@ -75,11 +86,11 @@ vec3 stone(vec2 p, vec2 out_from, float rim, float lightness) {
 	float light = max(dot(normal, LIGHT_FROM), 0.0);
 	// A bump is lighter where it rises away from the light.
 	float relief = fbm((p + vec2(2.0, 2.6)) / BUMP_PX) - fbm(p / BUMP_PX);
-	float grain = value_noise(p / GRAIN_PX) - 0.5;
+	float grain = fine_grain(p);
 	vec3 colour = stone_colour.rgb * mix(0.8, 1.15, lightness);
 	float lichen = smoothstep(0.6, 0.72, fbm(p / LICHEN_PX + 40.0) + (value_noise(p / 3.0) - 0.5) * 0.14);
 	colour = mix(colour, lichen_colour.rgb, lichen * 0.45);
-	return colour * (0.42 + 0.82 * light + relief * 1.5 + grain * 0.13);
+	return colour * (0.42 + 0.82 * light + relief * 1.4 + grain * 0.2);
 }
 
 vec3 twig(vec2 p, vec2 out_from, float rim, float turn, float lightness) {
@@ -88,7 +99,7 @@ vec3 twig(vec2 p, vec2 out_from, float rim, float turn, float lightness) {
 	float streaks = fbm(on_bark / STREAK_PX);
 	vec3 normal = normalize(vec3(out_from, sqrt(max(1.0 - rim * rim, 0.0)) + 0.12));
 	float light = max(dot(normal, LIGHT_FROM), 0.0);
-	float grain = value_noise(p / GRAIN_PX) - 0.5;
+	float grain = fine_grain(p);
 	vec3 colour = twig_colour.rgb * mix(0.82, 1.18, lightness) * mix(0.62, 1.3, streaks);
 	return colour * (0.42 + 0.92 * light + grain * 0.12);
 }

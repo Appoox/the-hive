@@ -2,7 +2,7 @@
 # Watching the whole colony live (DESIGN.md §12). A button beside Tune switches between
 # the player's ant and a view of everything, in which that ant lives by itself too.
 # There this shows how the colony is doing, says which of the two scenes to look at,
-# lets time go faster, because a colony takes 40 minutes to grow up, and starts another
+# lets time go faster, because a colony takes about an hour to grow up, and starts another
 # colony in place of this one.
 class_name ColonyOverlay
 extends CanvasLayer

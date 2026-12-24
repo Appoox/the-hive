@@ -75,7 +75,7 @@ outline, one of the colony's workers.
 
 **Colony** in the top left corner shows the whole nest at once, and **Surface**
 the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
-a colony takes 40 minutes to grow up. **Your ant** goes back to it, and
+a colony takes about an hour to grow up. **Your ant** goes back to it, and
 **Restart** begins another colony. The panel in the corner says how the colony is
 doing, how long the machine takes for a tick, and how many frames it draws a
 second. **Tune** has sliders for all of it.
