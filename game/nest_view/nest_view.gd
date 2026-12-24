@@ -66,6 +66,7 @@ const TOOLS_LAYER := 3
 @export var queen_stripe_colour := Color(0.86, 0.66, 0.4)
 # What a colony has in its nest besides ants.
 @export var crumb_colour := Color(0.93, 0.78, 0.38)
+@export var food_smell_colour := Color(1.0, 0.84, 0.36)
 @export var larva_colour := Color(0.95, 0.91, 0.8)
 # The two-frame leg flicker and the body bob (DESIGN.md §11.3). The legs
 # switch frame every leg_flicker_stride tiles crawled (0 turns both off). The
@@ -100,6 +101,7 @@ var _tile_size := 1.0
 var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _scent_overlays: Array[ScentOverlay] = []
+var _food_smell_renderer: FoodSmellRenderer
 var _scent_button: ScentButton
 var _thumb_input: ThumbInput
 var _camera: CameraController
@@ -293,6 +295,11 @@ func _build_surface() -> void:
 	})
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
+	_food_smell_renderer = FoodSmellRenderer.new()
+	_food_smell_renderer.scene_sim = surface
+	_food_smell_renderer.tile_render_size = _tile_size
+	_food_smell_renderer.set_look({"smell_colour": food_smell_colour})
+	layer.add_child(_food_smell_renderer)
 	var food_renderer := FoodRenderer.new()
 	food_renderer.scene_sim = surface
 	food_renderer.tile_render_size = _tile_size
@@ -369,6 +376,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	for overlay in _scent_overlays:
 		overlay.wisp_opacity = float(presentation["scent_wisp_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:

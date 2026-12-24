@@ -361,6 +361,7 @@ This is cheap, and it earns the off-screen awareness signal for free: **the entr
 
 - **Faint in-world wisps at all times**, in both scenes: strands of vapour that curl where the scent lies (`game/scent.gdshader`).
 - **A full heatmap on a toggle button**, available in both scenes: scent shown plainly, by how strong it is. The button is in the top right corner and has a sign, no words.
+- **The smell of food** (§6.3) as faint golden strands that rise from every source and end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it a few tiles before it comes into view. The button does not change them: it shows what ants have laid.
 
 ### 5.6 Cost
 

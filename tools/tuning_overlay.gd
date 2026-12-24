@@ -52,6 +52,7 @@ const SLIDERS := {
 			["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],
 			["presentation", "scent_wisp_opacity", 0.0, 1.0, 0.05, ""],
 			["presentation", "scent_heatmap_opacity", 0.0, 1.0, 0.05, ""],
+			["presentation", "food_smell_opacity", 0.0, 1.0, 0.05, ""],
 		],
 	},
 	"trails": {

@@ -135,6 +135,7 @@
     "camera_smoothing": 0.22,
     "scent_wisp_opacity": 0.35,
     "scent_heatmap_opacity": 0.75,
+    "food_smell_opacity": 0.7,
     "entrance_glow_scale": 1.0
   }
 }
