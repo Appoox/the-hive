@@ -152,13 +152,29 @@ name the implication before starting.
 
 ## Current milestone
 
-**v0.3** — Trails: a colony that finds its food by scent on a surface of its
-own, with your ant as one of its workers.
+**v0.4** — One game: digging that pays off on the surface, food that makes the
+nest grow, and workers that dig and carry the dirt out.
 
-The question this rung answers: *is indirect control satisfying or
-frustrating?*
+The question this rung answers: *is this one game or two?*
 
 Anything that does not serve answering that question is out of scope for now.
+
+**Progress against `DESIGN.md` §15.3:**
+
+- [ ] Item 1 — entrances you dig yourself
+- [ ] Item 2 — dirt that workers carry out
+- [ ] Item 3 — room for every ant, a queen who waits, and workers that dig
+- [ ] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out
+- [ ] Item 5 — numbers and pause on the screen
+- [ ] Item 6 — find the numbers again
+- [ ] Item 7 — play it on the phone
+
+### v0.3 — done
+
+Trails: a colony that finds its food by scent on a surface of its own, with your
+ant as one of its workers. Its question was *is indirect control satisfying or
+frustrating?* The answer: "The animations need more work, but for this stage,
+everything looks good." The animations are on v0.5's list.
 
 **Progress against `DESIGN.md` §15.2:**
 
@@ -169,7 +185,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 5 — the surface, its ants and the scent drawn, and a button that shows scent plainly; the smell of food as golden strands
 - [x] Item 6 — your ant a worker of the colony, in both scenes (`DESIGN.md` §7.4, §10.2), with a notch beside its outline that points home
 - [x] Item 7 — the numbers: one crumb you bring home sends 3 of 5 idle workers out along your trail within a minute. With a player who scouts, about 57 ants after 30 minutes and 75 after an hour; left alone, 32 and 60 (`DESIGN.md` §15.2). For that the queen counts on only 70% of what comes in
-- [ ] Item 8 — play it on the phone
+- [x] Item 8 — played. The answer to this rung's question: "The animations need more work, but for this stage, everything looks good."
 
 ### v0.2 — done
 

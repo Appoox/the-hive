@@ -48,7 +48,9 @@ list, say so instead of building it.
 ## Presentation
 
 22. **No audio of any kind.**
-23. **No walk-cycle animation.** Rigid sprites rotated to surface normals.
+23. **No walk-cycle animation until v0.5.** Rigid sprites rotated to surface
+    normals. Decided on 24 December 2026: in v0.5 the legs really step, and
+    digging looks more realistic (`DESIGN.md` §11.3).
 24. **No commissioned or final art.** Coloured shapes.
 25. **No text anywhere.** Numbers only.
 26. **No minimap.**

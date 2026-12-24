@@ -644,7 +644,7 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - **Vector**, 1920×1080 design resolution, `canvas_items` stretch.
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
-- **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. At 12 pixels long nobody can see a walk cycle anyway.
+- **No walk cycles until v0.5.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. The reason was that at 12 pixels long nobody can see a walk cycle anyway. At the zoom chosen since, an ant is about 140 pixels long. So, decided on 24 December 2026, in v0.5 its legs really step, [three at a time](https://pubmed.ncbi.nlm.nih.gov/9317406/) as those of real ants do while the other three stand still, and digging looks more realistic too.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
@@ -700,8 +700,8 @@ For now, checks run **locally**, not on a hosted CI runner: one script, `tools/c
 | **v0.1** | One ant, hand-made tunnel, crawl + dig, tuning overlay, running on the phone | Does surface-crawling feel good under a thumb? |
 | **v0.2** | Headless colony sim: 20 ants, food, larvae, hunger, GUT tests | Is there an economy here, or does it always spiral? |
 | **v0.3** | Pheromone field, gradient-following, trails visible; the surface in its plainest form, and going out onto it; your ant a worker of a living colony | Is indirect control satisfying or frustrating? |
-| **v0.4** | A surface worth crossing, entrances you dig yourself, full control set; workers that dig and haul spoil, and chamber space for the brood | Is this one game or two? |
-| **v0.5** | Procgen nest, surface map, one worm, larvae at risk | **The build you show your friend.** |
+| **v0.4** | Entrances you dig yourself, workers that dig and haul spoil, room for every ant, a surface worth crossing, numbers on screen and pause | Is this one game or two? |
+| **v0.5** | Procgen nest, surface map, one worm, larvae at risk; alarm, collapse and the share of soldiers; ants that really step, and dig more realistically | **The build you show your friend.** |
 
 Each rung is independently abandonable. If the answer to a rung's question is bad, that is a successful outcome — it was cheap to find out.
 
@@ -789,7 +789,7 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 Left for later: alarm scent, and the link between the two scenes' fields that carries it out of the entrance (§5.4). Nothing raises an alarm before there is a worm.
 
-**The question v0.3 answers** is *is indirect control satisfying or frustrating.*
+**The question v0.3 answers** is *is indirect control satisfying or frustrating.* The answer, played on 24 December 2026: "The animations need more work, but for this stage, everything looks good."
 
 **What the numbers do now,** measured headless with `tools/colony_run.gd` or the same simulation. "With a player" is a simple program that steers the possessed ant: it searches by what a phone's screen would show, brings home one crumb from each source it finds, and looks for the next.
 
@@ -798,6 +798,27 @@ Left for later: alarm scent, and the link between the two scenes' fields that ca
 - **With a player who scouts, a colony has about 57 ants after 30 minutes and 75 after an hour.** Left alone it has 32 and 60. Before food had a smell and ants noticed it from 2 tiles, that was 25 and 50, and with a player much the same as now. So the smell helps the colony's own scouts, and yours is still worth having. Both end up between about 70 and 85 ants. Of 8 colonies left alone for three hours none lost a single ant to hunger.
 - **When food stops growing back after an hour, the colony is dead 40 to 50 minutes later.** In v0.2 it was 25. The queen counts on less now and leaves more in the store. §1.4 wants a badly played colony dead in 20 to 30 minutes, but so far there is nothing a player could do badly enough to kill one. That number is worth another look once there is a worm.
 - **It costs more than in v0.2, and is still light.** A tick takes 0.9 ms with 83 ants and 2 ms with 163, on the same 2.1 GHz server core. On screen, 67 ants take 46 draw calls in the nest and 23 on the surface. The phone has not been measured yet.
+
+### 15.3 v0.4 — one game
+
+Ordered, like the lists above. Decided on 24 December 2026:
+
+- What makes the surface worth crossing are stones and twigs that ants have to walk around, and bigger finds further out.
+- An entrance you dig comes out on the surface as far left or right of the first one as it is in the nest. Ants go home through the entrance they came out of, so the colony starts using a new one once a trail runs through it.
+- Every ant needs room, not only the larvae: there are never more than three of those at once. When it gets crowded the queen waits, and idle workers widen chambers or dig new ones. What the player digs counts too.
+- Only the numbers and pause come now. Alarm, collapsing a tunnel and the share of soldiers come with the worm in v0.5: until then there is nothing to use them on.
+- The animations get their work in v0.5 (§11.3): legs that step, and more realistic digging.
+- Wind that carries the smell of food (§17) comes later still.
+
+1. **Entrances.** A shaft dug up through the top of the ground is a way out, and a hole in the surface (§10.3).
+2. **Dirt.** Workers carry out what has been dug, load by load, and heap it up around the entrances (§4.3).
+3. **Room.** How many ants the nest has room for, a queen who waits, and workers who dig (§4.4, §8.3). The nest starts smaller, so that it can grow.
+4. **The surface.** Stones and twigs in the way, and more food the further out it lies (§8.1, §10.1).
+5. **Numbers and pause** on the screen (§11.1, §11.2).
+6. **Find the numbers** again.
+7. **Play it** on the phone.
+
+**The question v0.4 answers** is *is this one game or two.*
 
 ---
 
@@ -841,7 +862,7 @@ Recorded so they are not forgotten, and not built:
 - Follower squad
 - Enemy tunnelling
 - Day/night, weather, seasons
-- **Wind that carries the smell of food.** Decided on 24 December 2026: later, not when. The smell would lie downwind of the food instead of all round it (§6.3), and that is how real ants find food: [desert ants](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) walk across the wind until they come into the smell, and then up the wind to the food. It takes a wind that the player can see. A wind is weather, so it is out of v1 for now (NOT_IN_V1 #2).
+- **Wind that carries the smell of food.** Decided on 24 December 2026: later, not when; and when v0.4 was planned, later still. The smell would lie downwind of the food instead of all round it (§6.3), and that is how real ants find food: [desert ants](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) walk across the wind until they come into the smell, and then up the wind to the food. It takes a wind that the player can see. A wind is weather, so it is out of v1 for now (NOT_IN_V1 #2).
 - Rival colonies
 - Audio
 - Corpses as food
