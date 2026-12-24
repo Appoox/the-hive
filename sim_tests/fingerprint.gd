@@ -53,7 +53,7 @@ static func of(world: World) -> PackedByteArray:
 
 static func _ant(ant: Ant) -> Array:
 	return [ant.id, ant.position, ant.square, ant.segment_index, ant.normal,
-		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim,
+		ant.display_normal, ant.facing_sign, ant.heading, ant.move_intent, ant.dig_intent, ant.dig_aim, ant.digs_by_strokes, ant.strokes_due,
 		ant.digging, ant.bite_centre, ant.dig_direction, ant.is_through, ant.crossing, ant.landing, ant.hole_distance,
 		ant.roll, ant.followed_drag, ant.followed_normal, ant.facing_gap_time,
 		ant.bearing, ant.wanted_bearing, ant.round_side, ant.stride_left, ant.search_left, ant.rest_left, ant.discouraged_left,

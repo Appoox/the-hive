@@ -42,6 +42,8 @@ var _has_acted := false
 # worm (tools/colony_overlay.gd).
 var _is_alarm_due := false
 var _is_worm_due := false
+# How many strokes the thumb has made since the last tick, if it digs by strokes.
+var _strokes := 0
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
@@ -121,6 +123,11 @@ func act(is_held: bool) -> void:
 	_has_acted = _has_acted or is_held
 
 
+# The thumb has made a stroke into the ground (ThumbInput).
+func stroke() -> void:
+	_strokes += 1
+
+
 func raise_alarm() -> void:
 	_is_alarm_due = true
 
@@ -134,6 +141,8 @@ func send_worm() -> void:
 func _next_input() -> TickInput:
 	var next := TickInput.new(input.move, input.dig, input.aim)
 	next.is_away = input.is_away
+	next.strokes = input.strokes if input.strokes == TickInput.STEADILY else _strokes
+	_strokes = 0
 	next.act = _is_acting or _has_acted
 	next.alarm = _is_alarm_due
 	next.send_worm = _is_worm_due

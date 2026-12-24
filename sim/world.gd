@@ -378,6 +378,7 @@ func _apply_input(input: TickInput) -> void:
 		return
 	if input.is_away:
 		if ant.is_steered:
+			ant.digs_by_strokes = false
 			_foraging.take_over(ant)
 		return
 	if not ant.is_steered:
@@ -393,6 +394,8 @@ func _apply_input(input: TickInput) -> void:
 	ant.move_intent = _held_on(ant, input.move)
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
+	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
+	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes else 0
 	_handling.act(ant, input.act, self)
 	if input.alarm:
 		_alarm.raise(ant, self)

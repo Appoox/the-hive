@@ -8,6 +8,8 @@
 class_name TickInput
 extends RefCounted
 
+const STEADILY := -1
+
 # The drag, as a direction in tile space of length 0 to 1. The length scales
 # speed up to crawl_speed (DESIGN.md §6.1).
 var move := Vector2.ZERO
@@ -16,6 +18,10 @@ var dig := false
 # Which way to dig, as a direction in tile space; its length does not matter.
 # Zero is not aimed: straight into the ground under the feet (§4.2).
 var aim := Vector2.ZERO
+# How it digs, while `dig` says that it does. STEADILY is what a held thumb means. Anything
+# else is by strokes of the thumb (DESIGN.md §11.1): how many it has made since the last tick,
+# each of them so much work as Movement.stroke_dig_time says.
+var strokes := STEADILY
 # Whether the button for taking up and putting down is held (Handling), and whether the one
 # for alarm has been tapped since the last tick (Alarm).
 var act := false

@@ -13,13 +13,13 @@ const DT := 0.05  # one tick at 20 Hz
 const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
 	"step_across_reach": 0.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
-	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
+	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 # The shipped starting values, for tests of what a whole tunnel turns out like.
 # Depth scaling is on: it makes the cells of one bite take different times, most
 # of all from top to bottom, so digging sideways or up is where a bite that
 # opened piecemeal would show.
 const TUNNEL_TUNING := {"cells_per_tile": 8, "dig_time_base": 2.0, "dig_depth_multiplier": 0.05, "dig_bite_radius": 0.6,
-	"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0}
+	"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0, "stroke_dig_time": 0.4}
 
 # 8 x 4 tiles: open above y = 2, soil below. A flat floor at y = 2, the map's
 # edges as walls and ceiling.
@@ -563,6 +563,60 @@ func _bites_while_held(ant: Ant, ticks: int) -> int:
 	return bites
 
 
+# One tick of a dig by strokes, with this many of them made since the last tick.
+func _stroke(ant: Ant, strokes: int) -> Dictionary:
+	ant.dig_intent = true
+	ant.digs_by_strokes = true
+	ant.strokes_due += strokes
+	return movement.step(ant, terrain, DT)
+
+
+func test_a_stroke_does_as_much_as_holding_for_so_long():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	# A bite takes a second here, and a stroke does the work of 0.4.
+	for strokes in range(2):
+		assert_true(_stroke(ant, 1).is_empty(), "stroke %d opens nothing yet" % (strokes + 1))
+		assert_true(ant.digging)
+		for i in range(20):
+			assert_true(_stroke(ant, 0).is_empty(), "between the strokes nothing gives way, however long that is")
+			assert_false(ant.digging)
+	assert_false(_stroke(ant, 1).is_empty(), "the third one opens it")
+
+
+func test_several_strokes_in_one_tick_all_count():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	assert_true(_stroke(ant, 1).is_empty())
+	assert_false(_stroke(ant, 2).is_empty())
+
+
+func test_a_stroke_made_on_the_way_into_the_hole_waits_until_it_is_there():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	_stroke(ant, 3)
+	assert_true(ant.is_on_its_way())
+	_stroke(ant, 1)
+	assert_false(ant.digging, "it has no ground under it yet")
+	assert_eq(ant.strokes_due, 1)
+	for i in range(100):
+		_stroke(ant, 0)
+		if ant.digging:
+			break
+	assert_true(ant.digging, "and then it digs")
+	assert_eq(ant.strokes_due, 0)
+
+
+func test_strokes_that_were_not_done_are_forgotten_when_the_dig_is_over():
+	_setup(FLOOR_MAP)
+	var ant := _ant_at(Vector2(3.0, 2.0))
+	_stroke(ant, 3)
+	_stroke(ant, 1)
+	ant.dig_intent = false
+	movement.step(ant, terrain, DT)
+	assert_eq(ant.strokes_due, 0)
+
+
 func test_bites_overlap_by_a_share_of_their_width():
 	# A quarter of a bite 0.6 tiles wide lies behind the ant's feet: the bite is
 	# centred half a radius in, and the ant comes out a radius beyond that.
@@ -865,6 +919,13 @@ func test_a_bite_wholly_behind_the_ant_is_rejected():
 	tuning["dig_bite_overlap"] = 1.0
 	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
 	assert_push_error("dig_bite_overlap must be from 0 to under 1")
+
+
+func test_a_stroke_that_does_nothing_is_rejected():
+	var tuning := TERRAIN_TUNING.duplicate()
+	tuning["stroke_dig_time"] = 0.0
+	assert_null(Movement.from_dict(MOVEMENT_TUNING, tuning))
+	assert_push_error("stroke_dig_time must be above 0")
 
 
 func test_a_negative_reach_is_rejected():

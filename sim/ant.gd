@@ -101,6 +101,12 @@ var dig_direction := Vector2.ZERO
 # lifted. Set by Movement.
 var is_through := false
 
+# Whether the player digs by strokes of the thumb rather than by holding it still (TickInput),
+# and how many are still to be done. One that is made while the ant is on its way into the hole
+# that it has just opened is not lost.
+var digs_by_strokes := false
+var strokes_due := 0
+
 # Its way over to another surface: across a gap (DESIGN.md §6.1), or into the
 # hole it has just dug (§4.2). While `crossing`, there is no ground under it and
 # it is making for `landing`, a place on that surface. In a hole that is a place

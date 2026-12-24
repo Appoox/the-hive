@@ -163,6 +163,12 @@ const SLIDERS := {
 		],
 	},
 	"more": {
+		"stroke": [
+			["input", "dig_by_strokes", 0.0, 1.0, 1.0, ""],
+			["terrain", "stroke_dig_time", 0.1, 2.0, 0.05, " s"],
+			["input", "stroke_length", 15.0, 150.0, 5.0, " px"],
+			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
+		],
 		"wind": [
 			["surface", "food_smell_reach", 1.0, 30.0, 0.5, " tiles"],
 			["surface", "food_smell_widening", 0.0, 1.0, 0.02, ""],

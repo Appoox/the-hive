@@ -515,6 +515,9 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
 	_thumb_input.dig_aim_distance = float(input_tuning["dig_aim_distance"])
 	_thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
+	_thumb_input.digs_by_strokes = float(input_tuning["dig_by_strokes"]) > 0.0
+	_thumb_input.stroke_length = float(input_tuning["stroke_length"])
+	_thumb_input.stroke_angle = deg_to_rad(float(input_tuning["stroke_angle_deg"]))
 	var presentation: Dictionary = tuning.get("presentation", {})
 	_camera.smoothing = float(presentation["camera_smoothing"])
 	_follow_zoom = float(presentation["default_zoom"])

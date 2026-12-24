@@ -75,7 +75,10 @@ outline, one of the colony's workers.
 - The buttons in the **top right corner** pause the game and show scent plainly.
 - **Hold still** to dig, in the nest. It stops when it breaks through into a
   chamber or a tunnel. Lift your thumb and hold still again to dig on.
-  The others carry the spoil out when they have nothing better to do. When the
+  There is another way to try out: in **Tune**, under "more" and "stroke", set
+  `dig_by_strokes` to 1. Then you swipe into the ground instead, and every swipe
+  is a bite.
+- The others carry the spoil out when they have nothing better to do. When the
   nest is crowded the queen waits, and one of them digs, ten times as slowly as
   you. Whatever you dig is room too.
 - **Dig up** through the top of the ground, and you have made another entrance. It

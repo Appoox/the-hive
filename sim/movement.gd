@@ -27,7 +27,7 @@ extends RefCounted
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
 	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg"]
-const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg"]
+const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg", "stroke_dig_time"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
 # as on it. Far below anything visible; it absorbs 32-bit float error.
@@ -48,6 +48,8 @@ const GAP_RATIO := 1.5
 # Undug ground is found within one cell of there.
 const LOOK_AHEAD_CELLS := 2.0
 const LOOK_AHEAD_STEP := 0.5
+# How many strokes of the thumb wait at most until the ant can dig again (Ant.strokes_due).
+const MOST_STROKES_DUE := 2
 # An ant begins to turn aside this far before it would touch a stone or a twig, in tiles.
 # At the speeds ants have it needs about that much to swing round.
 const TURN_ASIDE_FROM := 0.5
@@ -80,6 +82,8 @@ var dig_bite_overlap: float
 # and sine of dig_aim_limit_deg (_bite_direction).
 var aim_limit_cos: float
 var aim_limit_sin: float
+# How much digging one stroke of the thumb does, in seconds of steady work (TickInput).
+var stroke_dig_time: float
 
 
 # Reads and checks the "movement" and "terrain" tuning sections. Returns null
@@ -106,6 +110,7 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	movement.dig_bite_radius = float(terrain_tuning["dig_bite_radius"])
 	movement.dig_bite_overlap = float(terrain_tuning["dig_bite_overlap"])
 	var aim_limit := float(terrain_tuning["dig_aim_limit_deg"])
+	movement.stroke_dig_time = float(terrain_tuning["stroke_dig_time"])
 	if movement.crawl_speed < 0.0:
 		push_error("Movement: crawl_speed must not be negative, got %s." % movement.crawl_speed)
 		return null
@@ -146,6 +151,9 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	# ant would scrape a groove for ever without getting into the ground.
 	if aim_limit < 0.0 or aim_limit >= 90.0:
 		push_error("Movement: dig_aim_limit_deg must be from 0 to under 90, got %s." % aim_limit)
+		return null
+	if movement.stroke_dig_time <= 0.0:
+		push_error("Movement: stroke_dig_time must be above 0, got %s." % movement.stroke_dig_time)
 		return null
 	movement.keep_going_below = sin(deg_to_rad(deadzone))
 	movement.aim_limit_cos = cos(deg_to_rad(aim_limit))
@@ -217,6 +225,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if strength > 0.0 or not ant.dig_intent:
 		ant.dig_direction = Vector2.ZERO  # The next dig starts afresh.
 		ant.is_through = false
+		ant.strokes_due = 0
 	var turned := _turn(ant, dt)
 	var dug := {}
 	if ant.crossing:
@@ -235,7 +244,12 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	elif ant.dig_intent and not was_crossing and not ant.is_through:
 		# Digging is the standing-still action (DESIGN.md §11.1). An ant that has
 		# only just landed has not stood still yet.
-		dug = _dig(ant, terrain, dt)
+		var seconds := dt
+		if ant.digs_by_strokes:
+			seconds = ant.strokes_due * stroke_dig_time
+			ant.strokes_due = 0
+		if seconds > 0.0:
+			dug = _dig(ant, terrain, seconds)
 	_swing_body(ant, dt)
 	return dug
 
@@ -636,7 +650,9 @@ func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
 # dig_bite_overlap of the disc's width lies behind the ant's feet, so each bite
 # overlaps the hole the last one left. Discs that only touched would make a
 # tunnel pinched in at every join, like a string of beads.
-func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
+#
+# `seconds` is how much work it does on this tick, at the rate of a thumb that is held.
+func _dig(ant: Ant, terrain: Terrain, seconds: float) -> Dictionary:
 	var direction := _bite_direction(ant)
 	var centre := ant.position + direction * dig_bite_radius * (1.0 - 2.0 * dig_bite_overlap)
 	# A bite may come out through the top of the ground, but only on its way up.
@@ -644,7 +660,7 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	# a trench along the top.
 	if centre.y < dig_bite_radius and direction.y > -Surface.ALONG:
 		return {}
-	var opened := dig_at(ant, terrain, centre, dig_bite_radius, direction, dt)
+	var opened := dig_at(ant, terrain, centre, dig_bite_radius, direction, seconds)
 	if opened.is_empty():
 		return {}
 	ant.dig_direction = direction

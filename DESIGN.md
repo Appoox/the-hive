@@ -690,6 +690,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 - **Landscape**, one thumb.
 - Movement: **drag toward a direction.** Absolute adhesion handles all vertical traversal, so there is no jump and no precision-timing input.
 - Dig: contextual action while stationary against soil. Hold the thumb still to dig straight in; then slide it without lifting to aim the dig (§4.2).
+- **Dig by strokes, to be tried out against that** (v0.5): a switch in Tune, `input.dig_by_strokes`. A drag that sets off into the ground, at most 45° from straight in, is then a stroke and does not steer. Each stroke is a bite of the jaws, and two or three of them open a hole. The thumb can lift in between or rub to and fro, and you dig as fast as you stroke. Holding still then does nothing. The player tries both and decides.
 - View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
 - Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong. It is above the one for taking things up, by the thumb that is not steering (v0.5, `game/hud/alarm_button.gd`).
@@ -934,6 +935,8 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 **The question v0.5 answers** is *does the worm make it a real bet how far out you go.*
 
+**Still to be decided by playing:** whether you dig by holding still or by strokes of the thumb (§11.1).
+
 **Why the worm is not the one that was planned.** Before anything was built, the worm of `tuning.json` was worked out on 80 colonies of half an hour each: 200 health every time, the first at the nest after five minutes, one about every three and a half minutes after that. The nest then has two to four soldiers, and it takes four. Not one of 64 raids was driven off, even with every soldier there at once. With a first worm of 60 health, and 20 more each time, 57 of 64 were. Such a colony had 46 ants after half an hour, against 35 if its soldiers never came, and 50 without worms. So the alarm is worth raising, and a raid that gets through is not the end.
 
 ---
@@ -944,6 +947,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
 - **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that soldiers gather before they attack, that ants pass alarm on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added. Without the gathering the soldiers died one by one, and raising the alarm made no difference.
+- **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, and that it takes two or three to open a hole, are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.
 - **Chamber detection by contiguous open region** (§4.5) — Round 1 said rooms are functional entities but not how they come to exist. Detection rather than designation follows from having no designation system.
 - **Food respawn on the surface** (§8.1) — Round 1 said food respawns; rate and distribution are unspecified and are in the tuning file.

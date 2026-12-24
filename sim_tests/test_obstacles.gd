@@ -7,7 +7,7 @@ const DT := 0.05  # one tick at 20 Hz
 const MOVEMENT_TUNING := {"crawl_speed": 4.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
 	"step_across_reach": 1.0, "carry_speed_mult": 1.0, "carry_turn_penalty": 0.0, "still_held_deg": 45.0}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
-	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
+	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 const TUNING := {"width_tiles": 120, "height_tiles": 80, "food_source_count": 6, "food_per_source": 1000,
 	"food_respawn_interval": 1000.0, "food_distance_min": 15.0, "food_smell_reach": 0.01, "food_smell_near": 4.0, "food_smell_widening": 0.0, "wind_turn_interval": 1e9, "wind_turn_deg": 0.0,
 	"food_per_source_far": 1000, "stone_count": 30, "stone_radius_min": 0.8, "stone_radius_max": 4.5, "twig_count": 14,
