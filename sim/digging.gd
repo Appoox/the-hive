@@ -1,0 +1,322 @@
+# sim/digging.gd
+# How much room there is in the nest, and how workers make more (DESIGN.md §4.4, §8.3).
+# Every ant needs some. When it is crowded the queen waits, and an idle worker digs: it
+# widens a chamber, or digs a new one off the shaft, or takes the shaft further down.
+# Whatever else has been dug, by the player above all, is room too.
+#
+# What is dug where goes by a plan (Layout), so that the nest keeps the shape of a real
+# one (§4.8): low, flat chambers one below another, to the left and right of a steep
+# shaft. Which of all that the ground has room for comes next is left to chance, so no
+# two nests grow alike.
+class_name Digging
+extends RefCounted
+
+# The keys this class reads from the "nestwork" section of data/tuning.json: those that
+# must be above 0, and those that may be 0 too.
+const ABOVE_ZERO: Array[String] = ["room_per_ant", "worker_dig_speed", "chamber_height", "chamber_width_max",
+	"chamber_spacing"]
+const ZERO_OR_MORE: Array[String] = ["dig_chance"]
+# How much ground is left standing between what is dug and anything open, in tiles.
+const WALL := 1.2
+# How far a chamber is widened at a time, and how far a new one goes at first, both in
+# tiles. Less than the shortest is not worth the trouble.
+const WIDEN_BY := 4.0
+const FIRST_WIDTH := 6.0
+const SHORTEST := 1.5
+# How far each bite goes on from the last, in tiles.
+const BITE_STEP := 0.6
+# A bite of a chamber is this many times as far across as the chamber is high, and cut off
+# flat at its floor and its roof. So those are level, however the bites follow each other,
+# as they are in real nests.
+const BITE_ACROSS := 1.25
+# Half the width of the shaft, in tiles.
+const SHAFT_RADIUS := 0.62
+# How much deeper than the chamber across the shaft a new one lies, in tiles. Two at just
+# the same height look built rather than dug.
+const LOWER_BY := 0.5
+# How far to one side the shaft may turn on its way down to the next chamber, in tiles.
+const SHAFT_WANDER := 0.9
+# If the ground is not whole down there it is tried deeper: by this much at a time, in
+# tiles, and so many times.
+const DEEPER_BY := 1.5
+const DEEPER_TRIES := 4
+# Two chambers on the same side of the shaft may be this much closer to each other than
+# the shaft goes down for the next one, as a share.
+const CLOSEST := 0.75
+# How likely each kind of work is, against the others.
+const WIDENING := 3.0
+const ACROSS := 2.0
+const DEEPENING := 2.0
+# When it looks whether ground is still whole it looks at places this far apart, in
+# tiles. Nothing that ants dig is narrower.
+const LOOK_STEP := 0.25
+
+
+# A chamber off the shaft.
+class Chamber:
+	var side: int       # 1 for one that lies to the right of the shaft, -1 to the left
+	var far_end: float  # where it ends on that side, in tiles from the left of the map
+	var floor_y: float
+
+	func _init(chamber_side: int, end: float, floor_height: float) -> void:
+		side = chamber_side
+		far_end = end
+		floor_y = floor_height
+
+
+# The shaft and the chambers off it, as far as digging goes by them.
+class Layout:
+	# From the top down.
+	var shaft := PackedVector2Array()
+	var chambers: Array[Chamber] = []
+
+	# How far from the left the shaft is at this depth, in tiles.
+	func shaft_x(depth: float) -> float:
+		for i in range(1, shaft.size()):
+			if depth <= shaft[i].y:
+				return lerpf(shaft[i - 1].x, shaft[i].x, clampf(inverse_lerp(shaft[i - 1].y, shaft[i].y, depth), 0.0, 1.0))
+		return shaft[-1].x
+
+	# The lowest chamber.
+	func deepest() -> Chamber:
+		var found := chambers[0]
+		for chamber in chambers:
+			if chamber.floor_y > found.floor_y:
+				found = chamber
+		return found
+
+
+# One bite to be taken out of the ground: where, how large, which way that is going, and
+# how far up and down it goes if it is a flat one.
+class Bite:
+	var centre: Vector2
+	var radius: float
+	var direction: Vector2
+	var half_height: float
+
+	func _init(middle: Vector2, bite_radius: float, way: Vector2, flat_at := INF) -> void:
+		centre = middle
+		radius = bite_radius
+		direction = way
+		half_height = flat_at
+
+
+# How much open ground an ant needs, in square tiles.
+var room_per_ant: float
+# How fast a worker digs, as a share of how fast the player's ant does.
+var worker_dig_speed: float
+# How likely an idle worker is to take it up after a rest, when somebody should.
+var dig_chance: float
+# Half the height of a chamber, how far it may go from the shaft, and how far down the
+# shaft the next one is dug, in tiles.
+var chamber_radius: float
+var chamber_width_max: float
+var chamber_spacing: float
+
+
+# Reads and checks the "nestwork" tuning section. Returns null after push_error if
+# anything is missing or out of range.
+static func from_dict(nestwork_tuning: Dictionary) -> Digging:
+	if not TuningCheck.passes("Digging", nestwork_tuning, ABOVE_ZERO, ZERO_OR_MORE, []):
+		return null
+	if float(nestwork_tuning["dig_chance"]) > 1.0:
+		push_error("Digging: dig_chance must be at most 1, got %s." % float(nestwork_tuning["dig_chance"]))
+		return null
+	var digging := Digging.new()
+	digging.room_per_ant = float(nestwork_tuning["room_per_ant"])
+	digging.worker_dig_speed = float(nestwork_tuning["worker_dig_speed"])
+	digging.dig_chance = float(nestwork_tuning["dig_chance"])
+	digging.chamber_radius = float(nestwork_tuning["chamber_height"]) / 2.0
+	digging.chamber_width_max = float(nestwork_tuning["chamber_width_max"])
+	digging.chamber_spacing = float(nestwork_tuning["chamber_spacing"])
+	return digging
+
+
+# The plan of a nest that a map describes in shapes (MapShapes): its tunnels, each
+# beginning where the last ended, are the shaft.
+static func layout_of(nest_map: Dictionary) -> Layout:
+	var layout := Layout.new()
+	for tunnel in nest_map.get("tunnels", []):
+		for point in tunnel["points"]:
+			if layout.shaft.is_empty() or float(point[1]) > layout.shaft[-1].y:
+				layout.shaft.append(Vector2(float(point[0]), float(point[1])))
+	if layout.shaft.is_empty():
+		return layout
+	for chamber in nest_map.get("chambers", []):
+		var middle := float(chamber["centre_x"])
+		var floor_y := float(chamber["floor_y"])
+		var side := 1 if middle > layout.shaft_x(floor_y) else -1
+		layout.chambers.append(Chamber.new(side, middle + side * float(chamber["width"]) / 2.0, floor_y))
+	return layout
+
+
+# The radius of the largest bite that workers take, in tiles.
+func largest_bite() -> float:
+	return maxf(chamber_radius * BITE_ACROSS, SHAFT_RADIUS)
+
+
+# How many ants the nest has room for.
+func room_for(nest: NestSim) -> int:
+	return floori(nest.terrain.open_area() / room_per_ant)
+
+
+# Whether an idle worker that has rested takes it up now, by chance: if it is crowded, or
+# something has been begun and not finished, and nobody is at it. One ant at a time is
+# as many as there is room for at the end of a tunnel. Hungry ones have more urgent
+# things to do.
+func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
+	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.is_crowded or not nest.bites.is_empty()):
+		return false
+	if rng.next_float() >= dig_chance:
+		return false
+	for other in nest.ants:
+		if other.state == Ant.State.DIGGING:
+			return false
+	if nest.bites.is_empty():
+		nest.bites = _plan(nest, rng)
+	if nest.bites.is_empty():
+		return false  # There is nowhere left to dig. The colony has to make do.
+	ant.state = Ant.State.DIGGING
+	return true
+
+
+# What an ant does that has got to where the next bite goes: it digs, for `dt` seconds.
+# Returns what that has opened, as Movement.dig_at() does. Then the next one is due.
+func work(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> Array[Vector2i]:
+	var bite := nest.bites[0]
+	var opened := movement.dig_at(ant, nest.terrain, bite.centre, bite.radius, bite.direction, dt * worker_dig_speed,
+		bite.half_height)
+	if not opened.is_empty():
+		nest.bites.pop_front()
+		nest.way_to_bite = null
+	return opened
+
+
+# --- What to dig next -------------------------------------------------------------
+
+# The bites of the next piece of work, in order. None if the ground has no room for any.
+# The layout already has it from then on.
+func _plan(nest: NestSim, rng: Rng) -> Array[Bite]:
+	if nest.layout == null or nest.layout.chambers.is_empty():
+		return []
+	# Everything that could be done, and how likely each is.
+	var options: Array[Callable] = []
+	var weights: Array[float] = []
+	for chamber in nest.layout.chambers:
+		options.append(_widen.bind(nest, chamber))
+		weights.append(WIDENING)
+		options.append(_dig_across.bind(nest, chamber))
+		weights.append(ACROSS)
+	options.append(_deepen.bind(nest, rng))
+	weights.append(DEEPENING)
+	# Looking whether the ground has room takes a while, so only at what comes up.
+	while not options.is_empty():
+		var i := rng.pick(weights)
+		var bites: Array[Bite] = options[i].call()
+		if not bites.is_empty():
+			return bites
+		options.remove_at(i)
+		weights.remove_at(i)
+	return []
+
+
+# Takes a chamber further out from the shaft.
+func _widen(nest: NestSim, chamber: Chamber) -> Array[Bite]:
+	var furthest := nest.layout.shaft_x(chamber.floor_y) + chamber.side * chamber_width_max
+	var more := minf((furthest - chamber.far_end) * chamber.side, WIDEN_BY)
+	if more < SHORTEST or not _is_whole(nest.terrain, chamber.far_end + chamber.side * LOOK_STEP * 2.0, chamber.far_end + chamber.side * more, chamber.floor_y):
+		return []
+	var from := chamber.far_end
+	chamber.far_end += chamber.side * more
+	return _gallery(from - chamber.side * chamber_radius, chamber)
+
+
+# Digs a chamber on the other side of the shaft from this one.
+func _dig_across(nest: NestSim, chamber: Chamber) -> Array[Bite]:
+	return _new_chamber(nest, -chamber.side, chamber.floor_y + LOWER_BY)
+
+
+# Takes the shaft further down, and digs a chamber there: on the other side from the
+# deepest so far, if it can be. The shaft itself may cross what somebody else has dug on
+# its way down. Or a single tunnel right across would keep the nest from growing deeper
+# for ever.
+func _deepen(nest: NestSim, rng: Rng) -> Array[Bite]:
+	var layout := nest.layout
+	var bottom := layout.shaft[-1]
+	var deepest := layout.deepest()
+	var x := bottom.x + rng.float_between(-SHAFT_WANDER, SHAFT_WANDER)
+	for i in range(DEEPER_TRIES):
+		var floor_y := deepest.floor_y + chamber_spacing + DEEPER_BY * i
+		var end := Vector2(x, floor_y - chamber_radius)
+		if _hits_rock(nest.terrain, bottom, end):
+			return []
+		layout.shaft.append(end)
+		var chamber := _new_chamber(nest, -deepest.side, floor_y)
+		if chamber.is_empty():
+			chamber = _new_chamber(nest, deepest.side, floor_y)
+		if chamber.is_empty():
+			layout.shaft.remove_at(layout.shaft.size() - 1)
+			continue  # It would lead nowhere.
+		var bites: Array[Bite] = []
+		var way := (end - bottom).normalized()
+		for k in range(1, floori(bottom.distance_to(end) / BITE_STEP) + 1):
+			bites.append(Bite.new(bottom + way * BITE_STEP * k, SHAFT_RADIUS, way))
+		return bites + chamber
+	return []
+
+
+# A new chamber on this side of the shaft with its floor at this depth.
+func _new_chamber(nest: NestSim, side: int, floor_y: float) -> Array[Bite]:
+	for other in nest.layout.chambers:
+		if other.side == side and absf(other.floor_y - floor_y) < chamber_spacing * CLOSEST:
+			return []
+	var shaft_x := nest.layout.shaft_x(floor_y - chamber_radius)
+	var chamber := Chamber.new(side, shaft_x + side * FIRST_WIDTH, floor_y)
+	if not _is_whole(nest.terrain, shaft_x + side * (SHAFT_RADIUS + LOOK_STEP * 2.0), chamber.far_end, floor_y):
+		return []
+	nest.layout.chambers.append(chamber)
+	return _gallery(shaft_x, chamber)
+
+
+# The bites that take a chamber from `from` to its far end.
+func _gallery(from: float, chamber: Chamber) -> Array[Bite]:
+	var bites: Array[Bite] = []
+	var radius := chamber_radius * BITE_ACROSS
+	var length := (chamber.far_end - from) * chamber.side - radius
+	for i in range(1, ceili(length / BITE_STEP) + 1):
+		var x := from + chamber.side * minf(BITE_STEP * i, length)
+		bites.append(Bite.new(Vector2(x, chamber.floor_y - chamber_radius), radius, Vector2(chamber.side, 0.0), chamber_radius))
+	return bites
+
+
+# Whether the ground is whole where a chamber is to go from one place to another, with a
+# wall's thickness all round it but where it begins.
+func _is_whole(terrain: Terrain, from: float, to: float, floor_y: float) -> bool:
+	var side := signf(to - from)
+	return _is_whole_box(terrain, Vector2(minf(from, to + side * WALL), floor_y - chamber_radius * 2.0 - WALL),
+		Vector2(maxf(from, to + side * WALL), floor_y + WALL))
+
+
+# Whether a shaft from one place down to another would run into a rock, or off the map.
+func _hits_rock(terrain: Terrain, from: Vector2, to: Vector2) -> bool:
+	var steps := ceili(from.distance_to(to) / LOOK_STEP)
+	for i in range(steps + 1):
+		var middle := from.lerp(to, i / float(steps))
+		for off in [-SHAFT_RADIUS, 0.0, SHAFT_RADIUS]:
+			if terrain.material_at(terrain.cell_at(middle + Vector2(off, 0.0))) == Terrain.TileMaterial.ROCK:
+				return true
+	return false
+
+
+# Whether there is nothing but soil in this box: no rock, nothing open, and not the edge
+# of the map.
+func _is_whole_box(terrain: Terrain, low: Vector2, high: Vector2) -> bool:
+	var place := low
+	while place.y <= high.y:
+		place.x = low.x
+		while place.x <= high.x:
+			if not terrain.is_diggable(terrain.cell_at(place)):
+				return false
+			place.x += LOOK_STEP
+		place.y += LOOK_STEP
+	return true

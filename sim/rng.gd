@@ -40,6 +40,19 @@ func int_between(from: int, to: int) -> int:
 	return _generator.randi_range(from, to)
 
 
+# Which of several: any of them, each as likely as its share of all their weights.
+func pick(weights: Array[float]) -> int:
+	var sum := 0.0
+	for weight in weights:
+		sum += weight
+	var draw := next_float() * sum
+	for i in range(weights.size() - 1):
+		draw -= weights[i]
+		if draw < 0.0:
+			return i
+	return weights.size() - 1
+
+
 # Where the sequence has got to. Restoring it with restore_state() replays the
 # draws from that point exactly.
 func state() -> int:

@@ -60,7 +60,9 @@ outline, one of the colony's workers.
 - The button in the **top right corner** shows scent plainly.
 - **Hold still** to dig, in the nest. It stops when it breaks through into a
   chamber or a tunnel. Lift your thumb and hold still again to dig on.
-  The others carry the spoil out when they have nothing better to do.
+  The others carry the spoil out when they have nothing better to do. When the
+  nest is crowded the queen waits, and one of them digs. Whatever you dig is room
+  too.
 - **Dig up** through the top of the ground, and you have made another entrance. It
   comes out on the surface as far left or right of the first as it is in the nest.
   The others use it once you have carried food in through it.

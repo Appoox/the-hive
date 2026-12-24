@@ -16,6 +16,9 @@ const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "sc
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 	"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
 	"granary_reach": 1.0}
+# Nobody works in the nest.
+const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
+	"worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_height": 1.6, "chamber_width_max": 12.0, "chamber_spacing": 4.4}
 const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0,
 	"player_trail_strength": 10.0, "gradient_sample_radius": 2.0}
 # 20 x 4 tiles: one tunnel 1 tile wide right across, its floor at y = 2.5.
@@ -26,6 +29,7 @@ var movement: Movement
 var surface: SurfaceSim
 var foraging: Foraging
 var hauling: Hauling
+var digging: Digging
 var nest: NestSim
 
 
@@ -37,7 +41,8 @@ func before_each():
 	surface = SurfaceSim.from_dict(SURFACE_TUNING, [entrance], rng)
 	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
 	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
-	hauling = Hauling.from_dict({"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1})
+	hauling = Hauling.from_dict(NESTWORK_TUNING)
+	digging = Digging.from_dict(NESTWORK_TUNING)
 	nest = NestSim.new(Terrain.from_dict(NEST_MAP, TERRAIN_TUNING))
 	# Nothing opens the top of that ground. It does as well for the way out to end at the
 	# wall below.
@@ -62,7 +67,7 @@ func _idle(seconds: float) -> void:
 	for i in range(roundi(seconds / DT)):
 		for ant in nest.ants:
 			if ant.state == Ant.State.IDLE:
-				foraging.idle(ant, nest, movement, hauling, DT, rng)
+				foraging.idle(ant, nest, movement, hauling, digging, DT, rng)
 
 
 func _gone_out() -> Array[Ant]:

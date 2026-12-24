@@ -114,6 +114,7 @@ res://
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
     foraging.gd             #   How workers look for food and find their way
     hauling.gd              #   How they carry spoil out
+    digging.gd              #   How much room there is, and how they make more
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
     terrain.gd              #   Tile grid, dig_progress, solidity queries
@@ -277,8 +278,9 @@ Spoil piles do not block movement. They are a work queue with a visual.
 ### 4.4 Who digs where
 
 - **The player pioneers.** Possessed workers dig wherever they stand.
-- **Workers widen and maintain** passages the player has opened.
-- **Workers also dig in response to brood-space pressure**: when there is nowhere to place a new larva, a worker begins excavating outward from the nearest chamber.
+- **Workers dig when it gets crowded** (v0.4, `sim/digging.gd`): when the nest has no room for another ant (§8.3), an idle worker takes it up after a rest, with a chance of `dig_chance`, unless it is hungry. One at a time: more do not fit at the end of a tunnel, and in real ants too [few do most of the digging](https://qbios.gatech.edu/node/351). It digs `worker_dig_speed` times as fast as the player's ant, a fifth, so the player's own digging counts for a lot.
+- **What they dig keeps the shape of a real nest** (§4.8). They widen a chamber, or dig a new one across the shaft from another, or take the shaft further down for the next. Which of all that the ground has room for is left to chance, so no two nests grow alike. They leave walls standing, keep clear of rock, and only the shaft may cross what the player has dug.
+- Widening and maintaining the passages that the player has opened is not built.
 
 This is self-regulating and needs no marking UI. The nest shape ends up recording the colony's growth history, which is free storytelling.
 
@@ -286,7 +288,7 @@ There is **no designation system in v1.** Tap-to-mark digging is deferred to v2 
 
 ### 4.5 Chambers
 
-A chamber is an open region of at least `chamber_min_tiles` contiguous open tiles. Chambers are detected, not authored — the sim tags open regions by size each time terrain changes.
+(Not built yet, because nothing needs it: the nest has a plan of its chambers, which workers dig by, and what the player digs is simply room.) A chamber is an open region of at least `chamber_min_tiles` contiguous open tiles. Chambers are detected, not authored — the sim tags open regions by size each time terrain changes.
 
 Chamber types are assigned by contents and proximity, not by player designation:
 - **Nursery** — contains larvae
@@ -317,7 +319,7 @@ Note: air pockets create open regions disconnected from the nest. The distance f
 - **One opening,** at the top of the shaft, with the soil that was dug heaped around it.
 - **Food lies above the brood.** In harvester ant nests [seeds are stored in the middle depths and nearly all brood is in the deepest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0188630). So the granary is the second chamber and the nursery the lowest.
 
-Ours has five chambers where such nests have more, so that the whole of it fits on a screen.
+Until v0.4 ours had five chambers. Now it is the nest of a young colony, with the upper three, and the brood in the third. The workers dig the rest as the colony grows (§4.4): by about 40 ants it has five to seven.
 
 ---
 
@@ -506,7 +508,7 @@ Idle ants wander the nest and drift toward the strongest scent, resting in betwe
 - One that has found nothing stays at home for some minutes (`discouraged_time`). Otherwise the trail to a source that is used up would keep sending the whole colony there. Real foragers that keep failing [go out less, too](https://pubmed.ncbi.nlm.nih.gov/17629482/).
 - Once the store is empty, workers go out by themselves the hungrier they are, whatever they found last time. Real ants go out [the more often the hungrier their colony is](https://elifesciences.org/articles/77659).
 
-**When it does not go out, an idle worker may work in the nest** (v0.4): it hauls spoil (§4.3).
+**When it does not go out, an idle worker may work in the nest** (v0.4): it digs if it is crowded (§4.4), or it hauls spoil (§4.3).
 
 Soldiers, with nothing to fight yet, are always idle.
 
@@ -551,7 +553,7 @@ So a colony grows to what its food can feed for good, and stays there. When less
 
 Two other rules were tried in v0.2 and dropped. A queen who lays on a timer, as long as there is food for one larva, overshoots, and then half the colony starves. One who waits until the store would last another 15 minutes does the same when there is twice the food.
 
-New larvae need chamber space. If there is none, birth waits and a worker starts digging — chamber space is a **lag** on growth, not a ceiling. (From v0.4, when workers dig.)
+**The queen waits while the nest is crowded** (v0.4). Every ant and every larva needs `room_per_ant` square tiles of open ground, 3 to start with. If there is no room for one more she lays when there is, and a worker starts digging (§4.4) — room is a **lag** on growth, not a ceiling. Whatever the player digs is room too, so digging ahead spares the colony the wait. The first plan was that only larvae need room, but there are never more than three of those at once. In real nests it goes by the ants as well: [the more workers, the more they dig](https://pubmed.ncbi.nlm.nih.gov/15517133/).
 
 ### 8.4 Population ceiling
 
@@ -859,6 +861,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Food that is used up grows back somewhere else** (§8.1) — Round 1 said that it respawns, not where. In the same place, one road would serve for ever.
 - **The queen counts on only part of what comes in** (§8.3) — a default I added in v0.3, because food now comes in bursts.
 - **"Go on in"** (§10.2) — that a held drag cannot lead straight out of the nest again.
+- **How much room there is** (§8.3) — the decision was that every ant needs room, that the queen waits when it is crowded, and that idle workers then widen chambers or dig new ones. That all open ground counts alike, shafts too, that one worker digs at a time, that the nest starts with three chambers instead of five, and by what plan it grows are defaults I added.
 - **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
 
 ---

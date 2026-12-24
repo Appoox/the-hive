@@ -104,6 +104,13 @@ const SLIDERS := {
 			["nestwork", "spoil_haul_time", 0.0, 10.0, 0.5, " s"],
 			["nestwork", "heap_spread", 0.0, 1.0, 0.05, " tiles"],
 		],
+		"room": [
+			["nestwork", "room_per_ant", 0.5, 10.0, 0.5, " tiles²"],
+			["nestwork", "dig_chance", 0.0, 1.0, 0.05, ""],
+			["nestwork", "worker_dig_speed", 0.05, 1.0, 0.05, "x"],
+			["nestwork", "chamber_width_max", 4.0, 20.0, 1.0, " tiles"],
+			["nestwork", "chamber_spacing", 3.0, 8.0, 0.2, " tiles"],
+		],
 		"hunger": [
 			["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
 			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],

@@ -109,13 +109,13 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 # One tick of `dt` seconds in the life of an idle ant: it wanders along the walls
 # and rests by turns (DESIGN.md §7.3). A worker may decide to go out. Its state is
 # FORAGING from then on. Or it takes up work in the nest.
-func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, dt: float, rng: Rng) -> void:
+func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging: Digging, dt: float, rng: Rng) -> void:
 	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
 	if ant.rest_left > 0.0:
 		ant.rest_left -= dt
 		movement.amble(ant, nest.terrain, 0.0, dt)
 		if ant.rest_left <= 0.0:
-			_get_up(ant, nest, hauling, rng)
+			_get_up(ant, nest, hauling, digging, rng)
 		return
 	movement.amble(ant, nest.terrain, idle_speed_share, dt)
 	if ant.stride_left > 0.0:
@@ -129,7 +129,7 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, dt: flo
 
 # An idle ant's rest is over. It goes out, or takes up work in the nest, or sets off along
 # the wall, whichever of the two ways it likes better. Food comes first.
-func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, rng: Rng) -> void:
+func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: Rng) -> void:
 	ant.stride_left = stride
 	if rng.next_float() < _chance_to_scout(ant):
 		ant.state = Ant.State.FORAGING
@@ -139,7 +139,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, rng: Rng) -> void:
 	if _joins(ant, nest, rng):
 		_leave_by_trail(ant, nest, rng)
 		return
-	if hauling.takes_up(ant, nest, rng):
+	if digging.takes_up(ant, nest, rng) or hauling.takes_up(ant, nest, rng):
 		return
 	var along := Vector2(-ant.normal.y, ant.normal.x)
 	var nose := NestSim.nose_of(ant)
@@ -147,7 +147,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, rng: Rng) -> void:
 	if ant.caste == Ant.Caste.WORKER:
 		pulls = [_pull(nest.forage_scent.at(nose + along * sniff_distance)),
 			_pull(nest.forage_scent.at(nose - along * sniff_distance))]
-	ant.facing_sign = 1 if _choose(pulls, rng) == 0 else -1
+	ant.facing_sign = 1 if rng.pick(pulls) == 0 else -1
 
 
 # How likely an idle ant is to go out by itself now. The hungrier it is the likelier,
@@ -197,7 +197,7 @@ func _leave_by_trail(ant: Ant, nest: NestSim, rng: Rng) -> void:
 		strongest = maxf(strongest, scent if is_in_reach else 0.0)
 		pulls.append(_pull(scent) if is_in_reach else 0.0)
 	if strongest > 0.0:
-		ant.entrance_id = _choose(pulls, rng)
+		ant.entrance_id = rng.pick(pulls)
 
 
 # --- On the surface -------------------------------------------------------------
@@ -213,7 +213,7 @@ func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 		for i in range(WAYS_OUT):
 			var way := Vector2.from_angle(bearing + TAU * i / WAYS_OUT)
 			pulls.append(_pull(surface.forage_scent.at(middle + way * WAYS_OUT_REACH * sniff_distance)))
-		bearing = wrapf(bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
+		bearing = wrapf(bearing + TAU * rng.pick(pulls) / WAYS_OUT, -PI, PI)
 	surface.place_at_entrance(ant, bearing)
 	ant.stride_left = stride
 	ant.search_left = search_time * rng.float_between(0.5, 1.5)
@@ -260,7 +260,7 @@ func _turn_by_scent(ant: Ant, surface: SurfaceSim, rng: Rng) -> float:
 		pulls.append(_pull(scent))
 	if strongest <= 0.0:
 		return 0.0
-	return (_choose(pulls, rng) - 1) * trail_turn
+	return (rng.pick(pulls) - 1) * trail_turn
 
 
 # Takes a crumb from the food an ant has got to, if it is looking for some. Then it
@@ -305,20 +305,6 @@ func take_over(ant: Ant) -> void:
 # to (k + its scent) to the power of n.
 func _pull(scent: float) -> float:
 	return pow(scent_floor + scent, trail_loyalty)
-
-
-# Which of several ways an ant takes: any of them, each as likely as its share of
-# all their pulls.
-func _choose(pulls: Array[float], rng: Rng) -> int:
-	var sum := 0.0
-	for pull in pulls:
-		sum += pull
-	var draw := rng.next_float() * sum
-	for i in range(pulls.size() - 1):
-		draw -= pulls[i]
-		if draw < 0.0:
-			return i
-	return pulls.size() - 1
 
 
 # This bearing, or, if it would soon lead off the map, the one it bounces back in.

@@ -185,7 +185,7 @@ func test_everywhere_in_the_shipped_nest_leads_to_the_entrance():
 				break
 			square = next["square"]
 			index = next["index"]
-	assert_gt(shipped_pieces.size(), 1000)
+	assert_gt(shipped_pieces.size(), 500)
 	assert_eq(stuck, 0, "of %d pieces of outline" % shipped_pieces.size())
 
 

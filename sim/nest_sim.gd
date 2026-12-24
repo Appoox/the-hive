@@ -24,6 +24,13 @@ var way_in: DistanceField
 # built.
 var spoil: Array[Hauling.Pile] = []
 var way_to_spoil: DistanceField
+# Whether there are as many ants as the nest has room for (Digging). World says so.
+var is_crowded := false
+# The nest's plan, as digging goes by it, and what is being dug at the moment: the bites
+# that are left of it, the next first, and the way to that one.
+var layout: Digging.Layout
+var bites: Array[Digging.Bite] = []
+var way_to_bite: DistanceField
 # How often the ways have been built, and terrain.cells_opened as it was last time.
 var ways_built := 0
 var _ways_cells_opened := 0
@@ -42,12 +49,21 @@ func build_ways(movement: Movement) -> void:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	way_in = _way_to(granary, movement)
 	way_to_spoil = null if spoil.is_empty() else _way_to(spoil[0].place, movement)
+	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
 	_ways_cells_opened = terrain.cells_opened
 
 
 func _way_to(place: Vector2, movement: Movement) -> DistanceField:
 	return DistanceField.to(terrain, place, movement.step_across_reach, movement.step_cost())
+
+
+# The way to the next bite that there is anything left to dig of. Those that somebody else
+# has taken meanwhile are left out.
+func _way_to_next_bite(movement: Movement) -> DistanceField:
+	while not bites.is_empty() and terrain.soil_within(bites[0].centre, bites[0].radius, bites[0].half_height).is_empty():
+		bites.pop_front()
+	return null if bites.is_empty() else _way_to(bites[0].centre, movement)
 
 
 # Makes the opening in the top of the ground around `x` an entrance, and returns it. Null
@@ -117,8 +133,11 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
 		build_ways(movement)
-	elif way_to_spoil == null and not spoil.is_empty():
-		way_to_spoil = _way_to(spoil[0].place, movement)
+	else:
+		if way_to_spoil == null and not spoil.is_empty():
+			way_to_spoil = _way_to(spoil[0].place, movement)
+		if way_to_bite == null and not bites.is_empty():
+			way_to_bite = _way_to_next_bite(movement)
 	return opened
 
 
@@ -138,7 +157,8 @@ func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEv
 # the way there, and those that are not are idle. Returns the ants that have got
 # somewhere, to an entrance on their way out or to the granary: what they do there is
 # up to World.
-func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
+func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, digging: Digging, dt: float, rng: Rng,
+		events: Array[SimEvent]) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
 		if not ant.is_steered:
@@ -146,8 +166,11 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 				if _haul(ant, movement, foraging, hauling, dt, events):
 					arrived.append(ant)
 				continue
+			if ant.state == Ant.State.DIGGING:
+				_dig(ant, movement, foraging, digging, dt, events)
+				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
-				foraging.idle(ant, self, movement, hauling, dt, rng)
+				foraging.idle(ant, self, movement, hauling, digging, dt, rng)
 				continue
 			var way := entrance_of(ant).way if ant.state == Ant.State.FORAGING else way_in
 			var before := ant.position
@@ -180,6 +203,21 @@ func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, d
 		if not cleared.is_empty():
 			events.append(SimEvent.new(SimEvent.Type.SPOIL_TAKEN, id, cleared["place"], ant.id))
 	return false
+
+
+# One tick in the life of an ant that makes room: on its way to where the next bite goes,
+# or digging there.
+func _dig(ant: Ant, movement: Movement, foraging: Foraging, digging: Digging, dt: float, events: Array[SimEvent]) -> void:
+	if bites.is_empty() or ant.hunger() > 0.0:
+		ant.state = Ant.State.IDLE
+		ant.stride_left = foraging.stride
+	elif way_to_bite == null:
+		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
+	elif movement.follow(ant, terrain, way_to_bite, dt):
+		var centre := bites[0].centre
+		var opened := digging.work(ant, self, movement, dt)
+		if not opened.is_empty():
+			_dug(ant, centre, opened, events)
 
 
 # The entrance at one of whose rims an ant is, or null. Its own, if two of them have been

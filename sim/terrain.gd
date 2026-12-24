@@ -241,15 +241,17 @@ func apply_dig(cell: Vector2i, seconds: float) -> bool:
 
 # The cells a round bite digs: every diggable one whose centre lies within
 # `radius` tiles of `centre`, in row-major order. None means nothing there gives
-# way: it is all rock, or already open.
-func soil_within(centre: Vector2, radius: float) -> Array[Vector2i]:
+# way: it is all rock, or already open. A flat bite goes only half_height up and down.
+func soil_within(centre: Vector2, radius: float, half_height := INF) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	var low := cell_at(centre - Vector2(radius, radius))
-	var high := cell_at(centre + Vector2(radius, radius))
+	var reach := Vector2(radius, minf(radius, half_height))
+	var low := cell_at(centre - reach)
+	var high := cell_at(centre + reach)
 	for y in range(low.y, high.y + 1):
 		for x in range(low.x, high.x + 1):
 			var cell := Vector2i(x, y)
-			if cell_centre(cell).distance_to(centre) <= radius and is_diggable(cell):
+			var place := cell_centre(cell)
+			if place.distance_to(centre) <= radius and absf(place.y - centre.y) <= half_height and is_diggable(cell):
 				cells.append(cell)
 	return cells
 
@@ -265,10 +267,10 @@ func soil_within(centre: Vector2, radius: float) -> Array[Vector2i]:
 # before. If each opened by itself, the digging ant (Movement._dig) would sink
 # into a half-open bite: digging sideways or up, it came out facing another way,
 # or on the far side of ground it had not dug.
-func apply_bite(centre: Vector2, radius: float, seconds: float) -> Array[Vector2i]:
+func apply_bite(centre: Vector2, radius: float, seconds: float, half_height := INF) -> Array[Vector2i]:
 	if seconds <= 0.0:
 		return []
-	var bite := soil_within(centre, radius)
+	var bite := soil_within(centre, radius, half_height)
 	var all_done := true
 	for cell in bite:
 		if not _add_progress(cell, seconds):

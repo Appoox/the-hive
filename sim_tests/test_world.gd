@@ -24,7 +24,9 @@ const TUNING := {
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 1, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0,
 		"food_smell_reach": 3.0},
-	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1},
+	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
+		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_height": 1.6, "chamber_width_max": 12.0,
+		"chamber_spacing": 4.4},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
@@ -245,7 +247,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 		assert_push_error(bad[3])
 		world.tick(TickInput.new(Vector2(1, 0)))
 		assert_almost_eq(_possessed(world).position.x, 1.05, 1e-4, "still 1 tile per second")
-		assert_eq(world.dig_bite_radius(), 0.3)
+		assert_eq(world._movement.dig_bite_radius, 0.3)
 		assert_eq(world.nest.terrain.dig_time_at(Vector2i.ZERO), 1.0)
 
 

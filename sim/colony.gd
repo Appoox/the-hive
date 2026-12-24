@@ -151,13 +151,15 @@ func growth_share(larva: Larva) -> float:
 # bursts, a lot while a source lasts and then little until the next is found. Counting
 # on the bursts she would raise more ants than the lean times feed. What she does not
 # count on goes into the store, and that is what the lean times are lived on.
-func lay(dt: float, ant_count: int) -> void:
+#
+# And if there is no room for another ant in the nest she waits until there is.
+func lay(dt: float, ant_count: int, has_room := true) -> void:
 	intake *= exp(-dt / _intake_time)
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
 	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant
 	next_larva += clampf(left_over / _food_per_larva, 0.0, 1.0 / _egg_interval) * dt
-	if next_larva >= 1.0 and food >= _food_per_larva:
+	if next_larva >= 1.0 and food >= _food_per_larva and has_room:
 		next_larva = 0.0
 		_add_larva()
 

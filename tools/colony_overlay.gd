@@ -190,8 +190,8 @@ func _reading() -> String:
 	var lines: Array[String] = [
 		"minute %d    %d ants: %d outside, %d soldiers" % [floori(world.tick_count * world.tick_seconds / 60.0),
 			ants.size(), world.surface.ants.size(), soldiers],
-		"%d larvae    %d food    starved: %d ants, %d larvae" % [world.colony.larvae.size(), floori(world.colony.food),
-			_ants_starved, _larvae_starved],
+		"%d larvae    %d food    room for %d    starved: %d ants, %d larvae" % [world.colony.larvae.size(),
+			floori(world.colony.food), world.room(), _ants_starved, _larvae_starved],
 		# How the machine copes. If it cannot keep up with the speed asked for, that is
 		# told too.
 		"seed %d    %.2f ms a tick    %d fps%s" % [world.world_seed, driver.tick_msec, Engine.get_frames_per_second(),

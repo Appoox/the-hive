@@ -245,6 +245,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 # no gap to feel for. From a piece it does not reach, the ant stays where it is.
 func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool:
 	ant.digging = false
+	ant.hole_distance = 0.0  # If it has just dug, the field knows how to go on from there.
 	var distance := _full_speed(ant) * dt
 	if ant.crossing:
 		distance = _cross(ant, terrain, distance)
@@ -572,30 +573,41 @@ func _dig(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	# a trench along the top.
 	if centre.y < dig_bite_radius and direction.y > -Surface.ALONG:
 		return {}
-	# Asked before the bite is applied, because that may leave no soil in it.
-	ant.digging = not terrain.soil_within(centre, dig_bite_radius).is_empty()
-	ant.bite_centre = centre
-	var opened := terrain.apply_bite(centre, dig_bite_radius, dt)
+	var opened := dig_at(ant, terrain, centre, dig_bite_radius, direction, dt)
 	if opened.is_empty():
 		return {}
 	ant.dig_direction = direction
 	ant.is_through = _is_open_ahead(terrain, centre, direction)
+	return {"centre": centre, "cells": opened}
+
+
+# Digs at a bite around `centre` that goes this way, for `seconds`. Returns the cells
+# that this has opened: none until the bite opens, and then all of them. ant.digging says
+# whether there was anything left to dig. A flat bite goes only half_height up and down.
+func dig_at(ant: Ant, terrain: Terrain, centre: Vector2, radius: float, direction: Vector2, seconds: float,
+		half_height := INF) -> Array[Vector2i]:
+	# Asked before the bite is applied, because that may leave no soil in it.
+	ant.digging = not terrain.soil_within(centre, radius, half_height).is_empty()
+	ant.bite_centre = centre
+	var opened := terrain.apply_bite(centre, radius, seconds, half_height)
+	if opened.is_empty():
+		return opened
 	# The ant goes down into its own hole: to the surface nearest the far side of
 	# the bite rather than nearest where it stood, which would be the hole's rim.
 	# That is what turns held digging into a tunnel, not a crater.
-	var far_end := Surface.nearest(terrain, centre + direction * dig_bite_radius)
+	var far_end := Surface.nearest(terrain, centre + direction * radius)
 	if not far_end.is_empty():
 		# It gets there along the wall behind it, because going on the way it
 		# faces takes it down that one head first. The wall reaches at most half
 		# way round the bite.
-		var wall := Surface.way_to(terrain, far_end, ant.position, PI * dig_bite_radius, ant.facing_sign > 0)
+		var wall := Surface.way_to(terrain, far_end, ant.position, PI * radius, ant.facing_sign > 0)
 		ant.crossing = true
 		ant.landing = wall["point"]
 		ant.hole_distance = wall["to_go"]
 		ant.segment_index = -1
 		# The body starts turning to the wall as it reaches for it.
 		ant.normal = _piece(terrain, wall).normal()
-	return {"centre": centre, "cells": opened}
+	return opened
 
 
 # Whether a bite that has just opened leads out into the open: a chamber, a tunnel or

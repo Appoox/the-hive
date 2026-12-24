@@ -26,6 +26,8 @@ static func of(world: World) -> PackedByteArray:
 		state.append([entrance.id, entrance.x, entrance.place, entrance.radius, entrance.heap])
 	for pile in world.nest.spoil:
 		state.append([pile.place, pile.cells])
+	for bite in world.nest.bites:
+		state.append([bite.centre, bite.radius, bite.direction])
 	state.append(world.surface.regrowth)
 	for source in world.surface.sources:
 		state.append([source.position, source.crumbs])

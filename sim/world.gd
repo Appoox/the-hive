@@ -43,6 +43,7 @@ var colony: Colony
 var _movement: Movement
 var _foraging: Foraging
 var _hauling: Hauling
+var _digging: Digging
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
 var _rng: Rng
@@ -82,6 +83,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._hauling = Hauling.from_dict(tuning.get("nestwork", {}))
 	if world._hauling == null:
 		return null
+	world._digging = Digging.from_dict(tuning["nestwork"])
+	if world._digging == null:
+		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
 		return null
@@ -90,6 +94,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest.granary = _place(nest_map, "granary")
 	world.nest.nursery = _place(nest_map, "nursery")
 	world.nest.queen = _place(nest_map, "queen")
+	world.nest.layout = Digging.layout_of(nest_map)
 	# The one that the map names is the first.
 	if world.nest.open_entrance(_place(nest_map, "entrance").x) == null:
 		push_error("World: the nest is closed at its entrance. A tunnel has to reach the top of the map there.")
@@ -160,7 +165,7 @@ func tick(input: TickInput) -> void:
 		surface.put_on_the_ground(entrance)
 	# 5. Update worms. Not built yet.
 	# 6. Update ants, in id order within each scene, and what they feed on.
-	for ant in nest.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
+	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
@@ -198,7 +203,8 @@ func retune(tuning: Dictionary) -> bool:
 		return false  # Movement has already reported why.
 	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
 	var hauling := Hauling.from_dict(tuning.get("nestwork", {}))
-	if foraging == null or hauling == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+	var digging := Digging.from_dict(tuning.get("nestwork", {})) if hauling != null else null
+	if foraging == null or digging == null or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
@@ -210,6 +216,7 @@ func retune(tuning: Dictionary) -> bool:
 	_movement = movement
 	_foraging = foraging
 	_hauling = hauling
+	_digging = digging
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])
 	for scene in scenes:
@@ -252,11 +259,16 @@ func rng_state() -> int:
 	return _rng.state()
 
 
-# The radius of a dig bite, in tiles. A TILE_DUG event says only where the bite
-# was centred (DESIGN.md §2.1); every cell it opened lies within this distance
-# of that point, so game/ can redraw that patch of ground and no more.
+# The radius of the largest bite that anybody digs, in tiles. A TILE_DUG event says only
+# where the bite was centred (DESIGN.md §2.1); every cell it opened lies within this
+# distance of that point, so game/ can redraw that patch of ground and no more.
 func dig_bite_radius() -> float:
-	return _movement.dig_bite_radius
+	return maxf(_movement.dig_bite_radius, _digging.largest_bite())
+
+
+# How many ants the nest has room for as it is now (DESIGN.md §8.3).
+func room() -> int:
+	return _digging.room_for(nest)
 
 
 # Movement reads intent from the ant itself (sim/ant.gd), so the tick's input
@@ -271,6 +283,8 @@ func _apply_input(input: TickInput) -> void:
 		return
 	if not ant.is_steered:
 		ant.is_steered = true
+		# Whatever it was doing, somebody else may do now.
+		ant.state = Ant.State.IDLE
 		# The player never hauls spoil (DESIGN.md §4.3). A load that it finds in the ant's
 		# jaws counts as carried out.
 		if ant.carried == Ant.Carried.SPOIL:
@@ -361,7 +375,8 @@ func _come_in(ant: Ant) -> void:
 # whoever has gone without food for too long dies.
 func _update_colony() -> void:
 	var ants := living_ants()
-	colony.lay(tick_seconds, ants.size())
+	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
+	colony.lay(tick_seconds, ants.size(), not nest.is_crowded)
 	colony.feed(ants, tick_seconds)
 	for larva in colony.take_grown():
 		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, nest.nursery, larva.id)

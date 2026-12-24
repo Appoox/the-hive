@@ -35,11 +35,17 @@
   },
 
   "nestwork": {
-    "_comment": "What idle workers do in the nest. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
+    "_comment": "What idle workers do in the nest. They DIG when it is crowded: every ant needs room_per_ant square tiles of open ground, and without that for one more the queen waits. After a rest one takes it up with a chance of dig_chance, if nobody is at it, and digs worker_dig_speed times as fast as your ant. Chambers are chamber_height high and go at most chamber_width_max from the shaft, and the shaft goes down by chamber_spacing for the next one. They carry out the SPOIL that digging leaves, spoil_load square tiles of ground at a time, and take spoil_haul_time seconds to gather that. After each rest an idle worker takes it up with a chance of haul_chance, if there is more spoil than ants fetching it. It goes on until there is no more. The heap around an entrance reaches heap_spread tiles, times the cube root of the loads in it, from the edge of the hole.",
     "spoil_load": 0.2,
     "spoil_haul_time": 1.5,
     "haul_chance": 0.3,
-    "heap_spread": 0.3
+    "heap_spread": 0.3,
+    "room_per_ant": 3.0,
+    "dig_chance": 0.3,
+    "worker_dig_speed": 0.2,
+    "chamber_height": 1.6,
+    "chamber_width_max": 13.0,
+    "chamber_spacing": 4.6
   },
 
   "pheromone": {
