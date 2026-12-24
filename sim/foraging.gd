@@ -17,7 +17,7 @@ extends RefCounted
 # that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "scent_floor", "join_scent", "idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
-	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull"]
+	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull", "crosswind_pull"]
 # And those it reads from the "pheromone" section.
 const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
 const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_strength"]
@@ -62,6 +62,9 @@ var trail_loyalty: float
 var bend_share: float
 # How much a way that leads back home draws it, as a share of what any other would.
 var homeward_pull: float
+# How far a scout turns back to walking across the wind at each choice, as a share of how far
+# it has strayed from that.
+var crosswind_pull: float
 
 # The scent at which an idle worker is as likely to go out and follow it as not, each
 # time it sniffs.
@@ -98,6 +101,7 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.trail_loyalty = float(foraging_tuning["trail_loyalty"])
 	foraging.bend_share = float(foraging_tuning["bend_share"])
 	foraging.homeward_pull = float(foraging_tuning["homeward_pull"])
+	foraging.crosswind_pull = float(foraging_tuning["crosswind_pull"])
 	foraging.join_scent = float(foraging_tuning["join_scent"])
 	foraging.scout_chance = float(foraging_tuning["scout_chance"])
 	foraging.discouraged_time = float(foraging_tuning["discouraged_time"])
@@ -265,12 +269,23 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	ant.stride_left = stride
 	# Food that it smells comes before any trail, and for scouts too. The closer it is, the
 	# likelier the ant turns that way (DESIGN.md §6.3).
-	var food := surface.food_near(ant.position, surface.food_smell_reach)
+	var food := surface.food_smelled(ant.position)
 	if food != null and rng.next_float() < surface.smell_of(food, ant.position):
 		ant.wanted_bearing = (food.position - ant.position).angle()
 		return
 	ant.wanted_bearing = _away_from_edge(ant, surface, ant.bearing + _turn_by_scent(ant, surface, rng) \
-		+ rng.float_between(-wander_noise, wander_noise))
+		+ _turn_across_wind(ant, surface) + rng.float_between(-wander_noise, wander_noise))
+
+
+# A scout that smells nothing walks across the wind, to either side, as desert ants do: the
+# smell of food lies in long strips, and that is how to come across most of them. Any other
+# goes by trails.
+func _turn_across_wind(ant: Ant, surface: SurfaceSim) -> float:
+	if not ant.is_scouting:
+		return 0.0
+	var to_one_side := angle_difference(ant.bearing, surface.wind + PI / 2.0)
+	var to_other := angle_difference(ant.bearing, surface.wind - PI / 2.0)
+	return (to_one_side if absf(to_one_side) < absf(to_other) else to_other) * crosswind_pull
 
 
 # How far an ant turns because of what it smells: a little to one side, or not at all.

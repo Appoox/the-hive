@@ -62,13 +62,14 @@ const SLIDERS := {
 			["pheromone", "ai_trail_strength", 0.0, 5.0, 0.1, ""],
 			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
 			["pheromone", "diffusion_rate", 0.0, 0.2, 0.005, " /s"],
+			["presentation", "wind_opacity", 0.0, 1.0, 0.05, ""],
 		],
 		"go out": [
 			["foraging", "join_scent", 0.5, 50.0, 0.5, ""],
 			["foraging", "scout_chance", 0.0, 0.1, 0.005, ""],
 			["foraging", "discouraged_time", 0.0, 600.0, 10.0, " s"],
 			["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
-			["surface", "food_smell_reach", 1.0, 10.0, 0.5, " tiles"],
+			["foraging", "crosswind_pull", 0.0, 1.0, 0.05, ""],
 		],
 		"follow": [
 			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],
@@ -143,23 +144,32 @@ const SLIDERS := {
 			["worm", "damage_per_second", 0.0, 60.0, 1.0, ""],
 			["combat", "soldier_health", 5.0, 200.0, 5.0, ""],
 			["combat", "soldier_damage_per_second", 0.0, 40.0, 1.0, ""],
-			["combat", "soldier_attack_range", 0.4, 2.0, 0.1, " tiles"],
+			["combat", "soldier_patience", 0.0, 30.0, 1.0, " s"],
 			["worm", "retreat_health_pct", 0.0, 0.9, 0.05, ""],
 		],
 		"close": [
 			["nestwork", "close_time", 0.0, 4.0, 0.1, " s"],
 			["nestwork", "tunnel_width_max", 1.0, 1.6, 0.05, " tiles"],
 			["nestwork", "plug_radius", 0.7, 1.5, 0.05, " tiles"],
+			["worm", "snap_reach", 0.2, 2.0, 0.1, " tiles"],
+			["worm", "snap_rest", 0.0, 30.0, 0.5, " s"],
 		],
 		"rest": [
-			["worm", "health_most", 50.0, 800.0, 10.0, ""],
+			["worm", "health_most", 50.0, 2000.0, 50.0, ""],
 			["worm", "spawn_interval_decay", 0.5, 1.0, 0.01, "x"],
 			["worm", "crumbs_fill", 0.1, 2.0, 0.1, ""],
 			["worm", "patience", 0.0, 60.0, 1.0, " s"],
 			["combat", "worm_sight", 1.0, 8.0, 0.5, " tiles"],
 		],
 	},
-	"alarm": {
+	"more": {
+		"wind": [
+			["surface", "food_smell_reach", 1.0, 30.0, 0.5, " tiles"],
+			["surface", "food_smell_widening", 0.0, 1.0, 0.02, ""],
+			["surface", "food_smell_near", 0.5, 8.0, 0.1, " tiles"],
+			["surface", "wind_turn_interval", 5.0, 900.0, 5.0, " s"],
+			["surface", "wind_turn_deg", 0.0, 180.0, 5.0, "°"],
+		],
 		"alarm": [
 			["pheromone", "player_alarm_strength", 0.0, 200.0, 5.0, " /s"],
 			["pheromone", "ant_alarm_strength", 0.0, 50.0, 1.0, " /s"],

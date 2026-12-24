@@ -72,9 +72,9 @@
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
-    "egg_interval": 30.0,
+    "egg_interval": 24.0,
     "intake_time": 600.0,
-    "intake_trusted": 0.7,
+    "intake_trusted": 0.8,
     "food_per_larva": 5,
     "larva_maturation_time": 300.0,
     "larva_starve_time": 600.0,
@@ -89,7 +89,7 @@
   },
 
   "surface": {
-    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants have to walk round: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. Food smells, all round it alike: the chance that an ant looking for food turns toward it, each time it chooses its way, is 1 at the middle of a source and evenly less further out, to 0 at food_smell_reach tiles. It is drawn as far as that, too. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed crumbs x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 87 with the 47 crumbs that a source has on average, every 270 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
+    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants have to walk round: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. The WIND carries the smell of food as far as food_smell_reach tiles, in a strip that gets wider by food_smell_widening tiles to either side on every tile of the way. All round it food can only be smelled from within food_smell_near tiles. The chance that an ant looking for food turns toward it, each time it chooses its way, is as large as the smell is strong there: 1 at the food, less the further off, and less toward the edges of the strip. It is drawn as far as that, too. About every wind_turn_interval seconds the wind turns, by up to wind_turn_deg to either side. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed crumbs x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 87 with the 47 crumbs that a source has on average, every 270 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted).",
     "width_tiles": 120,
     "height_tiles": 80,
     "food_source_count": 6,
@@ -97,7 +97,11 @@
     "food_per_source": 20,
     "food_per_source_far": 80,
     "food_distance_min": 15.0,
-    "food_smell_reach": 4.0,
+    "food_smell_reach": 12.0,
+    "food_smell_widening": 0.22,
+    "food_smell_near": 1.2,
+    "wind_turn_interval": 180.0,
+    "wind_turn_deg": 120.0,
     "stone_count": 26,
     "stone_radius_min": 0.8,
     "stone_radius_max": 4.5,
@@ -108,7 +112,7 @@
   },
 
   "foraging": {
-    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
+    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
     "idle_walk": 8.0,
     "idle_rest": 8.0,
     "idle_speed_mult": 0.4,
@@ -122,6 +126,7 @@
     "trail_loyalty": 2.0,
     "bend_share": 0.5,
     "homeward_pull": 0.1,
+    "crosswind_pull": 0.25,
     "wander_noise": 0.3,
     "search_time": 40.0,
     "food_reach": 1.0,
@@ -130,15 +135,15 @@
   },
 
   "worm": {
-    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth more, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second.",
+    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth more, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes within snap_reach of that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is.",
     "first_arrival": 270.0,
-    "spawn_interval": 240.0,
-    "spawn_interval_min": 120.0,
-    "spawn_interval_decay": 0.95,
+    "spawn_interval": 300.0,
+    "spawn_interval_min": 180.0,
+    "spawn_interval_decay": 0.97,
     "health_first": 60.0,
-    "health_growth": 20.0,
-    "health_most": 200.0,
-    "damage_per_second": 15.0,
+    "health_growth": 25.0,
+    "health_most": 500.0,
+    "damage_per_second": 24.0,
     "retreat_health_pct": 0.2,
     "move_speed": 2.5,
     "meal": 3.0,
@@ -147,15 +152,18 @@
     "ant_fill": 0.25,
     "bite_time": 1.5,
     "bite_reach": 0.8,
+    "snap_reach": 0.6,
+    "snap_rest": 5.0,
     "patience": 15.0
   },
 
   "combat": {
-    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing. A soldier bites whatever part of the worm is within soldier_attack_range tiles, and gets over all that it can take in soldier_heal_time seconds. Any ant sees the worm from worm_sight tiles away. It goes on with what that or alarm made it do for roused_time seconds after there is neither where it is.",
+    "_comment": "Only soldiers have these. Workers have no combat values at all — that absence is deliberate and load-bearing. A soldier bites whatever part of the worm is within soldier_attack_range tiles, and gets over all that it can take in soldier_heal_time seconds. One that sees the worm waits out of its reach until there are enough of them, but no longer than soldier_patience seconds. Any ant sees the worm from worm_sight tiles away. It goes on with what that or alarm made it do for roused_time seconds after there is neither where it is.",
     "soldier_health": 40.0,
     "soldier_damage_per_second": 8.0,
     "soldier_attack_range": 1.0,
     "soldier_heal_time": 90.0,
+    "soldier_patience": 8.0,
     "worm_sight": 3.0,
     "roused_time": 4.0
   },
@@ -178,6 +186,7 @@
     "scent_heatmap_opacity": 0.75,
     "alarm_wisp_opacity": 0.6,
     "food_smell_opacity": 0.7,
+    "wind_opacity": 0.4,
     "entrance_glow_scale": 1.0
   }
 }

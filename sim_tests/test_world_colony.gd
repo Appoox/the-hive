@@ -22,20 +22,20 @@ const TUNING := {
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0, "food_per_crumb": 10},
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 4, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0,
-		"food_smell_reach": 3.0,
+		"food_smell_reach": 0.01, "food_smell_near": 3.0, "food_smell_widening": 0.0, "wind_turn_interval": 1e9, "wind_turn_deg": 0.0,
 		"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
 		"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3},
 	"worm": {"first_arrival": 1e9, "spawn_interval": 1e9, "spawn_interval_min": 1.0, "spawn_interval_decay": 1.0, "health_first": 60.0,
 		"health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2, "move_speed": 1.5, "meal": 3.0,
-		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "patience": 5.0},
-	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0,
+		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_reach": 0.6, "snap_rest": 5.0, "patience": 5.0},
+	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0, "soldier_patience": 8.0,
 		"worm_sight": 3.0, "roused_time": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
 		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1,
+		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0, "take_reach": 1.0},
 	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
@@ -148,7 +148,7 @@ func test_a_worker_goes_out_and_brings_a_crumb_home():
 
 
 func test_a_worker_that_finds_nothing_comes_home_and_stays_for_a_while():
-	var world := _world({"colony": {"starting_ants": 1}, "surface": {"food_per_source": 0},
+	var world := _world({"colony": {"starting_ants": 1}, "surface": {"food_per_source": 0, "food_per_source_far": 0},
 		"foraging": {"search_time": 5.0, "discouraged_time": 30.0}})
 	var ant := world.living_ants()[0]
 	var trips := 0
@@ -218,7 +218,9 @@ func test_a_larva_grows_up_into_an_ant_in_the_nursery():
 
 
 func test_ants_starve_wherever_they_are_and_then_the_colony_is_dead():
-	var world := _world({"colony": {"starting_food": 0, "starting_larvae": 1}, "surface": {"food_per_source": 0}})
+	# With this seed some of them are outside when they starve, and some are not.
+	var world := _world({"sim": {"default_seed": 2}, "colony": {"starting_food": 0, "starting_larvae": 1},
+		"surface": {"food_per_source": 0, "food_per_source_far": 0}})
 	var events := _run(world, 19.0)
 	assert_eq(_of_type(events, SimEvent.Type.ANT_DIED).size(), 0, "each can go 20 seconds at least")
 	assert_false(world.colony.is_dead)
@@ -377,7 +379,7 @@ func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 	# A colony that goes through everything: births, hunger, and ants coming and
 	# going, with the tick order and every draw from the RNG in play. With this seed it
 	# loses some ants to hunger and gets over it; with some others it dies out.
-	var changes := {"sim": {"default_seed": 14}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
+	var changes := {"sim": {"default_seed": 5}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
 		"larva_maturation_time": 40.0, "larva_starve_time": 10.0}}
 	# Left alone it would never go hungry. So its store is lost, and for a while its
 	# ants eat more than comes in.

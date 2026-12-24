@@ -53,13 +53,22 @@ outline, one of the colony's workers.
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
   wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
-- **Golden strands** are the smell of food. They lead to it. The further from the
+- **Golden strands** are the smell of food. The wind carries it off, and turns every
+  few minutes. Go against the wind along them, and you get to the food. The further from the
   first entrance, the more there is.
 - **Stones and twigs** are in the way. Push against one, leaning to a side, and
   your ant goes round it on that side.
-- Walk onto **food** to pick up a crumb, and take it to the heap in the second
-  chamber. On the way you lay a trail that is five times as strong as the
-  others'. The ones that come across it follow it.
+- **Two buttons** are in the bottom corner on the side of the thumb that is not
+  steering. The lower one is only there when there is something to do, and its
+  sign says what: take up a crumb or a larva, put it down, or close the tunnel
+  behind you, for which you hold it for a second. The upper one raises the alarm.
+- Take a crumb of **food** to the heap in the second chamber. On the way you lay
+  a trail that is five times as strong as the others'. The ones that come across
+  it follow it. Or bring it to the **queen**, and she lays at once.
+- After four and a half minutes the first **worm** comes. It follows your trails to
+  the nest and goes for the larvae. Raise the alarm and run home through the
+  nest: soldiers come and fight, and workers carry the larvae away. Each worm
+  is bigger than the last. A red glow at the entrance is alarm in the nest.
 - **At the top** you see how many crumbs, ants and larvae the colony has, and what
   your ant carries. Crumbs turn amber when there are none left, and ants when the
   nest has no room for another.
@@ -76,9 +85,9 @@ outline, one of the colony's workers.
 **Colony** in the top left corner shows the whole nest at once, and **Surface**
 the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
 a colony takes about an hour to grow up. **Your ant** goes back to it, and
-**Restart** begins another colony. The panel in the corner says how the colony is
-doing, how long the machine takes for a tick, and how many frames it draws a
-second. **Tune** has sliders for all of it.
+**Restart** begins another colony, and **Worm** sends a worm at once. The panel in
+the corner says how the colony is doing, how long the machine takes for a tick,
+and how many frames it draws a second. **Tune** has sliders for all of it.
 
 ## Playing colonies headless
 

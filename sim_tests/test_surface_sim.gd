@@ -4,7 +4,8 @@ extends GutTest
 
 const DT := 0.05  # one tick at 20 Hz
 const TUNING := {"width_tiles": 40, "height_tiles": 30, "food_source_count": 5, "food_per_source": 6,
-	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 4.0,
+	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 10.0, "food_smell_near": 2.0,
+	"food_smell_widening": 0.2, "wind_turn_interval": 10.0, "wind_turn_deg": 90.0,
 	"food_per_source_far": 6, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
 	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
 
@@ -110,21 +111,68 @@ func test_the_nearest_food_in_reach_is_found():
 	assert_eq(surface.food_near(Vector2(11, 5), 5.0), surface.sources[2])
 
 
-func test_food_smells_evenly_less_further_away():
+func test_the_wind_carries_the_smell_of_food_off_to_one_side():
 	var surface := _surface()
 	var source := surface.sources[0]
-	source.position = Vector2(10, 10)
-	assert_eq(surface.smell_of(source, Vector2(10, 10)), 1.0)
-	assert_almost_eq(surface.smell_of(source, Vector2(11, 10)), 0.75, 1e-6, "1 of the 4 tiles that it reaches")
-	assert_almost_eq(surface.smell_of(source, Vector2(10, 7)), 0.25, 1e-6)
-	assert_eq(surface.smell_of(source, Vector2(14, 10)), 0.0)
-	assert_eq(surface.smell_of(source, Vector2(20, 10)), 0.0, "and never less than none")
+	source.position = Vector2(20, 20)
+	surface.wind = 0.0  # To the right.
+	assert_eq(surface.smell_of(source, Vector2(20, 20)), 1.0)
+	assert_almost_eq(surface.smell_of(source, Vector2(24, 20)), 0.6, 1e-6, "4 of the 10 tiles that it is carried")
+	assert_almost_eq(surface.smell_of(source, Vector2(28, 20)), 0.2, 1e-6)
+	assert_eq(surface.smell_of(source, Vector2(31, 20)), 0.0, "and no further")
+	assert_eq(surface.smell_of(source, Vector2(16, 20)), 0.0, "against the wind there is none")
+	assert_almost_eq(surface.smell_of(source, Vector2(19, 20)), 0.5, 1e-6, "but for close by")
+	surface.wind = PI / 2.0  # Down.
+	assert_almost_eq(surface.smell_of(source, Vector2(20, 24)), 0.6, 1e-6)
+	assert_eq(surface.smell_of(source, Vector2(24, 20)), 0.0)
+
+
+func test_the_strip_gets_wider_on_the_way():
+	var surface := _surface()
+	var source := surface.sources[0]
+	source.position = Vector2(20, 20)
+	surface.wind = 0.0
+	# 0.8 to either side at the food, and 0.2 more on every tile.
+	assert_gt(surface.smell_of(source, Vector2(25, 21.7)), 0.0)
+	assert_eq(surface.smell_of(source, Vector2(25, 21.9)), 0.0)
+	assert_gt(surface.smell_of(source, Vector2(29, 22.5)), 0.0)
+	assert_gt(surface.smell_of(source, Vector2(25, 20)), surface.smell_of(source, Vector2(25, 21)), "and weaker toward its edge")
+
+
+func test_what_smells_strongest_counts_and_not_what_is_nearest():
+	var surface := _surface()
+	surface.wind = 0.0
+	surface.sources[0].position = Vector2(20, 20)
+	surface.sources[1].position = Vector2(30, 20)
+	surface.sources[2].position = Vector2(5, 35)
+	assert_eq(surface.food_smelled(Vector2(27, 20)), surface.sources[0], "the other is only 3 tiles away, but downwind")
+	surface.sources[0].crumbs = 0
+	assert_null(surface.food_smelled(Vector2(27, 20)))
+
+
+func test_the_wind_turns_now_and_then_and_slowly():
+	var surface := _surface()
+	surface.start_wind(rng)
+	var from := surface.wind
+	var turns := 0
+	var was_turning := false
+	for i in range(roundi(200.0 / DT)):
+		var before := surface.wind
+		surface.blow(DT, rng)
+		var turned := absf(angle_difference(before, surface.wind))
+		assert_lt(turned, 0.07 * DT + 1e-6)
+		if turned > 0.0 and not was_turning:
+			turns += 1
+		was_turning = turned > 0.0
+	assert_between(turns, 5, 25, "about every 10 seconds, but it may still be turning when it is time again")
+	assert_ne(surface.wind, from)
 
 
 func test_new_values_are_taken_but_not_another_ground():
 	var surface := _surface()
-	assert_true(surface.retune(TUNING.merged({"food_smell_reach": 8.0}, true)))
+	assert_true(surface.retune(TUNING.merged({"food_smell_reach": 8.0, "wind_turn_deg": 180.0}, true)))
 	assert_eq(surface.food_smell_reach, 8.0)
+	assert_almost_eq(surface._wind_turn, PI, 1e-6)
 	assert_true(surface.retune(TUNING.merged({"food_per_source": 9, "food_per_source_far": 9, "food_respawn_interval": 1.0}, true)))
 	assert_eq(surface.crumbs_left(), 30, "food that is there stays as it is")
 	surface.sources[2].crumbs = 0

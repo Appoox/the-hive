@@ -6,13 +6,22 @@ extends GutTest
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
 
+# The numbers these tests go by, so that finding better ones for the game changes nothing here.
+const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
+	"health_first": 60.0, "health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
+	"move_speed": 2.5, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
+	"bite_reach": 0.8, "snap_reach": 0.6, "snap_rest": 5.0, "patience": 15.0}
+const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0,
+	"soldier_patience": 8.0, "worm_sight": 3.0, "roused_time": 4.0}
+
 var tuning: Dictionary
 var world: World
 
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
-	tuning["worm"]["first_arrival"] = 1e9
+	tuning["worm"] = WORM.duplicate()
+	tuning["combat"] = COMBAT.duplicate()
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1000.0
 	tuning["surface"]["stone_count"] = 0
@@ -114,6 +123,52 @@ func test_a_worm_as_strong_as_they_come_kills_them_both():
 	assert_true(_tick_until(func() -> bool: return _of(Ant.Caste.SOLDIER).is_empty(), 10.0))
 	# 40 health at 15 a second is 2.7 seconds, and each of them does 8 a second meanwhile.
 	assert_almost_eq(worm.health, 200.0 - 8.0 * (2.67 * 2 + 2.67), 6.0)
+
+
+func test_it_takes_two_for_the_first_worm_and_eight_for_the_biggest():
+	var raids := world.raids()
+	for case in [[60.0, 2], [100.0, 3], [200.0, 8]]:
+		raids.worm = Worm.new(0, case[0], 1.0)
+		assert_eq(raids.soldiers_needed(), case[1], "for %d health" % case[0])
+	raids.worm = null
+
+
+func test_a_soldier_waits_for_others_out_of_reach_but_not_for_ever():
+	tuning["worm"]["health_first"] = 100.0  # Three are needed, and there are more, but far off.
+	tuning["colony"]["starting_ants"] = 20
+	_build()
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	var soldiers := _of(Ant.Caste.SOLDIER)
+	assert_eq(soldiers.size(), 4)
+	for i in range(1, 4):
+		world._movement.place(soldiers[i], world.nest.terrain, Vector2(37.0, 13.9))
+	world._movement.place(soldiers[0], world.nest.terrain, worm.mouth() + Vector2(0, 2.4))
+	var waited := 0.0
+	while not soldiers[0].is_biting and waited < 20.0:
+		worm.swallowing = 1.0  # It stays where it is.
+		for i in range(1, 4):
+			soldiers[i].roused_left = 0.0
+			soldiers[i].state = Ant.State.IDLE
+		world.tick(TickInput.away())
+		waited += 0.05
+		if waited < 7.0:
+			assert_gt(worm.distance_to(soldiers[0].position, 0), 1.0)
+	assert_between(waited, 5.0, 10.0, "soldier_patience is 8 seconds")
+
+
+func test_enough_of_them_attack_at_once():
+	tuning["worm"]["health_first"] = 100.0
+	tuning["colony"]["starting_ants"] = 20
+	_build()
+	var worm := _send_close()
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	for soldier: Ant in _of(Ant.Caste.SOLDIER):
+		world._movement.place(soldier, world.nest.terrain, worm.mouth() + Vector2(0, 2.0))
+	_tick(1.5)
+	assert_true(worm.is_fighting)
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING or worm.state == Worm.State.DEAD, 10.0))
+	assert_eq(_of(Ant.Caste.SOLDIER).size(), 4, "and none of them is killed")
 
 
 func test_a_wounded_soldier_gets_over_it():

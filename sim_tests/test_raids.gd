@@ -5,13 +5,22 @@ extends GutTest
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
 
+# The numbers these tests go by, so that finding better ones for the game changes nothing here.
+const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
+	"health_first": 60.0, "health_growth": 20.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
+	"move_speed": 2.5, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
+	"bite_reach": 0.8, "snap_reach": 0.6, "snap_rest": 5.0, "patience": 15.0}
+const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_heal_time": 90.0,
+	"soldier_patience": 8.0, "worm_sight": 3.0, "roused_time": 4.0}
+
 var tuning: Dictionary
 var world: World
 
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
-	tuning["worm"]["first_arrival"] = 1e9
+	tuning["worm"] = WORM.duplicate()
+	tuning["combat"] = COMBAT.duplicate()
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1000.0
 	tuning["surface"]["stone_count"] = 0

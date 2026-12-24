@@ -30,7 +30,7 @@ static func of(world: World) -> PackedByteArray:
 		state.append([pile.place, pile.cells])
 	for bite in world.nest.bites:
 		state.append([bite.centre, bite.radius, bite.direction])
-	state.append(world.surface.regrowth)
+	state.append([world.surface.regrowth, world.surface.wind, world.surface._wind_goal, world.surface._wind_left])
 	for obstacle in world.surface.obstacles:
 		state.append([obstacle.kind, obstacle.from, obstacle.to, obstacle.radius])
 	for source in world.surface.sources:

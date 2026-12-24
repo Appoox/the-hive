@@ -15,8 +15,8 @@ extends RefCounted
 # The keys this class reads from the "worm" and the "combat" sections of data/tuning.json:
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
-	"move_speed", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach"]
-const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "patience"]
+	"move_speed", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach", "snap_reach"]
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience"]
 const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second"]
 # Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
@@ -32,7 +32,7 @@ const SCENT_FLOOR := 0.2
 # How far around an entrance it goes by to tell how much is carried in there, in tiles.
 const AROUND_ENTRANCE := 1.5
 # It takes so many bites to kill the queen.
-const QUEEN_BITES := 3
+const QUEEN_BITES := 6
 # The way to it, for ants, is worked out again after so many ticks.
 const WAY_TICKS := 10
 # It comes out of the ground this far from the edge of the map, in tiles, and goes back in
@@ -90,6 +90,20 @@ func retune(worm_tuning: Dictionary, combat_tuning: Dictionary) -> void:
 # Whether an ant at this place notices the worm: whether any part of it is close enough.
 func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
 	return worm != null and worm.is_alive() and worm.distance_to(place, scene_id) <= sight
+
+
+# How many soldiers it takes to drive the worm off before it kills any of them, if they all
+# bite it at once.
+func soldiers_needed() -> int:
+	var to_do := worm.health - worm.full_health * float(_tuning["retreat_health_pct"])
+	var lasts := soldier_health / maxf(_bite_strength(), 0.01)  # how long one of them does, in seconds
+	return ceili(to_do / maxf(float(_combat["soldier_damage_per_second"]) * lasts, 0.01))
+
+
+# How much the worm hurts a soldier in a second. A small one does not bite as hard as a big
+# one.
+func _bite_strength() -> float:
+	return float(_tuning["damage_per_second"]) * sqrt(worm.full_health / float(_tuning["health_most"]))
 
 
 # Lets the next worm come now, if there is none.
@@ -343,13 +357,11 @@ func _snap(world: World) -> void:
 		return
 	var scene := world.scenes[worm.head.scene_id]
 	var caught := SpatialIndex.nearest(scene.ants, Ant.Caste.WORKER, worm.mouth())
-	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]):
+	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["snap_reach"]):
 		return
 	world.kill(caught)
 	worm.eaten += float(_tuning["ant_fill"])
-	worm.bite_rest = float(_tuning["bite_time"])
-	if worm.swallowing <= 0.0:
-		worm.swallowing = float(_tuning["bite_time"]) * 0.5
+	worm.bite_rest = float(_tuning["snap_rest"])
 	if worm.eaten >= worm.meal and worm.state != Worm.State.EATING:
 		worm.state = Worm.State.LEAVING
 
@@ -367,7 +379,7 @@ func _fight(world: World, dt: float) -> void:
 			if victim == null or ant.position.distance_to(worm.mouth()) < victim.position.distance_to(worm.mouth()):
 				victim = ant
 	if victim != null:
-		victim.health -= float(_tuning["damage_per_second"]) * dt
+		victim.health -= _bite_strength() * dt
 		if victim.health <= 0.0:
 			world.kill(victim)
 	if worm.health <= 0.0:

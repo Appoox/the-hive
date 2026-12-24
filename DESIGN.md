@@ -120,8 +120,12 @@ res://
     foraging.gd             #   How workers look for food and find their way
     hauling.gd              #   How they carry spoil out
     digging.gd              #   How much room there is, and how they make more
+    closing.gd              #   Closing a tunnel, and opening it again
+    alarm.gd                #   Who raises the alarm, and how it gets about
+    defence.gd              #   What ants do when there is a worm, or alarm
+    raids.gd                #   When a worm comes, and what it does
     ant.gd                  #   Ant data + per-tick behaviour
-    worm.gd                 #   Worm data + per-tick behaviour
+    worm.gd                 #   Worm data: where its body is, how strong it is
     terrain.gd              #   Tile grid, dig_progress, solidity queries
     map_shapes.gd           #   Turns a hand-made map's shapes into terrain cells
     surface.gd              #   The smoothed outline ants crawl on
@@ -151,8 +155,9 @@ res://
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary
     brood_renderer.gd       #   Draws the larvae, and crumbs that lie about
+    worm_renderer.gd
     queen_renderer.gd
-    scent_overlay.gd        #   Shows a scene's scent, with scent.gdshader
+    scent_overlay.gd        #   Shows one kind of scent in a scene, with scent.gdshader
     scent.gdshader
     camera_controller.gd    #   Follows the possessed ant, or shows a whole scene
     input/
@@ -162,6 +167,8 @@ res://
       colony_numbers.gd     #   Food, ants, larvae and what your ant carries (§11.2)
       pause_button.gd
       deed_button.gd        #   The button for taking up, putting down and closing (§11.1)
+      alarm_button.gd
+      again_button.gd       #   Begins another colony when this one is dead
       scent_button.gd       #   Shows scent plainly (§5.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
@@ -226,12 +233,13 @@ A bug report becomes `seed 8471, tick 3300` rather than an anecdote. A full run 
 
 Fixed, and documented because changing it changes behaviour:
 
+0. Take what the player does: the thumb, and the buttons. Closing a tunnel fills it in here
 1. Decay and diffuse both pheromone fields, in both scenes
-2. Transfer pheromone across entrance links
-3. Update terrain (collapse resolution)
+2. Transfer alarm across entrance links, and look where in the nest it comes from
+3. Update terrain. Nothing is left to do here: tunnels are closed in step 0, and digging is in step 6
 4. Rebuild the distance fields if terrain has changed since the last time, one per tick (§6.3), and open the entrances that this has made
-5. Update worms
-6. Update ants (arrays iterated in stable id order), those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
+5. Update the worm, or how long it is until the next one
+6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
 7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
@@ -312,6 +320,8 @@ The player may deliberately collapse a tunnel. This is the worker's only defensi
 
 Collapse is player-triggered only in v1. No environmental or spontaneous collapse.
 
+**Built in v0.5** (`sim/closing.gd`). Where there is a tunnel behind the player's ant, anything no wider than `tunnel_width_max`, the button closes it: hold it for `close_time`, a second, and the earth comes down behind the ant, wherever it has got to by then. The second is the confirmation. Nothing gets past any more, neither the worm nor an ant, and whoever is on the wrong side waits there. When the alarm has faded a worker digs it open again, from either side, a tenth as fast as the player could. It cannot be done close to the top, so an entrance itself never closes, nor at the end of a chamber or where the worm is. Some real ants [plug their nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html), and shut some of their own out.
+
 ### 4.7 Generation
 
 Procedurally generated from a seed, with a small pre-dug starting nest: queen chamber, one nursery with 3 larvae, a small food store, ~8 ants, and a single tunnel to the surface.
@@ -340,7 +350,7 @@ The signature system. Everything about the colony's behaviour flows through it.
 
 ### 5.1 Structure
 
-- **Two channels: `FORAGE` and `ALARM`.** No others in v1. (Only `FORAGE` until there is a worm to raise an alarm.)
+- **Two channels: `FORAGE` and `ALARM`.** No others in v1.
 - One cell per terrain tile, per channel, per scene.
 - Float value per cell.
 
@@ -350,8 +360,11 @@ The signature system. Everything about the colony's behaviour flows through it.
 |---|---|---|
 | Possessed ant, forage | `player_trail_strength` | Continuously while carrying food toward the nest |
 | AI worker, forage | `ai_trail_strength` | On a successful return trip with food |
-| Possessed ant, alarm | `player_alarm_strength` | Manual button; brief automatic burst on taking damage |
-| Any ant, alarm | `death_alarm_burst` | On death, at the death position |
+| Possessed ant, alarm | `player_alarm_strength` | One tap on the button, and then for `alarm_lay_time`, 5 seconds, wherever it goes, less and less of it |
+| Any other ant, alarm | `ant_alarm_strength`, a fifth of that | In the same way, whenever it sees the worm. One that only smells alarm passes it on, once |
+| Any ant, alarm | `death_alarm_burst` | Where the worm has killed it |
+
+**Alarm is passed on** (v0.5, `sim/alarm.gd`). By itself it never got from the top of the shaft down to the brood. So every ant that smells it lays a little of its own as it runs, but only once and only while the alarm is fresh, or a large colony would alarm itself for ever. With 12 ants in the nest 84% are roused six seconds after the player has tapped, if the player's ant runs through the nest to the brood meanwhile, and 20% if it stays at the top. All is quiet again after about 45 seconds.
 
 The ratio matters: `player_trail_strength` is roughly 4–5× `ai_trail_strength`. **The player is the scout who establishes a road; the colony reinforces and maintains it.** Without AI trail-laying the player becomes a manual logistics operator; without the strength gap possession becomes decorative.
 
@@ -362,7 +375,8 @@ Trail pheromone is a volatile chemical. It evaporates into the air and forms a s
 Diffusion is therefore **mechanically required**, not a flourish. Gradient-following cannot work without it: an ant one cell off a zero-width trail reads zero in every direction and has no gradient at all.
 
 - **Diffusion:** each second, each cell distributes `diffusion_rate` of its value to its four neighbours. Effective spread ~1–2 cells by the time half of it has faded. Scent does not spread into solid ground: what would go there stays.
-- **Decay:** exponential, per channel. `FORAGE` half-life ~3 minutes; `ALARM` half-life ~25 seconds.
+- **Decay:** exponential, per channel. `FORAGE` half-life ~3 minutes; `ALARM` half-life ~10 seconds (25 until there was a worm to try it on).
+- **Alarm spreads much faster in the nest than outside,** where the air stands still and tunnels are narrow. Outside it stays more or less where it was laid, so that it leads somewhere.
 
 Both are slow, so a field is not worked out as a whole on every tick but row by row, all of it once a second. That way the surface's 24,000 cells take 0.2 ms a tick on the 2.1 GHz server core v0.2 was measured on, against 0.6 ms for everything else a colony of 83 does.
 
@@ -374,13 +388,16 @@ The nest and surface are separate scenes with separate coordinate spaces and sep
 
 Each entrance is a linked pair of cells — one in each scene's field. Each tick, a fraction (`entrance_transfer_rate`) of each channel's value transfers between the paired cells in both directions.
 
+Only alarm goes through (v0.5). The forage trails of the two scenes are joined by the ants that lay them, and everything that was measured about trails was measured without a link.
+
 This is cheap, and it earns the off-screen awareness signal for free: **the entrance glow is alarm scent physically leaking out of the hole**, not a UI indicator. Glow intensity is simply the alarm value at the surface-side entrance cell.
 
 ### 5.5 Visualisation
 
 - **Faint in-world wisps at all times**, in both scenes: strands of vapour that curl where the scent lies (`game/scent.gdshader`).
 - **A full heatmap on a toggle button**, available in both scenes: scent shown plainly, by how strong it is. The button is in the top right corner and has a sign, no words.
-- **The smell of food** (§6.3) as faint golden strands that rise from every source and end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it a few tiles before it comes into view. The button does not change them: it shows what ants have laid.
+- **The smell of food** (§6.3) as faint golden strands that the wind carries off every source, and that end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it before it comes into view. The wind itself is to be seen by the dust that drifts over the ground (`game/surface_view/wind_renderer.gd`).
+- **Alarm** in the same two ways, in red. Nothing else in the game is that red. The button does not change them: it shows what ants have laid.
 
 ### 5.6 Cost
 
@@ -436,7 +453,9 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 **A trail may bend sharply** (v0.4), as one does that ants with food have laid close round the end of a twig. Turning a little to one side each time is not enough there: the ant runs past the bend and loses the trail. So where it smells less ahead than `bend_share` of what it does right where it is, it sniffs straight to its left and right as well, and turns all the way at once. **And it hardly ever follows a trail back home**: a way within 60° of straight home draws it only `homeward_pull` times as much. Real ants notice, too, when they follow a trail the wrong way: [they tell it from the angles of its forks, and turn round](https://pubmed.ncbi.nlm.nih.gov/15602563/). Without these two, a twig right across a trail let only 22% of the ants that followed it get to the food in time; with them it is 84%.
 
-**Food smells, and that comes before any trail.** Every source can be smelled as far as `food_smell_reach`, 4 tiles, all round it alike. Each time an ant that looks for food chooses its way, a scout too, it may turn straight toward food that it smells. The chance is 1 at the middle of the source and evenly less further out, to 0 at the reach. Real ants smell food from afar as well: the further away a dead insect lay, the fewer [desert ants noticed it](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf), half of them at 3.3 m and none beyond 5.9 m. But they notice it only downwind, and on the other side pass it within centimetres. Here there is no wind yet (§17). The reach is not to scale either: at the size of a real ant the whole surface is about 60 cm across, and every ant would smell everything.
+**Food smells, and that comes before any trail.** The wind carries the smell of every source off in a strip, as far as `food_smell_reach`, 12 tiles, wider and weaker on the way (v0.5). Upwind it can only be smelled from within `food_smell_near`, 1.2 tiles. Each time an ant that looks for food chooses its way, a scout too, it may turn toward food that it smells, the likelier the stronger the smell is there. Real ants smell food from afar as well: the further away a dead insect lay, the fewer [desert ants noticed it](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf), half of them at 3.3 m and none beyond 5.9 m. And they notice it only downwind, and on the other side pass it within centimetres. The reach is not to scale: at the size of a real ant the whole surface is about 60 cm across, and every ant would smell everything. (In v0.3 and v0.4 there was no wind. Food smelled 4 tiles all round, which is about as large an area.)
+
+**The wind turns** about every `wind_turn_interval`, 3 minutes, by up to 120° to either side, and takes half a minute over it. So food that nobody could smell comes into reach, and other food drops out of it. **Scouts walk across it,** as those desert ants do: the smell lies in long strips, and that is how to come across most of them. The wind only carries the smell of food. Trails and alarm stay where they are.
 
 It finds home, the entrance it came out of (§10.3), without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
 
@@ -492,13 +511,15 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - Lays weak forage trail on successful return
 - Cannot fight. Ever.
 - **Forage scent:** follows it uphill
-- **Alarm scent:** moves toward it, then grabs the nearest larva and carries it *away* from the source
+- **Alarm scent:** leaves whatever it is doing in the nest, grabs the nearest larva that nobody has and carries it *away* from the worm: out by an entrance that the worm is not using, and if there is none, to the far end of the chamber that is furthest from it. It never carries one past the worm. When the alarm has faded it brings the larva back to bed. In some species raided ants [pour out of the nest, each bearing a larva, and return slowly when the raid has passed](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html)
+- **The worm in sight:** runs from it, and raises the alarm
 
 **Soldier**
 - Fights
 - Cannot carry brood
 - **Forage scent:** ignores it
-- **Alarm scent:** moves toward the source and attacks what is there
+- **Alarm scent:** moves toward the source and attacks what is there. If the alarm comes from outside it goes out and follows it uphill. [Real ones are fetched by a scent trail too](https://pubmed.ncbi.nlm.nih.gov/1198097/)
+- **The worm in sight:** waits just out of its reach until there are enough soldiers to drive it off, or all there are, or it begins to eat, but no longer than `soldier_patience`. One after the other they would all be killed. Real ants [judge how many of them there are](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1635503/) before they fight, too
 
 **Queen**
 - Not an ant agent. A static object in the queen chamber.
@@ -508,7 +529,7 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
 - In the hand-made nest she sits beside the brood in the lowest chamber.
 
-The worker/soldier birth ratio is **player-adjustable at runtime** via a single slider. Default 4:1.
+**Nobody sets the share of soldiers** (decided on 24 December 2026; the first plan was a slider). It is `soldier_ratio_default` of all new ants, one in five, while all is quiet, and rises to `soldier_ratio_most`, one in two, the more alarm there has been in the last ten minutes or so, false alarms included. So the player steers it by the alarm they lay. Real colonies [raise more soldiers once they have noticed foreign ones nearby](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc).
 
 ### 7.3 Behaviour states
 
@@ -526,15 +547,15 @@ Idle ants wander the nest and drift toward the strongest scent, resting in betwe
 - One that has found nothing stays at home for some minutes (`discouraged_time`). Otherwise the trail to a source that is used up would keep sending the whole colony there. Real foragers that keep failing [go out less, too](https://pubmed.ncbi.nlm.nih.gov/17629482/).
 - Once the store is empty, workers go out by themselves the hungrier they are, whatever they found last time. Real ants go out [the more often the hungrier their colony is](https://elifesciences.org/articles/77659).
 
-**When it does not go out, an idle worker may work in the nest** (v0.4): it digs if it is crowded (§4.4), or it hauls spoil (§4.3).
+**When it does not go out, an idle worker may work in the nest** (v0.4): it digs if it is crowded (§4.4), or it hauls spoil (§4.3), or it fetches a larva that lies about (§8.2). A tunnel that has been closed comes before all of that (§4.6).
 
-Soldiers, with nothing to fight yet, are always idle.
+Soldiers are idle as long as there is no alarm.
 
 ### 7.4 Possession
 
 - The player possesses **workers only** in v1. Soldier possession is deferred.
 - **No voluntary switching.** The player cannot body-hop to another ant at will.
-- On death: **instant swap to the nearest ant**, no delay. Nearby ants emit an alarm burst — grieving as flavour, not as a control penalty.
+- On death: **instant swap to the nearest ant**, no delay. If the worm did it, to the nearest that does not see the worm (v0.5), or the player would be eaten again and again. There is a burst of alarm where the ant died.
 - The possessed ant **reverts to normal AI** while the player is away. The view goes along with the ant, so so far that is only while the whole colony is watched (§12). Taken back, it stops and waits for the thumb.
 - Possession is **retained across scene transitions**. The ant walks through the entrance and appears on the other side, still possessed.
 - It is **one of the colony's workers**, the first, and starts in the top chamber. It eats and starves as the others do.
@@ -604,10 +625,17 @@ One enemy type in v1. One.
 
 - **Arrival:** burrows in from a map edge, visible on approach so the player gets warning.
 - **Targeting:** eats anything — larvae, ants, stored food — but target scoring is **weighted toward brood and the granary.** Without that weighting it mostly eats whichever worker wandered closest, which is the least alarming possible outcome.
-- **Killable**, but expensive: roughly 4–6 soldiers, losing 1–2.
-- **Retreats** below 20% health, and returns later.
 - **Kills a possessed ant instantly.** Auto-swap to the nearest ant.
 - Uses existing tunnels and entrances. Worms do not dig their own in v1.
+
+**Built in v0.5** (`sim/raids.gd`, `sim/worm.gd`), after a real animal: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
+
+- **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
+- **What it eats, in this order:** larvae, then crumbs from the store, and if there is neither, the queen. It takes about ten seconds to kill her, and that is the end of the colony. A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
+- **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map.
+- **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 60 health at first, 25 more each time, 500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones sooner.
+- **Two soldiers drive the first one off** without losing anybody, if they bite it together. For one of 200 health it takes eight, and for the biggest thirty.
+- **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.
 
 ---
 
@@ -649,6 +677,8 @@ Possession is retained. The same ant emerges on the other side, and the view wit
 
 While on the surface the player cannot see the nest. The signal is **entrance glow** — alarm scent leaking out of the hole, intensity proportional to the alarm value at the surface-side entrance cell.
 
+Built in v0.5 (`game/surface_view/glow_renderer.gd`).
+
 That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A messenger ant that physically runs out to find you is the planned v2 upgrade.
 
 ---
@@ -662,13 +692,13 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 - Dig: contextual action while stationary against soil. Hold the thumb still to dig straight in; then slide it without lifting to aim the dig (§4.2).
 - View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
 - Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
-- Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong.
-- Collapse tunnel: contextual, with confirmation.
+- Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong. It is above the one for taking things up, by the thumb that is not steering (v0.5, `game/hud/alarm_button.gd`).
+- Collapse tunnel: the same button as for taking things up, held for a second (§4.6).
 - Scent heatmap: toggle.
 - Pause: shipped (v0.4), a button beside the one for scent, in the top right corner. Everything stops just where it is drawn, and goes on from there. Fast-forward is debug-only in v1.
-- Caste ratio: one slider, in a pull-out panel.
+- Caste ratio: nothing. The colony sees to it (§7.2).
 
-**This is already a lot of buttons for one thumb.** v0.1 ships movement and dig only. The full set is a design problem to be solved at v0.4 with a real device in hand, not specified in advance.
+**This is already a lot of buttons for one thumb.** v0.1 ships movement and dig only. The full set is a design problem to be solved at v0.4 with a real device in hand, not specified in advance. It was solved in v0.5: there are two, for the other thumb, and one of them is only there when it is of use.
 
 ### 11.2 HUD
 
@@ -704,7 +734,7 @@ Built **before** content, not after. This is roughly two evenings of work and it
 - **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
 - **Watching the colony** — a Colony button beside Tune shows the whole nest at once, or, with another button, the whole surface, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). It is the same world as in the game, and it goes on meanwhile, with the player's ant living by itself. Left alone from the start it is, tick for tick, what the colony runs play. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
 - **Time controls** — pause, 0.25×, 4×. So far only for watching: pause, 1×, 4×, 20× and 60×, because a colony takes about an hour to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
-- **Spawner** — drop an ant, larva, worm, or food anywhere
+- **Spawner** — drop an ant, larva, worm, or food anywhere. So far the Colony panel has a button that sends the next worm at once (v0.5)
 - **Seed field** — settable, and the current seed always displayed (so far only while watching, where Restart begins another colony from the next seed)
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
@@ -913,6 +943,8 @@ Ordered, like the lists above. Decided on 24 December 2026:
 Where the questionnaires did not settle something, I have specified a default rather than leaving a hole. Correct any of these and I will revise:
 
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
+- **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that soldiers gather before they attack, that ants pass alarm on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added. Without the gathering the soldiers died one by one, and raising the alarm made no difference.
+- **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.
 - **Chamber detection by contiguous open region** (§4.5) — Round 1 said rooms are functional entities but not how they come to exist. Detection rather than designation follows from having no designation system.
 - **Food respawn on the surface** (§8.1) — Round 1 said food respawns; rate and distribution are unspecified and are in the tuning file.
 - **Spoil piles do not block movement** (§4.3) — never asked. Blocking would create pathing problems for no gain.

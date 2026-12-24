@@ -79,6 +79,8 @@ const TOOLS_LAYER := 3
 # What a colony has in its nest besides ants.
 @export var crumb_colour := Color(0.93, 0.78, 0.38)
 @export var food_smell_colour := Color(1.0, 0.84, 0.36)
+# What the wind blows over the ground.
+@export var wind_colour := Color(0.98, 0.97, 0.88)
 @export var larva_colour := Color(0.95, 0.91, 0.8)
 # Alarm, as strands, in the plain picture and as the glow at an entrance. Nothing else in the
 # game is this red (DESIGN.md §11.3).
@@ -125,6 +127,7 @@ var _ground_renderer: GroundRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _food_smell_renderer: FoodSmellRenderer
+var _wind_renderer: WindRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
 var _colony_numbers: ColonyNumbers
@@ -397,6 +400,12 @@ func _build_surface() -> void:
 	_food_smell_renderer.tile_render_size = _tile_size
 	_food_smell_renderer.set_look({"smell_colour": food_smell_colour})
 	layer.add_child(_food_smell_renderer)
+	_wind_renderer = WindRenderer.new()
+	_wind_renderer.driver = _driver
+	_wind_renderer.scene_sim = surface
+	_wind_renderer.tile_render_size = _tile_size
+	_wind_renderer.colour = wind_colour
+	layer.add_child(_wind_renderer)
 	var food_renderer := FoodRenderer.new()
 	food_renderer.scene_sim = surface
 	food_renderer.tile_render_size = _tile_size
@@ -517,6 +526,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
 	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
+	_wind_renderer.opacity = float(presentation["wind_opacity"])
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:

@@ -11,6 +11,7 @@ extends RefCounted
 
 # The keys this class reads from the "combat" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["roused_time", "soldier_heal_time"]
+const ZERO_OR_MORE: Array[String] = ["soldier_patience"]
 # How often it is looked where the larvae would be safe, in seconds.
 const LOOK_INTERVAL := 1.0
 # An ant that carries a larva outside waits this far from the entrance, in tiles.
@@ -19,6 +20,10 @@ const WAITS_FROM := Vector2(3.0, 6.0)
 const SNIFFS := 12
 const SNIFF_DISTANCE := 2.0
 const SNIFF_EVERY := 0.7
+# Soldiers count each other within so many tiles. While there are too few they keep so far
+# from the worm, in tiles.
+const TOGETHER := 5.0
+const HOLDS_BACK := 1.9
 # From how much further away than it can see the worm an ant stops running from it outside.
 const FAR_ENOUGH := 1.6
 
@@ -26,6 +31,8 @@ const FAR_ENOUGH := 1.6
 # is, in seconds. And how long a soldier takes to get over all that it can take, in seconds.
 var roused_time: float
 var heal_time: float
+# How long a soldier that sees the worm waits for others at most, in seconds.
+var soldier_patience: float
 # Where the larvae are taken: out by this entrance, or if that is null, the way to a place in
 # the nest. Both null if there is nowhere to go.
 var refuge_entrance: Entrance
@@ -37,11 +44,12 @@ var _until_look := 0.0
 # Reads and checks what it needs of the "combat" tuning section. Returns null after
 # push_error if anything is missing or out of range.
 static func from_dict(combat_tuning: Dictionary) -> Defence:
-	if not TuningCheck.passes("Defence", combat_tuning, ABOVE_ZERO, [], []):
+	if not TuningCheck.passes("Defence", combat_tuning, ABOVE_ZERO, ZERO_OR_MORE, []):
 		return null
 	var defence := Defence.new()
 	defence.roused_time = float(combat_tuning["roused_time"])
 	defence.heal_time = float(combat_tuning["soldier_heal_time"])
+	defence.soldier_patience = float(combat_tuning["soldier_patience"])
 	return defence
 
 
@@ -78,7 +86,7 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		ant.has_passed_on = ant.has_passed_on and ant.roused_left > 0.0
 	if ant.caste == Ant.Caste.SOLDIER:
 		if sees or smells:
-			ant.state = Ant.State.ATTACKING
+			_rouse(ant)
 		if ant.state == Ant.State.ATTACKING:
 			_attack_in_nest(ant, sees, world, dt)
 		else:
@@ -95,6 +103,13 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		_stay_in(ant)
 
 
+# A soldier begins to look for what the alarm is about, unless it is at it already.
+func _rouse(ant: Ant) -> void:
+	if ant.state != Ant.State.ATTACKING:
+		ant.state = Ant.State.ATTACKING
+		ant.work_left = soldier_patience
+
+
 # A soldier goes where the alarm comes from. If the worm is there it bites it. If the alarm
 # comes from outside it goes out.
 func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
@@ -105,12 +120,21 @@ func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
 		_calm_down(ant)
 		return
 	if sees:
-		if world.raids().worm.distance_to(ant.position, nest.id) <= world.raids().attack_range:
+		var gap := world.raids().worm.distance_to(ant.position, nest.id)
+		if not _dares(ant, world, dt):
+			if gap < HOLDS_BACK and nest.way_to_worm != null:
+				movement.flee(ant, nest.terrain, nest.way_to_worm, dt)
+			else:
+				movement.amble(ant, nest.terrain, 0.0, dt)
+		elif gap <= world.raids().attack_range:
 			ant.is_biting = true
 			movement.amble(ant, nest.terrain, 0.0, dt)
 		elif nest.way_to_worm != null:
 			movement.follow(ant, nest.terrain, nest.way_to_worm, dt)
+		else:
+			movement.amble(ant, nest.terrain, 0.0, dt)
 		return
+	ant.work_left = soldier_patience
 	if nest.way_to_alarm == null:
 		movement.amble(ant, nest.terrain, 0.0, dt)
 		return
@@ -120,6 +144,22 @@ func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
 			world.go_out(ant)
 		return
 	movement.follow(ant, nest.terrain, nest.way_to_alarm, dt)
+
+
+# Whether a soldier that sees the worm goes for it now. One after the other they would all be
+# killed. So it waits until there are enough of them here, or as many as there are. Real ants
+# judge that too before they fight. But it does not wait for ever, nor once the worm is eating
+# or somebody has begun.
+func _dares(ant: Ant, world: World, dt: float) -> bool:
+	var worm := world.raids().worm
+	if worm.is_fighting or worm.state == Worm.State.EATING or worm.state == Worm.State.LEAVING:
+		return true
+	ant.work_left -= dt
+	if ant.work_left <= 0.0:
+		return true
+	var scene := world.scenes[ant.scene_id]
+	var here := SpatialIndex.count_near(scene.ants, Ant.Caste.SOLDIER, ant.position, TOGETHER)
+	return here >= world.raids().soldiers_needed() or here >= SpatialIndex.count_near(scene.ants, Ant.Caste.SOLDIER, ant.position, INF)
 
 
 # A worker runs from the worm, along whatever it is on, and out of the nest if that is where
@@ -167,7 +207,7 @@ func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 		ant.roused_left = roused_time
 	if ant.caste == Ant.Caste.SOLDIER:
 		if sees:
-			ant.state = Ant.State.ATTACKING
+			_rouse(ant)
 		if ant.state == Ant.State.ATTACKING:
 			_attack_outside(ant, sees, world, dt)
 		return
@@ -186,13 +226,20 @@ func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	ant.is_biting = false
 	if sees:
 		var worm := raids.worm
+		var gap := worm.distance_to(ant.position, surface.id)
 		ant.wanted_bearing = (_nearest_part(worm, ant.position, surface.id) - ant.position).angle()
-		if worm.distance_to(ant.position, surface.id) <= raids.attack_range:
+		if not _dares(ant, world, dt):
+			if gap >= HOLDS_BACK:
+				ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
+				return
+			ant.wanted_bearing += PI
+		elif gap <= raids.attack_range:
 			ant.is_biting = true
 			ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
 			return
 	elif world.alarm().rouses(ant, surface):
 		ant.roused_left = roused_time
+		ant.work_left = soldier_patience
 		if ant.stride_left <= 0.0:
 			ant.stride_left = SNIFF_EVERY
 			ant.wanted_bearing = _uphill(surface.alarm_scent, ant)

@@ -147,6 +147,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		if i == 0 and worker_count > 0:
 			place = _place(nest_map, "ant_start")
 		world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
+	world.surface.start_wind(world._rng)
 	return world
 
 
@@ -200,6 +201,7 @@ func tick(input: TickInput) -> void:
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
+	surface.blow(tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
 	_alarm.lay(self, tick_seconds)
@@ -259,6 +261,7 @@ func retune(tuning: Dictionary) -> bool:
 	_closing = closing
 	_defence.roused_time = defence.roused_time
 	_defence.heal_time = defence.heal_time
+	_defence.soldier_patience = defence.soldier_patience
 	_raids.retune(tuning["worm"], tuning["combat"])
 	colony.retune(tuning["colony"])
 	surface.retune(tuning["surface"])

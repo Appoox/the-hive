@@ -12,8 +12,9 @@ extends SceneSim
 # The keys this class reads from the "surface" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
 const ABOVE_ZERO: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_respawn_interval",
-	"food_smell_reach", "stone_radius_min", "stone_radius_max", "twig_length_min", "twig_length_max", "twig_radius"]
-const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_per_source_far", "food_distance_min", "stone_count", "twig_count"]
+	"food_smell_reach", "food_smell_near", "wind_turn_interval", "stone_radius_min", "stone_radius_max", "twig_length_min", "twig_length_max", "twig_radius"]
+const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_per_source_far", "food_distance_min", "food_smell_widening",
+	"wind_turn_deg", "stone_count", "twig_count"]
 const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_per_source", "food_per_source_far",
 	"stone_count", "twig_count"]
 # What a surface is built with and keeps.
@@ -36,6 +37,10 @@ const OBSTACLE_TO_ENTRANCE := 7.0
 const OBSTACLE_TO_OPENINGS := 2.5
 # And food keeps this far from them, so that none of it lies underneath.
 const FOOD_TO_OBSTACLE := 1.5
+# How wide the smell of food is where it begins, to either side, in tiles.
+const SMELL_HALF_WIDTH := 0.8
+# How fast the wind goes round when it turns, in radians a second.
+const WIND_TURN_RATE := 0.07
 # A stone is at most this much longer than it is wide, as a share of its width. And twigs
 # are thicker or thinner than twig_radius by up to this share.
 const STONE_STRETCH := 0.45
@@ -51,8 +56,14 @@ class FoodSource:
 var size := Vector2.ZERO
 var obstacles: Array[Obstacle] = []
 var sources: Array[FoodSource] = []
-# How far from the middle of a source its smell can still be made out, in tiles.
+# How far the wind carries the smell of a source, in tiles, by how much it gets wider on
+# every tile of the way, to either side, and how far it can be smelled all round, wherever
+# the wind goes.
 var food_smell_reach: float
+var food_smell_widening: float
+var food_smell_near: float
+# Where the wind blows to, in radians clockwise from the right.
+var wind := 0.0
 # How long the next empty source has been growing back, in seconds.
 var regrowth := 0.0
 
@@ -60,6 +71,11 @@ var _food_per_source: int
 var _food_per_source_far: int
 var _food_respawn_interval: float
 var _food_distance_min: float
+var _wind_turn_interval: float
+var _wind_turn: float
+# Where the wind is turning to, and how long until it turns again, in seconds.
+var _wind_goal := 0.0
+var _wind_left := 0.0
 # The values of FIXED it was built with.
 var _built_with := {}
 # For each tile, indexed y * width + x, which of the obstacles is near it, or -1.
@@ -158,13 +174,49 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	return nearest
 
 
-# How strongly a source smells at a place: 1 at its middle, and evenly less further
-# away, down to 0 at food_smell_reach.
+# How strongly a source smells at a place, from 0 to 1. The wind carries its smell off in a
+# strip that gets wider and weaker, down to nothing at food_smell_reach. Upwind it can only
+# be smelled from close by.
 #
 # This is no pheromone. No ant lays it, and it neither spreads nor fades: it is there
-# for as long as the food is, and the same all round, because there is no wind.
+# for as long as the food is.
 func smell_of(source: FoodSource, place: Vector2) -> float:
-	return maxf(1.0 - place.distance_to(source.position) / food_smell_reach, 0.0)
+	var from_food := place - source.position
+	var close_by := maxf(1.0 - from_food.length() / food_smell_near, 0.0)
+	var way := Vector2.from_angle(wind)
+	var along := from_food.dot(way)
+	if along <= 0.0 or along >= food_smell_reach:
+		return close_by
+	var across := from_food.cross(way) / (SMELL_HALF_WIDTH + along * food_smell_widening)
+	return maxf(close_by, (1.0 - along / food_smell_reach) * maxf(1.0 - across * across, 0.0))
+
+
+# The source that smells strongest at a place, or null if there is nothing to smell.
+func food_smelled(place: Vector2) -> FoodSource:
+	var found: FoodSource = null
+	var strongest := 0.0
+	for source in sources:
+		if source.crumbs > 0 and smell_of(source, place) > strongest:
+			strongest = smell_of(source, place)
+			found = source
+	return found
+
+
+# Lets the wind blow from somewhere, by chance.
+func start_wind(rng: Rng) -> void:
+	wind = rng.float_between(-PI, PI)
+	_wind_goal = wind
+	_wind_left = _wind_turn_interval * rng.float_between(0.5, 1.5)
+
+
+# The wind turns now and then, and so food that nobody could smell comes into reach, and
+# other food drops out of it. It goes round slowly: ants, and the player, can follow.
+func blow(dt: float, rng: Rng) -> void:
+	_wind_left -= dt
+	if _wind_left <= 0.0:
+		_wind_left = _wind_turn_interval * rng.float_between(0.5, 1.5)
+		_wind_goal = wrapf(wind + rng.float_between(-_wind_turn, _wind_turn), -PI, PI)
+	wind = wrapf(rotate_toward(wind, _wind_goal, WIND_TURN_RATE * dt), -PI, PI)
 
 
 # DESIGN.md §3.3 step 6: moves every ant in id order, the one the player steers by the
@@ -349,3 +401,7 @@ func _take(surface_tuning: Dictionary) -> void:
 	_food_respawn_interval = float(surface_tuning["food_respawn_interval"])
 	_food_distance_min = float(surface_tuning["food_distance_min"])
 	food_smell_reach = float(surface_tuning["food_smell_reach"])
+	food_smell_widening = float(surface_tuning["food_smell_widening"])
+	food_smell_near = float(surface_tuning["food_smell_near"])
+	_wind_turn_interval = float(surface_tuning["wind_turn_interval"])
+	_wind_turn = deg_to_rad(float(surface_tuning["wind_turn_deg"]))

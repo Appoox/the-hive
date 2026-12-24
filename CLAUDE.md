@@ -164,11 +164,11 @@ Anything that does not serve answering that question is out of scope for now.
 **Progress against `DESIGN.md` §15.4:**
 
 - [x] Item 1 — the brood, and the button that takes up and puts down (`sim/brood.gd`, `sim/handling.gd`, `DESIGN.md` §8.2, §6.4)
-- [ ] Item 2 — alarm, and the share of soldiers that follows from it
-- [ ] Item 3 — the worm, soldiers that fight it, workers that bring the larvae to safety
-- [ ] Item 4 — closing a tunnel
-- [ ] Item 5 — seeing it, and the buttons
-- [ ] Item 6 — wind
+- [x] Item 2 — alarm, and the share of soldiers that follows from it (`sim/alarm.gd`, `DESIGN.md` §5.2, §7.2)
+- [x] Item 3 — the worm, soldiers that fight it, workers that bring the larvae to safety (`sim/raids.gd`, `sim/worm.gd`, `sim/defence.gd`, `DESIGN.md` §9, §7.2)
+- [x] Item 4 — closing a tunnel (`sim/closing.gd`, `DESIGN.md` §4.6)
+- [x] Item 5 — seeing it, and the buttons (`game/worm_renderer.gd`, `game/hud/`, `DESIGN.md` §11.1). The Colony panel has a button that sends a worm at once
+- [x] Item 6 — wind that carries the smell of food (`sim/surface_sim.gd`, `DESIGN.md` §6.3)
 - [ ] Item 7 — the animations
 - [ ] Item 8 — the numbers
 - [ ] Item 9 — play it on the phone

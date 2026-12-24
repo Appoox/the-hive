@@ -11,12 +11,12 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0}
 # One source, far from the entrance in the middle, at (50, 30).
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
-	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 3.0,
+	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 0.01, "food_smell_near": 3.0, "food_smell_widening": 0.0, "wind_turn_interval": 1e9, "wind_turn_deg": 0.0,
 	"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
 	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
 const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
-	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
+	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
 	"granary_reach": 1.0, "take_reach": 1.0}
 # Nobody works in the nest.
 const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
