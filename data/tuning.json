@@ -54,7 +54,7 @@
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
-    "egg_interval": 20.0,
+    "egg_interval": 30.0,
     "intake_time": 300.0,
     "food_per_larva": 5,
     "larva_maturation_time": 90.0,
@@ -67,11 +67,11 @@
   },
 
   "surface": {
-    "_comment": "Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty. Until the surface is built (v0.4), a worker that goes out is simply gone for somewhere from time_outside_min to time_outside_max seconds.",
+    "_comment": "Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 at 18 seconds, 167 at 9. Until the surface is built (v0.4), a worker that goes out is simply gone for somewhere from time_outside_min to time_outside_max seconds.",
     "width_tiles": 200,
     "height_tiles": 120,
     "food_source_count": 12,
-    "food_respawn_interval": 45.0,
+    "food_respawn_interval": 18.0,
     "food_per_source": 3,
     "time_outside_min": 20.0,
     "time_outside_max": 60.0

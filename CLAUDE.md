@@ -170,7 +170,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 4 — `sim/colony.gd`: the food pool, shared evenly; each ant lasts its own time without food
 - [x] Item 5 — `World.colony_from_dict`, and the three tests of §13 it makes possible
 - [x] Item 6 — `tools/colony_run.gd` (README: "Playing colonies headless")
-- [ ] Item 7 — find the numbers
+- [x] Item 7 — the numbers: about 80 ants after 40 minutes, dead about 25 minutes after food stops. For that the queen now lays by the food that comes in (`DESIGN.md` §8.3), as real queens do
 
 ### v0.1 — done
 

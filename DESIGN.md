@@ -109,7 +109,7 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 ```
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
-    colony.gd               #   Brood, food pool, who eats, birth timer, caste ratio
+    colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
     outside.gd              #   Stands in for the surface until v0.4 (§15.1)
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data + per-tick behaviour
@@ -209,7 +209,7 @@ Fixed, and documented because changing it changes behaviour:
 4. Rebuild the distance fields if terrain has changed since the last time
 5. Update worms
 6. Update ants (arrays iterated in stable id order), each digging as part of its own step; then those outside, until the surface is a scene of its own
-7. Update colony (birth timer, food consumption, larva maturation and starvation)
+7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
 
@@ -441,7 +441,7 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 
 **Queen**
 - Not an ant agent. A static object in the queen chamber.
-- Lays eggs on a timer, gated by food.
+- Lays by the food that comes in (§8.3).
 - Cannot be possessed — she does nothing but lay.
 - Her death is a hard fail condition.
 
@@ -475,7 +475,7 @@ v0.2 uses the first three. Its workers forage all the time, and its soldiers, wi
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
-- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty. So that one number caps what the surface can yield, and with it the size of the colony. (Provisional: settled in v0.2's test phase.)
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty. So that one number caps what the surface can yield, and with it the size of the colony: 18 seconds, settled in v0.2, feeds 83 ants, and 9 would feed twice as many.
 
 ### 8.2 Brood
 
@@ -498,6 +498,8 @@ New larvae need chamber space. If there is none, birth waits and a worker starts
 ### 8.4 Population ceiling
 
 Not enforced by a hard number. The ceiling emerges from food yield and map size, landing near 80 ants on a 150×80 map.
+
+**About 80 is there to keep the simulation light.** It is not a goal in itself. Measured in v0.2, on one 2.1 GHz server core and not on the phone, a tick takes 0.3 ms with 84 ants and 2 ms with 600, and a frame has 16 ms. So there may be room for more, once the phone has been measured with scent, digging and drawing in. The number to change then is `food_respawn_interval` (§8.1).
 
 No cap displayed in the UI, no artificial wall. The colony simply cannot feed more than the map supports.
 
@@ -701,6 +703,13 @@ Left for later rungs, although §7 and §8 describe them: scent (v0.3), and digg
 
 **The question v0.2 answers** is *is there an economy here, or does it always spiral.*
 
+**What came out:** there is an economy, and it does not spiral. All of it was measured with `tools/colony_run.gd` or the same simulation, with the numbers `tuning.json` has now:
+
+- A colony reaches 80 ants after 40 minutes and stays at what its food can feed: 84 after one hour, 86 after three. No ant and no larva starved in any of 16 colonies.
+- When food stops growing back, the colony is dead 24 to 25 minutes later, whether that is at the start or after an hour.
+- When it stops for only 21 minutes, 25 to 36 of the 84 ants starve. Forty minutes after it is back, the colony is 84 again.
+- Eight to ten workers gather everything that grows back, and the rest of a grown colony come home with nothing. As long as that is so, better trails (v0.3) will hardly bring in more food.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -712,7 +721,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Food respawn on the surface** (§8.1) — Round 1 said food respawns; rate and distribution are unspecified and are in the tuning file.
 - **Spoil piles do not block movement** (§4.3) — never asked. Blocking would create pathing problems for no gain.
 - **Air pockets and the distance field** (§4.7) — the consequence of Q125 was never worked through. Unreachable open tiles need explicit handling.
-- **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong.
+- **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong. It found two: food grew back too slowly (`food_respawn_interval` was 45, now 18), and the queen could lay too fast (`egg_interval` was 20, now 30).
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
