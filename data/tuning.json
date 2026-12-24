@@ -72,7 +72,7 @@
     "starting_ants": 8,
     "starting_larvae": 3,
     "starting_food": 60,
-    "egg_interval": 24.0,
+    "egg_interval": 25.0,
     "intake_time": 600.0,
     "intake_trusted": 0.8,
     "food_per_larva": 5,
