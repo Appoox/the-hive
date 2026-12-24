@@ -170,7 +170,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 5 — seeing it, and the buttons (`game/worm_renderer.gd`, `game/hud/`, `DESIGN.md` §11.1). The Colony panel has a button that sends a worm at once
 - [x] Item 6 — wind that carries the smell of food (`sim/surface_sim.gd`, `DESIGN.md` §6.3)
 - [x] Item 7 — the animations (`game/ant_shape.gd`, `game/queen_renderer.gd`, `DESIGN.md` §11.3), and digging by strokes of the thumb as a switch in Tune, to be tried out (§11.1)
-- [x] Item 8 — the numbers: the second worm costs a colony of 11 ants 2.0 larvae if you are far out, 0.6 if you come home and raise the alarm, and 0.1 if you close the shaft as well. After 40 minutes such a colony has about 40 ants, and 60 without worms. For that a raid had to last longer (`DESIGN.md` §15.4)
+- [x] Item 8 — the numbers: the second worm costs a colony of 11 ants 2.0 larvae if you are far out, 0.6 if you come home and raise the alarm, and 0.1 if you close the shaft as well. After 40 minutes a colony with a player has about 40 ants, and 60 without worms; left alone two of four died. For that a raid had to last longer (`DESIGN.md` §15.4)
 - [ ] Item 9 — play it on the phone
 
 After it comes **v0.6**: a nest of its own for every game, how a game begins, ends
