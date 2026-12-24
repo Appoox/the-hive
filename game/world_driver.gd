@@ -3,9 +3,9 @@
 # physics tick, and hands its events on once per frame (CLAUDE.md hard rule 2).
 #
 # It is on the presentation side of the boundary, so sim/ never touches a
-# Node. It is a node of its own rather than part of the nest's view because,
-# from v0.4, the world must keep ticking while the surface is on screen: both
-# scenes tick every tick, whichever one is shown (§3.1).
+# Node. It is a node of its own rather than part of the nest's view because the
+# world keeps ticking while the surface is on screen: both scenes tick every tick,
+# whichever one is shown (§3.1).
 class_name WorldDriver
 extends Node
 
@@ -100,6 +100,8 @@ func drawn_pose(ant: Ant) -> AntPose:
 	var previous: AntPose = _previous_poses.get(ant.id)
 	if previous == null:
 		return current  # No tick since it appeared, or the world is paused or too fast.
+	if previous.scene_id != current.scene_id:
+		return current  # It has just gone through the entrance. There is no way between.
 	return previous.blended_to(current, Engine.get_physics_interpolation_fraction())
 
 

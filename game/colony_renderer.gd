@@ -79,8 +79,8 @@ func _give_places(larvae: Array[Colony.Larva]) -> void:
 
 
 func _draw() -> void:
-	_draw_store(_floor_below(scene_sim.granary))
-	_draw_brood(_floor_below(scene_sim.nursery))
+	_draw_store(floor_below(scene_sim.granary))
+	_draw_brood(floor_below(scene_sim.nursery))
 
 
 func _draw_store(middle: Vector2) -> void:
@@ -128,7 +128,7 @@ func _draw_brood(middle: Vector2) -> void:
 # --- The room there is -------------------------------------------------------
 
 # The ground straight below a place, to within a small part of a cell.
-func _floor_below(place: Vector2) -> Vector2:
+func floor_below(place: Vector2) -> Vector2:
 	while not _is_solid(place):
 		place.y += _step()
 	return place

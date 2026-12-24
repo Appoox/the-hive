@@ -32,6 +32,9 @@ var state := State.IDLE
 # Whether the player's thumb moves it. Then nothing else does, whatever its state.
 var is_steered := false
 
+# Which scene it is in. Set by the scene it is added to.
+var scene_id := SceneSim.SceneId.NEST
+
 # Where it is, in tiles. In the nest that is a point on the terrain's outline
 # (Surface), and these say which piece of outline it lies on. segment_index is -1
 # until Movement has placed the ant there, and out on the surface.

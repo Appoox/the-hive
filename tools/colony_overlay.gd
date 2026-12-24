@@ -1,13 +1,15 @@
 # tools/colony_overlay.gd
-# Watching a whole colony live in the nest (DESIGN.md §12). A button beside Tune
-# switches between the game, with its one ant, and a colony living by itself. Over
-# the colony it shows how that is doing, and lets its time go faster: a colony
-# takes 40 minutes to grow up.
+# Watching a whole colony live (DESIGN.md §12). A button beside Tune switches between
+# the game, with its one ant, and a colony living by itself. Over the colony it shows
+# how that is doing, lets its time go faster, because a colony takes 40 minutes to
+# grow up, and says which of the two scenes to look at.
 class_name ColonyOverlay
 extends CanvasLayer
 
 # The button for the other view was tapped.
 signal switched
+# The button for the other scene was tapped.
+signal scene_chosen(scene_id: SceneSim.SceneId)
 
 # What the time buttons offer (WorldDriver.speed). 0 is a pause.
 const SPEEDS: Array[int] = [0, 1, 4, 20, 60]
@@ -25,6 +27,9 @@ var driver: WorldDriver
 
 var _switch_button: TouchButton
 var _speed_buttons: Array[TouchButton] = []
+# Leads to the scene that is not on screen, and says which that is.
+var _scene_button: TouchButton
+var _shown_scene := SceneSim.SceneId.NEST
 var _numbers: Label
 var _panel: PanelContainer
 # Seconds until the next look at the numbers.
@@ -45,6 +50,12 @@ func _ready() -> void:
 	_switch_button.size = Vector2(SWITCH_WIDTH, TuningOverlay.BUTTON_SIZE.y)
 	_switch_button.tapped.connect(switched.emit)
 	add_child(_switch_button)
+	_scene_button = TouchButton.new()
+	_scene_button.text = "Surface"
+	_scene_button.size = TuningOverlay.BUTTON_SIZE
+	_scene_button.tapped.connect(_choose_scene)
+	_scene_button.visible = has_colony
+	add_child(_scene_button)
 	if has_colony:
 		_build_panel()
 		driver.events_drained.connect(_count_deaths)
@@ -94,6 +105,7 @@ func _fit_to_screen() -> void:
 	# place free.
 	_switch_button.position = Vector2(area.position.x + TuningOverlay.MARGIN + TuningOverlay.BUTTON_SIZE.x + TuningOverlay.GAP,
 		TuningOverlay.MARGIN)
+	_scene_button.position = _switch_button.position + Vector2(SWITCH_WIDTH + TuningOverlay.GAP, 0.0)
 	if _panel != null:
 		# Both edges in one place: the panel grows to the left and up from there, to
 		# the size that what is in it needs.
@@ -102,6 +114,13 @@ func _fit_to_screen() -> void:
 		_panel.offset_left = _panel.offset_right
 		_panel.offset_bottom = -TuningOverlay.MARGIN
 		_panel.offset_top = _panel.offset_bottom
+
+
+func _choose_scene() -> void:
+	var is_nest := _shown_scene == SceneSim.SceneId.NEST
+	_shown_scene = SceneSim.SceneId.SURFACE if is_nest else SceneSim.SceneId.NEST
+	_scene_button.text = "Nest" if is_nest else "Surface"
+	scene_chosen.emit(_shown_scene)
 
 
 func _set_speed(speed: int) -> void:

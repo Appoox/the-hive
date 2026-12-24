@@ -4,8 +4,8 @@
 # never turns: up on the screen is always up in the nest, so a drag means the
 # same thing whichever surface the ant is on.
 #
-# At the map's sides and bottom the view stops, so it never shows ground that
-# is not there. It does not stop at the top, where there is sky.
+# At the map's edges the view stops, so it never shows ground that is not there. In
+# the nest it does not stop at the top, where there is sky.
 class_name CameraController
 extends Camera2D
 
@@ -20,12 +20,18 @@ var tile_render_size: float = 0.0
 var smoothing: float = 0.0
 # The map's size in pixels at 1x zoom. Its top left is at the origin.
 var map_size := Vector2.ZERO
+# Whether there is sky above the map, as there is in the nest.
+var has_sky := true
 
 
-# Starts on the ant rather than gliding to it from the map's corner.
 func _ready() -> void:
-	position = _target()
 	make_current()
+
+
+# Puts the view where it belongs at once. For the start, and for a view of another
+# scene: gliding there from somewhere else would make no sense.
+func jump() -> void:
+	position = _target()
 
 
 # Eased by elapsed time rather than by a share of the distance each frame, so
@@ -53,9 +59,9 @@ func _target() -> Vector2:
 
 
 # The nearest place to `middle` that keeps the view half a screen in from the
-# map's sides and bottom. If the whole map fits in the view, it is centred
-# across it and stands on the bottom edge, with whatever height is left over
-# showing as sky.
+# map's edges, but for the top if that is sky. If the whole map fits in the view, it
+# is centred in it, or, under a sky, stands on the bottom edge, with whatever height
+# is left over showing as sky.
 func _held_to_map(middle: Vector2) -> Vector2:
 	var half_view := view_size() * 0.5
 	var lowest := map_size.y - half_view.y
@@ -64,5 +70,8 @@ func _held_to_map(middle: Vector2) -> Vector2:
 		held.x = map_size.x * 0.5
 	else:
 		held.x = clampf(middle.x, half_view.x, map_size.x - half_view.x)
-	held.y = lowest if half_view.y * 2.0 >= map_size.y else minf(middle.y, lowest)
+	if half_view.y * 2.0 >= map_size.y:
+		held.y = lowest if has_sky else map_size.y * 0.5
+	else:
+		held.y = minf(middle.y, lowest) if has_sky else clampf(middle.y, half_view.y, lowest)
 	return held

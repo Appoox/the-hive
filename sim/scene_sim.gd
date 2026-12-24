@@ -32,6 +32,7 @@ func _init(scene_id: SceneId) -> void:
 # hands out ids in sequence), but one coming in through an entrance is not, and
 # appending it would make update order depend on arrival history.
 func add_ant(ant: Ant) -> void:
+	ant.scene_id = id
 	var index := ants.size()
 	while index > 0 and ants[index - 1].id > ant.id:
 		index -= 1

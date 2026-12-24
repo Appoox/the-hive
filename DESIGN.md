@@ -130,26 +130,28 @@ res://
     tuning_check.gd         #   Finds missing and impossible numbers in tuning.json
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
-    nest_view/              #   The nest's scene, and the main scene since item 11
-    surface_view/
+    nest_view/              #   The game's root, and the main scene since item 11
+    surface_view/           #   The ground and the food on it, seen from above
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
     ant_renderer.gd
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary and the brood
-    scent_overlay.gd
-    camera_controller.gd    #   Follows the possessed ant, or shows a colony's whole nest
+    scent_overlay.gd        #   Shows a scene's scent, with scent.gdshader
+    scent.gdshader
+    camera_controller.gd    #   Follows the possessed ant, or shows a whole scene
     input/
       thumb_input.gd        #   One thumb → tick_input.gd
+      touch_control.gd      #   What every button and slider is built on
     hud/
+      scent_button.gd       #   Shows scent plainly (§5.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
     maps/                   #   Hand-made maps
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
     colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
-    touch_control.gd        #   What the tools' own buttons and sliders are built on
     touch_button.gd
     touch_slider.gd
     colony_run.gd           #   Plays many colonies headless and sums them up (§12)
@@ -354,8 +356,8 @@ This is cheap, and it earns the off-screen awareness signal for free: **the entr
 
 ### 5.5 Visualisation
 
-- **Faint in-world wisps at all times**, in both scenes.
-- **A full heatmap on a toggle button**, available in both scenes.
+- **Faint in-world wisps at all times**, in both scenes: strands of vapour that curl where the scent lies (`game/scent.gdshader`).
+- **A full heatmap on a toggle button**, available in both scenes: scent shown plainly, by how strong it is. The button is in the top right corner and has a sign, no words.
 
 ### 5.6 Cost
 
@@ -626,6 +628,7 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.
 - Palette: 12–16 colours in two families. Underground — warm dark browns, near-black, one amber for food and light. Surface — desaturated greens, pale sky, harsher light. One hue reserved exclusively for the possessed ant, one for alarm.
 - **No walk cycles.** Rigid sprite rotated to the surface normal, plus a two-frame leg flicker and a body bob scaled to movement speed. A digging ant plays both on the spot. At 12 pixels long nobody can see a walk cycle anyway.
+- **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
@@ -641,7 +644,7 @@ Built **before** content, not after. This is roughly two evenings of work and it
 
 - **Live tuning overlay** — sliders bound to every feel and balance parameter, adjustable while the game runs. Built in v0.1 (`tools/tuning_overlay.gd`) with the values that crawling and digging by thumb depend on, 16 so far; a new tunable gets its slider in the same change. What only a colony uses has its sliders where a colony can be watched, 16 more. A button in the corner opens it down the left third of the screen, so one thumb can move a slider while the other plays. The device remembers changed values until `tuning.json` itself changes them. Copy puts them on the clipboard in that file's layout, and Reset goes back to the file
 - **Colony runs** — `tools/colony_run.gd` plays many colonies headless, on all cores, and prints how they went: ants, larvae, food and deaths over time, and which colonies died out. Any number in `tuning.json` can be changed for one run on its command line. Built in v0.2; the README says how to use it
-- **Watching a colony** — a Colony button beside Tune switches the nest from the game to a whole colony living in it by itself, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). The whole nest is on screen, with the ants, the crumbs they carry, the food heaped up in the granary and the brood. Those that are outside are only counted. It is the same simulation as in the colony runs, tick for tick. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
+- **Watching a colony** — a Colony button beside Tune switches the nest from the game to a whole colony living in it by itself, on the desktop and on the phone (`tools/colony_overlay.gd`, v0.2). The whole nest is on screen, with the ants, the crumbs they carry, the food heaped up in the granary and the brood, or, with another button, the whole surface. It is the same simulation as in the colony runs, tick for tick. A panel says how the colony is doing and how long a tick takes, which is how to find out what a phone can carry
 - **Time controls** — pause, 0.25×, 4×. So far only a colony that is watched has them: pause, 1×, 4×, 20× and 60×, because it takes 40 minutes to grow up. If the machine cannot keep up, the colony lives more slowly, and the panel says so
 - **Spawner** — drop an ant, larva, worm, or food anywhere
 - **Seed field** — settable, and the current seed always displayed (so far only for a colony that is watched)

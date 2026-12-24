@@ -31,7 +31,8 @@ var tick_seconds: float
 var world_seed: int
 # Ticks run so far. With the seed it names a moment: "seed 8471, tick 3300".
 var tick_count := 0
-# Every scene. Each step of the tick runs across them in this order.
+# Every scene, at the index of its SceneId. Each step of the tick runs across them in
+# this order.
 var scenes: Array[SceneSim] = []
 # The same two by name. There is no surface in a world without a colony.
 var nest: NestSim
@@ -354,10 +355,8 @@ func _update_colony() -> void:
 		if ant.reserve > 0.0:
 			continue
 		# Whatever it was carrying is lost with it.
-		for scene in scenes:
-			if scene.find_ant(ant.id) != null:
-				scene.ants.erase(ant)
-				_report(SimEvent.Type.ANT_DIED, scene.id, ant.position, ant.id)
+		scenes[ant.scene_id].ants.erase(ant)
+		_report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
 
 
 func _report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id: int) -> void:

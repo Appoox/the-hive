@@ -4,6 +4,9 @@
 # it faces. Each frame blends between the last two ticks, so ants move
 # smoothly at any frame rate (§3.1).
 #
+# In the nest ants are seen from the side, on the surface from above. The two have a
+# silhouette each.
+#
 # One node draws every ant of its scene, rather than a node per ant: ants are
 # data (CLAUDE.md hard rule 6), and a colony of 80 is 80 small drawings, not 80
 # nodes.
@@ -53,6 +56,23 @@ const ANTENNAE: Array[Array] = [
 # The crumb an ant carries, held out in front of its head: [centre x, centre
 # height, radius].
 const CRUMB: Array[float] = [0.54, 0.30, 0.13]
+# The same ant seen from above, facing +x: body parts as [centre x, half length, half
+# width], all of them on its middle line.
+const BODY_PARTS_FROM_ABOVE: Array[Array] = [
+	[0.37, 0.10, 0.095],   # head
+	[0.12, 0.17, 0.06],    # thorax
+	[-0.06, 0.04, 0.03],   # waist
+	[-0.28, 0.21, 0.125],  # abdomen
+]
+# Legs as [hip x, hip y, knee x, knee y, foot x, foot y, tripod], those of one side.
+# The other side's are the same mirrored, with the tripods the other way round.
+const LEGS_FROM_ABOVE: Array[Array] = [
+	[0.20, 0.04, 0.31, 0.21, 0.47, 0.32, 0],    # front
+	[0.12, 0.05, 0.12, 0.27, 0.06, 0.43, 1],    # middle
+	[0.04, 0.04, -0.11, 0.23, -0.36, 0.38, 0],  # hind
+]
+# One antenna as [base x, base y, elbow x, elbow y, tip x, tip y].
+const ANTENNA_FROM_ABOVE: Array[float] = [0.44, 0.04, 0.53, 0.16, 0.68, 0.13]
 # Leg and antenna thickness, in body lengths.
 const LEG_WIDTH := 0.035
 const ANTENNA_WIDTH := 0.025
@@ -81,7 +101,7 @@ var bob_full_speed: float = 1.0
 var dig_work_speed: float = 0.0
 
 # A unit circle, built once and scaled into each body part.
-var _circle := PackedVector2Array()
+static var _circle := _unit_circle()
 # How far each ant has crawled and how fast, as drawn, by ant id, with digging
 # counted as crawling on the spot. Presentation state only: it drives the leg
 # flicker and the bob, never the sim.
@@ -110,11 +130,6 @@ class DrawnAnt:
 		leg_frame = frame
 		lift = lift_tiles
 		has_crumb = carries_crumb
-
-
-func _init() -> void:
-	for i in range(ELLIPSE_POINTS):
-		_circle.append(Vector2.from_angle(TAU * i / ELLIPSE_POINTS))
 
 
 # Works out each ant's pose, leg frame and bob for this frame. Ants move every
@@ -154,7 +169,10 @@ func _draw() -> void:
 	if length_px <= 0.0:
 		return
 	for drawn in _drawn:
-		_draw_ant(drawn, length_px, zoom)
+		if drawn.pose.scene_id == SceneSim.SceneId.NEST:
+			_draw_ant(drawn, length_px, zoom)
+		else:
+			_draw_ant_from_above(drawn, length_px, zoom)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -217,14 +235,40 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 		])
 		draw_polyline(antenna_points, colour, antenna_width, true)
 	for part in BODY_PARTS:
-		var outline := _ellipse(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px)
-		draw_colored_polygon(outline, colour)
-		# Filled polygons are not antialiased. A hairline antialiased edge on
-		# top stops small, turning shapes from shimmering.
-		outline.append(outline[0])
-		draw_polyline(outline, colour, MIN_LINE_PX, true)
+		_draw_body_part(_point(part[0], part[1] + lift, length_px), Vector2(part[2], part[3]) * length_px)
 	if drawn.has_crumb:
 		draw_circle(_point(CRUMB[0], CRUMB[1] + lift, length_px), CRUMB[2] * length_px, crumb_colour, true, -1.0, true)
+
+
+# Seen from above there is no ground to stand on and no bob to see: the ant is only
+# turned the way it goes.
+func _draw_ant_from_above(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
+	draw_set_transform(drawn.pose.position * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
+	var leg_width := maxf(LEG_WIDTH * length_px, MIN_LINE_PX)
+	var antenna_width := maxf(ANTENNA_WIDTH * length_px, MIN_LINE_PX)
+	for side: float in [1.0, -1.0]:
+		var across := Vector2(1.0, side) * length_px
+		for leg in LEGS_FROM_ABOVE:
+			var tripod: int = leg[6] if side > 0.0 else 1 - leg[6]
+			var reach: float = STEP_SHIFT if tripod == drawn.leg_frame else -STEP_SHIFT
+			draw_polyline(PackedVector2Array([Vector2(leg[0], leg[1]) * across, Vector2(leg[2] + reach * 0.5, leg[3]) * across,
+				Vector2(leg[4] + reach, leg[5]) * across]), colour, leg_width, true)
+		var antenna := ANTENNA_FROM_ABOVE
+		draw_polyline(PackedVector2Array([Vector2(antenna[0], antenna[1]) * across, Vector2(antenna[2], antenna[3]) * across,
+			Vector2(antenna[4], antenna[5]) * across]), colour, antenna_width, true)
+	for part in BODY_PARTS_FROM_ABOVE:
+		_draw_body_part(Vector2(part[0], 0.0) * length_px, Vector2(part[1], part[2]) * length_px)
+	if drawn.has_crumb:
+		draw_circle(Vector2(CRUMB[0], 0.0) * length_px, CRUMB[2] * length_px, crumb_colour, true, -1.0, true)
+
+
+func _draw_body_part(centre: Vector2, radii: Vector2) -> void:
+	var outline := ellipse(centre, radii)
+	draw_colored_polygon(outline, colour)
+	# Filled polygons are not antialiased. A hairline antialiased edge on
+	# top stops small, turning shapes from shimmering.
+	outline.append(outline[0])
+	draw_polyline(outline, colour, MIN_LINE_PX, true)
 
 
 # A point of the silhouette, from body lengths to local pixels.
@@ -232,8 +276,16 @@ func _point(x: float, height: float, length_px: float) -> Vector2:
 	return Vector2(x, -height) * length_px
 
 
-func _ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
+# The outline of a body part. The queen is made of these too (QueenRenderer).
+static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for unit in _circle:
 		points.append(centre + unit * radii)
+	return points
+
+
+static func _unit_circle() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(ELLIPSE_POINTS):
+		points.append(Vector2.from_angle(TAU * i / ELLIPSE_POINTS))
 	return points

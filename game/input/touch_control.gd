@@ -1,8 +1,8 @@
-# tools/touch_control.gd
-# A control that follows one finger, whichever finger it is. The debug tools are
-# built from these because Godot's own buttons and sliders only listen to the
-# mouse that it emulates from the first finger down. They would be dead while a
-# thumb steers the ant, which is just when tuning is worth doing.
+# game/input/touch_control.gd
+# A control that follows one finger, whichever finger it is. Every button and slider
+# is built from this because Godot's own only listen to the mouse that it emulates
+# from the first finger down. They would be dead while a thumb steers the ant, which
+# is just when the scent is worth a look and tuning is worth doing.
 #
 # What the finger does here is up to _landed, _moved and _lifted. On desktop,
 # holding the left mouse button stands in for a finger.
@@ -13,7 +13,7 @@ extends Control
 # ThumbInput. Real touch indices count up from 0.
 const MOUSE := -1
 
-# The look the debug tools share.
+# The look they share.
 const TEXT_COLOUR := Color(0.93, 0.9, 0.84)
 const DIM_COLOUR := Color(0.93, 0.9, 0.84, 0.4)
 # For whatever differs from tuning.json.
@@ -102,7 +102,7 @@ func _lifted(_at: Vector2, _canceled: bool) -> void:
 	pass
 
 
-# The part of the screen the debug tools keep to, in design pixels: all of it, but
+# The part of the screen that controls keep to, in design pixels: all of it, but
 # for a strip at the end where a phone held sideways has the hole for its camera.
 static func safe_area(viewport: Viewport) -> Rect2:
 	var screen := viewport.get_visible_rect()

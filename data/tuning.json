@@ -130,8 +130,8 @@
     "tile_render_size": 32.0,
     "default_zoom": 5.8,
     "camera_smoothing": 0.22,
-    "scent_wisp_opacity": 0.15,
-    "scent_heatmap_opacity": 0.55,
+    "scent_wisp_opacity": 0.35,
+    "scent_heatmap_opacity": 0.75,
     "entrance_glow_scale": 1.0
   }
 }

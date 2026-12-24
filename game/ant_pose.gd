@@ -6,7 +6,9 @@
 class_name AntPose
 extends RefCounted
 
-# On the surface outline, or on the way across a gap in it, in tiles.
+# Which scene it is in, and where, in tiles: in the nest on the outline, or on the way
+# across a gap in it.
+var scene_id := SceneSim.SceneId.NEST
 var position := Vector2.ZERO
 # The drawn body's normal, out of the ground. This is Ant.display_normal, which
 # already swings round corners over corner_ease (DESIGN.md §6.1).
@@ -16,14 +18,19 @@ var facing := 1.0
 # Ant.height(): 1 when settled. An ant on its way to a surface that faces its own
 # rolls over, from -1 through 0.
 var height := 1.0
+# Ant.bearing: on the surface, which is seen from above, this is all there is to tell
+# about which way it is turned.
+var bearing := 0.0
 
 
 static func of(ant: Ant) -> AntPose:
 	var pose := AntPose.new()
+	pose.scene_id = ant.scene_id
 	pose.position = ant.position
 	pose.normal = ant.display_normal
 	pose.facing = ant.facing()
 	pose.height = ant.height()
+	pose.bearing = ant.bearing
 	return pose
 
 
@@ -37,8 +44,10 @@ func blended_to(next: AntPose, weight: float) -> AntPose:
 	# too, or the blend between them would spin the ant round.
 	var told := -1.0 if height * next.height < 0.0 and normal.dot(next.normal) < 0.0 else 1.0
 	var pose := AntPose.new()
+	pose.scene_id = next.scene_id
 	pose.position = position.lerp(next.position, weight)
 	pose.normal = Vector2.from_angle(lerp_angle((normal * told).angle(), next.normal.angle(), weight))
 	pose.facing = lerpf(facing * told, next.facing, weight)
 	pose.height = lerpf(height * told, next.height, weight)
+	pose.bearing = lerp_angle(bearing, next.bearing, weight)
 	return pose

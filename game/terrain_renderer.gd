@@ -37,6 +37,12 @@ func pixel_size() -> Vector2:
 	return Vector2(terrain.width, terrain.height) / float(terrain.cells_per_tile) * tile_render_size
 
 
+# The texture the shader draws from, one texel per cell, for whoever else needs to know
+# where the ground is open. rebuild() makes it.
+func texture() -> Texture2D:
+	return _texture
+
+
 # Colours and look values for the shader, keyed by uniform name.
 func set_look(look: Dictionary) -> void:
 	for uniform_name in look:
