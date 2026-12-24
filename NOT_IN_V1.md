@@ -87,3 +87,6 @@ In rough priority order, if v0.5 turns out to be worth continuing:
 7. Day/night and seasons
 8. Wind that carries the smell of food, so that ants find it from downwind
    (`DESIGN.md` §17)
+9. Food that is brought in in three ways, each with a food of its own: from mouth
+   to mouth, dropped near the entrance for others to carry on, and all the way
+   (`DESIGN.md` §17)
