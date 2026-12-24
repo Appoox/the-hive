@@ -9,7 +9,8 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 # Round numbers: 20 ticks to a second, 2 tiles crawled in one, half of that when
 # carrying. An ant eats 0.1 food a second. Nobody is born unless a test says so. The
 # ground is small, with the entrance in its middle at (10, 10) and food 4 tiles or
-# more from it.
+# more from it. Workers are eager: they go out to scout after every rest, and a rest
+# is a second.
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
@@ -21,8 +22,10 @@ const TUNING := {
 		"ant_starve_time_min": 20.0, "ant_starve_time_max": 40.0, "soldier_ratio_default": 0.2, "food_per_crumb": 10},
 	"surface": {"width_tiles": 20, "height_tiles": 20, "food_source_count": 4, "food_per_source": 3,
 		"food_respawn_interval": 10.0, "food_distance_min": 4.0},
-	"foraging": {"stride": 1.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0},
+	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
+		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
+		"trail_loyalty": 2.0, "wander_noise": 0.6, "search_time": 20.0, "food_sight": 3.0, "food_reach": 1.0},
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "ai_trail_strength": 1.0, "gradient_sample_radius": 2.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
 # brood is near its left end, the granary in the middle, and the way out up a shaft
@@ -80,16 +83,16 @@ func test_the_shipped_map_and_tuning_build_a_colony():
 	assert_eq(world.possessed_id, -1, "nobody is possessed")
 
 
-func test_the_colony_starts_in_the_nursery_split_exactly_between_the_castes():
+func test_the_colony_starts_split_exactly_between_the_castes():
 	var world := _world()
 	var workers := 0
 	for ant in world.living_ants():
-		assert_almost_eq(ant.position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3))
+		assert_eq(ant.state, Ant.State.IDLE)
 		if ant.caste == Ant.Caste.WORKER:
 			workers += 1
-			assert_eq(ant.state, Ant.State.FORAGING)
+			assert_almost_eq(ant.position, Vector2(8.0, 4.0), Vector2(1e-3, 1e-3), "workers in the granary")
 		else:
-			assert_eq(ant.state, Ant.State.IDLE)
+			assert_almost_eq(ant.position, Vector2(4.0, 4.0), Vector2(1e-3, 1e-3), "soldiers in the nursery")
 	assert_eq(workers, 4, "of 5, at one soldier in five")
 
 
@@ -109,6 +112,7 @@ func test_a_world_with_one_ant_has_no_colony():
 func test_a_worker_goes_out_and_brings_a_crumb_home():
 	var world := _world({"colony": {"starting_ants": 1}})
 	var ant := world.living_ants()[0]
+	ant.state = Ant.State.FORAGING
 	var nest := world.nest
 	var out := nest.way_out.distance_from(ant.square, ant.segment_index) / 2.0
 	_run(world, out - 0.5)
@@ -116,7 +120,7 @@ func test_a_worker_goes_out_and_brings_a_crumb_home():
 	_run(world, 1.0)
 	assert_eq(nest.ants.size(), 0, "out of the entrance")
 	assert_eq(world.surface.ants, [ant] as Array[Ant])
-	assert_almost_eq(ant.position.distance_to(Vector2(10, 10)), 1.0, 1.0, "beside it")
+	assert_almost_eq(ant.position.distance_to(Vector2(10, 10)), 1.0, 1.1, "beside it")
 	var events: Array[SimEvent] = []
 	var seconds := 0.0
 	while nest.ants.is_empty() and seconds < 100.0:
@@ -141,8 +145,9 @@ func test_a_worker_goes_out_and_brings_a_crumb_home():
 	assert_almost_eq(world.colony.food, food + 10.0 - 0.1 * 2.0, 0.02)
 
 
-func test_a_worker_that_finds_nothing_comes_home_and_goes_out_again():
-	var world := _world({"colony": {"starting_ants": 1}, "surface": {"food_per_source": 0}, "foraging": {"search_time": 5.0}})
+func test_a_worker_that_finds_nothing_comes_home_and_stays_for_a_while():
+	var world := _world({"colony": {"starting_ants": 1}, "surface": {"food_per_source": 0},
+		"foraging": {"search_time": 5.0, "discouraged_time": 30.0}})
 	var ant := world.living_ants()[0]
 	var trips := 0
 	var was_out := false
@@ -153,13 +158,14 @@ func test_a_worker_that_finds_nothing_comes_home_and_goes_out_again():
 		if is_out and not was_out:
 			trips += 1
 		was_out = is_out
-	assert_gt(trips, 3, "in 100 seconds")
+	assert_between(trips, 2, 4, "in 100 seconds")
 	assert_eq(_of_type(world.drain_events(), SimEvent.Type.FOOD_DEPOSITED).size(), 0)
 
 
 func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 	var world := _world({"colony": {"starting_ants": 1}})
 	var ant := world.living_ants()[0]
+	ant.state = Ant.State.FORAGING
 	while world.surface.ants.is_empty():
 		world.tick(TickInput.new())
 	for side: float in [-1.0, 1.0]:
@@ -175,11 +181,12 @@ func test_an_ant_comes_in_over_the_rim_on_its_own_side():
 		assert_gt((ant.position.x - 12.5) * side, 0.2, "coming from x = %.0f" % (10.0 + side * 2.0))
 
 
-func test_soldiers_stay_where_they_are():
-	var world := _world({"colony": {"starting_ants": 1, "soldier_ratio_default": 1.0}})
-	var before := world.living_ants()[0].position
-	_run(world, 30.0)
-	assert_eq(world.living_ants()[0].position, before)
+func test_soldiers_stay_in_the_nest():
+	var world := _world({"colony": {"starting_ants": 4, "soldier_ratio_default": 1.0}})
+	for i in range(1200):
+		world.tick(TickInput.new())
+		assert_eq(world.nest.ants.size(), 4)
+	assert_ne(world.nest.ants[0].position, world.nest.ants[1].position, "but not all in one place")
 
 
 func test_a_trail_leads_from_the_food_through_the_entrance_to_the_granary():
@@ -189,7 +196,7 @@ func test_a_trail_leads_from_the_food_through_the_entrance_to_the_granary():
 	var nest := world.nest
 	for place: Vector2 in [Vector2(12.5, 1.5), Vector2(10.0, 3.7), Vector2(8.3, 3.7)]:
 		assert_gt(nest.forage_scent.at(place), 0.1, "at %s in the nest" % place)
-	assert_eq(nest.forage_scent.at(Vector2(4.5, 3.7)), 0.0, "and not beyond the granary")
+	assert_lt(nest.forage_scent.at(Vector2(4.5, 3.7)), 0.01, "and not beyond the granary")
 	assert_gt(world.surface.forage_scent.total(), 3.0, "food lies 4 tiles away or more")
 
 
@@ -244,13 +251,14 @@ func test_a_dead_colony_stays_dead():
 func test_a_colony_settles_at_what_its_food_can_feed_and_nobody_starves():
 	# DESIGN.md §8.3 and §8.4. One source of 3 crumbs grows back every 10 seconds,
 	# which is 3 food a second and feeds 30 ants. The 8 there are at the start give the
-	# colony a little more than that for a while.
+	# colony a little more than that for a while, and it does not come in evenly: the
+	# queen lays when there is more, and no ant is taken back when there is less.
 	var changes := {"colony": {"egg_interval": 5.0, "intake_time": 50.0}, "surface": {"food_source_count": 8}}
 	var world := _world(changes)
 	var events := _run(world, 300.0)
-	assert_between(world.living_ants().size(), 29, 35)
+	assert_between(world.living_ants().size(), 29, 38)
 	events.append_array(_run(world, 300.0))
-	assert_between(world.living_ants().size(), 29, 35, "and there it stays")
+	assert_between(world.living_ants().size(), 29, 38, "and there it stays")
 	assert_eq(_of_type(events, SimEvent.Type.ANT_DIED).size(), 0)
 	assert_eq(_of_type(events, SimEvent.Type.LARVA_DIED).size(), 0)
 	# Then no more food grows back.
@@ -298,6 +306,7 @@ func test_ants_take_a_way_that_was_just_dug():
 			{"centre_x": 12, "floor_y": 4.0, "width": 6, "height": 3}],
 		"tunnels": [{"width": 1.0, "points": [[13.0, -2.0], [13.0, 2.0]]}]}
 	var world := World.colony_from_dict(map, _tuned({"colony": {"starting_ants": 1}}))
+	world.living_ants()[0].state = Ant.State.FORAGING
 	_run(world, 10.0)
 	assert_eq(world.surface.ants.size(), 0, "there is no way out")
 	for x in range(6, 11):

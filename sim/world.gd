@@ -110,7 +110,11 @@ static func colony_from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	var ant_count := int(colony_tuning["starting_ants"])
 	var worker_count := ant_count - roundi(ant_count * world.colony.soldier_ratio)
 	for i in range(ant_count):
-		if world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER) == null:
+		# The workers are around the granary, where they will come across a trail, and
+		# the soldiers with the brood.
+		var is_worker := i < worker_count
+		if world._add_colony_ant(Ant.Caste.WORKER if is_worker else Ant.Caste.SOLDIER,
+				world.nest.granary if is_worker else world.nest.nursery) == null:
 			push_error("World: the nest map has no surface to put the colony on.")
 			return null
 	return world
@@ -171,7 +175,7 @@ func tick(input: TickInput) -> void:
 	nest.update_ways(_movement)
 	# 5. Update worms. Not built yet.
 	# 6. Update ants, in id order within each scene, and what they feed on.
-	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _events):
+	for ant in nest.update_ants(_movement, _foraging, tick_seconds, _rng, _events):
 		_arrive(ant)
 	if surface != null:
 		surface.regrow(tick_seconds, _rng)
@@ -280,6 +284,7 @@ func _apply_input(input: TickInput) -> void:
 	var ant := find_ant(possessed_id)
 	if ant == null:
 		return
+	ant.is_steered = true
 	ant.move_intent = input.move
 	ant.dig_intent = input.dig
 	ant.dig_aim = input.aim
@@ -294,28 +299,28 @@ func _enter_nest(ant: Ant, place: Vector2) -> bool:
 	return true
 
 
-# Adds an ant to the colony, in the nursery, and returns it, or null if there is
-# nowhere to put it. Workers set off to forage at once; soldiers have nothing to
-# do yet but eat.
-func _add_colony_ant(caste: Ant.Caste) -> Ant:
+# Adds an ant to the colony, at `place` in the nest, and returns it, or null if there
+# is nowhere to put it. It is idle: soldiers have nothing to do yet but eat, and a
+# worker finds itself something to do (Foraging).
+func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	var ant := colony.new_ant(_take_ant_id(), caste, _rng)
-	if caste == Ant.Caste.WORKER:
-		ant.state = Ant.State.FORAGING
-	return ant if _enter_nest(ant, nest.nursery) else null
+	return ant if _enter_nest(ant, place) else null
 
 
 # What an ant does where it was going (NestSim.update_ants): out of the entrance
-# to look for food, or, back at the granary, straight off again once it has put
-# down what it brought.
+# to look for food, or, back at the granary, put down what it brought and go
+# straight off again, because where that was there will be more. If it brought
+# nothing it stays.
 func _arrive(ant: Ant) -> void:
 	if ant.state == Ant.State.FORAGING:
 		_go_out(ant)
-		return
-	if ant.carried == Ant.Carried.FOOD:
+	elif ant.carried == Ant.Carried.FOOD:
 		ant.carried = Ant.Carried.NOTHING
 		colony.store_crumb()
 		_report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
-	ant.state = Ant.State.FORAGING
+		ant.state = Ant.State.FORAGING
+	else:
+		_foraging.settle(ant, _rng)
 
 
 # Takes an ant out of the nest and onto the surface.
@@ -341,7 +346,7 @@ func _update_colony() -> void:
 	colony.feed(ants, tick_seconds)
 	for larva in colony.take_grown():
 		_report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, nest.nursery, larva.id)
-		var ant := _add_colony_ant(colony.next_caste(_rng))
+		var ant := _add_colony_ant(colony.next_caste(_rng), nest.nursery)
 		_report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
 		_report(SimEvent.Type.LARVA_DIED, SceneSim.SceneId.NEST, nest.nursery, larva.id)

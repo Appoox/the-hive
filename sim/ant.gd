@@ -16,7 +16,7 @@ enum Caste { WORKER, SOLDIER }
 # What it is doing (DESIGN.md §7.3). The whole list is here although v0.2 uses
 # only the first three: it is the agreed list, and unused names cost nothing.
 enum State {
-	IDLE,       # Nothing by itself. The possessed ant too: the thumb moves it.
+	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
 	RETURNING,  # On its way home and to the granary, with food or without.
 	DIGGING,
@@ -29,6 +29,8 @@ enum State {
 var id: int
 var caste := Caste.WORKER
 var state := State.IDLE
+# Whether the player's thumb moves it. Then nothing else does, whatever its state.
+var is_steered := false
 
 # Where it is, in tiles. In the nest that is a point on the terrain's outline
 # (Surface), and these say which piece of outline it lies on. segment_index is -1
@@ -61,10 +63,17 @@ var dig_aim := Vector2.ZERO
 # faces and the way it is turning to, in radians clockwise from the right.
 var bearing := 0.0
 var wanted_bearing := 0.0
-# How much further it goes before it chooses its way again, in tiles, and how much
-# longer it looks for food, in seconds (Foraging).
-var stride_left := 0.0
+# How much longer it looks for food, in seconds, and whether it does so by itself or
+# goes by the trails of others (Foraging).
 var search_left := 0.0
+var is_scouting := false
+
+# In both scenes: how much further it goes before it chooses its way again, in tiles.
+var stride_left := 0.0
+# When it is idle: how much longer it rests, and how much longer it stays at home
+# because it has come back with nothing, both in seconds (Foraging).
+var rest_left := 0.0
+var discouraged_left := 0.0
 
 # Whether it dug soil on the latest tick, and the centre of the bite it was
 # taking, in tiles. Set by Movement, for presentation to show the work. An ant
@@ -120,6 +129,11 @@ func facing() -> float:
 # passing through 0 to there from -1, upside down, while it rolls over.
 func height() -> float:
 	return cos(roll)
+
+
+# How hungry it is: 0 when it has eaten its fill, 1 when it starves.
+func hunger() -> float:
+	return clampf(1.0 - reserve / full_reserve, 0.0, 1.0) if full_reserve > 0.0 else 0.0
 
 
 func is_on_surface() -> bool:

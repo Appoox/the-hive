@@ -67,19 +67,29 @@
 
   "surface": {
     "_comment": "The ground above the nest, seen from above, with the entrance in its middle. Food lies in food_source_count places, food_per_source crumbs in each, nowhere nearer to the entrance than food_distance_min tiles. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed food_per_source x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 83 with 40 crumbs every 240 seconds.",
-    "width_tiles": 200,
-    "height_tiles": 120,
-    "food_source_count": 12,
+    "width_tiles": 120,
+    "height_tiles": 80,
+    "food_source_count": 6,
     "food_respawn_interval": 240.0,
     "food_per_source": 40,
     "food_distance_min": 15.0
   },
 
   "foraging": {
-    "_comment": "How workers look for food on the surface. Distances are in tiles, times in seconds. An ant chooses its way anew after every stride; when it is only wandering it turns by up to wander_noise radians each time. It notices food from food_sight away and picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty.",
+    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. Where there is no scent, and for scouts everywhere, it only wanders. Either way it also turns by up to wander_noise radians by chance. It notices food from food_sight away and picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty.",
+    "idle_walk": 8.0,
+    "idle_rest": 8.0,
+    "idle_speed_mult": 0.4,
+    "scout_chance": 0.02,
+    "join_scent": 10.0,
+    "discouraged_time": 240.0,
     "stride": 1.0,
-    "wander_noise": 0.6,
-    "search_time": 90.0,
+    "sniff_angle_deg": 45.0,
+    "trail_turn_deg": 25.0,
+    "scent_floor": 0.2,
+    "trail_loyalty": 2.0,
+    "wander_noise": 0.3,
+    "search_time": 60.0,
     "food_sight": 3.0,
     "food_reach": 1.0
   },

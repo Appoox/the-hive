@@ -1,18 +1,29 @@
 # sim/foraging.gd
-# How workers look for food out on the surface and find their way home (DESIGN.md
-# §6.3, §7.3, §15.2).
+# How workers find food (DESIGN.md §5, §6.3, §7.3, §15.2): what makes an idle one go
+# out, which way it goes on the surface, by scent or by chance, and how it finds home.
 #
-# They choose where to go now and then rather than all the time: once every stride.
-# In between an ant keeps to the way it has chosen. Movement does the walking.
+# Few go out by themselves, to scout. They pay no heed to trails, so that there is
+# always somebody looking for new food. The others wait in the nest until they come
+# across a trail, and follow it.
+#
+# Ants choose now and then rather than all the time: after every stride, and after
+# every rest. In between they keep to the way they have chosen. Movement does the
+# walking.
 class_name Foraging
 extends RefCounted
 
 # The keys this class reads from the "foraging" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach"]
-const ZERO_OR_MORE: Array[String] = ["wander_noise"]
+const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_sight", "food_reach", "scent_floor", "join_scent",
+	"idle_walk", "idle_rest"]
+const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
+	"trail_turn_deg", "trail_loyalty", "idle_speed_mult"]
 # And those it reads from the "pheromone" section.
-const TRAIL_KEYS: Array[String] = ["ai_trail_strength"]
+const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
+const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength"]
+
+# An ant that comes out of the nest sniffs in this many directions all around.
+const WAYS_OUT := 16
 
 # How far an ant walks before it chooses its way again, in tiles.
 var stride: float
@@ -28,12 +39,39 @@ var food_reach: float
 # How much scent an ant with food lays on every tile it walks.
 var ai_trail_strength: float
 
+# How far ahead an ant smells the ways it could go, in tiles, how far to either side
+# of straight ahead, and how far it then turns that way, both in radians.
+var sniff_distance: float
+var sniff_angle: float
+var trail_turn: float
+# What it makes of what it smells (_pull): how much scent it takes to tell a trail
+# from none, and how much more a stronger one counts than a weaker.
+var scent_floor: float
+var trail_loyalty: float
+
+# The scent at which an idle worker is as likely to go out and follow it as not, each
+# time it sniffs.
+var join_scent: float
+# How likely an idle worker is to go out by itself after a rest, if it is not hungry.
+var scout_chance: float
+# How long a worker that has come home with nothing stays there, in seconds: from
+# half of this to half as much again, by chance.
+var discouraged_time: float
+# How far an idle ant wanders on average before it rests, in tiles, for how long it
+# rests, in seconds, and its speed as a share of its full speed.
+var idle_walk: float
+var idle_rest: float
+var idle_speed_share: float
+
 
 # Reads and checks the "foraging" and "pheromone" tuning sections. Returns null after
 # push_error if anything is missing or out of range.
 static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary) -> Foraging:
 	if not (TuningCheck.passes("Foraging", foraging_tuning, ABOVE_ZERO, ZERO_OR_MORE, []) \
-			and TuningCheck.passes("Foraging", pheromone_tuning, [], TRAIL_KEYS, [])):
+			and TuningCheck.passes("Foraging", pheromone_tuning, TRAIL_ABOVE_ZERO, TRAIL_ZERO_OR_MORE, [])):
+		return null
+	if float(foraging_tuning["scout_chance"]) > 1.0:
+		push_error("Foraging: scout_chance must be at most 1, got %s." % float(foraging_tuning["scout_chance"]))
 		return null
 	var foraging := Foraging.new()
 	foraging.stride = float(foraging_tuning["stride"])
@@ -41,14 +79,111 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.search_time = float(foraging_tuning["search_time"])
 	foraging.food_sight = float(foraging_tuning["food_sight"])
 	foraging.food_reach = float(foraging_tuning["food_reach"])
+	foraging.sniff_angle = deg_to_rad(float(foraging_tuning["sniff_angle_deg"]))
+	foraging.trail_turn = deg_to_rad(float(foraging_tuning["trail_turn_deg"]))
+	foraging.scent_floor = float(foraging_tuning["scent_floor"])
+	foraging.trail_loyalty = float(foraging_tuning["trail_loyalty"])
+	foraging.join_scent = float(foraging_tuning["join_scent"])
+	foraging.scout_chance = float(foraging_tuning["scout_chance"])
+	foraging.discouraged_time = float(foraging_tuning["discouraged_time"])
+	foraging.idle_walk = float(foraging_tuning["idle_walk"])
+	foraging.idle_rest = float(foraging_tuning["idle_rest"])
+	foraging.idle_speed_share = float(foraging_tuning["idle_speed_mult"])
 	foraging.ai_trail_strength = float(pheromone_tuning["ai_trail_strength"])
+	foraging.sniff_distance = float(pheromone_tuning["gradient_sample_radius"])
 	return foraging
 
 
+# --- In the nest ----------------------------------------------------------------
+
+# One tick of `dt` seconds in the life of an idle ant: it wanders along the walls
+# and rests by turns (DESIGN.md §7.3). A worker may decide to go out. Its state is
+# FORAGING from then on.
+func idle(ant: Ant, nest: NestSim, movement: Movement, dt: float, rng: Rng) -> void:
+	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
+	if ant.rest_left > 0.0:
+		ant.rest_left -= dt
+		movement.amble(ant, nest.terrain, 0.0, dt)
+		if ant.rest_left <= 0.0:
+			_get_up(ant, nest, rng)
+		return
+	movement.amble(ant, nest.terrain, idle_speed_share, dt)
+	if ant.stride_left > 0.0:
+		return
+	ant.stride_left = stride
+	if _joins(ant, nest, rng):
+		_leave(ant, false)
+	elif rng.next_float() < stride / idle_walk:
+		ant.rest_left = idle_rest * rng.float_between(0.5, 1.5)
+
+
+# An idle ant's rest is over. It goes out, or sets off along the wall, whichever of
+# the two ways it likes better.
+func _get_up(ant: Ant, nest: NestSim, rng: Rng) -> void:
+	ant.stride_left = stride
+	if rng.next_float() < _chance_to_scout(ant):
+		_leave(ant, true)
+		return
+	if _joins(ant, nest, rng):
+		_leave(ant, false)
+		return
+	var along := Vector2(-ant.normal.y, ant.normal.x)
+	var nose := NestSim.nose_of(ant)
+	var pulls: Array[float] = [1.0, 1.0]
+	if ant.caste == Ant.Caste.WORKER:
+		pulls = [_pull(nest.forage_scent.at(nose + along * sniff_distance)),
+			_pull(nest.forage_scent.at(nose - along * sniff_distance))]
+	ant.facing_sign = 1 if _choose(pulls, rng) == 0 else -1
+
+
+# How likely an idle ant is to go out by itself now. The hungrier it is the likelier,
+# even if it has only just come home with nothing. Nobody is hungry as long as there
+# is food in the store, so this is what a colony does when that has run out.
+func _chance_to_scout(ant: Ant) -> float:
+	if ant.caste != Ant.Caste.WORKER:
+		return 0.0
+	return ant.hunger() + (scout_chance if ant.discouraged_left <= 0.0 else 0.0)
+
+
+# Whether what a worker smells where it is makes it go out and follow the trail. The
+# stronger the scent, the likelier.
+func _joins(ant: Ant, nest: NestSim, rng: Rng) -> bool:
+	if ant.caste != Ant.Caste.WORKER or ant.discouraged_left > 0.0:
+		return false
+	var scent := nest.forage_scent.at(NestSim.nose_of(ant))
+	if scent <= 0.0:
+		return false
+	return rng.next_float() < scent * scent / (scent * scent + join_scent * join_scent)
+
+
+# What comes of a worker that has come home with nothing: it is idle, and for a while
+# only hunger makes it go out again. Without that, the trail to a source that is used
+# up would keep sending the whole colony there for as long as it smells. Real
+# foragers that keep failing go out less, too.
+func settle(ant: Ant, rng: Rng) -> void:
+	ant.state = Ant.State.IDLE
+	ant.stride_left = stride
+	ant.discouraged_left = discouraged_time * rng.float_between(0.5, 1.5)
+
+
+func _leave(ant: Ant, by_itself: bool) -> void:
+	ant.state = Ant.State.FORAGING
+	ant.is_scouting = by_itself
+
+
+# --- On the surface -------------------------------------------------------------
+
 # Puts an ant that has just come out of the nest at the edge of the entrance, facing
-# away from it whichever way chance has it, with a search ahead of it.
+# away from it, with a search ahead of it. A scout goes whichever way chance has it.
+# Any other sniffs all around first.
 func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 	ant.bearing = rng.float_between(-PI, PI)
+	if not ant.is_scouting:
+		var pulls: Array[float] = []
+		for i in range(WAYS_OUT):
+			var way := Vector2.from_angle(ant.bearing + TAU * i / WAYS_OUT)
+			pulls.append(_pull(surface.forage_scent.at(surface.entrance + way * 2.0 * sniff_distance)))
+		ant.bearing = wrapf(ant.bearing + TAU * _choose(pulls, rng) / WAYS_OUT, -PI, PI)
 	ant.wanted_bearing = ant.bearing
 	ant.position = surface.entrance + Vector2.from_angle(ant.bearing) * surface.entrance_radius
 	ant.stride_left = stride
@@ -73,11 +208,31 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	if ant.stride_left > 0.0:
 		return
 	ant.stride_left = stride
-	ant.wanted_bearing = _away_from_edge(ant, surface, ant.bearing + rng.float_between(-wander_noise, wander_noise))
+	ant.wanted_bearing = _away_from_edge(ant, surface, ant.bearing + _turn_by_scent(ant, surface, rng) \
+		+ rng.float_between(-wander_noise, wander_noise))
+
+
+# How far an ant turns because of what it smells: a little to one side, or not at all.
+# It sniffs ahead and to both sides, and the more scent there is somewhere, the
+# likelier it goes there, but never for certain (DESIGN.md §6.3). So at a fork most
+# ants take the stronger trail and some the other.
+func _turn_by_scent(ant: Ant, surface: SurfaceSim, rng: Rng) -> float:
+	if ant.is_scouting:
+		return 0.0
+	var pulls: Array[float] = []
+	var strongest := 0.0
+	for side: float in [-1.0, 0.0, 1.0]:
+		var there := ant.position + Vector2.from_angle(ant.bearing + side * sniff_angle) * sniff_distance
+		var scent := surface.forage_scent.at(there)
+		strongest = maxf(strongest, scent)
+		pulls.append(_pull(scent))
+	if strongest <= 0.0:
+		return 0.0
+	return (_choose(pulls, rng) - 1) * trail_turn
 
 
 # Takes a crumb from the food an ant has got to, if it is looking for some. Then it
-# is on its way home.
+# is on its way home, and its search is over: next time it goes by the trail it lays.
 func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 	if ant.state != Ant.State.FORAGING:
 		return
@@ -86,6 +241,7 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 		food.crumbs -= 1
 		ant.carried = Ant.Carried.FOOD
 		ant.state = Ant.State.RETURNING
+		ant.is_scouting = false
 
 
 # An ant that carries food lays scent along its way, in the nest too (DESIGN.md
@@ -93,6 +249,29 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 	if ant.carried == Ant.Carried.FOOD:
 		scene.forage_scent.lay(nose, ai_trail_strength * walked)
+
+
+# --- Choosing -------------------------------------------------------------------
+
+# How much a way with this much scent draws an ant, against one with another amount.
+# This is how the paths of real ants are described: each way is taken in proportion
+# to (k + its scent) to the power of n.
+func _pull(scent: float) -> float:
+	return pow(scent_floor + scent, trail_loyalty)
+
+
+# Which of several ways an ant takes: any of them, each as likely as its share of
+# all their pulls.
+func _choose(pulls: Array[float], rng: Rng) -> int:
+	var sum := 0.0
+	for pull in pulls:
+		sum += pull
+	var draw := rng.next_float() * sum
+	for i in range(pulls.size() - 1):
+		draw -= pulls[i]
+		if draw < 0.0:
+			return i
+	return pulls.size() - 1
 
 
 # This bearing, or, if it would soon lead off the map, the one it bounces back in.

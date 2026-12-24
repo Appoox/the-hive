@@ -69,13 +69,16 @@ func update_ways(movement: Movement) -> void:
 # own hole on the tick the hole opens; the order is to be revisited at v0.4, when
 # many ants dig.
 #
-# An ant that is off somewhere by itself follows the way there; any other goes by
-# its intent, which is the thumb's, or none. Returns the ants that have got where
+# The one the player steers goes by the thumb. Any other that is off somewhere follows
+# the way there, and those that are not are idle. Returns the ants that have got where
 # they were going: what they do there is up to World.
-func update_ants(movement: Movement, foraging: Foraging, dt: float, events: Array[SimEvent]) -> Array[Ant]:
+func update_ants(movement: Movement, foraging: Foraging, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var arrived: Array[Ant] = []
 	for ant in ants:
-		if ant.state == Ant.State.FORAGING or ant.state == Ant.State.RETURNING:
+		if not ant.is_steered:
+			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
+				foraging.idle(ant, self, movement, dt, rng)
+				continue
 			var way := way_out if ant.state == Ant.State.FORAGING else way_in
 			var before := ant.position
 			if movement.follow(ant, terrain, way, dt):

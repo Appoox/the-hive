@@ -10,81 +10,107 @@
 class_name TuningOverlay
 extends CanvasLayer
 
-# The sliders of the game, by the tab they are on: the section of tuning.json that
-# has the value, its key there, lowest, highest, step and unit. The ranges say
-# what is worth trying, not what is valid: the World checks its own values however
-# they reach it.
+# The sliders, in groups of pages: the section of tuning.json that has the value, its
+# key there, lowest, highest, step and unit. The ranges say what is worth trying,
+# not what is valid: the World checks its own values however they reach it. A page
+# has room for five.
 #
-# Not here: values nothing uses yet, those that need a new World or a new
-# picture of the terrain, such as cells_per_tile, and those that only a colony
-# uses, because the game does not run one yet (World.colony_from_dict). Those are
-# among COLONY_SLIDERS.
+# Not here: values nothing uses yet, and those that need a new World or a new
+# picture of the terrain, such as cells_per_tile, what a colony starts with, and how
+# large the surface is.
+#
+# These are for the game.
 const GAME_SLIDERS := {
-	"movement": [
-		["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
-		["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
-		["movement", "perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
-		["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
-		["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
-	],
-	"terrain": [
-		["terrain", "dig_time_base", 0.2, 5.0, 0.1, " s"],
-		["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
-		["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
-		["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
-	],
-	"input": [
-		["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
-		["input", "drag_deadzone", 0.0, 60.0, 1.0, " px"],
-		["input", "dig_hold_time", 0.05, 0.8, 0.05, " s"],
-		["input", "dig_aim_distance", 0.0, 120.0, 5.0, " px"],
-		["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
-	],
-	"presentation": [
-		["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
-		["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],
-	],
+	"ant": {
+		"movement": [
+			["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
+			["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
+			["movement", "perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
+			["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
+			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
+		],
+		"terrain": [
+			["terrain", "dig_time_base", 0.2, 5.0, 0.1, " s"],
+			["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
+			["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
+			["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
+		],
+		"input": [
+			["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
+			["input", "drag_deadzone", 0.0, 60.0, 1.0, " px"],
+			["input", "dig_hold_time", 0.05, 0.8, 0.05, " s"],
+			["input", "dig_aim_distance", 0.0, 120.0, 5.0, " px"],
+			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
+		],
+		"presentation": [
+			["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
+			["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],
+		],
+	},
 }
-# The sliders for watching a whole colony (tools/colony_overlay.gd), which nobody
+# And these for watching a whole colony (tools/colony_overlay.gd), which nobody
 # steers and in which nobody digs yet. One that is among the game's too is the
 # same value.
-#
-# Not here either: what a colony starts with, and how many food sources there are,
-# because those take a new World.
 const COLONY_SLIDERS := {
-	"food": [
-		["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
-		["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
-		["surface", "food_distance_min", 0.0, 90.0, 5.0, " tiles"],
-		["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
-	],
-	"foraging": [
-		["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
-		["foraging", "wander_noise", 0.0, 1.5, 0.05, " rad"],
-		["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
-		["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
-		["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
-	],
-	"brood": [
-		["colony", "egg_interval", 5.0, 120.0, 5.0, " s"],
-		["colony", "intake_time", 30.0, 900.0, 30.0, " s"],
-		["colony", "food_per_larva", 1.0, 30.0, 1.0, ""],
-		["colony", "larva_maturation_time", 10.0, 300.0, 10.0, " s"],
-		["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
-	],
-	"ants": [
-		["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
-		["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
-		["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
-		["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
-	],
-	"movement": [
-		["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
-		["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
-		["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
-		["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
-		["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
-	],
+	"colony": {
+		"food": [
+			["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
+			["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
+			["surface", "food_distance_min", 0.0, 50.0, 5.0, " tiles"],
+			["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
+		],
+		"brood": [
+			["colony", "egg_interval", 5.0, 120.0, 5.0, " s"],
+			["colony", "intake_time", 30.0, 1800.0, 30.0, " s"],
+			["colony", "food_per_larva", 1.0, 30.0, 1.0, ""],
+			["colony", "larva_maturation_time", 10.0, 300.0, 10.0, " s"],
+			["colony", "larva_starve_time", 30.0, 600.0, 30.0, " s"],
+		],
+		"ants": [
+			["colony", "food_upkeep_per_ant", 0.005, 0.1, 0.005, " /s"],
+			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
+			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
+			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
+		],
+		"movement": [
+			["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
+			["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
+			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
+			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],
+			["movement", "carry_turn_penalty", 0.0, 0.9, 0.05, ""],
+		],
+	},
+	"trails": {
+		"idle": [
+			["foraging", "idle_walk", 1.0, 40.0, 1.0, " tiles"],
+			["foraging", "idle_rest", 1.0, 60.0, 1.0, " s"],
+			["foraging", "idle_speed_mult", 0.1, 1.0, 0.05, "x"],
+		],
+		"go out": [
+			["foraging", "join_scent", 0.5, 50.0, 0.5, ""],
+			["foraging", "scout_chance", 0.0, 0.3, 0.01, ""],
+			["foraging", "discouraged_time", 0.0, 600.0, 10.0, " s"],
+			["foraging", "search_time", 10.0, 300.0, 10.0, " s"],
+			["foraging", "food_sight", 1.0, 10.0, 0.5, " tiles"],
+		],
+		"follow": [
+			["foraging", "scent_floor", 0.05, 2.0, 0.05, ""],
+			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
+			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
+			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
+			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
+		],
+		"walk": [
+			["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
+			["foraging", "wander_noise", 0.0, 1.5, 0.05, " rad"],
+			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
+		],
+		"scent": [
+			["pheromone", "ai_trail_strength", 0.0, 5.0, 0.1, ""],
+			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
+			["pheromone", "diffusion_rate", 0.0, 0.2, 0.005, " /s"],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -97,7 +123,7 @@ const PANEL_WIDTH := 790.0
 const MARGIN := 30.0
 const GAP := 16
 const BUTTON_SIZE := Vector2(130.0, 90.0)
-const ROW_HEIGHT := 150.0
+const ROW_HEIGHT := 135.0
 const PANEL_COLOUR := Color(0.05, 0.04, 0.03, 0.8)
 # Seconds for which a button says something other than its name after a tap, and
 # for which a Reset waits to be confirmed.
@@ -115,10 +141,15 @@ var apply: Callable
 
 # The tuning in force: the file's, with the sliders' values in place.
 var _tuning: Dictionary
-# The sliders of each tab, and what holds them and picks them.
+# The sliders of each page, and what holds them and picks them.
 var _sliders: Dictionary[String, Array] = {}
 var _pages: Dictionary[String, VBoxContainer] = {}
 var _tabs: Dictionary[String, TouchButton] = {}
+# The same for the groups of pages: the row of tabs of each, what picks it, and the
+# page that was open in it last.
+var _tab_rows: Dictionary[String, HBoxContainer] = {}
+var _group_tabs: Dictionary[String, TouchButton] = {}
+var _last_page: Dictionary[String, String] = {}
 var _corner_button: TouchButton
 var _panel: PanelContainer
 var _panel_box: StyleBoxFlat
@@ -140,7 +171,7 @@ func _ready() -> void:
 	_notice_timer.timeout.connect(_end_notice)
 	add_child(_notice_timer)
 
-	_show_page(sliders.keys()[0])
+	_show_group(sliders.keys()[0])
 	get_viewport().size_changed.connect(_fit_to_screen)
 	_fit_to_screen()
 	_recall()
@@ -174,24 +205,39 @@ func _build_panel() -> void:
 	_reset_button = _new_button("Reset", _reset)
 	top.add_child(_reset_button)
 
-	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", GAP)
-	column.add_child(tab_row)
-	for tab_name: String in sliders:
-		var tab := _new_button(tab_name, _show_page.bind(tab_name))
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_row.add_child(tab)
-		_tabs[tab_name] = tab
+	# With one group there is nothing to pick.
+	var group_row := _new_row(column)
+	group_row.visible = sliders.size() > 1
+	for group: String in sliders:
+		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group))
+		_last_page[group] = sliders[group].keys()[0]
+		_tab_rows[group] = _new_row(column)
+	for group: String in sliders:
+		for page_name: String in sliders[group]:
+			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name))
+			var page := VBoxContainer.new()
+			page.add_theme_constant_override("separation", 0)
+			column.add_child(page)
+			_pages[page_name] = page
+			_sliders[page_name] = []
+			for spec: Array in sliders[group][page_name]:
+				var slider := _new_slider(spec)
+				page.add_child(slider)
+				_sliders[page_name].append(slider)
 
-		var page := VBoxContainer.new()
-		page.add_theme_constant_override("separation", 0)
-		column.add_child(page)
-		_pages[tab_name] = page
-		_sliders[tab_name] = []
-		for spec: Array in sliders[tab_name]:
-			var slider := _new_slider(spec)
-			page.add_child(slider)
-			_sliders[tab_name].append(slider)
+
+func _new_row(column: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", GAP)
+	column.add_child(row)
+	return row
+
+
+func _add_tab(row: HBoxContainer, text: String, on_tap: Callable) -> TouchButton:
+	var tab := _new_button(text, on_tap)
+	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(tab)
+	return tab
 
 
 func _new_button(text: String, on_tap: Callable) -> TouchButton:
@@ -242,10 +288,18 @@ func _toggle_panel() -> void:
 	_end_notice()
 
 
-func _show_page(tab_name: String) -> void:
+func _show_group(group: String) -> void:
+	for other in _tab_rows:
+		_tab_rows[other].visible = other == group
+		_group_tabs[other].is_chosen = other == group
+	_show_page(group, _last_page[group])
+
+
+func _show_page(group: String, page_name: String) -> void:
+	_last_page[group] = page_name
 	for other in _pages:
-		_pages[other].visible = other == tab_name
-		_tabs[other].is_chosen = other == tab_name
+		_pages[other].visible = other == page_name
+		_tabs[other].is_chosen = other == page_name
 
 
 # --- Values -----------------------------------------------------------------
@@ -268,6 +322,8 @@ func _mark_changes() -> void:
 	var changes := _changes()
 	for tab_name in _tabs:
 		_tabs[tab_name].is_marked = _sliders[tab_name].any(func(slider: TouchSlider) -> bool: return slider.is_changed())
+	for group in _group_tabs:
+		_group_tabs[group].is_marked = sliders[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked)
 	_corner_button.is_marked = not changes.is_empty()
 	_copy_button.is_enabled = not changes.is_empty()
 	_reset_button.is_enabled = not changes.is_empty()

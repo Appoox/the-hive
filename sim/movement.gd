@@ -249,6 +249,26 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool
 	return ant.is_on_surface() and field.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
 
 
+# Takes an ant that is in no hurry one tick of `dt` seconds along the outline, the
+# way it faces, at `share` of its full speed; at 0 it stays where it is. Where the
+# outline ends, at the rim of an opening, it turns round.
+func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
+	ant.digging = false
+	if ant.crossing:
+		# It was on its way over a gap when it stopped being in a hurry.
+		_cross(ant, terrain, _full_speed(ant) * dt)
+	else:
+		_stay_on_surface(ant, terrain)
+	if not ant.crossing and ant.is_on_surface() and _turn(ant, dt) and share > 0.0:
+		var before := ant.position
+		var distance := _full_speed(ant) * share * dt
+		_crawl(ant, terrain, distance)
+		ant.stride_left -= distance
+		if ant.position == before:
+			ant.facing_sign = -ant.facing_sign
+	_swing_body(ant, dt)
+
+
 # Takes an ant one tick of `dt` seconds across open ground: it swings round to its
 # wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
 # speed. So it goes round in a curve rather than turning on the spot.

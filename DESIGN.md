@@ -405,7 +405,11 @@ Godot's physics assumes gravity and a floor; absolute adhesion would mean fighti
 
 ### 6.3 Navigation
 
-**No pathfinding for foraging.** Ants read the pheromone field in their neighbourhood and step toward the strongest cell, with noise. O(1) per ant, no path state to invalidate, and terrain changes handle themselves because the field flows around new geometry.
+**No pathfinding for foraging.** Ants read the pheromone field in their neighbourhood. O(1) per ant, no path state to invalidate, and nothing to work out anew when a trail fades.
+
+**The stronger scent is likelier, never certain.** Once every stride an ant on the surface sniffs ahead and to both sides, and takes each way in proportion to `(scent_floor + scent) ^ trail_loyalty`. That is how the paths of real ants at a fork are described ([Deneubourg's choice function](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3400603/)). With the numbers in `tuning.json` a trail twice as strong as another gets about three ants out of four, one five times as strong nearly all of them, and a few always go astray and may find something new. An ant that has just come out of the nest chooses among all directions in the same way. Where it smells nothing it wanders.
+
+It notices food a few tiles away. It finds home without a trail, in a straight line: real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration).
 
 **Homing uses a distance field.** A single flood-fill outward from the nest entrance gives every ant "downhill is home" for free, with no per-ant pathfinding. Recomputed when terrain changes.
 
@@ -475,9 +479,17 @@ Minimal set for v1:
 
 `IDLE` · `FORAGING` · `RETURNING` · `DIGGING` · `HAULING_SPOIL` · `CARRYING_BROOD` · `FLEEING` · `ATTACKING`
 
-Idle ants wander the nest and drift toward the strongest scent. This is not filler — it is what makes the colony look alive and what makes trail formation visible.
+Idle ants wander the nest and drift toward the strongest scent, resting in between. This is not filler — it is what makes the colony look alive and what makes trail formation visible.
 
-v0.2 uses the first three. Its workers forage all the time, and its soldiers, with nothing to fight yet, stay idle where they were born.
+**Few workers scout, the others follow** (v0.3, `sim/foraging.gd`):
+
+- After a rest an idle worker may go out by itself, with a small chance (`scout_chance`). A **scout** pays no heed to trails until it has found food, so there is always somebody looking for more.
+- Any other worker goes out when it comes across a trail in the nest. The stronger the trail, the likelier (`join_scent`).
+- One that has brought food goes straight back for more, by the trail it has just laid.
+- One that has found nothing stays at home for some minutes (`discouraged_time`). Otherwise the trail to a source that is used up would keep sending the whole colony there. Real foragers that keep failing [go out less, too](https://pubmed.ncbi.nlm.nih.gov/17629482/).
+- Once the store is empty, workers go out by themselves the hungrier they are, whatever they found last time. Real ants go out [the more often the hungrier their colony is](https://elifesciences.org/articles/77659).
+
+So far these are all in the first three states. Soldiers, with nothing to fight yet, are always idle.
 
 ### 7.4 Possession
 

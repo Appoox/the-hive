@@ -1,6 +1,7 @@
 extends GutTest
-# Foraging tests (DESIGN.md §6.3, §7.3): workers that search open ground, pick up
-# food and find their way home.
+# Foraging tests (DESIGN.md §6.3, §7.3): idle ants in the nest, what makes a worker go
+# out, ants that search open ground or follow a trail on it, pick up food and find
+# their way home.
 
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers: 2 tiles per second, half of that when carrying.
@@ -11,13 +12,19 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 # One source, far from the entrance in the middle, at (50, 30).
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
 	"food_respawn_interval": 1000.0, "food_distance_min": 20.0}
-const TUNING := {"stride": 1.0, "wander_noise": 0.6, "search_time": 100.0, "food_sight": 3.0, "food_reach": 1.0}
-const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0}
+const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
+	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
+	"trail_loyalty": 2.0, "wander_noise": 0.3, "search_time": 100.0, "food_sight": 3.0, "food_reach": 1.0}
+const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "ai_trail_strength": 2.0,
+	"gradient_sample_radius": 2.0}
+# 20 x 4 tiles: one tunnel 1 tile wide right across, its floor at y = 2.5.
+const NEST_MAP := {"width_tiles": 20, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[-2, 2], [22, 2]]}]}
 
 var rng: Rng
 var movement: Movement
 var surface: SurfaceSim
 var foraging: Foraging
+var nest: NestSim
 
 
 func before_each():
@@ -26,6 +33,31 @@ func before_each():
 	surface = SurfaceSim.from_dict(SURFACE_TUNING, 0.6, rng)
 	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
 	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
+	nest = NestSim.new(Terrain.from_dict(NEST_MAP, TERRAIN_TUNING))
+	nest.forage_scent = PheromoneField.from_dict(Vector2i(20, 4), nest.terrain.open_tiles, PHEROMONE_TUNING)
+
+
+# An idle ant in the nest that has eaten its fill.
+func _idler(caste := Ant.Caste.WORKER, x := 10.0) -> Ant:
+	var ant := Ant.new(nest.ants.size())
+	ant.caste = caste
+	ant.reserve = 100.0
+	ant.full_reserve = 100.0
+	movement.place(ant, nest.terrain, Vector2(x, 2.4))
+	nest.add_ant(ant)
+	return ant
+
+
+# Lets every idle ant in the nest live for `seconds`.
+func _idle(seconds: float) -> void:
+	for i in range(roundi(seconds / DT)):
+		for ant in nest.ants:
+			if ant.state == Ant.State.IDLE:
+				foraging.idle(ant, nest, movement, DT, rng)
+
+
+func _gone_out() -> Array[Ant]:
+	return nest.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.FORAGING)
 
 
 # An ant that has just come out to look for food.
@@ -43,6 +75,152 @@ func _run(seconds: float) -> Array[Ant]:
 		home.append_array(surface.update_ants(movement, foraging, DT, rng))
 	return home
 
+
+# A trail of this strength from (90, 30) straight to the entrance at (50, 30), with
+# plenty of food at its end.
+func _lay_trail(strength: float) -> void:
+	surface.sources[0].position = Vector2(90, 30)
+	surface.sources[0].crumbs = 10000
+	for x in range(51, 90):
+		surface.forage_scent.lay(Vector2(x, 30.0), strength)
+
+
+# --- Idle in the nest -----------------------------------------------------------
+
+func test_an_idle_ant_wanders_and_rests_by_turns():
+	var ant := _idler()
+	var moving := 0
+	var resting := 0
+	var starts := 0
+	var was_moving := false
+	var furthest := 0.0
+	for i in range(roundi(200.0 / DT)):
+		var before := ant.position
+		_idle(DT)
+		var walked := ant.position.distance_to(before)
+		assert_lte(walked, 1.0 * DT + 1e-4, "half its speed at most")
+		assert_almost_eq(Surface.nearest(nest.terrain, ant.position)["distance"], 0.0, 1e-3)
+		if walked > 0.0:
+			moving += 1
+			starts += 0 if was_moving else 1
+		else:
+			resting += 1
+		was_moving = walked > 0.0
+		furthest = maxf(furthest, absf(ant.position.x - 10.0))
+	assert_between(moving, 1200, 3200, "of 4000 ticks: 4 seconds on its way for every 2 of rest")
+	assert_gt(resting, 600)
+	assert_gt(starts, 12)
+	assert_gt(furthest, 2.0)
+	assert_eq(ant.state, Ant.State.IDLE, "nothing makes it go out")
+
+
+func test_an_idle_ant_turns_round_at_the_rim_of_an_opening():
+	nest = NestSim.new(Terrain.from_dict({"width_tiles": 6, "height_tiles": 4, "tunnels": [{"width": 1.0, "points": [[3, -2], [3, 3]]}]},
+		TERRAIN_TUNING))
+	nest.forage_scent = PheromoneField.from_dict(Vector2i(6, 4), nest.terrain.open_tiles, PHEROMONE_TUNING)
+	var ant := _idler(Ant.Caste.WORKER, 2.5)
+	var at_the_rim := 0
+	var after_it := 0.0
+	for i in range(roundi(300.0 / DT)):
+		_idle(DT)
+		if ant.position.y < 0.13:
+			at_the_rim += 1
+			after_it = 0.0
+		after_it = maxf(after_it, ant.position.y)
+	assert_gt(at_the_rim, 0, "it got there")
+	assert_gt(after_it, 1.0, "and came back down")
+
+
+func test_an_idle_worker_goes_to_where_it_smells_more():
+	# Scent on the right half of the tunnel only.
+	for x in range(12, 20):
+		nest.forage_scent.lay(Vector2(x + 0.5, 2.0), 1.0)
+	foraging.join_scent = 1e6
+	var there := {Ant.Caste.WORKER: 0, Ant.Caste.SOLDIER: 0}
+	for i in range(80):
+		_idler(Ant.Caste.WORKER if i % 2 == 0 else Ant.Caste.SOLDIER)
+	for ant in nest.ants:
+		ant.rest_left = DT
+	_idle(4.0)
+	for ant in nest.ants:
+		if ant.position.x > 10.0:
+			there[ant.caste] += 1
+	assert_gt(there[Ant.Caste.WORKER], 33, "of 40 workers")
+	assert_between(there[Ant.Caste.SOLDIER], 8, 32, "of 40 soldiers, who do not care")
+
+
+# --- Going out --------------------------------------------------------------------
+
+func test_a_worker_goes_out_when_it_comes_across_a_trail_but_no_soldier():
+	for x in range(12, 14):
+		nest.forage_scent.lay(Vector2(x + 0.5, 2.0), 30.0)
+	for i in range(20):
+		_idler(Ant.Caste.WORKER if i < 10 else Ant.Caste.SOLDIER, 13.0)
+		_idler(Ant.Caste.WORKER, 1.0)
+	_idle(6.0)
+	var gone := _gone_out()
+	assert_between(gone.size(), 7, 10, "of the 10 workers beside it")
+	for ant in gone:
+		assert_eq(ant.caste, Ant.Caste.WORKER)
+		assert_gt(ant.position.x, 8.0)
+		assert_false(ant.is_scouting, "to follow it")
+
+
+func test_the_stronger_a_trail_the_more_workers_it_draws():
+	# At join_scent every other sniff.
+	for strength: Array in [[2.0, 0, 40], [10.0, 80, 120], [50.0, 180, 200]]:
+		before_each()
+		for y in [1.5, 2.5]:
+			nest.forage_scent.lay(Vector2(10.5, y), strength[0])
+		var joined := 0
+		for i in range(200):
+			var ant := _idler(Ant.Caste.WORKER, 10.5)
+			joined += 1 if foraging._joins(ant, nest, rng) else 0
+		assert_between(joined, strength[1], strength[2], "of 200 at a scent of %s" % strength[0])
+
+
+func test_few_workers_go_out_to_scout():
+	foraging.scout_chance = 0.1
+	for i in range(100):
+		_idler(Ant.Caste.WORKER if i < 90 else Ant.Caste.SOLDIER)
+	for ant in nest.ants:
+		ant.rest_left = DT
+	_idle(DT)
+	var gone := _gone_out()
+	assert_between(gone.size(), 3, 17, "one in ten of 90 that have just rested")
+	for ant in gone:
+		assert_true(ant.is_scouting)
+		assert_eq(ant.caste, Ant.Caste.WORKER)
+
+
+func test_hungry_workers_go_out_even_when_they_are_discouraged():
+	for i in range(100):
+		var ant := _idler()
+		ant.reserve = 50.0 if i % 2 == 0 else 100.0
+		ant.discouraged_left = 1000.0
+		ant.rest_left = DT
+	_idle(DT)
+	var gone := _gone_out()
+	assert_between(gone.size(), 15, 35, "half of the 50 that are half way to starving")
+	for ant in gone:
+		assert_eq(ant.id % 2, 0)
+
+
+func test_a_worker_that_comes_home_with_nothing_stays_for_a_while():
+	for x in range(20):
+		nest.forage_scent.lay(Vector2(x + 0.5, 2.0), 1e5)
+	for i in range(20):
+		foraging.settle(_idler(Ant.Caste.WORKER, 10.5), rng)
+	_idle(29.0)
+	assert_eq(_gone_out().size(), 0, "30 seconds at least, however strong the trail")
+	for ant in nest.ants:
+		ant.rest_left = minf(ant.rest_left, 1.0)
+		ant.discouraged_left = minf(ant.discouraged_left, 1.0)
+	_idle(5.0)
+	assert_eq(_gone_out().size(), 20)
+
+
+# --- Out on the surface -----------------------------------------------------------
 
 func test_ants_come_out_at_the_edge_of_the_entrance_facing_every_way():
 	var sum := Vector2.ZERO
@@ -147,6 +325,69 @@ func test_an_ant_lays_a_trail_all_the_way_home_but_only_with_food():
 	assert_almost_eq(surface.forage_scent.total(), laid, 1e-3, "an ant that comes home empty lays none")
 
 
+func test_most_ants_come_out_in_the_direction_of_the_trail():
+	_lay_trail(2.0)
+	var right_way := 0
+	for i in range(200):
+		var ant := _forager()
+		right_way += 1 if absf(ant.bearing) < 0.6 else 0
+	assert_gt(right_way, 130, "of 200")
+	assert_lt(right_way, 200, "but not every one")
+
+
+func test_ants_follow_a_trail_to_the_food():
+	var arrived := {}
+	for strength: float in [0.0, 1.0, 5.0]:
+		before_each()
+		_lay_trail(strength)
+		for i in range(100):
+			_forager()
+		_run(35.0)
+		arrived[strength] = 10000 - surface.sources[0].crumbs
+	assert_lt(arrived[0.0], 15, "of 100 without a trail, 40 tiles away")
+	assert_gt(arrived[1.0], arrived[0.0] + 15)
+	assert_gt(arrived[5.0], 85)
+
+
+func test_scouts_pay_no_heed_to_trails():
+	_lay_trail(20.0)
+	for i in range(100):
+		var ant := _forager()
+		ant.is_scouting = true
+		foraging.set_out(ant, surface, rng)
+	_run(35.0)
+	assert_lt(10000 - surface.sources[0].crumbs, 20, "of 100")
+
+
+func test_a_scout_that_has_found_food_goes_by_its_trail_from_then_on():
+	surface.sources[0].position = Vector2(80, 30)
+	var ant := _forager()
+	ant.is_scouting = true
+	ant.position = Vector2(79.5, 30.0)
+	_run(DT)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	assert_false(ant.is_scouting)
+
+
+func test_at_a_fork_the_stronger_trail_is_likelier_but_never_certain():
+	# From the ant at (50, 10) one trail goes off to the left and one to the right.
+	for case: Array in [[1.0, 1.0, 0.4, 0.6], [2.0, 1.0, 0.6, 0.9], [5.0, 1.0, 0.85, 0.999]]:
+		before_each()
+		var ant := Ant.new(0)
+		ant.state = Ant.State.FORAGING
+		ant.position = Vector2(50, 10)
+		surface.forage_scent.lay(ant.position + Vector2.from_angle(-PI / 4.0) * 2.0, case[0])
+		surface.forage_scent.lay(ant.position + Vector2.from_angle(PI / 4.0) * 2.0, case[1])
+		var left := 0
+		var right := 0
+		for i in range(2000):
+			var turn := foraging._turn_by_scent(ant, surface, rng)
+			left += 1 if turn < 0.0 else 0
+			right += 1 if turn > 0.0 else 0
+		assert_between(left / float(left + right), case[2], case[3], "%s to %s" % [case[0], case[1]])
+		assert_gt(right, 0)
+
+
 func test_an_ant_that_finds_nothing_gives_up_and_goes_home():
 	surface.sources[0].crumbs = 0
 	for i in range(30):
@@ -167,5 +408,7 @@ func test_missing_and_impossible_values_are_rejected():
 	assert_push_error("missing \"food_sight\"")
 	assert_null(Foraging.from_dict(TUNING.merged({"stride": 0.0}, true), PHEROMONE_TUNING))
 	assert_push_error("stride must be above 0")
-	assert_null(Foraging.from_dict(TUNING, {"ai_trail_strength": -1.0}))
+	assert_null(Foraging.from_dict(TUNING, PHEROMONE_TUNING.merged({"ai_trail_strength": -1.0}, true)))
 	assert_push_error("ai_trail_strength must not be negative")
+	assert_null(Foraging.from_dict(TUNING.merged({"scout_chance": 1.5}, true), PHEROMONE_TUNING))
+	assert_push_error("scout_chance must be at most 1")
