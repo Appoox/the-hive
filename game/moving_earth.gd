@@ -9,6 +9,8 @@
 # fall. And where only little ground is left before a tunnel or a chamber, it trickles from the wall
 # there: whoever stands on the other side sees that something is coming.
 #
+# On the surface it is the load that somebody drops (GroundRenderer).
+#
 # Only looks. All of it is measured in tiles.
 class_name MovingEarth
 extends RefCounted
@@ -32,6 +34,8 @@ const FLUNG := 0.75
 const SHOVELLED := 1.5
 const WEARS_OFF := 5.0
 const FALLS := 6.0
+# Those of a load that is dropped are gone sooner, by this share: they belong to the heap then.
+const SPILT_LASTS := 0.55
 # Fine crumbs that burst off with a thrust: how many, how fast, and how long they last.
 const DUST := 9
 const DUST_SPEED := 2.2
@@ -61,6 +65,8 @@ const FEELS_EVERY := 0.06
 
 var soil_colour := Color.WHITE
 var hole_colour := Color.BLACK
+# How fast its lumps fall. On the surface, which is seen from above, they do not.
+var falls := FALLS
 # Whether there is ground at a place, in tiles.
 var is_ground := func(_place: Vector2) -> bool: return true
 
@@ -185,6 +191,16 @@ func trickle(wall: Vector2, out: Vector2, left: float, share: float, delta: floa
 		_lumps.append(crumb)
 
 
+# A load is dropped here, seen from above. It tumbles apart to all sides, up to so far, and lies.
+func spill(place: Vector2, reach: float, count: int) -> void:
+	for i in range(count):
+		var way := Vector2.from_angle(_rng.randf_range(-PI, PI))
+		var lump := _new_lump(place + way * reach * 0.15)
+		lump.speed = way * reach * sqrt(_rng.randf()) * WEARS_OFF * 0.85
+		lump.lasts *= SPILT_LASTS
+		_lumps.append(lump)
+
+
 func _new_lump(place: Vector2) -> Lump:
 	var lump := Lump.new()
 	lump.place = place
@@ -206,7 +222,7 @@ func move(delta: float) -> void:
 	for lump in _lumps:
 		lump.age += delta
 		lump.speed *= maxf(1.0 - WEARS_OFF * delta * (0.4 if lump.is_dust else 1.0), 0.0)
-		lump.speed.y += FALLS * delta
+		lump.speed.y += falls * delta
 		var on := lump.place + lump.speed * delta
 		if is_ground.call(on + lump.speed.normalized() * lump.size * 0.5):
 			lump.speed = Vector2.ZERO  # The ground holds it: there it is pressed in, or lies.

@@ -7,7 +7,7 @@ const TUNING := {"width_tiles": 40, "height_tiles": 30, "food_source_count": 5, 
 	"food_respawn_interval": 10.0, "food_distance_min": 8.0, "food_smell_reach": 10.0, "food_smell_near": 2.0,
 	"food_smell_widening": 0.2, "wind_turn_interval": 10.0, "wind_turn_deg": 90.0,
 	"food_per_source_far": 6, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
-	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
+	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3, "earth_steepness": 0.6}
 
 var rng: Rng
 

@@ -163,8 +163,12 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
+	# It lies as if ants had carried it out load by load, by a chance of its own.
+	var chance := Rng.new(int(tuning["sim"]["default_seed"]))
 	for entrance in world.nest.entrances:
 		world._hauling.heap_up(entrance, world.nest.open_area() / world.nest.entrances.size())
+	for entrance in world.nest.entrances:
+		world._hauling.strew(entrance, world.surface, chance)
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
@@ -255,6 +259,7 @@ func tick(input: TickInput) -> void:
 	#    through the top of the ground comes out on the surface from here on.
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
+	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
 	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness())
 	# 5. Update the worm, if there is one, or how long it is until the next.
@@ -354,7 +359,13 @@ func retune(tuning: Dictionary) -> bool:
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()
+	var had_no_heaps := surface.earth == null
 	surface.retune(tuning["surface"])
+	if had_no_heaps:
+		# This colony was kept before earth had a height.
+		var chance := Rng.new(int(tuning["sim"]["default_seed"]))
+		for entrance in nest.entrances:
+			_hauling.strew(entrance, surface, chance)
 	for scene in scenes:
 		scene.forage_scent.retune(tuning["pheromone"])
 		scene.alarm_scent.retune(tuning["pheromone"])

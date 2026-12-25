@@ -40,6 +40,9 @@ const START_LAYER := 4
 # Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
 const JAWS_AHEAD := 0.55
 const JAWS_HIGH := 0.24
+# How far a load of dirt tumbles apart that somebody drops outside, in tiles, and one of the player's.
+const LOAD_SPREADS := 0.4
+const YOUR_LOAD_SPREADS := 0.75
 # The colony is written to its file after every so many seconds, and whenever the app is left.
 const KEEPS_EVERY := 60.0
 
@@ -633,11 +636,12 @@ func _build_nest() -> void:
 		"rock_colour": rock_colour,
 		"rock_edge_colour": rock_edge_colour,
 		"spoil_colour": spoil_colour,
+		"heap_colour": heap_colour,
 		"rim_width": rim_width,
 		"grain_strength": grain_strength,
 		"clump_strength": clump_strength,
 	})
-	_terrain_renderer.entrances = nest.entrances
+	_terrain_renderer.surface = _driver.world.surface
 	layer.add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
@@ -690,6 +694,7 @@ func _build_surface() -> void:
 		"soil_colour": heap_colour,
 		"hole_colour": hole_colour,
 	})
+	_ground_renderer.load_colour = heap_colour.lightened(0.12)
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
 	_add_alarm(layer, surface)
@@ -912,6 +917,10 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 		elif event.type == SimEvent.Type.WORM_DUG:
 			_terrain_renderer.rebuild_around(event.position, Worm.RADIUS.y + Raids.WIDER)
+		elif event.type == SimEvent.Type.SPOIL_DROPPED:
+			var is_yours := event.subject_id == _driver.world.possessed_id
+			_ground_renderer.show_drop(_jaws_of(event), YOUR_LOAD_SPREADS if is_yours else LOAD_SPREADS)
+			_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
 		elif event.type == SimEvent.Type.QUEEN_FED:

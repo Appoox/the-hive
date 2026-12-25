@@ -240,7 +240,7 @@ func _bring_home(ant: Ant, world: World, dt: float) -> void:
 	if not world.defence().wait_outside(ant, world, dt):
 		return
 	ant.wanted_bearing = (surface.entrance_of(ant).place - ant.position).angle()
-	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	world.movement().walk(ant, 1.0, dt, surface)
 	if surface.is_going_in(ant):
 		world.come_in(ant)
 

@@ -38,7 +38,7 @@ func _fly(ant: Ant, world: World, dt: float) -> void:
 	var from := world.surface.entrance_of(ant).place
 	if ant.flight <= 0.0 and ant.position.distance_to(from) < TAKES_OFF_AT:
 		ant.wanted_bearing = Vector2(world.kin_side, 0.35).angle()
-		world.movement().walk(ant, 0.7, dt, world.surface.obstacle_near(ant.position))
+		world.movement().walk(ant, 0.7, dt, world.surface)
 		return
 	ant.flight += dt
 	ant.bearing = rotate_toward(ant.bearing, Vector2(world.kin_side, -0.5).angle(), 2.0 * dt)

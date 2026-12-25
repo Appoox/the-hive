@@ -13,10 +13,11 @@ shader_type canvas_item;
 
 uniform sampler2D terrain_data : filter_linear, repeat_disable;
 uniform vec2 map_size_px = vec2(1.0);
-// The mounds of soil on top of the ground: where the middle of each is (x), how far it
-// reaches to both sides (y) and how high it is (z), in pixels at 1x zoom.
-uniform vec3 mounds[16];
-uniform int mound_count = 0;
+// How high soil is heaped up on top of the ground, in tiles, from left to right. That begins so far
+// left of the map (x) and is so long (y), in pixels at 1x zoom. And how large a tile is.
+uniform sampler2D mounds : filter_linear, repeat_disable;
+uniform vec2 mounds_px = vec2(0.0, 1.0);
+uniform float tile_px = 100.0;
 
 uniform vec4 sky_colour : source_color;
 uniform vec4 soil_colour : source_color;       // at ground level
@@ -27,6 +28,7 @@ uniform vec4 rim_colour : source_color;
 uniform vec4 rock_colour : source_color;
 uniform vec4 rock_edge_colour : source_color;
 uniform vec4 spoil_colour : source_color;
+uniform vec4 heap_colour : source_color;       // what has been carried out, on top of the ground
 // How far into the soil the packed-earth band reaches, in density (0 to 0.5).
 uniform float rim_width = 0.2;
 uniform float grain_strength = 0.18;
@@ -102,12 +104,7 @@ float top_density(float x) {
 
 // How high soil is heaped up at `x` on top of the ground.
 float mound_at(float x) {
-	float height = 0.0;
-	for (int i = 0; i < mound_count; i++) {
-		float dx = (x - mounds[i].x) / mounds[i].y;
-		height = max(height, mounds[i].z * pow(max(1.0 - dx * dx, 0.0), 2.0));
-	}
-	return height;
+	return texture(mounds, vec2((x - mounds_px.x) / mounds_px.y, 0.5)).r * tile_px;
 }
 
 // How much daylight falls in at `p` through the openings above, from 0 to 1. It
@@ -168,6 +165,12 @@ void fragment() {
 		// From 0.1 to 0.9, so that none has gone at 0 and all have at 1.
 		level = mix(0.1, 0.9, level);
 		soil = mix(soil, loose_dirt, smoothstep(level - 0.1, level + 0.1, dug));
+	}
+	// What has been carried out and heaped up on top is loose, and lighter.
+	if (p.y < 0.0 && mound > 0.0) {
+		float clods = value_noise(p / 9.0) * 0.6 + value_noise(p / 3.1 + 5.3) * 0.4;
+		vec3 heap = heap_colour.rgb * (0.62 + 0.42 * clods) * (1.0 + grain);
+		soil = mix(soil, heap, smoothstep(0.0, 0.22, (-p.y - wave) / tile_px + (clods - 0.5) * 0.16));
 	}
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);

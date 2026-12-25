@@ -164,6 +164,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface)
+				world.report(SimEvent.Type.SPOIL_DROPPED, ant.scene_id, world.surface.jaws_place(ant), ant.id)
 		Deed.CLOSE_GALLERY:
 			world.thieves().close(world)
 		Deed.FEED_LARVAE:

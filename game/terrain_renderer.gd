@@ -10,14 +10,13 @@ class_name TerrainRenderer
 extends Node2D
 
 const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
-# The shader has room for this many mounds.
-const MOST_MOUNDS := 16
-# How high a mound is for how far it reaches to both sides.
-const MOUND_STEEPNESS := 0.2
+# It shows what is heaped up on top of the ground this far beyond the map to both sides, in tiles.
+const MOUNDS_BEYOND := 16
 
 var terrain: Terrain
-# The nest's own list of entrances: at each the spoil is heaped up on top of the ground.
-var entrances: Array[Entrance] = []
+# The ground above it. The nest is a slice through that, from left to right through its first
+# entrance, and so whatever earth lies along there is heaped up on top.
+var surface: SurfaceSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 # The area to paint, in this node's local pixels. The owning view makes it
@@ -25,8 +24,10 @@ var tile_render_size: float = 0.0
 var cover_rect := Rect2()
 
 var _material := ShaderMaterial.new()
-# The mounds as they are drawn now, as the shader takes them.
-var _mounds: Array[Vector3] = []
+# The heights of that earth, from left to right. And whether some has been moved since they were
+# taken.
+var _mounds: ImageTexture
+var _has_earth_moved := true
 # What the texture holds, one pixel per cell. Kept so that rebuild_around() can
 # change a few cells of it and leave the rest as they are.
 var _image: Image
@@ -57,20 +58,28 @@ func set_look(look: Dictionary) -> void:
 		_material.set_shader_parameter(uniform_name, look[uniform_name])
 
 
-# An entrance may have been opened, and its heap grows.
+# Somebody has dropped a load outside.
+func earth_has_moved() -> void:
+	_has_earth_moved = true
+
+
 func _process(_delta: float) -> void:
-	var now: Array[Vector3] = []
-	for entrance: Entrance in entrances.slice(0, MOST_MOUNDS):
-		var reach := maxf(entrance.heap_reach, entrance.radius)
-		now.append(Vector3(entrance.x, reach, reach * MOUND_STEEPNESS) * tile_render_size)
-	if now == _mounds:
+	if not _has_earth_moved or surface == null:
 		return
-	_mounds = now
-	_material.set_shader_parameter("mound_count", _mounds.size())
-	# The shader's list always has the same length.
-	var filled := _mounds.duplicate()
-	filled.resize(MOST_MOUNDS)
-	_material.set_shader_parameter("mounds", filled)
+	_has_earth_moved = false
+	var first := surface.entrances[0]
+	var from := first.place + Vector2(-first.x - MOUNDS_BEYOND, 0.0)
+	var tiles := terrain.size_in_tiles().x + MOUNDS_BEYOND * 2.0
+	var image := Image.create_empty(int(tiles) * EarthField.CELLS_PER_TILE, 1, false, Image.FORMAT_RH)
+	for x in range(image.get_width()):
+		image.set_pixel(x, 0, Color(surface.earth.height_at(from + Vector2((x + 0.5) / EarthField.CELLS_PER_TILE, 0.0)), 0.0, 0.0))
+	if _mounds == null:
+		_mounds = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("mounds", _mounds)
+		_material.set_shader_parameter("mounds_px", Vector2(-MOUNDS_BEYOND, int(tiles)) * tile_render_size)
+		_material.set_shader_parameter("tile_px", tile_render_size)
+	else:
+		_mounds.update(image)
 
 
 # Rebuilds the terrain texture from the sim's current state.

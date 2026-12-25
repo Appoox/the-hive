@@ -1,13 +1,19 @@
 // game/surface_view/ground.gdshader
 // Draws the surface from above (DESIGN.md §11.3): desaturated greens in soft
-// patches, grainy, in plain daylight. Every entrance is a dark hole, and around it
-// lies the soil the ants have brought up.
+// patches, grainy, in plain daylight. Every entrance is a dark hole. The soil that the ants have
+// brought up is brown, and lies in heaps that are lit from one side, wherever they have dropped it
+// (EarthField).
 shader_type canvas_item;
 
-// The middle of each entrance's hole (x, y), how far its edge is from there (z), and how
-// far the heap of soil around it goes (w), all in pixels at 1x zoom.
-uniform vec4 entrances[16];
+// The middle of each entrance's hole (x, y), and how far its edge is from there (z), in pixels at
+// 1x zoom.
+uniform vec3 entrances[16];
 uniform int entrance_count = 0;
+// How high the soil is that has been carried out, in tiles, over the whole ground. How large that
+// is, and a tile, in pixels.
+uniform sampler2D earth : filter_linear, repeat_disable;
+uniform vec2 ground_size_px = vec2(1.0);
+uniform float tile_px = 100.0;
 
 uniform vec4 ground_colour : source_color;
 uniform vec4 ground_dark_colour : source_color;   // damp, shaded patches
@@ -23,9 +29,18 @@ const float GRAIN_SCALE_PX = 2.2;
 const float FINE_GRAIN_SCALE_PX = 0.9;
 const float TUFT_SCALE_PX = 26.0;
 const float PATCH_SCALE_PX = 330.0;
-// How raggedly a heap of soil ends, in pixels: tufts of grass stick out of it, and
+// How raggedly a heap of soil ends, in tiles: tufts of grass stick out of it, and
 // crumbs of it lie further out.
-const float HEAP_RAGGED_PX = 38.0;
+const float HEAP_RAGGED = 0.34;
+// From how high on it covers the ground, in tiles.
+const vec2 COVERS = vec2(0.015, 0.075);
+// Where light falls the other way it is darker. How far apart it is felt how steep a heap is, in
+// tiles, and how much that makes it lighter or darker.
+const vec2 LIGHT_TO = vec2(0.61, 0.79);
+const float FEELS = 0.16;
+const float SHADES = 0.62;
+// Around a hole the ground is trodden bare and full of crumbs, out to so many of its radii.
+const float TRODDEN = 2.1;
 
 varying vec2 local_px;
 
@@ -68,18 +83,40 @@ float ground_grain(vec2 p) {
 	return (value_noise(p / GRAIN_SCALE_PX) * 0.5 + value_noise(turned / FINE_GRAIN_SCALE_PX + 31.7) * 0.5 - 0.5) * 1.9;
 }
 
-// An entrance and what lies around it, over the ground's own `colour`. The heap of
-// soil thins out raggedly: the further from the entrance, the fewer crumbs of it lie
-// there. `out_from` is how far that is, in radii of the entrance.
-vec3 around_entrance(vec2 p, vec4 entrance, vec3 colour, float out_from, float tufts, float grain, float edge) {
-	float cover = 1.0 - smoothstep(entrance.z * 1.6, max(entrance.w, entrance.z * 1.7), out_from * entrance.z + (tufts - 0.5) * HEAP_RAGGED_PX);
+float earth_at(vec2 p) {
+	return texture(earth, p / ground_size_px).r;
+}
+
+// The soil that lies here, over the ground's own `colour`.
+vec3 with_earth(vec2 p, vec3 colour, float tufts, float grain) {
+	// Over most of the ground there is none anywhere near, and nothing more to work out.
+	float r = HEAP_RAGGED * tile_px;
+	if (earth_at(p) + earth_at(p + vec2(r, 0.0)) + earth_at(p - vec2(r, 0.0)) + earth_at(p + vec2(0.0, r)) + earth_at(p - vec2(0.0, r)) <= 0.0) {
+		return colour;
+	}
 	float crumbs = value_noise(p / 5.0) * 0.6 + value_noise(p / 2.3 + 9.1) * 0.4;
-	vec3 heap = soil_colour.rgb * (0.85 + 0.3 * crumbs) * (1.0 + grain);
-	// Lighter on the side the light comes from, so that it reads as raised.
-	vec2 slope = (p - entrance.xy) / entrance.z;
-	heap *= 1.0 - 0.09 * clamp(slope.x + slope.y, -2.0, 2.0) * (1.0 - smoothstep(1.0, 3.5, out_from));
-	colour = mix(colour, heap, smoothstep(0.42, 0.58, cover * 0.75 + crumbs * 0.5));
-	// The hole, darkest where it is deepest.
+	float clods = value_noise(p / 13.0 + 3.7);
+	vec2 ragged = vec2(crumbs + tufts - 1.0, clods + crumbs - 1.0) * HEAP_RAGGED * tile_px;
+	float cover = smoothstep(COVERS.x, COVERS.y, earth_at(p + ragged) + (crumbs - 0.5) * 0.05);
+	if (cover <= 0.0) {
+		return colour;
+	}
+	float e = FEELS * tile_px;
+	vec2 up = vec2(earth_at(p + vec2(e, 0.0)) - earth_at(p - vec2(e, 0.0)), earth_at(p + vec2(0.0, e)) - earth_at(p - vec2(0.0, e))) / (2.0 * FEELS);
+	// Clods have a light and a dark side of their own.
+	float clod_up = value_noise((p + LIGHT_TO * 3.0) / 13.0 + 3.7) - clods + (value_noise((p + LIGHT_TO * 1.4) / 5.0) - value_noise(p / 5.0)) * 0.7;
+	float light = 1.0 + (dot(up, LIGHT_TO) + clod_up * 0.55) * SHADES;
+	vec3 heap = soil_colour.rgb * (0.82 + 0.2 * crumbs + 0.16 * clods) * (1.0 + grain) * light;
+	return mix(colour, heap, cover);
+}
+
+// The hole of an entrance, darkest where it is deepest. `out_from` is how far this is from its middle,
+// in radii.
+vec3 with_hole(vec2 p, vec3 colour, float out_from, float edge) {
+	float crumbs = value_noise(p / 5.0) * 0.6 + value_noise(p / 2.3 + 9.1) * 0.4;
+	// Crumbs that they lose on the way lie all around it.
+	float lost = smoothstep(TRODDEN, 1.05, out_from + (value_noise(p / 9.0) - 0.5) * 0.5);
+	colour = mix(colour, soil_colour.rgb * (0.62 + 0.3 * crumbs), smoothstep(0.62, 0.42, crumbs - lost * 0.42) * lost * 0.9);
 	float rim = 1.0 + (crumbs - 0.5) * 0.22;
 	float hole = 1.0 - smoothstep(rim - edge, rim + edge, out_from);
 	return mix(colour, mix(hole_colour.rgb, soil_colour.rgb * 0.45, smoothstep(0.55, 1.0, out_from)), hole);
@@ -99,12 +136,11 @@ void fragment() {
 	colour = mix(colour, ground_dark_colour.rgb, smoothstep(0.52, 0.3, patches) * 0.4);
 
 	colour *= 1.0 + grain;
-	// One after the other, so that where two heaps meet the later one lies on top.
+	colour = with_earth(p, colour, tufts, grain);
 	for (int i = 0; i < entrance_count; i++) {
-		float distance_px = distance(p, entrances[i].xy);
-		if (distance_px < max(entrances[i].w, entrances[i].z * 1.7) + HEAP_RAGGED_PX) {
-			float out_from = distance_px / entrances[i].z;
-			colour = around_entrance(p, entrances[i], colour, out_from, tufts, grain, max(pixel_size / entrances[i].z, 1e-4));
+		float out_from = distance(p, entrances[i].xy) / entrances[i].z;
+		if (out_from < TRODDEN + 0.3) {
+			colour = with_hole(p, colour, out_from, max(pixel_size / entrances[i].z, 1e-4));
 		}
 	}
 	COLOR = vec4(colour, 1.0);

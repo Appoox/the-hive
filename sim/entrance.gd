@@ -25,6 +25,8 @@ var radius := SMALLEST_RADIUS
 # and how far that reaches from the middle of the hole, in tiles. Hauling adds to it.
 var heap := 0.0
 var heap_reach := 0.0
+# How wide its hole was, from the middle to the edge, when earth was last cleared out of it.
+var cleared := 0.0
 # The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built
 # again whenever something has been dug.
 var way: DistanceField

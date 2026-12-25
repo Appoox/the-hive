@@ -13,13 +13,13 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 const SURFACE_TUNING := {"width_tiles": 100, "height_tiles": 60, "food_source_count": 1, "food_per_source": 3,
 	"food_respawn_interval": 1000.0, "food_distance_min": 20.0, "food_smell_reach": 0.01, "food_smell_near": 3.0, "food_smell_widening": 0.0, "wind_turn_interval": 1e9, "wind_turn_deg": 0.0,
 	"food_per_source_far": 3, "stone_count": 0, "stone_radius_min": 1.0, "stone_radius_max": 2.0, "twig_count": 0,
-	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3}
+	"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3, "earth_steepness": 0.6}
 const TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0, "wander_noise": 0.3, "search_time": 100.0, "food_reach": 1.0,
 	"granary_reach": 1.0, "take_reach": 1.0, "go_on_reach": 3.0}
 # Nobody works in the nest.
-const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "room_per_ant": 0.01,
+const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "heap_share": 0.0, "room_per_ant": 0.01,
 	"worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0, "chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "tunnel_width_most": 3.0, "scrape_rate": 1.0, "dirt_reach": 4.0, "player_load": 0.5, "plug_radius": 0.85}
 const PHEROMONE_TUNING := {"diffusion_rate": 0.0, "forage_half_life": 1e9, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 2.0,
 	"player_trail_strength": 10.0, "gradient_sample_radius": 2.0}

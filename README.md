@@ -122,7 +122,8 @@ is a use for a stroke, a small hand shows it.
   nest is crowded the queen waits, and one of them digs, ten times as slowly as
   you. Whatever you dig is room too, once the loose dirt has been carried out: until
   then nobody gets in there but you, slowly. The button takes up some of it, three times as
-  much as the others carry, and puts it down wherever you like, in a worm's way too.
+  much as the others carry, and puts it down wherever you like, in a worm's way too. Outside
+  it makes a brown hill, higher with every load, that everybody has to climb over.
 - **Where you dig matters.** Workers make a chamber at the end of your last tunnel. Larvae
   are carried into a deeper chamber as soon as there is one. A wider nursery has room for
   more of them: their number turns amber when it is full. And the first crumb you put down

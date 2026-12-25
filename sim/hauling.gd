@@ -11,7 +11,7 @@ extends RefCounted
 # The keys this class reads from the "nestwork" section of data/tuning.json: those that
 # must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["spoil_load", "player_load"]
-const ZERO_OR_MORE: Array[String] = ["spoil_haul_time", "haul_chance", "heap_spread"]
+const ZERO_OR_MORE: Array[String] = ["heap_share", "spoil_haul_time", "haul_chance", "heap_spread"]
 # Nobody drops spoil closer to a hole than this, in tiles from its edge: it would fall
 # back in.
 const CLEAR_OF_HOLE := 0.5
@@ -45,6 +45,8 @@ var haul_chance: float
 # How far a heap reaches: this many tiles from the edge of the hole, times the cube root
 # of how many handfuls there are in it. Heaps of any size have the same shape.
 var heap_spread: float
+# How much earth there is outside for each square tile that has been dug, in cubic tiles.
+var heap_share: float
 # How many cells of terrain there are in a square tile.
 var cells_in_tile: int
 
@@ -63,6 +65,7 @@ static func from_dict(nestwork_tuning: Dictionary, terrain_tuning: Dictionary) -
 	hauling.spoil_haul_time = float(nestwork_tuning["spoil_haul_time"])
 	hauling.haul_chance = float(nestwork_tuning["haul_chance"])
 	hauling.heap_spread = float(nestwork_tuning["heap_spread"])
+	hauling.heap_share = float(nestwork_tuning["heap_share"])
 	hauling.cells_in_tile = int(terrain_tuning["cells_per_tile"]) ** 2
 	return hauling
 
@@ -131,10 +134,14 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 # to drop it somewhere on the heap, any way round and any way out.
 func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 	surface.place_at_entrance(ant, rng.float_between(-PI, PI))
-	var entrance := surface.entrance_of(ant)
+	ant.drop_distance = _somewhere_on(surface.entrance_of(ant), rng)
+
+
+# How far from the middle of an entrance a load ends up, in tiles: anywhere on its heap.
+func _somewhere_on(entrance: Entrance, rng: Rng) -> float:
 	var nearest := entrance.radius + CLEAR_OF_HOLE
 	# The root spreads them evenly over the heap, and not thicker in the middle.
-	ant.drop_distance = lerpf(nearest, maxf(entrance.heap_reach, nearest + CLEAR_OF_HOLE), sqrt(rng.next_float()))
+	return lerpf(nearest, maxf(entrance.heap_reach, nearest + CLEAR_OF_HOLE), sqrt(rng.next_float()))
 
 
 # Which way an ant goes that carries spoil out, or has: straight away from the entrance,
@@ -155,14 +162,24 @@ func drop(ant: Ant, surface: SurfaceSim) -> void:
 	ant.carried = Ant.Carried.NOTHING
 	ant.work_left = spoil_haul_time
 	heap_up(surface.entrance_of(ant), _area_of_load(ant))
+	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share)
 
 
-# The player's ant puts its load down outside. On a heap it belongs to the heap, and anywhere
-# else it is lost among the soil.
+# The player's ant puts its load down outside, wherever it is. On a heap it belongs to the heap.
 func drop_by_hand(ant: Ant, surface: SurfaceSim) -> void:
 	var entrance := surface.nearest_entrance(ant.position)
 	if ant.position.distance_to(entrance.place) <= entrance.heap_reach + CLEAR_OF_HOLE:
 		heap_up(entrance, _area_of_load(ant))
+	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share)
+
+
+# Pours out all that the heap at an entrance has in it, load by load, as if ants had just carried it
+# out.
+func strew(entrance: Entrance, surface: SurfaceSim, rng: Rng) -> void:
+	var loads := ceili(entrance.heap)
+	for i in range(loads):
+		var place := entrance.place + Vector2.from_angle(rng.float_between(-PI, PI)) * _somewhere_on(entrance, rng)
+		surface.pour(place, entrance.heap / loads * HANDFUL * heap_share)
 
 
 # How much ground an ant carries, in square tiles.

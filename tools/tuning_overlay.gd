@@ -115,7 +115,11 @@ const SLIDERS := {
 			["nestwork", "haul_chance", 0.0, 1.0, 0.05, ""],
 			["nestwork", "spoil_load", 0.05, 1.0, 0.05, ""],
 			["nestwork", "spoil_haul_time", 0.0, 10.0, 0.5, " s"],
+		],
+		"heaps": [
 			["nestwork", "heap_spread", 0.0, 1.0, 0.05, " tiles"],
+			["nestwork", "heap_share", 0.0, 1.0, 0.01, ""],
+			["surface", "earth_steepness", 0.1, 1.5, 0.05, ""],
 			["presentation", "entrance_glow_scale", 0.0, 3.0, 0.1, "x"],
 		],
 		"room": [

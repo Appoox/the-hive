@@ -12,7 +12,7 @@ extends SceneSim
 # The keys this class reads from the "surface" section of data/tuning.json: those
 # that must be above 0, those that may be 0 too, and those that are whole numbers.
 const ABOVE_ZERO: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_respawn_interval",
-	"food_smell_reach", "food_smell_near", "wind_turn_interval", "stone_radius_min", "stone_radius_max", "twig_length_min", "twig_length_max", "twig_radius"]
+	"food_smell_reach", "food_smell_near", "wind_turn_interval", "earth_steepness", "stone_radius_min", "stone_radius_max", "twig_length_min", "twig_length_max", "twig_radius"]
 const ZERO_OR_MORE: Array[String] = ["food_per_source", "food_per_source_far", "food_distance_min", "food_smell_widening",
 	"wind_turn_deg", "stone_count", "twig_count"]
 const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "food_per_source", "food_per_source_far",
@@ -37,6 +37,8 @@ const OBSTACLE_TO_ENTRANCE := 7.0
 const OBSTACLE_TO_OPENINGS := 2.5
 # And food keeps this far from them, so that none of it lies underneath.
 const FOOD_TO_OBSTACLE := 1.5
+# Earth that is dropped on one of them ends up so far beside it.
+const EARTH_TO_OBSTACLE := 0.2
 # How wide the strip is that the wind carries a smell in, where it begins, to either side, in
 # tiles.
 const SMELL_HALF_WIDTH := 0.8
@@ -56,6 +58,8 @@ class FoodSource:
 
 var size := Vector2.ZERO
 var obstacles: Array[Obstacle] = []
+# What has been carried out of the nest, where it lies.
+var earth: EarthField
 var sources: Array[FoodSource] = []
 # How far the wind carries the smell of a source, in tiles, by how much it gets wider on
 # every tile of the way, to either side, and how far it can be smelled all round, wherever
@@ -92,6 +96,7 @@ static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance
 	var surface := SurfaceSim.new(SceneId.SURFACE)
 	surface.size = Vector2(float(surface_tuning["width_tiles"]), float(surface_tuning["height_tiles"]))
 	surface.entrances = nest_entrances
+	surface.earth = EarthField.bare(surface.size, float(surface_tuning["earth_steepness"]))
 	for entrance in nest_entrances:
 		surface.put_on_the_ground(entrance)
 	for key in FIXED:
@@ -140,6 +145,8 @@ func accepts(surface_tuning: Dictionary) -> bool:
 func retune(surface_tuning: Dictionary) -> bool:
 	if not accepts(surface_tuning):
 		return false
+	if earth == null:
+		earth = EarthField.bare(size, float(surface_tuning["earth_steepness"]))  # Kept before earth had a height.
 	_take(surface_tuning)
 	return true
 
@@ -256,16 +263,16 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			var strength := minf(ant.move_intent.length(), 1.0)
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
-				movement.walk(ant, strength, dt, obstacle_near(ant.position))
+				movement.walk(ant, strength, dt, self)
 		elif ant.state == Ant.State.HAULING_SPOIL:
 			hauling.choose_way(ant, self)
-			movement.walk(ant, 1.0, dt, obstacle_near(ant.position))
+			movement.walk(ant, 1.0, dt, self)
 			if hauling.is_far_enough(ant, self):
 				hauling.drop(ant, self)
 				events.append(SimEvent.new(SimEvent.Type.SPOIL_DROPPED, id, ant.position, ant.id))
 		else:
 			foraging.choose_way(ant, self, dt, rng)
-			movement.walk(ant, 1.0, dt, obstacle_near(ant.position))
+			movement.walk(ant, 1.0, dt, self)
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
@@ -281,6 +288,42 @@ func obstacle_near(place: Vector2) -> Obstacle:
 		return null
 	var index := _obstacle_near[tile.y * int(size.x) + tile.x]
 	return obstacles[index] if index >= 0 else null
+
+
+# How high the ground is at a place, in tiles: on a stone or a twig, or on a heap of earth.
+func height_at(place: Vector2) -> float:
+	var obstacle := obstacle_near(place)
+	return maxf(obstacle.height_at(place), earth.height_at(place)) if obstacle != null else earth.height_at(place)
+
+
+# How steeply it goes up for an ant at this place that walks `way`, in tiles up for every tile
+# ahead. Below 0 it goes down.
+func rise(place: Vector2, way: Vector2) -> float:
+	var obstacle := obstacle_near(place)
+	if obstacle != null and obstacle.distance_to(place) <= Obstacle.FEET_APART / 2.0 and obstacle.height_at(place) >= earth.height_at(place):
+		return obstacle.rise(place, way)
+	return earth.rise(place, way)
+
+
+# Whether the ground around a place is level, so that nobody there has to look any closer.
+func is_level_near(place: Vector2) -> bool:
+	return obstacle_near(place) == null and not earth.is_any_near(place)
+
+
+# Pours so many cubic tiles of earth out at a place. Off a stone it slides, and lies beside it.
+func pour(place: Vector2, amount: float) -> void:
+	var obstacle := obstacle_near(place)
+	if obstacle != null:
+		place = obstacle.beside(place, EARTH_TO_OBSTACLE)
+	earth.pour(place.clamp(Vector2.ZERO, size), amount, entrances)
+
+
+# Where a hole has opened, or got wider, no earth stays.
+func keep_holes_clear() -> void:
+	for entrance in entrances:
+		if entrance.radius > entrance.cleared:
+			entrance.cleared = entrance.radius
+			earth.keep_clear(entrance)
 
 
 # Says where on the surface an entrance comes out. The nest is a slice through the ground
@@ -420,6 +463,7 @@ func _note_tiles(index: int) -> void:
 
 
 func _take(surface_tuning: Dictionary) -> void:
+	earth.steepness = float(surface_tuning["earth_steepness"])
 	_food_per_source = int(surface_tuning["food_per_source"])
 	_food_per_source_far = int(surface_tuning["food_per_source_far"])
 	_food_respawn_interval = float(surface_tuning["food_respawn_interval"])

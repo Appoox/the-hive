@@ -217,3 +217,94 @@ func test_with_loose_dirt_close_by_it_does_not_and_uses_that_up():
 func test_nobody_walls_up_a_chamber():
 	world._movement.place(ant, nest.terrain, TOP_FLOOR)
 	assert_null(world.closing().plug_behind(ant, world))
+
+
+# --- Outside -------------------------------------------------------------------------------------
+
+func _put_outside(place: Vector2) -> void:
+	ant.entrance_id = 0
+	world.go_out(ant)
+	ant.position = place
+	ant.bearing = 0.0
+	ant.wanted_bearing = 0.0
+
+
+func _drop_a_load() -> void:
+	ant.carried = Ant.Carried.SPOIL
+	ant.load_cells = world.hauling().cells_per_load(nest.terrain, true)
+	var press := TickInput.new()
+	press.act = true
+	world.tick(press)
+	world.tick(TickInput.new())
+
+
+func test_there_is_a_crater_around_the_entrance_from_the_start():
+	var surface := world.surface
+	var entrance := surface.entrances[0]
+	assert_eq(surface.height_at(entrance.place), 0.0)
+	for i in range(8):
+		var highest := 0.0
+		for k in range(12):
+			highest = maxf(highest, surface.height_at(entrance.place + Vector2.from_angle(TAU * i / 8.0) * (entrance.radius + k * 0.2)))
+		assert_between(highest, 0.2, 1.0, "on every side of it")
+	assert_almost_eq(surface.earth.amount(), entrance.heap * Hauling.HANDFUL * world.hauling().heap_share, 1.0, "a little falls back in")
+
+
+func test_a_load_that_is_dropped_far_out_lies_there_as_a_small_hill():
+	var surface := world.surface
+	var place := surface.entrances[0].place + Vector2(9.0, 6.0)
+	assert_null(surface.obstacle_near(place))
+	_put_outside(place)
+	var before := surface.earth.amount()
+	world.drain_events()
+	_drop_a_load()
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	var there := surface.jaws_place(ant)
+	assert_gt(surface.height_at(there), 0.2)
+	assert_almost_eq(surface.earth.amount() - before, float(tuning["nestwork"]["player_load"]) * world.hauling().heap_share, 0.005)
+	assert_true(world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.SPOIL_DROPPED and event.subject_id == ant.id))
+	for i in range(9):
+		_drop_a_load()
+	assert_gt(surface.height_at(there), 0.6, "ten of them are a real one")
+
+
+func test_it_takes_longer_to_walk_over_it():
+	var surface := world.surface
+	var place := surface.entrances[0].place + Vector2(9.0, 6.0)
+	_put_outside(place)
+	for i in range(10):
+		_drop_a_load()
+	var took: Array[int] = []
+	for from: Vector2 in [place, place + Vector2(0.0, 6.0)]:
+		ant.position = from + Vector2(-2.0, 0.0)
+		ant.bearing = 0.0
+		ant.wanted_bearing = 0.0
+		var ticks := 0
+		while ant.position.x < from.x + 3.0 and ticks < 200:
+			world.tick(TickInput.new(Vector2.RIGHT))
+			ticks += 1
+		took.append(ticks)
+	assert_gt(took[0], took[1] + 1, "over the hill, and beside it")
+
+
+func test_what_is_dropped_on_a_stone_lies_beside_it():
+	var surface := world.surface
+	var stone: Obstacle = surface.obstacles.filter(func(obstacle: Obstacle) -> bool: return obstacle.kind == Obstacle.Kind.STONE)[0]
+	var before := surface.earth.amount()
+	surface.pour(stone.from, 0.2)
+	assert_eq(surface.earth.height_at(stone.from), 0.0)
+	assert_almost_eq(surface.earth.amount(), before + 0.2, 0.005)
+
+
+func test_the_heaps_are_kept_and_an_older_colony_gets_some():
+	_put_outside(world.surface.entrances[0].place + Vector2(9.0, 6.0))
+	_drop_a_load()
+	var again := WorldState.give_back(WorldState.keep(world))
+	assert_eq(again.surface.earth.heights, world.surface.earth.heights)
+	assert_eq(again.surface.height_at(ant.position), world.surface.height_at(ant.position))
+	# One that was kept before earth had a height.
+	again.surface.earth = null
+	assert_true(again.retune(tuning))
+	assert_gt(again.surface.earth.amount(), 3.0)
+	again.tick(TickInput.away())
+	assert_eq(again.surface.height_at(again.surface.entrances[0].place), 0.0)

@@ -350,7 +350,7 @@ func _come(world: World, dt: float, rng: Rng) -> void:
 			worm.is_on_trail = true
 			worm.entrance_id = _entrance_by_scent(surface, head.position, rng)
 		head.wanted_bearing = _way_by_scent(surface, head.position, surface.entrances[worm.entrance_id].place)
-	world.movement().walk(head, _share(world), dt, surface.obstacle_near(head.position))
+	world.movement().walk(head, _share(world), dt, surface)
 	var entrance := surface.entrances[worm.entrance_id]
 	if head.position.distance_to(entrance.place) <= entrance.radius:
 		_go_in(world, entrance)
@@ -873,7 +873,7 @@ func _leave(world: World, dt: float) -> void:
 	var size := world.surface.size
 	var edge := _nearest_edge(head.position, size)
 	head.wanted_bearing = (edge - head.position).angle()
-	world.movement().walk(head, _share(world), dt, world.surface.obstacle_near(head.position))
+	world.movement().walk(head, _share(world), dt, world.surface)
 	if head.position.distance_to(edge) <= EDGE:
 		worm.state = Worm.State.SINKING
 

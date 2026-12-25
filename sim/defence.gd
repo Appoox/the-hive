@@ -310,7 +310,7 @@ func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 		if ant.roused_left <= 0.0:
 			_calm_down(ant)
 			return
-	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	world.movement().walk(ant, 1.0, dt, surface)
 	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
 
 
@@ -341,7 +341,7 @@ func _flee_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	var away := (ant.position - worm.nearest_part(ant.position, surface.id)).normalized()
 	var home := (surface.entrance_of(ant).place - ant.position).normalized()
 	ant.wanted_bearing = (away + home * 0.5 if away.dot(home) > -0.5 else away).angle()
-	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	world.movement().walk(ant, 1.0, dt, surface)
 	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
 	if surface.is_going_in(ant):
 		world.come_in(ant)
@@ -473,6 +473,6 @@ func wait_outside(ant: Ant, world: World, dt: float) -> bool:
 		if from_home.length() >= lerpf(WAITS_FROM.x, WAITS_FROM.y, (ant.id % 5) / 4.0):
 			return false  # It stands there and waits.
 		ant.wanted_bearing = from_home.angle()
-	world.movement().walk(ant, 1.0, dt, surface.obstacle_near(ant.position))
+	world.movement().walk(ant, 1.0, dt, surface)
 	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
 	return false

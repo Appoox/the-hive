@@ -316,7 +316,8 @@ func _values():
 		users[name] = func(): return _driver.world.closing().get(name)
 	for name in ["food_reach", "player_trail_strength", "ai_trail_strength", "join_scent", "scout_chance", "discouraged_time", "search_time", "scent_floor", "trail_loyalty", "bend_share", "homeward_pull", "stride", "wander_noise", "idle_walk", "idle_rest"]:
 		users[name] = func(): return _driver.world._foraging.get(name)
-	for name in ["haul_chance", "spoil_load", "spoil_haul_time", "heap_spread"]:
+	users["earth_steepness"] = func(): return _driver.world.surface.earth.steepness
+	for name in ["haul_chance", "spoil_load", "spoil_haul_time", "heap_spread", "heap_share"]:
 		users[name] = func(): return _driver.world._hauling.get(name)
 	for name in ["room_per_ant", "dig_chance", "worker_dig_speed", "chamber_width_max", "chamber_spacing"]:
 		users[name] = func(): return _driver.world._digging.get(name)

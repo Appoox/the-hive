@@ -126,7 +126,7 @@ func run() -> void:
 	touch(0, false, (c + Vector2(0, -150)) / k); await frames(4)
 	# Its death.
 	var dead := ant.id
-	world.colony.food = 0.0; ant.reserve = 0.0
+	world.colony.food = 0.0; ant.crop = 0.0; ant.reserve = 0.0
 	await frames(6)
 	ok(view._driver.possessed_ant() != null and view._driver.possessed_ant().id != dead and view._shown_scene == view._driver.possessed_ant().scene_id, "when it dies you are another worker, on screen")
 	# Another colony.

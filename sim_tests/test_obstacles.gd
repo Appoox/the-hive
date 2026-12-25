@@ -11,14 +11,14 @@ const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_m
 const TUNING := {"width_tiles": 120, "height_tiles": 80, "food_source_count": 6, "food_per_source": 1000,
 	"food_respawn_interval": 1000.0, "food_distance_min": 15.0, "food_smell_reach": 0.01, "food_smell_near": 4.0, "food_smell_widening": 0.0, "wind_turn_interval": 1e9, "wind_turn_deg": 0.0,
 	"food_per_source_far": 1000, "stone_count": 30, "stone_radius_min": 0.8, "stone_radius_max": 4.5, "twig_count": 14,
-	"twig_length_min": 8.0, "twig_length_max": 20.0, "twig_radius": 0.35}
+	"twig_length_min": 8.0, "twig_length_max": 20.0, "twig_radius": 0.35, "earth_steepness": 0.6}
 const FORAGING_TUNING := {"idle_walk": 4.0, "idle_rest": 2.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 10.0,
 	"discouraged_time": 60.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 	"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
 	"wander_noise": 0.3, "search_time": 1000.0, "food_reach": 1.0, "granary_reach": 1.0, "take_reach": 1.0, "go_on_reach": 3.0}
 const PHEROMONE_TUNING := {"diffusion_rate": 0.1, "forage_half_life": 90.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0,
 	"player_trail_strength": 5.0, "gradient_sample_radius": 2.0}
-const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1}
+const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1, "heap_share": 0.0}
 const HOME := Vector2(60, 40)
 
 var rng: Rng

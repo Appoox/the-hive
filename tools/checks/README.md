@@ -46,7 +46,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh start` (`out=<dir>`) | the start picture, the hidden tools, and that a colony is kept when the app is left | 26 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
 | `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 12 |
-| `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, and closing a wide tunnel | 8 |
+| `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 8 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |

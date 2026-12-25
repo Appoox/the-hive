@@ -112,7 +112,7 @@ func _run(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 	# On the way home it does not get ahead further than the other can see.
 	var share := speed if not has_met or gap < KEEPS_AHEAD or gap >= TURNS_BACK_FROM else 0.0
 	if share > 0.0:
-		world.movement().walk(ant, share, dt, surface.obstacle_near(ant.position))
+		world.movement().walk(ant, share, dt, surface)
 	else:
 		ant.bearing = rotate_toward(ant.bearing, (yours.position - ant.position).angle(), world.movement().turn_rate * dt)
 	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)

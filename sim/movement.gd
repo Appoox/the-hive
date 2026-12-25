@@ -369,14 +369,15 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 
 # Takes an ant one tick of `dt` seconds across open ground: it swings round to its
 # wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
-# speed. So it goes round in a curve rather than turning on the spot. Up a stone or a twig it
-# climbs, which takes longer.
-func walk(ant: Ant, share: float, dt: float, obstacle: Obstacle = null) -> void:
+# speed. So it goes round in a curve rather than turning on the spot. Up a stone, a twig or a heap
+# of earth it climbs, which takes longer.
+func walk(ant: Ant, share: float, dt: float, ground: SurfaceSim = null) -> void:
 	ant.is_in_dirt = false
-	ant.is_climbing = obstacle != null and obstacle.distance_to(ant.position) <= 0.0
 	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
 	var way := Vector2.from_angle(ant.bearing)
-	var distance := _full_speed(ant) * share * dt * (climbing_speed(obstacle.rise(ant.position, way)) if obstacle != null else 1.0)
+	var rise := ground.rise(ant.position, way) if ground != null else 0.0
+	ant.is_climbing = rise != 0.0
+	var distance := _full_speed(ant) * share * dt * (climbing_speed(rise) if rise != 0.0 else 1.0)
 	ant.position += way * distance
 	ant.stride_left -= distance
 

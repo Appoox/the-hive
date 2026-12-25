@@ -40,4 +40,12 @@ func run() -> void:
 		var needs := world.closing().time_for(plug, world); world._raids.send(world, world._rng)
 		touch(true, view._deed_button.global_position + view._deed_button.size / 2.0, 1); await frames(roundi(needs * 60) + 12); touch(false, view._deed_button.global_position + view._deed_button.size / 2.0, 1); await frames(12)
 		ok(nest.plugs.size() == 1, "held for %.1f s it is closed" % needs, says()); await shot("wide_closed")
+	print("--- outside"); ant = world.find_ant(world.possessed_id); var surface := world.surface; world.raids().worm = null; nest.is_alarmed = false; ant.carried = Ant.Carried.NOTHING; ant.entrance_id = 0; world.go_out(ant)
+	ant.position = surface.entrances[0].place + Vector2(5.5, 0.0); ant.bearing = 0.0; ant.wanted_bearing = 0.0; view._camera.jump(); await frames(12); var there := surface.jaws_place(ant)
+	for i in range(4):
+		ant.carried = Ant.Carried.SPOIL; ant.load_cells = world.hauling().cells_per_load(nest.terrain, true); await frames(8)
+		if i == 0: ok(says() == "PUT_DOWN_DIRT", "outside the button offers to drop the load", says())
+		await hold(view._deed_button, 4); if i == 0: await shot("hill_begun")
+	ok(surface.height_at(there) > 0.4 and ant.carried == Ant.Carried.NOTHING, "four loads in one place are a hill", surface.height_at(there)); await frames(20); await shot("hill")
+	var ground: Image = view._ground_renderer._earth.get_image(); var texel := Vector2i((there * EarthField.CELLS_PER_TILE).floor()); ok(absf(ground.get_pixelv(texel).r - surface.earth.heights[texel.y * surface.earth.width + texel.x]) < 0.01, "it is drawn just as high", ground.get_pixelv(texel).r)
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)

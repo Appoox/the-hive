@@ -30,6 +30,7 @@ static func _classes() -> Dictionary:
 		"NestSim": [NestSim, [null]],
 		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],
 		"FoodSource": [SurfaceSim.FoodSource, []],
+		"EarthField": [EarthField, []],
 		"Obstacle": [Obstacle, [Obstacle.Kind.STONE, Vector2.ZERO, Vector2.ONE, 1.0]],
 		"Entrance": [Entrance, [0, 0.0]],
 		"Terrain": [Terrain, []],

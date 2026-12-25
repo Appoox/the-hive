@@ -615,8 +615,7 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 
 # How high the ground is there that it crawls over, in tiles: on a stone or a twig.
 func _ground_height(place: Vector2) -> float:
-	var ground := (scene_sim as SurfaceSim).obstacle_near(place) if scene_sim is SurfaceSim else null
-	return ground.height_at(place) if ground != null else 0.0
+	return (scene_sim as SurfaceSim).height_at(place) if scene_sim is SurfaceSim else 0.0
 
 
 # How far it is through with its mouthful in this frame, from 0 to 1, or below 0.
@@ -660,7 +659,7 @@ func _draw() -> void:
 		# place to the next it changes only gently, or the line would fold over itself.
 		var falls := PackedVector2Array()
 		for i in range(4, _middles.size() - 2):
-			falls.append(Footing.shadow_of(_middles[i], _ground_height(_middles[i]) + _radii[i], (scene_sim as SurfaceSim).obstacle_near(_middles[i])))
+			falls.append(Footing.shadow_of(_middles[i], _ground_height(_middles[i]) + _radii[i], scene_sim as SurfaceSim))
 		var shadow := PackedVector2Array()
 		for i in range(falls.size()):
 			var sum := Vector2.ZERO
