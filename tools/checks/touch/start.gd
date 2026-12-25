@@ -60,9 +60,9 @@ func run() -> void:
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await launch(); world = view._driver.world
 	await hold(at(StartSign.Kind.SMALL_NEST), 6); ok(view._start_picture != null and view._driver.world == world and view._start_picture._signs[2]._share > 0.05, "a tap is not enough to give up a colony that lives")
 	await frames(40); touch(true, at(StartSign.Kind.SMALL_NEST)); await frames(40); await shot("start_held"); await frames(50); touch(false, Vector2(1200, 500)); await frames(10); world = view._driver.world
-	ok(view._start_picture == null and world.living_ants().size() == 3 and world.colony.larvae.size() == 1 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 3 ants, 1 larva and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
+	ok(view._start_picture == null and world.living_ants().size() == 5 and world.colony.larvae.size() == 2 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 5 ants, 2 larvae and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
 	ok(world.nest.terrain.materials_snapshot() != shown and world.world_seed != seed_before, "in a nest of its own")
-	ok(world.living_ants().all(func(a): return a.caste == Ant.Caste.WORKER), "all of them workers")
+	ok(world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size() == 1, "one of them a soldier")
 	view._fade.color.a = 0.0; await frames(3); await shot("start_small_nest")
 	print("--- when there is nothing left")
 	for a in world.living_ants(): world._die(a)

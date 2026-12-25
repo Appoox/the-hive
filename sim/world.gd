@@ -608,6 +608,9 @@ func _update_colony() -> void:
 		var ant := _add_colony_ant(Ant.Caste.WINGED if larva.is_royal else colony.next_caste(_rng), larva.place)
 		report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
+		var carrier := find_ant(larva.carrier_id) if larva.is_carried else null
+		if carrier != null:
+			_brood.let_go(carrier)
 		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
 		ant.age += tick_seconds

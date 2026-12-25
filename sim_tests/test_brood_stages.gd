@@ -125,6 +125,17 @@ func test_nobody_nurses_while_there_is_alarm():
 		assert_false(nest.ants.any(func(ant: Ant) -> bool: return ant.state == Ant.State.NURSING and i > 40))
 
 
+func test_one_that_starves_in_the_jaws_of_an_ant_is_not_carried_on():
+	var larva := _only(100.0)
+	var ant := nest.ants[2]
+	world.brood().take(ant, larva)
+	larva.hunger = 599.99
+	_tick(0.1)
+	assert_true(world.colony.larvae.is_empty())
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	assert_null(ant.larva)
+
+
 # --- Old age ----------------------------------------------------------------------------------------
 
 func test_ants_die_of_age_and_yours_does_not_while_you_steer_it():
