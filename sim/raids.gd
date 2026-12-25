@@ -19,9 +19,9 @@ extends RefCounted
 # The keys this class reads from the "worm" and the "combat" sections of data/tuning.json:
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
-	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach", "dig_speed", "through_time"]
+	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach", "dig_speed", "through_time", "hungry_vigour"]
 const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience",
-	"smell_reach", "scent_strength", "digs_from", "digs_chance", "crumbs_most"]
+	"smell_reach", "scent_strength", "digs_from", "digs_chance", "crumbs_most", "starve_time", "comes_back_after"]
 const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "soldier_holds", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second", "worm_felt"]
 # Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
@@ -52,6 +52,12 @@ const EDGE := 0.6
 const FADES_FOR := 3.0
 # At so many places along its body ants get at it then.
 const PARTS := 9
+# HUNGER. A worm that has eaten less than this, in larvae, comes back. It never starves down there, but
+# has at least so many seconds left when it is up again, and one that has starved has less on it, by
+# so much, as a share.
+const COMES_BACK_BELOW := 1.0
+const LAST_STEPS := 18.0
+const STARVED_LESS := 0.35
 # DIGGING. It takes a bite so many tiles after the last, and one that is so much wider than it is
 # itself, to each side.
 const BITE_EVERY := 0.5
@@ -77,6 +83,10 @@ var worm: Worm
 # Seconds until the next one comes, while there is none. And how many have come so far.
 var next_in: float
 var visits := 0
+# A worm that found nothing to eat, while it is in the ground: it will come back. Null if there is
+# none. And how often one has come back.
+var hungry: Worm
+var returns := 0
 
 var sight: float
 var felt: float
@@ -111,6 +121,9 @@ static func is_tuning_valid(worm_tuning: Dictionary, combat_tuning: Dictionary) 
 	if float(worm_tuning["health_growth"]) < 1.0:
 		push_error("Raids: health_growth must be at least 1, got %s." % float(worm_tuning["health_growth"]))
 		return false
+	if float(worm_tuning["hungry_vigour"]) > 1.0:
+		push_error("Raids: hungry_vigour must be at most 1, got %s." % float(worm_tuning["hungry_vigour"]))
+		return false
 	if float(worm_tuning["retreat_health_pct"]) >= 1.0:
 		push_error("Raids: retreat_health_pct must be under 1, got %s." % float(worm_tuning["retreat_health_pct"]))
 		return false
@@ -126,6 +139,9 @@ func retune(worm_tuning: Dictionary, combat_tuning: Dictionary) -> void:
 	felt = float(combat_tuning["worm_felt"])
 	attack_range = float(combat_tuning["soldier_attack_range"])
 	soldier_health = float(combat_tuning["soldier_health"])
+	for one: Worm in [worm, hungry]:
+		if one != null:
+			one.lasts = float(worm_tuning["starve_time"])
 
 
 # Whether an ant at this place notices the worm: whether any part of it is close enough.
@@ -172,7 +188,7 @@ func is_smelled_from(place: Vector2, surface: SurfaceSim) -> bool:
 # Tells the scent of this worm in this scene from that of any other, or in the other scene. An
 # ant remembers it (Ant.smelled_worm).
 func scent_number(scene_id: SceneSim.SceneId) -> int:
-	return visits * 2 + scene_id
+	return (visits + returns) * 2 + scene_id
 
 
 # Its scent stays where it is and where it has been, for a while (PheromoneField). And the wind
@@ -195,21 +211,40 @@ func _held_share() -> float:
 # How much the worm hurts a soldier in a second. A small one does not bite as hard as a big
 # one.
 func _bite_strength() -> float:
-	return float(_tuning["damage_per_second"]) * sqrt(worm.full_health / float(_tuning["health_most"]))
+	return float(_tuning["damage_per_second"]) * sqrt(worm.full_health / float(_tuning["health_most"])) * _vigour()
 
 
-# Lets the next worm come now, if there is none.
+# How strong it still is with all its hunger, as a share.
+func _vigour() -> float:
+	return lerpf(1.0, float(_tuning["hungry_vigour"]), worm.weakness())
+
+
+# Lets the next worm come now, if there is none. A hungry one that is in the ground comes first.
 func send(world: World, rng: Rng) -> void:
 	if worm != null:
+		return
+	if hungry != null:
+		worm = hungry
+		hungry = null
+		returns += 1
+		worm.come_back()
+		# It does not die where nobody sees it.
+		worm.without_food = minf(worm.without_food, maxf(worm.lasts - LAST_STEPS, 0.0))
+		_come_up(world, rng)
 		return
 	var strength := minf(float(_tuning["health_first"]) * pow(float(_tuning["health_growth"]), visits), float(_tuning["health_most"]))
 	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
 	worm.meal = float(_tuning["meal"])
 	worm.holds_against = ceili(strength / float(_combat["soldier_holds"]))
+	worm.lasts = float(_tuning["starve_time"])
 	visits += 1
 	if visits >= int(_tuning["digs_from"]) and rng.next_float() < float(_tuning["digs_chance"]) and _begin_tunnel(world, rng):
 		return
-	# Somewhere on the edge, any of it as likely as any other.
+	_come_up(world, rng)
+
+
+# It comes out of the ground somewhere on the edge, any of it as likely as any other.
+func _come_up(world: World, rng: Rng) -> void:
 	var size := world.surface.size
 	var along := rng.float_between(0.0, 2.0 * (size.x + size.y))
 	var place := Vector2(along, EDGE)
@@ -237,8 +272,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 func _go_on(world: World, dt: float, rng: Rng) -> void:
 	if worm == null:
-		# The first one comes when it is due, by day or by night.
-		next_in -= dt * (world.daytime.pace_of_worms() if visits > 0 else 1.0)
+		# The first one comes when it is due, by day or by night, and so does a hungry one.
+		next_in -= dt * (world.daytime.pace_of_worms() if visits > 0 and hungry == null else 1.0)
 		if next_in <= 0.0:
 			send(world, rng)
 		return
@@ -254,6 +289,10 @@ func _go_on(world: World, dt: float, rng: Rng) -> void:
 		return
 	_fight(world, dt)
 	if worm.state == Worm.State.DEAD:
+		return
+	worm.without_food += dt
+	if worm.lasts > 0.0 and worm.without_food >= worm.lasts and worm.state != Worm.State.SINKING:
+		_die(world)
 		return
 	worm.bite_rest = maxf(worm.bite_rest - dt, 0.0)
 	_snap(world)
@@ -292,7 +331,7 @@ func _go_on(world: World, dt: float, rng: Rng) -> void:
 
 # In the nest it is slower: it has to squeeze through the tunnels.
 func _speed() -> float:
-	return float(_tuning["move_speed"]) * (float(_tuning["nest_speed_mult"]) if worm.head.scene_id == SceneSim.SceneId.NEST else 1.0)
+	return float(_tuning["move_speed"]) * (float(_tuning["nest_speed_mult"]) if worm.head.scene_id == SceneSim.SceneId.NEST else 1.0) * _vigour()
 
 
 # How fast it goes, as a share of how fast an ant crawls. Movement has only that one speed.
@@ -580,6 +619,7 @@ func _swallow(world: World) -> void:
 	worm.state = Worm.State.HUNTING
 	if not _is_prey_there(world):
 		return
+	worm.without_food = 0.0
 	match worm.prey:
 		Worm.Prey.LARVA:
 			world.colony.larvae.erase(worm.larva)
@@ -613,6 +653,7 @@ func _snap(world: World) -> void:
 	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]) * SNAPS_WITHIN:
 		return
 	world.kill(caught, true)
+	worm.without_food = 0.0
 	worm.eaten += float(_tuning["ant_fill"])
 	worm.bite_rest = float(_tuning["snap_rest"])
 	if worm.eaten >= worm.meal and worm.state != Worm.State.EATING:
@@ -637,27 +678,33 @@ func _fight(world: World, dt: float) -> void:
 		if victim.health <= 0.0:
 			world.kill(victim)
 	if worm.health <= 0.0:
-		_drop(world)
-		if worm.state == Worm.State.DIGGING:
-			_back_out(world)
-		worm.state = Worm.State.DEAD
-		world.nest.way_to_worm = null
-		worm.remains = Remains.new(Remains.Of.WORM, worm.id, _where_it_lies(world), crumbs_of(worm), world.colony.remains_last)
-		for place in worm.body(worm.head.scene_id, PARTS):
-			worm.remains.parts.append(Vector2(place.x, place.y))
-		world.scenes[worm.head.scene_id].remains.append(worm.remains)
-		world.nest.way_to_remains = null
-		_wait_for_next()
-		world.report(SimEvent.Type.WORM_DIED, worm.head.scene_id, worm.mouth(), worm.id)
+		_die(world)
 	elif worm.health < worm.full_health * float(_tuning["retreat_health_pct"]) and worm.state != Worm.State.SINKING:
 		if worm.state == Worm.State.DIGGING:
 			_back_out(world)
 		worm.state = Worm.State.LEAVING
 
 
-# How much food there is on one that has died. A small one is thinner as well as shorter.
+# Soldiers have killed it, or it has starved. It lies there, and is food.
+func _die(world: World) -> void:
+	_drop(world)
+	if worm.state == Worm.State.DIGGING:
+		_back_out(world)
+	worm.state = Worm.State.DEAD
+	world.nest.way_to_worm = null
+	worm.remains = Remains.new(Remains.Of.WORM, worm.id, _where_it_lies(world), crumbs_of(worm), world.colony.remains_last)
+	for place in worm.body(worm.head.scene_id, PARTS):
+		worm.remains.parts.append(Vector2(place.x, place.y))
+	world.scenes[worm.head.scene_id].remains.append(worm.remains)
+	world.nest.way_to_remains = null
+	_wait_for_next()
+	world.report(SimEvent.Type.WORM_DIED, worm.head.scene_id, worm.mouth(), worm.id)
+
+
+# How much food there is on one that has died. A small one is thinner as well as shorter, and so is
+# one that has gone hungry.
 func crumbs_of(dead: Worm) -> int:
-	return roundi(float(_tuning["crumbs_most"]) * sqrt(dead.full_health / float(_tuning["health_most"])))
+	return roundi(float(_tuning["crumbs_most"]) * sqrt(dead.full_health / float(_tuning["health_most"])) * (1.0 - STARVED_LESS * dead.weakness()))
 
 
 # Where ants get at it when it is dead.
@@ -856,11 +903,17 @@ static func _nearest_edge(place: Vector2, size: Vector2) -> Vector2:
 	return nearest
 
 
-# The worm is gone. The next one comes after a while, a shorter one each time.
+# The worm is gone. The next one comes after a while, a shorter one each time. But one that has found
+# next to nothing comes back, and sooner.
 func _forget(world: World) -> void:
+	var comes_back := float(_tuning["comes_back_after"])
+	if comes_back > 0.0 and worm.eaten < COMES_BACK_BELOW and worm.health >= worm.full_health * float(_tuning["retreat_health_pct"]):
+		hungry = worm
+		next_in = comes_back
+	else:
+		_wait_for_next()
 	worm = null
 	world.nest.way_to_worm = null
-	_wait_for_next()
 
 
 func _wait_for_next() -> void:

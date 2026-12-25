@@ -103,6 +103,7 @@ func test_the_first_ones_still_come_over_the_ground():
 	for number in range(3):
 		var worm := _send()
 		assert_eq(worm.is_in_ground(), number == 2)
+		worm.eaten = 3.0  # Or it would come back.
 		world.raids()._forget(world)
 
 

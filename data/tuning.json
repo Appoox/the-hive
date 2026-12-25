@@ -235,7 +235,7 @@
   },
 
   "worm": {
-    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is. It SMELLS: the wind carries that smell_reach tiles, in a strip like that of food. And it leaves scent_strength of its scent a second wherever it is (pheromone.worm_half_life).",
+    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is. It SMELLS: the wind carries that smell_reach tiles, in a strip like that of food. And it leaves scent_strength of its scent a second wherever it is (pheromone.worm_half_life). HUNGER: a worm lives starve_time seconds without a bite, and gets weaker meanwhile, down to hungry_vigour times its speed and its bite. One that has found next to nothing goes, and comes back comes_back_after seconds later, as hungry as it was (0: it does not come back).",
     "first_arrival": 270.0,
     "spawn_interval": 400.0,
     "spawn_interval_min": 180.0,
@@ -255,6 +255,9 @@
     "bite_reach": 0.8,
     "snap_rest": 5.0,
     "patience": 15.0,
+    "starve_time": 300.0,
+    "comes_back_after": 75.0,
+    "hungry_vigour": 0.6,
     "smell_reach": 14.0,
     "scent_strength": 10.0,
     "digs_from": 4,

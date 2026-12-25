@@ -307,7 +307,7 @@ func _values():
 		"soldier_damage_per_second": func(): return _driver.world.raids()._combat["soldier_damage_per_second"],
 		"soldier_holds": func(): return _driver.world.raids()._combat["soldier_holds"],
 	}
-	for name in ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_growth", "health_most", "move_speed", "meal", "bite_time", "bite_reach", "nest_speed_mult", "snap_rest", "crumbs_per_bite", "crumbs_fill", "ant_fill", "damage_per_second", "retreat_health_pct", "patience"]:
+	for name in ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_growth", "health_most", "move_speed", "meal", "bite_time", "bite_reach", "nest_speed_mult", "snap_rest", "crumbs_per_bite", "crumbs_fill", "ant_fill", "damage_per_second", "retreat_health_pct", "patience", "starve_time", "comes_back_after", "hungry_vigour"]:
 		users[name] = func(): return _driver.world.raids()._tuning[name]
 	for name in ["yours_lasts", "faint_from", "faint_speed", "meal_time", "share_time", "eats_from", "begs_from", "queen_starve_time", "queen_due_from", "eggs_per_crumb"]:
 		users[name] = func(): return _driver.world.eating().get(name)

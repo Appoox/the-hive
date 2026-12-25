@@ -55,13 +55,6 @@ const SLIDERS := {
 			["presentation", "scent_heatmap_opacity", 0.0, 1.0, 0.05, ""],
 			["presentation", "food_smell_opacity", 0.0, 1.0, 0.05, ""],
 		],
-		"eat": [
-			["eating", "yours_lasts", 30.0, 1800.0, 10.0, " s"],
-			["eating", "faint_from", 0.0, 0.95, 0.05, ""],
-			["eating", "faint_speed", 0.1, 1.0, 0.05, "x"],
-			["eating", "meal_time", 0.2, 10.0, 0.2, " s"],
-			["eating", "share_time", 0.2, 10.0, 0.2, " s"],
-		],
 	},
 	"trails": {
 		"scent": [
@@ -100,7 +93,7 @@ const SLIDERS := {
 			["foraging", "idle_speed_mult", 0.1, 1.0, 0.05, "x"],
 		],
 	},
-	"colony": {
+	"nest": {
 		"food": [
 			["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
 			["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
@@ -136,12 +129,26 @@ const SLIDERS := {
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
 			["combat", "soldier_heal_time", 5.0, 600.0, 5.0, " s"],
 		],
+	},
+	"food": {
 		"eating": [
 			["eating", "eats_from", 0.05, 0.95, 0.05, ""],
 			["eating", "begs_from", 0.05, 0.95, 0.05, ""],
 			["eating", "queen_starve_time", 30.0, 1800.0, 30.0, " s"],
 			["eating", "queen_due_from", 0.05, 0.95, 0.05, ""],
 			["eating", "eggs_per_crumb", 1, 8, 1, ""],
+		],
+		"eat": [
+			["eating", "yours_lasts", 30.0, 1800.0, 10.0, " s"],
+			["eating", "faint_from", 0.0, 0.95, 0.05, ""],
+			["eating", "faint_speed", 0.1, 1.0, 0.05, "x"],
+			["eating", "meal_time", 0.2, 10.0, 0.2, " s"],
+			["eating", "share_time", 0.2, 10.0, 0.2, " s"],
+		],
+		"starving": [
+			["worm", "starve_time", 0.0, 1800.0, 10.0, " s"],
+			["worm", "comes_back_after", 0.0, 900.0, 5.0, " s"],
+			["worm", "hungry_vigour", 0.1, 1.0, 0.05, "x"],
 		],
 	},
 	"worm": {
@@ -287,6 +294,7 @@ const MEMORY_PATH := "user://tuning_overlay.json"
 const PANEL_WIDTH := 790.0
 const MARGIN := 30.0
 const GAP := 16
+const GROUP_GAP := 4
 const BUTTON_SIZE := Vector2(130.0, 90.0)
 # Tabs share the width of the panel. This is for six of them side by side.
 const NARROWEST_TAB := 100.0
@@ -371,6 +379,7 @@ func _build_panel() -> void:
 	top.add_child(_reset_button)
 
 	var group_row := _new_row(column)
+	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are seven of them.
 	for group: String in SLIDERS:
 		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group))
 		_last_page[group] = SLIDERS[group].keys()[0]

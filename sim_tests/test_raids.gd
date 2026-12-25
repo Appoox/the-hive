@@ -9,7 +9,7 @@ const TUNING_PATH := "res://data/tuning.json"
 const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
 	"health_first": 60.0, "health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
 	"move_speed": 2.5, "nest_speed_mult": 1.0, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
-	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "smell_reach": 0.0, "scent_strength": 0.0, "digs_from": 99, "digs_chance": 0.0, "dig_speed": 0.6, "through_time": 20.0, "crumbs_most": 0}
+	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "starve_time": 0.0, "comes_back_after": 0.0, "hungry_vigour": 1.0, "smell_reach": 0.0, "scent_strength": 0.0, "digs_from": 99, "digs_chance": 0.0, "dig_speed": 0.6, "through_time": 20.0, "crumbs_most": 0}
 const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "dares_from": 0.0, "roused_time": 4.0, "worm_felt": 5.0, "messenger_speed": 1.3, "messenger_rest": 45.0}
 
 var tuning: Dictionary
@@ -162,6 +162,94 @@ func test_it_eats_larvae_first_until_it_has_had_its_fill_and_leaves():
 	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DIED).size(), 3)
 	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_LEFT).size(), 1)
 	assert_gt(world.raids().next_in, 200.0)
+
+
+# --- Hunger ---------------------------------------------------------------------------
+
+func _hungry_tuning() -> void:
+	tuning["worm"].merge({"starve_time": 100.0, "comes_back_after": 20.0, "hungry_vigour": 0.5, "crumbs_most": 90}, true)
+
+
+func test_one_that_finds_nothing_comes_back_hungrier():
+	_hungry_tuning()
+	_build_defenceless()
+	world.colony.larvae.clear()
+	world.colony.food = 0.0
+	world.nest.share_out(0.0)
+	world.colony.lose_queen()
+	var worm := _send()
+	var strength := worm.health
+	var number := world.raids().scent_number(SceneSim.SceneId.NEST)
+	_bring_close(worm)
+	worm.bite_rest = 1e9  # It cannot snap at ants either.
+	assert_true(_tick_until(func() -> bool: return world.raids().worm == null, 90.0), "it has gone")
+	assert_eq(world.raids().hungry, worm)
+	assert_almost_eq(world.raids().next_in, 20.0, 0.2)
+	var hunger := worm.without_food
+	assert_gt(hunger, 15.0)
+	assert_true(_tick_until(func() -> bool: return world.raids().worm != null, 25.0), "and there it is again")
+	assert_eq(world.raids().worm, worm, "the same one")
+	assert_null(world.raids().hungry)
+	assert_eq(worm.state, Worm.State.COMING)
+	assert_almost_eq(worm.without_food, minf(hunger, 82.0), 1.0)
+	assert_eq(worm.health, strength)
+	assert_ne(world.raids().scent_number(SceneSim.SceneId.NEST), number, "ants raise the alarm about it again")
+
+
+func test_one_that_has_eaten_does_not_come_back():
+	_hungry_tuning()
+	_build_defenceless()
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.eaten >= 1.0, 60.0))
+	assert_lt(worm.without_food, 1.0)
+	assert_true(_tick_until(func() -> bool: return world.raids().worm == null, 150.0))
+	assert_null(world.raids().hungry)
+	assert_gt(world.raids().next_in, 200.0)
+
+
+func test_without_food_it_gets_weaker_and_dies_in_the_end():
+	_hungry_tuning()
+	_build_defenceless()
+	var worm := _send()
+	worm.without_food = 30.0
+	assert_eq(worm.weakness(), 0.0, "at first it does not show")
+	var fresh := world.raids()._speed()
+	worm.without_food = 99.0
+	assert_almost_eq(world.raids()._speed(), fresh * 0.5, fresh * 0.02)
+	var full := world.raids().crumbs_of(Worm.new(9, worm.full_health, 0.1))
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.DEAD, 2.0))
+	assert_eq(world.surface.remains.size(), 1, "and is food")
+	assert_between(world.surface.remains[0].crumbs, 1, full - 1, "though less than one that has eaten")
+	var events := world.drain_events()
+	assert_eq(events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_DIED).size(), 1)
+	assert_null(world.raids().hungry)
+
+
+func test_in_the_ground_it_does_not_starve_but_dies_on_the_way():
+	_hungry_tuning()
+	_build_defenceless()
+	var worm := _send()
+	worm.state = Worm.State.SINKING
+	worm.without_food = 150.0
+	worm.head.position = Vector2(0.6, 30.0)
+	assert_true(_tick_until(func() -> bool: return world.raids().worm == null, 30.0))
+	assert_eq(world.raids().hungry, worm)
+	assert_true(_tick_until(func() -> bool: return world.raids().worm != null, 25.0))
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.DEAD, Raids.LAST_STEPS + 1.0))
+	assert_eq(worm.head.scene_id, SceneSim.SceneId.SURFACE)
+
+
+func test_a_hungry_one_is_kept_with_the_colony():
+	_hungry_tuning()
+	_build_defenceless()
+	var worm := _send()
+	worm.without_food = 40.0
+	world.raids().hungry = worm
+	world.raids().worm = null
+	var again := WorldState.give_back(WorldState.keep(world))
+	assert_almost_eq(again.raids().hungry.without_food, 40.0, 1e-3)
+	assert_null(again.raids().worm)
 
 
 func test_it_is_slower_in_the_nest_than_outside():

@@ -97,6 +97,9 @@ const LUMP_SIZE := Vector2(0.05, 0.12)
 # How often its middle line is evened out.
 const SMOOTHINGS := 10
 const EDGE_WIDTH := 0.035
+# One that is about to starve is this thin, as a share, and has so much of the colour of a dead one.
+const HUNGRY_THIN := 0.66
+const HUNGRY_PALE := 0.45
 # Over so many places to either side its shadow is evened out.
 const SHADOW_EASED := 7
 # Where the bites show, as places along its body and across it. As many as it is hurt.
@@ -425,10 +428,11 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 	_radii.clear()
 	_away.clear()
 	var spacing := worm.length / (PLACES - 1)
-	var withered := 1.0
+	# With hunger it gets thinner.
+	var withered := lerpf(1.0, HUNGRY_THIN, worm.weakness())
 	if worm.state == Worm.State.DEAD:
 		var left := worm.remains.crumbs / float(maxi(worm.remains.full, 1)) if worm.remains != null else 1.0
-		withered = lerpf(LEFT_THIN, 1.0, left) * clampf(1.0 - worm.faded_for / Raids.FADES_FOR, 0.0, 1.0)
+		withered *= lerpf(LEFT_THIN, 1.0, left) * clampf(1.0 - worm.faded_for / Raids.FADES_FOR, 0.0, 1.0)
 	var line := PackedVector2Array()
 	for i in range(places.size() - 1):
 		var a := places[maxi(i - 1, 0)]
@@ -527,7 +531,10 @@ func _draw_body() -> void:
 	if _middles.size() < 2:
 		return
 	var worm := driver.world.raids().worm
-	_skin.set_shader_parameter("withered", minf(worm.dead_for / 2.0, 1.0) * 0.85 if worm != null and worm.state == Worm.State.DEAD else 0.0)
+	var withered := HUNGRY_PALE * worm.weakness() if worm != null else 0.0
+	if worm != null and worm.state == Worm.State.DEAD:
+		withered = lerpf(withered, 0.85, minf(worm.dead_for / 2.0, 1.0))
+	_skin.set_shader_parameter("withered", withered)
 	# While it eats, the lower half of its head is its jaw, which is drawn by itself.
 	var is_open := _has_head and _mouthful() >= 0.0
 	var ahead := (_middles[0] - _middles[7]).normalized() if is_open else Vector2.ZERO

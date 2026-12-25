@@ -31,6 +31,8 @@ const RADIUS := Vector2(0.27, 0.46)
 const POINT_EVERY := 0.2
 # Larva.carrier_id of a larva that a worm has in its mouth: no ant has this id.
 const IN_ITS_MOUTH := -2
+# Hunger only makes it weaker from this share on of the time that it can go without food.
+const WEAK_FROM := 0.35
 
 var id: int
 var state := State.COMING
@@ -57,6 +59,10 @@ var swallowing := 0.0
 var bite_rest := 0.0
 var queen_bites := 0
 var patience := 0.0
+# How long it has been without food, and how long it can live without any, both in seconds. Where the
+# latter is 0 it never starves.
+var without_food := 0.0
+var lasts := 0.0
 # The entrance that it goes in by, and out by again: its id, or -1 as long as it has none in
 # mind. And whether it has come across a trail.
 var entrance_id := -1
@@ -101,6 +107,30 @@ func _init(worm_id: int, strength: float, share: float) -> void:
 # Where the middle of its head is, in tiles.
 func mouth() -> Vector2:
 	return head.position + (head.display_normal * radius if head.scene_id == SceneSim.SceneId.NEST and state != State.DIGGING else Vector2.ZERO)
+
+
+# How weak it is with hunger, from 0 to 1.
+func weakness() -> float:
+	return clampf((without_food / lasts - WEAK_FROM) / (1.0 - WEAK_FROM), 0.0, 1.0) if lasts > 0.0 else 0.0
+
+
+# It has been in the ground and comes back up, as hungry as it was and with the wounds that it had.
+func come_back() -> void:
+	state = State.COMING
+	sunk = 0.0
+	path.clear()
+	path_scenes.clear()
+	eaten = 0.0
+	prey = Prey.NONE
+	larva = null
+	has_lost_them = false
+	swallowing = 0.0
+	bite_rest = 0.0
+	entrance_id = -1
+	is_on_trail = false
+	hole = Vector2.INF
+	closed = null
+	head.stride_left = 0.0
 
 
 # Whether it is there to be afraid of.
