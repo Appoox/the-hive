@@ -20,6 +20,8 @@ const NOT_KEPT: Array[String] = ["_events"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
+# How much of their lives the first ants have behind them, the youngest and the oldest, as shares.
+const FIRST_AGES := Vector2(0.05, 0.25)
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -54,6 +56,7 @@ var _alarm: Alarm
 var _raids: Raids
 var _defence: Defence
 var _messenger: Messenger
+var _nursing: Nursing
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -101,6 +104,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world._handling == null:
 		return null
 	world._brood = Brood.new()
+	world._nursing = Nursing.new()
 	world._alarm = Alarm.from_dict(pheromone_tuning)
 	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
@@ -167,7 +171,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		var place := world.nest.granary if i < worker_count else world.nest.nursery
 		if i == 0 and worker_count > 0:
 			place = _place(nest_map, "ant_start")
-		world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
+		var ant := world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
+		if ant.life > 0.0:
+			ant.age = ant.life * world._rng.float_between(FIRST_AGES.x, FIRST_AGES.y)
 	world.surface.start_wind(world._rng)
 	return world
 
@@ -232,6 +238,7 @@ func tick(input: TickInput) -> void:
 	_defence.update(self, tick_seconds)
 	_messenger.update(self, tick_seconds)
 	_brood.update(self, tick_seconds)
+	_nursing.update(self, tick_seconds)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -407,6 +414,10 @@ func defence() -> Defence:
 	return _defence
 
 
+func nursing() -> Nursing:
+	return _nursing
+
+
 func messenger() -> Messenger:
 	return _messenger
 
@@ -566,9 +577,11 @@ func _update_colony() -> void:
 	for larva in colony.take_starved():
 		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
-		if ant.reserve > 0.0:
-			continue
-		_die(ant)
+		ant.age += tick_seconds
+		# The player's ant lives on for as long as the player is at it, and nobody drops a larva.
+		var is_too_old := ant.life > 0.0 and ant.age >= ant.life and not ant.is_steered and ant.carried != Ant.Carried.LARVA
+		if ant.reserve <= 0.0 or is_too_old:
+			_die(ant)
 
 
 # Takes an ant that has died out of the world. A crumb or a load of spoil is lost with it. A

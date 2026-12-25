@@ -87,6 +87,12 @@ const CALL_WIDTH := 0.075
 const DEAD_PALER := 0.38
 const LIES_HIGH := 0.56
 const DEAD_FADE_FOR := 6.0
+# AGE. An ant that has just come out of its pupa is still this pale for so many seconds, and gets
+# darker all the while. One that is old gets a little greyer from this share of its life on.
+const YOUNG_FOR := 75.0
+const YOUNG_PALER := 0.62
+const OLD_FROM := 0.75
+const OLD_GREYER := 0.3
 # Ants this far off the screen are not even looked at, in tiles. It is more than any of them
 # goes in one tick, or the view in one frame.
 const OUT_OF_VIEW := 2.0
@@ -104,6 +110,7 @@ var spoil_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
 var alarm_colour := Color.RED
+var young_colour := Color.WHITE
 # How often the front feet of an ant go round that goes on digging, in rounds a second.
 # Another export.
 var rakes_per_second: float = 0.0
@@ -165,6 +172,7 @@ class DrawnAnt:
 	var raked := 0.0
 	var side := 1.0
 	var is_calling := false  # the player's ant (Messenger)
+	var tint := Color.BLACK  # by its age
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -202,11 +210,12 @@ func _process(delta: float) -> void:
 		gaits[ant.id] = gait
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
-			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.growth_share(ant.larva))
+			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.size_share(ant.larva))
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
+		drawn.tint = _tint(ant)
 		if drawn.is_marked:
 			marked = drawn
 		else:
@@ -320,7 +329,7 @@ func _draw() -> void:
 			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, mark_colour)
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, mark_colour, RING_WIDTH_PX, true)
-		draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, colour)
+		draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, drawn.tint)
 		if drawn.is_raking:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
@@ -330,6 +339,15 @@ func _draw() -> void:
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# What colour an ant has at its age.
+func _tint(ant: Ant) -> Color:
+	if ant.life <= 0.0:
+		return colour
+	if ant.age < YOUNG_FOR:
+		return colour.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
+	return colour.lerp(spoil_colour, OLD_GREYER * smoothstep(OLD_FROM, 1.0, ant.age_share()))
 
 
 # Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer

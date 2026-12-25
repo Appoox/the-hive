@@ -13,11 +13,19 @@ const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time
 	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max",
 	"alert_alarm", "alert_time"]
 const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "food_per_crumb",
-	"crumbs_per_dead_ant", "remains_last"]
+	"crumbs_per_dead_ant", "remains_last", "egg_share", "pupa_share", "fed_lasts", "life_min", "life_max"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_dead_ant"]
 
 
-# One larva. It lies where somebody has put it, and does nothing but eat and grow.
+# An egg gets to be this large, as a share of a grown larva.
+const EGG_GROWS := 0.08
+
+# What the brood goes through (DESIGN.md §8.2). Only a larva eats.
+enum Stage { EGG, LARVA, PUPA }
+
+
+# One larva, or the egg that it was, or the pupa that it becomes. It lies where somebody has put
+# it, and does nothing but eat and grow.
 class Larva:
 	var id: int
 	# Where it lies, in tiles, and in which scene. While an ant has it in its jaws it goes
@@ -33,6 +41,10 @@ class Larva:
 	var growth := 0.0
 	# Seconds it has gone without food: dead at larva_starve_time.
 	var hunger := 0.0
+	# How much longer what a nurse has given it lasts, in seconds, and the nurse that is on her way
+	# to it: her id, or -1 (Nursing).
+	var fed_for := 0.0
+	var nurse_id := -1
 
 	func _init(larva_id: int) -> void:
 		id = larva_id
@@ -78,6 +90,14 @@ var _food_upkeep_per_ant: float
 var _ant_starve_time_min: float
 var _ant_starve_time_max: float
 var _food_per_crumb: float
+# The shares of its time that the brood is an egg and a pupa, how long what a larva has been fed
+# lasts it, and how long ants live, the shortest and the longest, both in seconds. Where one of the
+# last three is 0 larvae feed themselves, and ants do not die of age.
+var _egg_share := 0.0
+var _pupa_share := 0.0
+var _fed_lasts := 0.0
+var _life_min := 0.0
+var _life_max := 0.0
 var _alert_alarm: float
 var _alert_time: float
 var _next_larva_id := 0
@@ -103,6 +123,9 @@ static func is_tuning_valid(colony_tuning: Dictionary) -> bool:
 		return false
 	if float(colony_tuning["ant_starve_time_max"]) < float(colony_tuning["ant_starve_time_min"]):
 		push_error("Colony: ant_starve_time_max must not be below ant_starve_time_min.")
+		return false
+	if float(colony_tuning["egg_share"]) + float(colony_tuning["pupa_share"]) > 0.9:
+		push_error("Colony: egg_share and pupa_share must leave some time for the larva.")
 		return false
 	if float(colony_tuning["intake_trusted"]) > 1.0:
 		push_error("Colony: intake_trusted must be at most 1, got %s." % float(colony_tuning["intake_trusted"]))
@@ -133,6 +156,11 @@ func retune(colony_tuning: Dictionary) -> bool:
 	_food_per_crumb = float(colony_tuning["food_per_crumb"])
 	crumbs_per_dead_ant = int(colony_tuning["crumbs_per_dead_ant"])
 	remains_last = float(colony_tuning["remains_last"])
+	_egg_share = float(colony_tuning["egg_share"])
+	_pupa_share = float(colony_tuning["pupa_share"])
+	_fed_lasts = float(colony_tuning["fed_lasts"])
+	_life_min = float(colony_tuning["life_min"])
+	_life_max = float(colony_tuning["life_max"])
 	soldier_ratio = float(colony_tuning["soldier_ratio_default"])
 	soldier_ratio_most = float(colony_tuning["soldier_ratio_most"])
 	_alert_alarm = float(colony_tuning["alert_alarm"])
@@ -149,6 +177,8 @@ func new_ant(ant_id: int, caste: Ant.Caste, rng: Rng) -> Ant:
 	ant.caste = caste
 	ant.full_reserve = rng.float_between(_ant_starve_time_min, _ant_starve_time_max)
 	ant.reserve = ant.full_reserve
+	if _life_max > 0.0:
+		ant.life = rng.float_between(minf(_life_min, _life_max), _life_max)
 	return ant
 
 
@@ -221,6 +251,54 @@ func crumbs_in(amount: float) -> int:
 	return ceili(amount / _food_per_crumb) if _food_per_crumb > 0.0 else 0
 
 
+# What it is now: an egg, a larva or a pupa.
+func stage_of(larva: Larva) -> Stage:
+	var share := growth_share(larva)
+	if share < _egg_share:
+		return Stage.EGG
+	return Stage.PUPA if share >= 1.0 - _pupa_share else Stage.LARVA
+
+
+# How large it is, from 0 when it is laid to 1 when it is a grown larva. An egg hardly grows, and
+# a pupa not at all.
+func size_share(larva: Larva) -> float:
+	var share := growth_share(larva)
+	if share < _egg_share:
+		return EGG_GROWS * share / _egg_share
+	return lerpf(EGG_GROWS if _egg_share > 0.0 else 0.0, 1.0, minf((share - _egg_share) / maxf(1.0 - _egg_share - _pupa_share, 0.01), 1.0))
+
+
+# How far through the last stage a pupa is, from 0 to 1.
+func pupa_share(larva: Larva) -> float:
+	return clampf((growth_share(larva) - 1.0 + _pupa_share) / _pupa_share, 0.0, 1.0) if _pupa_share > 0.0 else 0.0
+
+
+# Whether larvae have to be fed by somebody (Nursing), or get at the stores by themselves.
+func needs_nurses() -> bool:
+	return _fed_lasts > 0.0
+
+
+# Whether a larva could do with something to eat: whether what it has got is down to this share.
+func is_due(larva: Larva, share: float) -> bool:
+	return needs_nurses() and larva.is_at_home() and stage_of(larva) == Stage.LARVA and larva.fed_for <= _fed_lasts * share
+
+
+# Gives a crumb to these larvae, as much to each as it can take. What is left of it goes back into
+# the store.
+func feed_crumb(eaters: Array[Larva]) -> void:
+	var left := _food_per_crumb
+	for larva in eaters:
+		var bite := minf((_fed_lasts - larva.fed_for) * _ration(), left)
+		larva.fed_for += bite / _ration()
+		left -= bite
+	food += left
+
+
+# How much a larva eats in a second.
+func _ration() -> float:
+	return _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+
+
 # How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.
 func growth_share(larva: Larva) -> float:
 	return clampf(larva.growth / _larva_maturation_time, 0.0, 1.0)
@@ -285,6 +363,7 @@ func feed(ants: Array[Ant], dt: float) -> void:
 func spread_ages() -> void:
 	for i in range(larvae.size()):
 		larvae[i].growth = _larva_maturation_time * (larvae.size() - i) / (larvae.size() + 1.0)
+		larvae[i].fed_for = _fed_lasts
 
 
 # Takes the larvae that are ready to be ants out of the brood, and returns them. One that
@@ -339,13 +418,23 @@ func _feed_ants(ants: Array[Ant]) -> void:
 func _feed_larvae(dt: float) -> void:
 	var eaters: Array[Larva] = []
 	for larva in larvae:
-		if larva.is_at_home():
+		if not larva.is_at_home():
+			larva.hunger += dt
+		elif stage_of(larva) != Stage.LARVA:
+			larva.growth += dt  # Eggs and pupae do not eat.
+			larva.hunger = maxf(larva.hunger - dt, 0.0)
+		elif not needs_nurses():
 			eaters.append(larva)
+		elif larva.fed_for > 0.0:
+			# It has eaten that already: a nurse has taken it out of the store.
+			larva.fed_for = maxf(larva.fed_for - dt, 0.0)
+			larva.growth += dt
+			larva.hunger = maxf(larva.hunger - dt, 0.0)
 		else:
 			larva.hunger += dt
 	if eaters.is_empty():
 		return
-	var ration := _food_per_larva / _larva_maturation_time * dt
+	var ration := _ration() * dt
 	var fed := clampf(food / (ration * eaters.size()), 0.0, 1.0)
 	food = maxf(food - ration * fed * eaters.size(), 0.0)
 	for larva in eaters:

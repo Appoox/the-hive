@@ -187,7 +187,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 	ant.stride_left = stride
 	if not nest.plugs.is_empty() and digging.takes_up(ant, nest, rng, closing):
 		return
-	if _goes_to_remains(ant, nest):
+	if Nursing.takes_up(ant, nest) or _goes_to_remains(ant, nest):
 		return
 	if rng.next_float() < _chance_to_scout(ant):
 		ant.state = Ant.State.FORAGING

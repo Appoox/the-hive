@@ -82,9 +82,12 @@ func _dig_second_entrance() -> void:
 
 func test_soldiers_go_to_where_the_alarm_was_raised():
 	var from := Vector2(30.6, 4.0)
-	_raise_at(from)
+	# Whoever sees a worm goes on raising the alarm. One that only did so once would not always be
+	# heard by all of them.
 	var there := {}
 	for i in range(20 * 40):
+		if i % 40 == 0 and i < 400:
+			_raise_at(from)
 		world.tick(TickInput.away())
 		for ant: Ant in _of(Ant.Caste.SOLDIER):
 			if ant.position.distance_to(from) < 2.0:

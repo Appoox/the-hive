@@ -118,7 +118,7 @@ func _notice(delta: float) -> void:
 		match deed_button.shown_deed():
 			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA:
 				_learn(Lesson.TAKE)
-			Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE, Handling.Deed.FEED_QUEEN, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA:
+			Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA:
 				_learn(Lesson.GIVE)
 	_was_held = deed_button.is_held()
 

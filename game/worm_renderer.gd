@@ -653,7 +653,7 @@ func _draw_under() -> void:
 	var larva_size := 0.0
 	if worm.state == Worm.State.EATING and worm.prey == Worm.Prey.LARVA and worm.larva != null:
 		food = WormHead.Food.LARVA
-		larva_size = lerpf(BroodRenderer.SMALLEST, BroodRenderer.LARGEST, driver.world.colony.growth_share(worm.larva)) / worm.radius
+		larva_size = lerpf(BroodRenderer.SMALLEST, BroodRenderer.LARGEST, driver.world.colony.size_share(worm.larva)) / worm.radius
 	elif worm.state == Worm.State.EATING and worm.prey == Worm.Prey.STORE:
 		food = WormHead.Food.CRUMBS
 	var ahead := (_middles[0] - _middles[7]).normalized()

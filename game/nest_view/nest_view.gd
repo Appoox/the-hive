@@ -94,6 +94,8 @@ const KEEPS_EVERY := 60.0
 # Alarm, as strands, in the plain picture and as the glow at an entrance. Nothing else in the
 # game is this red (DESIGN.md §11.3).
 @export var alarm_colour := Color(1.0, 0.27, 0.16)
+# What an ant that has just come out of its pupa is coloured with. It gets darker with age.
+@export var young_colour := Color(0.78, 0.5, 0.25)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
 @export var worm_scent_colour := Color(0.68, 0.36, 0.95)
@@ -744,6 +746,8 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.tile_render_size = _tile_size
 	renderer.crumb_colour = crumb_colour
 	renderer.larva_colour = larva_colour
+	renderer.ant_colour = ant_colour
+	renderer.young_colour = young_colour
 	layer.add_child(renderer)
 	return renderer
 
@@ -760,6 +764,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
 	renderer.alarm_colour = alarm_colour
+	renderer.young_colour = young_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
 

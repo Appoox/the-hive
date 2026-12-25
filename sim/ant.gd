@@ -13,8 +13,8 @@ extends RefCounted
 enum Carried { NOTHING, FOOD, SPOIL, LARVA }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 enum Caste { WORKER, SOLDIER }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last four does not go about its
-# own business: Brood, Defence and Messenger say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last five does not go about its
+# own business: Brood, Defence, Messenger and Nursing say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -26,6 +26,7 @@ enum State {
 	FLEEING,         # Getting away from the worm.
 	ATTACKING,       # On its way to the alarm, or biting the worm. Only soldiers do.
 	CALLING,         # Running to the player's ant because there is alarm at home, and back with it.
+	NURSING,         # Fetching a crumb for the larvae, or giving it to them.
 }
 
 var id: int
@@ -155,6 +156,8 @@ var carried := Carried.NOTHING
 var load_cells := 0
 # The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.
 var larva: Colony.Larva
+# The larva that it is going to feed (Nursing). Else null.
+var ward: Colony.Larva
 # Whether the player's button for taking up and putting down was held on the last tick
 # already, and for how long it has been held to close a tunnel, in seconds (Handling).
 var was_acting := false
@@ -170,6 +173,10 @@ var drop_distance := 0.0
 # has eaten its fill. Each ant has its own full_reserve for life (Colony.new_ant).
 var reserve := 0.0
 var full_reserve := 0.0
+# How old it is, and how old it gets if nothing happens to it, both in seconds. 0 if it does not
+# die of age.
+var age := 0.0
+var life := 0.0
 
 
 func _init(ant_id: int) -> void:
@@ -196,6 +203,11 @@ func height() -> float:
 # How hungry it is: 0 when it has eaten its fill, 1 when it starves.
 func hunger() -> float:
 	return clampf(1.0 - reserve / full_reserve, 0.0, 1.0) if full_reserve > 0.0 else 0.0
+
+
+# How much of its life is over, from 0 to 1.
+func age_share() -> float:
+	return clampf(age / life, 0.0, 1.0) if life > 0.0 else 0.0
 
 
 func is_on_surface() -> bool:

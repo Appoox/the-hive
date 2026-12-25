@@ -22,6 +22,7 @@ enum Deed {
 	TAKE_DIRT,       # Loose dirt, which is in everybody's way.
 	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
 	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
+	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -33,6 +34,8 @@ const STORE_FLOOR := 3.0
 const STORES_APART := 6.0
 const FROM_BROOD := 4.0
 const MOST_STORES := 4
+# A larva takes something from the player when what it has been given last is down to this share.
+const HUNGRY_FROM := 0.8
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
 # how close it gets at the store and at the queen's mouth. And from how close it takes up a
@@ -65,6 +68,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		# If both are in reach it is the nearer one.
 		var to_store := ant.position.distance_to(world.nest.store_near(ant.position).place)
 		var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
+		var to_larva := _to_hungry_larva(ant, world)
+		if to_larva <= take_reach and to_larva < minf(to_store, to_queen):
+			return Deed.FEED_LARVAE
 		if minf(to_store, to_queen) > granary_reach:
 			return Deed.FOUND_STORE if _can_found_store(ant, world.nest) else Deed.PUT_DOWN_FOOD
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
@@ -141,6 +147,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
+		Deed.FEED_LARVAE:
+			world.nursing().feed(ant, ant.position, world)
 		Deed.FOUND_STORE:
 			ant.carried = Ant.Carried.NOTHING
 			var ends := world.nest.floor_ends(ant.position)
@@ -158,6 +166,15 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.nest.queen.take_crumb()
 			world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
+
+
+# How far it is to the nearest larva that would take something to eat, in tiles, or INF.
+func _to_hungry_larva(ant: Ant, world: World) -> float:
+	var nearest := INF
+	for larva in world.colony.larvae:
+		if larva.scene_id == ant.scene_id and world.colony.is_due(larva, HUNGRY_FROM):
+			nearest = minf(nearest, larva.place.distance_to(ant.position))
+	return nearest
 
 
 # Whether a crumb that the ant puts down here is the first of a new store.

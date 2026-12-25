@@ -231,6 +231,13 @@ const SLIDERS := {
 			["colony", "crumbs_per_dead_ant", 0, 5, 1, " crumbs"],
 			["colony", "remains_last", 10.0, 900.0, 10.0, " s"],
 		],
+		"life": [
+			["colony", "egg_share", 0.0, 0.45, 0.05, ""],
+			["colony", "pupa_share", 0.0, 0.45, 0.05, ""],
+			["colony", "fed_lasts", 0.0, 200.0, 5.0, " s"],
+			["colony", "life_min", 0.0, 7200.0, 60.0, " s"],
+			["colony", "life_max", 0.0, 7200.0, 60.0, " s"],
+		],
 		"call": [
 			["combat", "messenger_speed", 0.5, 3.0, 0.1, "x"],
 			["combat", "messenger_rest", 0.0, 300.0, 5.0, " s"],

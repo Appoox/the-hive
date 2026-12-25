@@ -100,6 +100,9 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_LARVA:
 			_draw_larva(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
+		Handling.Deed.FEED_LARVAE:
+			_draw_larva(middle + Vector2(16.0, 6.0))
+			_draw_crumb(middle - Vector2(46.0, 0.0))
 		Handling.Deed.FEED_QUEEN:
 			draw_mesh(_queen_sign, null, Transform2D(PI, middle + Vector2(22.0, 0.0)), queen_colour)
 			_draw_crumb(middle - Vector2(48.0, 0.0))

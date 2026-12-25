@@ -170,6 +170,8 @@ func test_it_is_slower_in_the_nest_than_outside():
 	var worm := _send()
 	_bring_close(worm)
 	worm.head.position = world.surface.entrances[0].place + Vector2(8.0, 0.0)
+	worm.head.bearing = PI  # Straight to the entrance, so that it has no curve to go.
+	worm.head.wanted_bearing = PI
 	var from := worm.head.position
 	_tick(1.0)
 	assert_almost_eq(worm.head.position.distance_to(from), 2.5, 0.2)

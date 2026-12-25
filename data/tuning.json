@@ -97,7 +97,12 @@
     "alert_time": 600.0,
     "food_per_crumb": 10,
     "crumbs_per_dead_ant": 1,
-    "remains_last": 240.0
+    "remains_last": 240.0,
+    "egg_share": 0.25,
+    "pupa_share": 0.35,
+    "fed_lasts": 45.0,
+    "life_min": 1500.0,
+    "life_max": 2700.0
   },
 
   "nest_plan": {

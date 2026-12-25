@@ -47,6 +47,8 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
 | `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 12 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, and closing a wide tunnel | 8 |
+| `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, the dead as food, and the ant that comes to fetch you | 6 |
+| `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |

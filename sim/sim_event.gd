@@ -26,6 +26,7 @@ enum Type {
 	DIRT_PUT_DOWN,
 	WORM_DUG,
 	POSSESSED_ANT_CALLED,
+	LARVA_FED,
 }
 
 var type: Type
