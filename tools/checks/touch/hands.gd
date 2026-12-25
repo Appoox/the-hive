@@ -42,8 +42,12 @@ func run() -> void:
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.FOOD and view._hands.is_done(Hands.Lesson.TAKE), "taken")
 	world.come_in(ant); ant.is_steered = true; put(ant, world.nest.granary); await frames(120); ok(shows() == "GIVE", "at the store: how to put it down", shows())
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and shows() == "none", "stored", shows())
+	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; var beetle := Insect.new(90, Insect.Kind.BEETLE, world.surface.entrances[0].place + Vector2(9, 0), 8, 0.0); world.surface.insects.append(beetle); ant.position = beetle.position + Vector2(0.0, 0.9); await frames(120)
+	ok(shows() == "PULL", "at an insect that one can drag: how to take hold", shows()); await tap(view._deed_button); await frames(110); ok(ant.insect_id == 90 and shows() == "PULL", "and then how to drag it home", shows()); await shot("hand_pull")
+	var at := beetle.position; var c := Vector2(700, 700); touch(true, c); await frames(1); for i in range(1, 80): slide(c + Vector2(-minf(i * 4.0, 160.0), 0.0)); await frames(1)
+	touch(false, c); await frames(8); ok(view._hands.is_done(Hands.Lesson.PULL) and shows() == "none" and beetle.position.x < at.x - 0.2, "dragged", [shows(), beetle.position - at]); ant.insect_id = -1; world.surface.insects.erase(beetle)
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.head.position = world.surface.entrances[0].place + Vector2(2, 0); worm.entrance_id = 0; worm.path.clear(); worm.path_scenes.clear()
-	put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
+	world.come_in(ant); ant.is_steered = true; put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
 	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")
 	await tap(view._alarm_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.ALARM) and shows() != "ALARM", "raised")
 	print("--- the next time"); await launch(); world.raids().next_in = 1e9; await frames(200); ok(shows() == "none", "nobody is shown again how to walk", shows())

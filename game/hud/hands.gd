@@ -1,17 +1,17 @@
 # game/hud/hands.gd
 # Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
-# button for taking up and putting down, close a tunnel, raise the alarm, and go on as a soldier. No words, and
-# nothing that has to be tapped away. Each comes when there is a use for it, and only until it
-# has been done once on this device.
+# button for taking up and putting down, drag an insect home, close a tunnel, raise the alarm, and go
+# on as a soldier. No words, and nothing that has to be tapped away. Each comes when there is a use for
+# it, and only until it has been done once on this device.
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL }
 # How the hand moves: along with a finger on the glass, a tap, or a finger that stays.
 enum Motion { SLIDE, TAP, HOLD }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
 # how to dig before they have played for so long, unless the nest is crowded.
@@ -33,7 +33,7 @@ const GONE := 1.9
 const WALKS_AT := Vector2(0.2, 0.66)
 const WALKS := 190.0
 const DIGS := 170.0
-# Walking has been done once the thumb has steered for so long, in seconds.
+# Walking has been done once the thumb has steered for so long, in seconds, and dragging an insect too.
 const WALKED_FOR := 0.8
 # The hand, with the tip of its finger at the origin, as pieces with two round ends: from, to and
 # radius, in design pixels. And how far it leans.
@@ -62,6 +62,7 @@ var _useful_for := 0.0
 var _shown_for := 0.0
 var _played_for := 0.0
 var _steered_for := 0.0
+var _pulled_for := 0.0
 var _was_held := false
 
 
@@ -119,11 +120,16 @@ func _notice(delta: float) -> void:
 		_learn(Lesson.ALARM)
 	if ant != null and ant.caste == Ant.Caste.SOLDIER:
 		_learn(Lesson.SOLDIER)
+	if ant != null and ant.insect_id >= 0 and driver.input.move != Vector2.ZERO:
+		_pulled_for += delta
+		if _pulled_for >= WALKED_FOR:
+			_learn(Lesson.PULL)
 	if deed_button.is_held() and not _was_held:
 		match deed_button.shown_deed():
-			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA:
+			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK:
 				_learn(Lesson.TAKE)
-			Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA:
+			Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA, \
+					Handling.Deed.STORE_MEAT, Handling.Deed.PUT_DOWN_MEAT:
 				_learn(Lesson.GIVE)
 	_was_held = deed_button.is_held()
 
@@ -157,9 +163,11 @@ func _is_useful(lesson: Lesson) -> bool:
 		Lesson.WALK:
 			return driver.input.move == Vector2.ZERO
 		Lesson.TAKE:
-			return deed == Handling.Deed.TAKE_FOOD and ant.scene_id == SceneSim.SceneId.SURFACE
+			return deed in [Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK] and ant.scene_id == SceneSim.SceneId.SURFACE
 		Lesson.GIVE:
-			return deed == Handling.Deed.STORE_FOOD or deed == Handling.Deed.FEED_QUEEN
+			return deed in [Handling.Deed.STORE_FOOD, Handling.Deed.STORE_MEAT, Handling.Deed.FEED_QUEEN]
+		Lesson.PULL:
+			return deed == Handling.Deed.TAKE_HOLD or (ant.insect_id >= 0 and driver.input.move == Vector2.ZERO)
 		Lesson.ALARM:
 			# As soon as the player could know of it: by its smell, or because it is close.
 			return is_worm_about and (world.raids().is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
@@ -197,6 +205,11 @@ func _draw() -> void:
 			var ant := driver.possessed_ant()
 			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size)
 			way = -ant.normal * DIGS
+		Lesson.PULL when driver.possessed_ant().insect_id >= 0:
+			motion = Motion.SLIDE
+			var ant := driver.possessed_ant()
+			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size)
+			way = ant.position.direction_to(driver.world.surface.nearest_entrance(ant.position).place) * WALKS
 		Lesson.ALARM:
 			from = alarm_button.global_position + alarm_button.size / 2.0
 		Lesson.SOLDIER:
