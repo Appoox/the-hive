@@ -8,6 +8,9 @@
 *.aab
 *.idsig
 
+# What the checks in tools/checks/ write.
+/tools/checks/out/
+
 # .uid files must always be committed: they are how resource references
 # survive file moves (CLAUDE.md, Godot file rules). Re-include them
 # explicitly so no global or inherited ignore rule can drop them.

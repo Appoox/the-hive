@@ -1,0 +1,151 @@
+# Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
+extends SceneTree
+var world: World
+var rng := RandomNumberGenerator.new()
+var heading := 0.0
+var known := Vector2.INF
+var stay := 0   # how many more crumbs it fetches from the same source
+var gap_time := 0.0
+var side := 0   # which way round a stone it goes
+var out_by := 0 # the entrance it goes out by
+var alarm := 0   # whether it raises the alarm when it sees the worm, or red at home
+var run_home := 0  # for how many ticks more it runs to the brood, to tell everybody
+var who := {}; var deaths := {}
+var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
+func _init() -> void:
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
+	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0
+	for a in OS.get_cmdline_user_args():
+		var key := a.get_slice("=", 0); var v := a.get_slice("=", 1)
+		match key:
+			"player": player = int(v)
+			"minutes": minutes = int(v)
+			"every": every = int(v)
+			"seed": tuning["sim"]["default_seed"] = int(v)
+			"famine": famine = int(v)
+			"trips": trips = int(v)
+			"second": second = int(v)
+			"dig": dig = int(v)
+			"alarm": alarm = int(v)
+			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
+			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
+	rng.seed = int(tuning["sim"]["default_seed"]) * 77
+	world = World.from_dict(map, tuning)
+	var crowded := 0; var spent := {}
+	var line := "%s seed %d:" % ["player" if player else "alone ", world.world_seed]
+	var mine := 0; var theirs := 0; var died := 0; var outside := 0.0; var idle := 0.0; var n := 0; var first := -1
+	var by_min := []
+	for tick in range(minutes * 1200):
+		if famine >= 0 and tick == famine * 1200:
+			var t := tuning.duplicate(true); t["surface"]["food_per_source"] = 0; t["surface"]["food_per_source_far"] = 0; world.retune(t)
+		if second > 0 and tick == second * 1200:
+			# As a player digs: from the end of the top chamber up to the surface, 14 tiles off to the right.
+			var from := Vector2(37.0, 4.6); var to := Vector2(44.0, -0.5)
+			for i in range(40): world.nest.terrain.apply_bite(from.lerp(to, i / 39.0), 0.65, 1e6)
+		if dig > 0 and world.nest.is_crowded and tick % (1200 / dig) == 0:
+			# As much as a player digs who spends some of the time on it: a bite of 0.65 somewhere in the soil.
+			world.nest.terrain.apply_bite(Vector2(4.0 + 1.4 * ((tick / 60) % 12), 27.0 - 1.4 * ((tick / 60 / 12) % 5)), 0.65, 1e6)
+		crowded += 1 if world.nest.is_crowded else 0
+		world.tick(_with_buttons(_steer(trips)) if player else TickInput.away())
+		if world.colony.is_dead: line += "  DEAD at %.0f min" % (tick / 1200.0); break
+		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
+			var a := world.find_ant(world.possessed_id)
+			print(tick / 20, "s scene ", a.scene_id, " at ", a.position, " carried ", a.carried, " input ", world.find_ant(world.possessed_id).move_intent, " state ", a.state, " way ", world.nest.entrances[out_by % world.nest.entrances.size()].way.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " in ", world.nest.way_in.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " drag_in ", a.drag_in)
+		if tick % 20 == 0:
+			outside += world.surface.ants.size(); n += 1
+			for ant in world.nest.ants: if ant.state == Ant.State.IDLE and ant.caste == Ant.Caste.WORKER: idle += 1
+			for ant in world.living_ants(): if ant.caste == Ant.Caste.WORKER and ant.id != world.possessed_id: spent[ant.state] = spent.get(ant.state, 0) + 1
+		if tick % 4 == 0:
+			for a in world.living_ants(): who[a.id] = ["you" if a.id == world.possessed_id else ("S" if a.caste == 1 else "w"), "out" if a.scene_id == 1 else "in", Ant.State.keys()[a.state].to_lower()]
+		if tick % 40 == 0:
+			for e in world.drain_events():
+				if e.type == SimEvent.Type.FOOD_DEPOSITED:
+					if e.subject_id == world.possessed_id: mine += 1
+					else: theirs += 1
+					if first < 0: first = tick / 20
+				elif e.type == SimEvent.Type.ANT_DIED:
+					died += 1
+					var a: Array = who.get(e.subject_id, ["?", "?", "?"]); var how := "%s %s %s" % a; deaths[how] = deaths.get(how, 0) + 1
+				elif e.type == SimEvent.Type.WORM_SPAWNED: came += 1
+				elif e.type == SimEvent.Type.WORM_DIED: killed += 1
+				elif e.type == SimEvent.Type.LARVA_DIED: eaten += 1
+		if (tick + 1) % (1200 * every) == 0:
+			line += "  %d:%d(%d+%d)" % [(tick + 1) / 1200, world.living_ants().size(), theirs, mine]
+			var fighters := world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size(); line += "s%dl%d" % [fighters, world.colony.larvae.size()]
+	var all := 0.0
+	for k in spent: all += spent[k]
+	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
+	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
+	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, starved %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
+	quit()
+# It takes and stores crumbs by the button, and raises the alarm by the other one when a worm is on its screen.
+func _with_buttons(input: TickInput) -> TickInput:
+	var ant := world.find_ant(world.possessed_id)
+	if ant == null: return input
+	var deed := world.deed()
+	input.act = world.tick_count % 4 == 0 and (deed == Handling.Deed.STORE_FOOD or (deed == Handling.Deed.TAKE_FOOD and ant.scene_id == 1))
+	var worm := world.raids().worm
+	if alarm > 0 and worm != null and worm.is_alive() and run_home <= 0 and ant.alarm_left <= 0.0 and worm.state < Worm.State.LEAVING:
+		var d := worm.mouth() - ant.position
+		var on_screen := worm.head.scene_id == ant.scene_id and absf(d.x) < 6.5 and absf(d.y) < 3.0
+		if on_screen or (ant.scene_id == 0 and world._alarm.rouses(ant, world.nest)):
+			input.alarm = true; run_home = 20 * 12
+	run_home -= 1
+	return input
+func _steer(trips: int) -> TickInput:
+	var ant := world.find_ant(world.possessed_id)
+	if ant == null: return TickInput.new()
+	if run_home > 0:
+		# Home as fast as it can, and through the nest to the brood.
+		if ant.scene_id == 1: return _round(ant, (world.surface.nearest_entrance(ant.position).place - ant.position).normalized())
+		if world.raids().is_seen_from(ant.position, 0) and world.nest.way_to_worm != null: world._movement.flee(ant, world.nest.terrain, world.nest.way_to_worm, 0.05)
+		elif ant.segment_index >= 0 or ant.crossing: world._movement.follow(ant, world.nest.terrain, world.nest.way_to_brood, 0.05)
+		return TickInput.new()
+	if ant.scene_id == SceneSim.SceneId.NEST:
+		var field := world.nest.way_in if ant.carried == Ant.Carried.FOOD else world.nest.entrances[out_by % world.nest.entrances.size()].way
+		if ant.crossing or ant.segment_index < 0 or field.way_from(ant.square, ant.segment_index) != DistanceField.Way.HERE:
+			# In the nest it goes as the colony's ants do, at its own speed.
+			# (The World takes it for a player who does nothing, and lets it forget how long it has faced a gap.)
+			ant.facing_gap_time = gap_time
+			var before := NestSim.nose_of(ant)
+			world._movement.follow(ant, world.nest.terrain, field, 0.05)
+			gap_time = ant.facing_gap_time
+			world._foraging.lay_trail(ant, world.nest, NestSim.nose_of(ant), before.distance_to(NestSim.nose_of(ant)))
+			return TickInput.new()
+		if ant.carried == Ant.Carried.FOOD: return TickInput.new()
+		heading = rng.randf() * TAU; out_by += 1
+		var along := Vector2(-ant.normal.y, ant.normal.x)
+		return TickInput.new(along if Surface.next_segment(world.nest.terrain, ant.square, Surface.segments_in(world.nest.terrain, ant.square)[ant.segment_index], true).is_empty() else -along)
+	var home := (world.surface.nearest_entrance(ant.position).place - ant.position)
+	if ant.carried == Ant.Carried.FOOD: return _round(ant, home.normalized())
+	# What a phone's screen shows: 13 x 6 tiles around the ant.
+	var target := Vector2.INF
+	for s in world.surface.sources:
+		var d := s.position - ant.position
+		if s.crumbs > 0 and absf(d.x) < 6.5 and absf(d.y) < 3.0 and (target == Vector2.INF or d.length() < (target - ant.position).length()): target = s.position
+	if target != Vector2.INF:
+		if known != Vector2.INF and target.distance_to(known) < 1.0 and stay <= 0 and world.surface.sources.filter(func(s): return s.crumbs > 0).size() > 1:
+			pass  # It has laid a trail there already, and looks for another.
+		else:
+			if ant.position.distance_to(target) < world._foraging.food_reach + 0.4:
+				if known == Vector2.INF or target.distance_to(known) > 1.0: known = target; stay = trips
+				stay -= 1
+			return _round(ant, (target - ant.position).normalized())
+	elif stay > 0 and known != Vector2.INF:
+		return _round(ant, (known - ant.position).normalized())
+	heading += rng.randf_range(-0.05, 0.05)
+	var ahead := ant.position + Vector2.from_angle(heading) * 5.0
+	if not Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(ahead): heading = (world.surface.size / 2.0 - ant.position).angle() + rng.randf_range(-1.2, 1.2)
+	return _round(ant, Vector2.from_angle(heading), true)
+# Goes round what is in the way with a little room, on the side it leans to, as a person would.
+func _round(ant: Ant, way: Vector2, free := false) -> TickInput:
+	var o := world.surface.obstacle_near(ant.position)
+	if o != null and o.distance_to(ant.position) < 1.1 and way.dot(o.away_from(ant.position)) < 0.0:
+		var away := o.away_from(ant.position); var along := away.orthogonal()
+		if side == 0: side = 1 if along.dot(way) >= 0.0 else -1
+		var dir := (along * side + away * (0.8 - o.distance_to(ant.position))).normalized()
+		if free: heading = dir.angle()
+		return TickInput.new(dir)
+	side = 0
+	return TickInput.new(way)

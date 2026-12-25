@@ -176,6 +176,7 @@ res://
     tuning.json
     maps/                   #   Hand-made maps
   tools/                    # Debug overlay, spawner, time controls, scenario loader
+    checks/                 #   Claude's own checks by touch, and measurements (§13). Godot ignores it
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
     colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
     touch_button.gd
@@ -759,7 +760,7 @@ The reason this comes first: game design demands a tuning loop measured in secon
 
 ## 13. Testing
 
-GUT, from day one, targeting `sim/` **only**. Presentation is not tested.
+GUT, from day one, targeting `sim/` **only**. Presentation is not tested, with one exception: `tools/checks/` holds the scripts with which Claude tries the game by touch on a screen that nobody sees, and measures the balance. They are run by hand, not by `tools/check.sh`, and are not in the Android build.
 
 Representative tests:
 

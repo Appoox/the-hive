@@ -1,0 +1,5 @@
+#!/bin/bash
+# One touch check on a screen that nobody sees: touch.sh hud | touch.sh touch_dig case=wall | R=2376x1080 touch.sh final_pics out=/some/dir name=x what=surface
+source "$(dirname "$0")/env.sh"; n=$1; shift; cd "$PROJECT"; mkdir -p "$KIT/out"; tag="$n$(echo "$*" | tr -c 'a-z0-9' '_' | cut -c1-20)"; log="$KIT/out/touch_$tag.log"
+LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME="$(own h_$tag)" timeout ${LIMIT:-110} xvfb-run -a -s "-screen 0 2376x1080x24" "$GODOT" --path . --resolution ${R:-1188x540} --fixed-fps 60 -s "$KIT/touch/$n.gd" -- "$@" > "$log" 2>&1
+echo "$n $*: exit $? $(grep -E 'checks' "$log" | tail -1) $(grep -E 'FAIL|SCRIPT ERROR|SHADER ERROR' "$log" | head -8 | cut -c1-240)"

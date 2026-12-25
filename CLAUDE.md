@@ -109,6 +109,8 @@ keep it in this game.
 - Never delete an existing comment.
 - Prefer explicit over clever. This codebase is read far more than written.
 - Tests live in `sim_tests/` and target `sim/` only. Never test presentation.
+  The one exception is `tools/checks/`: checks by touch and measurements that
+  you run by hand (see its README). They are no part of `tools/check.sh`.
 - Small commits. "It felt better two commits ago" is a real and frequent
   sentence in game development.
 

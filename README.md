@@ -45,6 +45,11 @@ rebuilds caches under `.godot/` but changes no tracked file. A cold run takes
 about ten seconds. Hosted CI is deferred; the same script will move onto a
 runner unchanged.
 
+`tools/checks/` holds Claude's own checks: the game tried by touch on a screen
+that nobody sees, colonies with a scripted player, and what things cost. They
+are run by hand, and its README says how. The local check does not run them, and
+Godot does not see that folder.
+
 ## Playing, and watching the colony
 
 Run the project (F5), or deploy it to the phone. You are the ant with the cyan

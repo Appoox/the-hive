@@ -1,0 +1,63 @@
+# Claude's own checks
+
+Scripts that Claude wrote while building v0.1 to v0.5. They try the game by touch on a
+screen that nobody sees, play colonies with a scripted player, and measure what things
+cost. Claude runs them by hand when a change concerns what they look at.
+
+They are no part of the game, and `tools/check.sh` does not run them. The empty file
+`.gdignore` hides this folder from Godot, its editor included. So none of these scripts
+goes into the Android build, and they need no `.uid` files.
+
+Most of the balance numbers in `DESIGN.md` §15.2 to §15.4 were measured with these, so later
+ones can only be compared if they come from here too. When a change to the game breaks one
+of the scripts, mend it along with the change: some fail without saying so.
+
+## Setting up
+
+Run these in a folder outside the repository:
+
+    curl -L -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip && unzip g.zip
+    export GODOT=$PWD/Godot_v4.8-stable_linux.x86_64
+
+And then from the repository:
+
+    "$GODOT" --headless --path . --import     # once, and again after adding a class
+    tools/checks/tests.sh raids alarm
+    tools/checks/touch.sh hud
+
+`xvfb-run` has to be there for the touch checks. Everything they write goes to `out/`, which
+git ignores. To try another copy of the project, set `PROJECT` to its folder.
+
+## What is there, and what it gave on v0.5 with Godot 4.8
+
+| Run | What it does | Result |
+|---|---|---|
+| `tests.sh digging movement` | unit tests by file, side by side | all 474 pass |
+| `touch.sh touch_nest` | crawling, digging, the stick, by touch | 40 checks |
+| `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
+| `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
+| `touch.sh colony_view` | the Colony view, time, restart, both scenes | 40 |
+| `touch.sh hud` | the numbers and the pause | 18 |
+| `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
+| `touch.sh touch_through` | a held dig stops when it breaks through | 3 |
+| `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
+| `touch.sh strokes` | digging by strokes of the thumb (`input.dig_by_strokes`), and that steering stays as it was | 15 |
+| `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
+| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player raise the alarm, `worms=0` keeps worms away | about 31 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
+| `colonies.sh list.txt result.txt` | many of those, four at a time | scouts, digs and raises the alarm: 20, 32 and 44 ants after 20, 30 and 40 minutes; after 40 it is 38 if it never raises it, 60 without worms, and 7 if left alone (two of four die) |
+| `measure.sh raid ants=11 soldiers=3 larvae=9 health=130 at=far seeds=10` (`home`, `close`) | single raids on a ready-made colony, with the player far out, at home, or closing the shaft too. `LOG=1` shows one second by second | 2.0, 0.6 and 0.1 larvae lost |
+| `measure.sh alarm ants=12 run=1` | how fast one tap of alarm rouses the nest, if the player's ant runs down to the brood (`run=0`: it stays) | 84% after 6 seconds, 18% if it stays |
+| `measure.sh entrance second=1 trips=1` | what an entrance dug 30 tiles toward a find brings in | 193 crumbs in 10 minutes, and 195 with `second=0` |
+| `measure.sh trail`, `measure.sh answer`, `measure.sh bends` | how well trails are followed, and how the colony answers yours | 83% of the ants on a fresh trail of yours get there from upwind (93% before there was wind) |
+| `measure.sh cost ants=80` | milliseconds per tick, also while somebody digs | about 1 ms, and 15 to 25 at most while digging |
+| `measure.sh anything seed=1 minutes=20` | a player who does anything at all; looks for errors and stuck ants | nothing wrong |
+| `touch.sh stone_pics out=DIR name=x at=all` (`stone`, `twig`, `small`) | pictures of the surface with its stones and twigs | |
+| `touch.sh draw_calls minute=12` | how much is drawn per frame in each view | 60 to 140 draw calls with 28 ants |
+| `break.sh name sim/alarm.gd alarm < change` | breaks one rule on purpose, to see whether a test notices | |
+
+New sliders have to be added to the `users` table in `touch/touch_tuning.gd`, and some
+scripts use places in the present hand-made nest.
+
+A script that moves the player's ant with `Movement.follow` and then ticks the World with
+an empty `TickInput` has to keep `ant.facing_gap_time` itself, or the ant gets stuck at the
+first gap (see `_run` in `measure/raid.gd`).
