@@ -12,9 +12,10 @@ extends RefCounted
 # the workers that carry them.
 enum Carried { NOTHING, FOOD, SPOIL, LARVA }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
-enum Caste { WORKER, SOLDIER }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last five does not go about its
-# own business: Brood, Defence, Messenger and Nursing say what it does.
+# WINGED is a young queen before she has flown off (Swarming).
+enum Caste { WORKER, SOLDIER, WINGED }
+# What it is doing (DESIGN.md §7.3). An ant in one of the last six does not go about its
+# own business: Brood, Defence, Messenger, Nursing and Swarming say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -27,6 +28,7 @@ enum State {
 	ATTACKING,       # On its way to the alarm, or biting the worm. Only soldiers do.
 	CALLING,         # Running to the player's ant because there is alarm at home, and back with it.
 	NURSING,         # Fetching a crumb for the larvae, or giving it to them.
+	SWARMING,        # On her way out of the nest to fly off, and in the air.
 }
 
 var id: int
@@ -177,6 +179,8 @@ var full_reserve := 0.0
 # die of age.
 var age := 0.0
 var life := 0.0
+# How long a young queen has been in the air, in seconds.
+var flight := 0.0
 
 
 func _init(ant_id: int) -> void:

@@ -45,6 +45,12 @@ var possessed_id := -1
 var colony: Colony
 # What time of the day it is.
 var daytime: Daytime
+# From how many ants on the queen raises young queens, and how many she still is to (Kin). How many
+# have flown off so far, and on which side of the ground that of the other nest lies.
+var queens_from := 0
+var queens_wanted := 0
+var flown := 0
+var kin_side := 1
 # What will be told about it when it is over.
 var chronicle := Chronicle.new()
 
@@ -60,6 +66,7 @@ var _defence: Defence
 var _messenger: Messenger
 var _nursing: Nursing
 var _thieves: Thieves
+var _swarming: Swarming
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -108,6 +115,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		return null
 	world._brood = Brood.new()
 	world._nursing = Nursing.new()
+	world._swarming = Swarming.new()
 	world._alarm = Alarm.from_dict(pheromone_tuning)
 	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
@@ -252,6 +260,7 @@ func tick(input: TickInput) -> void:
 	_messenger.update(self, tick_seconds)
 	_brood.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
+	_swarming.update(self, tick_seconds)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -589,13 +598,14 @@ func _update_colony() -> void:
 	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and not nest.is_nursery_full and nest.queen.can_lay())
 	if laid != null:
 		nest.queen.lay(laid.id)
+		laid.is_royal = _is_queen_due(ants)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
 	colony.feed(ants, tick_seconds)
 	nest.share_out(colony.food)
 	for larva in colony.take_grown():
 		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
-		var ant := _add_colony_ant(colony.next_caste(_rng), larva.place)
+		var ant := _add_colony_ant(Ant.Caste.WINGED if larva.is_royal else colony.next_caste(_rng), larva.place)
 		report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
 		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
@@ -605,6 +615,55 @@ func _update_colony() -> void:
 		var is_too_old := ant.life > 0.0 and ant.age >= ant.life and not ant.is_steered and ant.carried != Ant.Carried.LARVA
 		if ant.reserve <= 0.0 or is_too_old:
 			_die(ant)
+
+
+# Whether the next egg is one for a queen: the colony is large enough, and there are not as many
+# young queens yet as there are to be.
+func _is_queen_due(ants: Array[Ant]) -> bool:
+	if queens_wanted <= 0 or ants.size() < queens_from:
+		return false
+	var there := colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_royal).size() \
+		+ ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED).size()
+	return there + flown < queens_wanted
+
+
+# --- To the other nest and back (Kin) ---------------------------------------------------------------
+
+# The player's ant leaves this ground for good. Returns the larva that it takes along, or null.
+func let_leave(ant: Ant) -> Colony.Larva:
+	var larva := ant.larva if ant.carried == Ant.Carried.LARVA else null
+	if larva != null:
+		colony.larvae.erase(larva)
+	surface.ants.erase(ant)
+	possessed_id = -1
+	return larva
+
+
+# An ant from the other nest comes over the edge, and the player with it. It is one of this colony
+# from now on.
+func welcome(ant: Ant, place: Vector2, larva: Colony.Larva) -> void:
+	ant.id = _take_ant_id()
+	ant.entrance_id = surface.nearest_entrance(place).id
+	ant.smelled_worm = -1
+	ant.alarm_left = 0.0
+	ant.position = place
+	surface.add_ant(ant)
+	possessed_id = ant.id
+	if larva != null:
+		colony.adopt(larva)
+		larva.carrier_id = ant.id
+
+
+# The player goes on here as whoever is nearest to the entrance.
+func take_anybody() -> void:
+	var entrance := nest.entrances[0]
+	for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.SOLDIER]:
+		var next := SpatialIndex.nearest(nest.ants, caste, Vector2(entrance.x, 0.0))
+		if next == null:
+			next = SpatialIndex.nearest(surface.ants, caste, entrance.place)
+		if next != null:
+			possessed_id = next.id
+			return
 
 
 # Takes an ant that has died out of the world. A crumb or a load of spoil is lost with it. A

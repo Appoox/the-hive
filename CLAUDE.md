@@ -214,6 +214,8 @@ From the list for v2, by the user's word on 25 December 2026 (`DESIGN.md` §15.7
 - [x] Item 1 — worms that dig, through the ground and through closed tunnels (`sim/raids.gd`, `DESIGN.md` §9), the dead as food (`sim/remains.gd`, §7.5), an ant that fetches you (`sim/messenger.gd`, §7.6)
 - [x] Item 2 — eggs, nurses and pupae (`sim/nursing.gd`, `DESIGN.md` §8.2), and ants that grow old (§7.7)
 - [x] Item 3 — day and night (`sim/daytime.gd`, `DESIGN.md` §10.4), your ant as a soldier (§7.4), seeds in the ground (§4.7), thief ants (`sim/thieves.gd`, §9.1)
+- [x] Item 4 — young queens with wings, and a second nest that one of them founds (`sim/swarming.gd`, `sim/kin.gd`, `DESIGN.md` §8.7)
+- [ ] Item 5 — play it
 
 ### v0.4 — done
 

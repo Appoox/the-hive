@@ -87,6 +87,18 @@ const CALL_WIDTH := 0.075
 const DEAD_PALER := 0.38
 const LIES_HIGH := 0.56
 const DEAD_FADE_FOR := 6.0
+# WINGED. A young queen is so much larger than a worker. Her wings: how long and how wide they are,
+# half across, how far apart they stand and how far they swing when she flies, in radians, and how
+# often in a second. In the air she is higher by so many body lengths a second, up to this many, and
+# larger by so much at the end.
+const QUEEN_LARGER := 1.42
+const WING := Vector2(0.52, 0.12)
+const WINGS_APART := 0.42
+const WINGS_SWING := 0.5
+const WINGBEATS := 11.0
+const CLIMBS := 1.6
+const HIGHEST := 5.0
+const FLIES_LARGER := 0.5
 # AGE. An ant that has just come out of its pupa is still this pale for so many seconds, and gets
 # darker all the while. One that is old gets a little greyer from this share of its life on.
 const YOUNG_FOR := 75.0
@@ -111,6 +123,10 @@ var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
 var alarm_colour := Color.RED
 var young_colour := Color.WHITE
+var wing_colour := Color(1.0, 1.0, 1.0, 0.5)
+var shadow_colour := Color(0.0, 0.0, 0.0, 0.3)
+# That of the notch that points to the other nest (Kin).
+var kin_colour := Color.WHITE
 # How often the front feet of an ant go round that goes on digging, in rounds a second.
 # Another export.
 var rakes_per_second: float = 0.0
@@ -174,6 +190,9 @@ class DrawnAnt:
 	var is_calling := false  # the player's ant (Messenger)
 	var tint := Color.BLACK  # by its age
 	var mark := Color.WHITE  # of the player's
+	# Whether it has wings, and for how long it has been in the air, in seconds.
+	var is_winged := false
+	var flight := 0.0
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -217,6 +236,8 @@ func _process(delta: float) -> void:
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
+		drawn.is_winged = ant.caste == Ant.Caste.WINGED
+		drawn.flight = ant.flight
 		if drawn.is_marked:
 			marked = drawn
 			# The more a soldier is hurt, the more its edge has the colour of alarm. It has no other bar.
@@ -328,6 +349,9 @@ func _draw() -> void:
 		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
 		_place(drawn.pose, zoom)
+		if drawn.is_winged:
+			_draw_winged(drawn, zoom, length_px)
+			continue
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
 			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, drawn.mark)
@@ -342,6 +366,7 @@ func _draw() -> void:
 			_draw_calls(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
+			_draw_notch_to_kin(drawn.pose, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -434,6 +459,11 @@ func _draw_notch(pose: AntPose, view: Rect2, zoom: float, length_px: float) -> v
 	var out_of_sight := home.distance_to(home.clamp(view.position, view.end))
 	if out_of_sight <= 0.0:
 		return
+	draw_set_transform(pose.position * tile_render_size, (home - pose.position).angle(), Vector2.ONE / zoom)
+	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, Color(mark_colour, minf(out_of_sight / NOTCH_FADE, 1.0)))
+
+
+func _notch_mesh(length_px: float) -> ArrayMesh:
 	if _notch == null or _notch_length_px != length_px:
 		_notch_length_px = length_px
 		var from := NOTCH_FROM * length_px
@@ -444,8 +474,44 @@ func _draw_notch(pose: AntPose, view: Rect2, zoom: float, length_px: float) -> v
 		var shape := Silhouette.new()
 		shape.add_shape(arrowhead, Vector2(lerpf(dent, to, 0.2), 0.0))
 		_notch = shape.to_mesh()
-	draw_set_transform(pose.position * tile_render_size, (home - pose.position).angle(), Vector2.ONE / zoom)
-	draw_mesh(_notch, null, Transform2D.IDENTITY, Color(mark_colour, minf(out_of_sight / NOTCH_FADE, 1.0)))
+	return _notch
+
+
+# If there is another nest, a second notch points to where one goes over to it: the edge of the
+# ground on that side.
+func _draw_notch_to_kin(pose: AntPose, zoom: float, length_px: float) -> void:
+	if driver.kin.worlds.size() < 2:
+		return
+	var way := Vector2(driver.kin.side_from(driver.kin.here), 0.0)
+	draw_set_transform(pose.position * tile_render_size, way.angle(), Vector2.ONE / zoom)
+	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, kin_colour)
+
+
+# A young queen, larger than the others, with her wings folded over her back, or beating them.
+func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+	var high := minf(drawn.flight * CLIMBS, HIGHEST) * body_length
+	var size := QUEEN_LARGER * (1.0 + FLIES_LARGER * minf(drawn.flight / Swarming.FLIGHT, 1.0))
+	var fades := 1.0 - smoothstep(0.75, 1.0, drawn.flight / Swarming.FLIGHT)
+	var turned := drawn.pose.bearing if is_from_above else drawn.pose.normal.angle() + PI / 2.0
+	if drawn.flight > 0.0:
+		# Her shadow stays on the ground.
+		draw_set_transform(drawn.pose.position * tile_render_size, turned, Vector2.ONE / zoom)
+		draw_colored_polygon(AntShape.ellipse(Vector2.ZERO, Vector2(0.42, 0.16) * length_px * QUEEN_LARGER), Color(shadow_colour, shadow_colour.a * fades * 0.7))
+	draw_set_transform((drawn.pose.position - Vector2(0.0, high)) * tile_render_size, turned, Vector2.ONE * size / zoom)
+	draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, Color(drawn.tint, fades))
+	var beat := sin(_seconds * WINGBEATS * TAU) * WINGS_SWING if drawn.flight > 0.0 else 0.0
+	var facing := 1.0 if is_from_above or drawn.side > 0.0 else -1.0
+	var root := Vector2(0.08 * facing, 0.0 if is_from_above else -0.36) * length_px
+	for side: float in [1.0, -1.0]:
+		var way := PI + side * (WINGS_APART + beat) if is_from_above else PI + 0.18 + side * 0.09 + beat * 0.6
+		var outline := PackedVector2Array()
+		for point in AntShape.ellipse(Vector2(WING.x, 0.0), WING):
+			var at := point.rotated(way) * length_px
+			outline.append(root + Vector2(at.x * facing, at.y))
+		draw_colored_polygon(outline, Color(wing_colour, wing_colour.a * fades))
+		outline.append(outline[0])
+		draw_polyline(outline, Color(wing_colour.darkened(0.45), fades * 0.8), 0.02 * length_px, true)
 
 
 # What it has in its jaws, a crumb or a lump of spoil: in front of the head, with an edge

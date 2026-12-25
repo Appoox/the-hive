@@ -18,6 +18,9 @@ signal events_drained(events: Array[SimEvent])
 signal ticked
 # The world goes faster or slower from now on, or has stopped, or goes on.
 signal speed_changed
+# The player has gone over to the other nest (Kin), or has come back. Whoever shows the World has to
+# begin again with that one: `world` stays the old one.
+signal gone_over
 
 # The fastest speed at which ants are still drawn gliding from where they were to
 # where they are. Beyond it they get too far in one step: the straight line
@@ -28,6 +31,8 @@ const FASTEST_BLENDED := 4
 # this a slow phone would fall further behind with every step, until it froze.
 const LONGEST_STEP_USEC := 30_000
 
+# All the colonies there are, and the one where the player is.
+var kin: Kin
 var world: World
 # What the possessed ant is told to do on every tick. ThumbInput
 # (game/input/thumb_input.gd) replaces it whenever the thumb changes what it
@@ -81,19 +86,20 @@ var _is_held := false
 # rate is a project setting (DESIGN.md §2.6); game/ checks it here because the
 # sim knows nothing of the engine.
 func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
-	return _run(World.from_dict(nest_map, tuning))
+	return _run(Kin.of(World.from_dict(nest_map, tuning), tuning))
 
 
-# Goes on with a World that was kept (ColonyFile), with the numbers of today's tuning.json.
-func take_up(kept: World, tuning: Dictionary) -> bool:
+# Goes on with a family that was kept (ColonyFile), with the numbers of today's tuning.json.
+func take_up(kept: Kin, tuning: Dictionary) -> bool:
 	kept.retune(tuning)
 	return _run(kept)
 
 
-func _run(new_world: World) -> bool:
-	world = new_world
-	if world == null:
+func _run(family: Kin) -> bool:
+	if family == null:
 		return false
+	kin = family
+	world = kin.world()
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
 	if not ticking:
 		push_error(("WorldDriver: the engine runs %d physics ticks per second but tuning.json's"
@@ -112,7 +118,7 @@ func _run(new_world: World) -> bool:
 # far out as the World's dig_bite_radius.
 func retune(tuning: Dictionary) -> bool:
 	_hand_on_events()
-	return world.retune(tuning)
+	return kin.retune(tuning)
 
 
 # Stops the world, or lets it go on as fast as before.
@@ -210,12 +216,15 @@ func _physics_process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	var spent := 0
 	var made := 0
-	while made < speed and spent < LONGEST_STEP_USEC:
-		world.tick(_next_input())
+	while made < speed and spent < LONGEST_STEP_USEC and kin.world() == world:
+		kin.tick(_next_input())
 		made += 1
 		spent = Time.get_ticks_usec() - started
 	tick_msec = lerpf(tick_msec, spent / 1000.0 / made, 0.1)
 	ticked.emit()
+	if kin.world() != world:
+		ticking = false  # Whoever shows it takes the family up anew.
+		gone_over.emit()
 
 
 # Draining once a frame, not once a tick: a frame can hold several ticks or

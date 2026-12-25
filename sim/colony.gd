@@ -17,6 +17,8 @@ const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldie
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_dead_ant"]
 
 
+# A larva that becomes a queen eats so many times as much.
+const ROYAL_EATS := 3.0
 # An egg gets to be this large, as a share of a grown larva.
 const EGG_GROWS := 0.08
 
@@ -45,6 +47,8 @@ class Larva:
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0
 	var nurse_id := -1
+	# Whether it becomes a queen. Then it eats more.
+	var is_royal := false
 
 	func _init(larva_id: int) -> void:
 		id = larva_id
@@ -288,15 +292,15 @@ func is_due(larva: Larva, share: float) -> bool:
 func feed_crumb(eaters: Array[Larva]) -> void:
 	var left := _food_per_crumb
 	for larva in eaters:
-		var bite := minf((_fed_lasts - larva.fed_for) * _ration(), left)
-		larva.fed_for += bite / _ration()
+		var bite := minf((_fed_lasts - larva.fed_for) * _ration(larva), left)
+		larva.fed_for += bite / _ration(larva)
 		left -= bite
 	food += left
 
 
 # How much a larva eats in a second.
-func _ration() -> float:
-	return _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+func _ration(larva: Larva = null) -> float:
+	return (ROYAL_EATS if larva != null and larva.is_royal else 1.0) * _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
 
 
 # How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.
@@ -441,6 +445,13 @@ func _feed_larvae(dt: float) -> void:
 		larva.growth += dt * fed
 		# Eating its fill makes up for going hungry as fast as that went.
 		larva.hunger = maxf(larva.hunger + (dt * (1.0 - fed) if fed < 1.0 else -dt), 0.0)
+
+
+# A larva from another nest is one of this brood from now on.
+func adopt(larva: Larva) -> void:
+	larva.id = _next_larva_id
+	_next_larva_id += 1
+	larvae.append(larva)
 
 
 func _add_larva() -> Larva:

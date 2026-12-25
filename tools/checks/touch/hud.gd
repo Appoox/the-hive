@@ -39,7 +39,7 @@ func run() -> void:
 	k = root.get_visible_rect().size.y / float(root.size.y)
 	var driver: WorldDriver = view._driver; var world: World = driver.world; var numbers: ColonyNumbers = view._colony_numbers
 	var ant := driver.possessed_ant(); var overlay: ColonyOverlay = view._colony_overlay; var button: PauseButton = view._pause_button
-	ok(numbers._said == [world.colony.crumbs_stored(), 8, world.colony.larvae.size(), 0, false, false, false], "it says %s: crumbs, ants, larvae, and an empty jaw" % [numbers._said])
+	ok(numbers._said.slice(0, 7) == [world.colony.crumbs_stored(), 8, world.colony.larvae.size(), 0, false, false, false], "it says %s: crumbs, ants, larvae, and an empty jaw" % [numbers._said])
 	var screen := root.get_visible_rect()
 	var rects := [rect_of(numbers), rect_of(button), rect_of(view._scent_button), rect_of(overlay._switch_button), rect_of(overlay._scene_button)]
 	for c in view.get_children(): if c is TuningOverlay: rects.append(rect_of(c._corner_button))

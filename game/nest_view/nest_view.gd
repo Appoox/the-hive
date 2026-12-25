@@ -98,6 +98,9 @@ const KEEPS_EVERY := 60.0
 @export var alarm_colour := Color(1.0, 0.27, 0.16)
 # What an ant that has just come out of its pupa is coloured with. It gets darker with age.
 @export var young_colour := Color(0.78, 0.5, 0.25)
+@export var wing_colour := Color(0.93, 0.96, 1.0, 0.5)
+# The notch beside the player's ant that points to the other nest.
+@export var kin_colour := Color(1.0, 0.72, 0.3)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
 # Seeds that lie buried in the ground.
 @export var seed_colour := Color(0.86, 0.66, 0.34)
@@ -241,7 +244,7 @@ func _go_on() -> void:
 # nothing left to do but to look back.
 func _look_after_colony() -> void:
 	_again_button.visible = _driver.world.colony.is_queen_dead
-	if _driver.world.colony.is_dead and _end_picture == null:
+	if _driver.world.colony.is_dead and _driver.kin.world() == _driver.world and _end_picture == null:
 		_end()
 
 
@@ -356,7 +359,7 @@ func _keep() -> void:
 	if _driver.world.colony.is_dead:
 		ColonyFile.erase()
 	else:
-		ColonyFile.write(_driver.world)
+		ColonyFile.write(_driver.kin)
 
 
 func _show_tools(are_shown: bool) -> void:
@@ -391,6 +394,15 @@ func _restart() -> void:
 	_start(tuning, nest_map)
 
 
+# The player has walked over to the other nest, or lives on there because everybody here is dead.
+func _show_other_nest() -> void:
+	var kin := _driver.kin
+	_clear()
+	_start(_load_json(TUNING_PATH), {}, kin)
+	_fade.color.a = 1.0
+	_keep()
+
+
 # Takes away everything there is.
 func _clear() -> void:
 	_layers.clear()
@@ -408,9 +420,9 @@ func _clear() -> void:
 
 
 # Builds everything there is to see, and starts the World: a new one, or one that was kept.
-func _start(tuning: Dictionary, nest_map: Dictionary, kept: World = null) -> void:
+func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null) -> void:
 	if kept != null:
-		tuning["sim"]["default_seed"] = kept.world_seed
+		tuning["sim"]["default_seed"] = kept.world().world_seed
 
 	# sim/ reads no files, so this side parses them. The sim's sections are passed
 	# through to the World unread; "presentation" and "input" are the only sections
@@ -427,6 +439,8 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: World = null) -> voi
 	_driver.ticked.connect(_show_digging)
 	_driver.ticked.connect(_go_along)
 	_driver.ticked.connect(_look_after_colony)
+	# Deferred, because the driver is one of the things to go.
+	_driver.gone_over.connect(_show_other_nest, CONNECT_DEFERRED)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
@@ -797,6 +811,9 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.mark_colour = possessed_colour
 	renderer.alarm_colour = alarm_colour
 	renderer.young_colour = young_colour
+	renderer.wing_colour = wing_colour
+	renderer.shadow_colour = shadow_colour
+	renderer.kin_colour = kin_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
 

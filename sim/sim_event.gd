@@ -31,6 +31,8 @@ enum Type {
 	LARVA_STOLEN,
 	THIEF_DIED,
 	GALLERY_CLOSED,
+	QUEEN_FLEW,
+	NEST_FOUNDED,
 }
 
 var type: Type

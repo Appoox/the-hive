@@ -96,6 +96,10 @@ is a use for a stroke, a small hand shows it.
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
 - **Thief ants** come after a quarter of an hour: tiny, golden, through a narrow gallery to
   the larvae. Run at them and they drop what they carry. The button closes their hole.
+- **From 30 ants on** the colony raises young queens with wings. One of them flies off and
+  founds a second nest. A golden notch beside your outline points to it: walk on over the
+  edge of the ground on that side. Bring them crumbs, or a larva. Both live on whether you
+  are there or not.
 - **Seeds** in the ground are food for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.

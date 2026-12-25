@@ -25,6 +25,7 @@ enum Noted { OBJECT, ARRAY, DICTIONARY, CHANCE }
 # _init with. What that sets is overwritten right after.
 static func _classes() -> Dictionary:
 	return {
+		"Kin": [Kin, []],
 		"World": [World, []],
 		"NestSim": [NestSim, [null]],
 		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],
@@ -58,6 +59,7 @@ static func _classes() -> Dictionary:
 		"Daytime": [Daytime, []],
 		"Thieves": [Thieves, []],
 		"Thief": [Thieves.Thief, []],
+		"Swarming": [Swarming, []],
 		"Remains": [Remains, [Remains.Of.WORKER, 0, Vector2.ZERO, 1, 1.0]],
 		"Closing": [Closing, []],
 		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0, 0.0]],
@@ -68,10 +70,11 @@ static func _classes() -> Dictionary:
 
 # --- Keeping ----------------------------------------------------------------------------------
 
-# Everything there is to know about a world, as bytes. Call it between ticks.
-static func keep(world: World) -> PackedByteArray:
+# Everything there is to know about a World, or about a Kin with all of its Worlds, as bytes. Call
+# it between ticks.
+static func keep(whole: RefCounted) -> PackedByteArray:
 	var notes := _Notes.new()
-	notes.note(world)
+	notes.note(whole)
 	return var_to_bytes({"version": VERSION, "names": notes.names, "objects": notes.objects})
 
 
@@ -143,9 +146,26 @@ static func _variables_of(object: Object) -> PackedStringArray:
 
 # --- Giving it back ---------------------------------------------------------------------------
 
-# The world that these bytes were made of. Null if they are not whole, or from a version that
+# The World that these bytes were made of. Null if they are not whole, or from a version that
 # kept something else.
 static func give_back(bytes: PackedByteArray) -> World:
+	var world := _whole_of(bytes) as World
+	if world != null:
+		world.take_up_again()
+	return world
+
+
+# The same for a Kin.
+static func give_back_kin(bytes: PackedByteArray) -> Kin:
+	var kin := _whole_of(bytes) as Kin
+	if kin == null or kin.worlds.is_empty():
+		return null
+	for world in kin.worlds:
+		world.take_up_again()
+	return kin
+
+
+static func _whole_of(bytes: PackedByteArray) -> Object:
 	var kept: Variant = bytes_to_var(bytes) if bytes.size() > 4 else null
 	if not kept is Dictionary or kept.get("version") != VERSION:
 		return null
@@ -163,10 +183,7 @@ static func give_back(bytes: PackedByteArray) -> World:
 		for k in range(variables.size()):
 			if variables[k] in known:
 				_fill(objects[i], variables[k], _made_of(kept["objects"][i][1][k], objects))
-	var world := objects[0] as World if not objects.is_empty() else null
-	if world != null:
-		world.take_up_again()
-	return world
+	return objects[0] if not objects.is_empty() else null
 
 
 # A typed array stays the one that the object has, and is only filled.

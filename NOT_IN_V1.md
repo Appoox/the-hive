@@ -25,6 +25,8 @@ list, say so instead of building it.
 ## Colony
 
 7. **No satellite colonies or alates.** The v2 headline feature.
+   Decided on 25 December 2026: a strong colony raises young queens now, and one of
+   them founds a second nest (`DESIGN.md` §8.7).
 8. **No egg or pupa stages.** Larva to adult only.
     Decided on 25 December 2026: both are in now (`DESIGN.md` §8.2).
 9. **No larval caste choice.** Caste is assigned at birth from the ratio.

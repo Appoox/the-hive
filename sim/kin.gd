@@ -1,0 +1,159 @@
+# sim/kin.gd
+# All the colonies of one family (DESIGN.md §8.7): the first, and the one that a young queen of
+# hers has founded. Each is a World of its own, with its own nest, ground, food and worms, and all
+# of them live on all the time. The player is in one of them.
+#
+# The ground of the one joins that of the other: whoever steers an ant over the edge on that side
+# comes out at the edge of the other, with whatever the ant carries.
+class_name Kin
+extends RefCounted
+
+# The keys this class reads from the "kin" section of data/tuning.json.
+const ZERO_OR_MORE: Array[String] = ["queens_from", "queens", "founding_time"]
+const WHOLE: Array[String] = ["queens_from", "queens"]
+# The seed of the daughter's nest comes from that of the first, by this.
+const NEXT_SEED := 777_001
+# An ant goes over from so close to the edge, in tiles, and comes out so far from the other.
+const AT_EDGE := 0.7
+const COMES_OUT_AT := 1.6
+
+var worlds: Array[World] = []
+# In which of them the player is.
+var here := 0
+# On which side of the first one's ground the other lies: 1 for the right, -1 for the left.
+var side := 1
+# How long it takes until the young queen has a nest that one can go to, in seconds, or below 0 if
+# none has flown yet.
+var founds_in := -1.0
+
+var _tuning := {}
+
+
+# A family of one so far. `tuning` is the whole parsed tuning.json. Null if the "kin" section is
+# bad: that has been reported. Without one there will never be another colony.
+static func of(world: World, tuning: Dictionary) -> Kin:
+	if world == null or not is_tuning_valid(tuning.get("kin", {})):
+		return null
+	var kin := Kin.new()
+	kin.worlds.append(world)
+	kin.side = 1 if world.world_seed % 2 == 0 else -1
+	kin._take(tuning)
+	return kin
+
+
+static func is_tuning_valid(kin_tuning: Dictionary) -> bool:
+	return kin_tuning.is_empty() or TuningCheck.passes("Kin", kin_tuning, [], ZERO_OR_MORE, WHOLE)
+
+
+# Takes new values between ticks, for all of them. Returns whether they were taken.
+func retune(tuning: Dictionary) -> bool:
+	if not is_tuning_valid(tuning.get("kin", {})):
+		return false
+	for world in worlds:
+		if not world.retune(_with_seed_of(world, tuning)):
+			return false  # The first has refused, so the others have not been asked.
+	_take(tuning)
+	return true
+
+
+func _take(tuning: Dictionary) -> void:
+	_tuning = tuning.duplicate(true)
+	var own: Dictionary = _tuning.get("kin", {})
+	for i in range(worlds.size()):
+		worlds[i].kin_side = side_from(i)
+	worlds[0].queens_from = int(own.get("queens_from", 0))
+	worlds[0].queens_wanted = int(own.get("queens", 0)) if worlds.size() == 1 and founds_in < 0.0 else 0
+
+
+# World.retune() refuses another seed than the one it began with.
+static func _with_seed_of(world: World, tuning: Dictionary) -> Dictionary:
+	var own := tuning.duplicate()
+	own["sim"] = (tuning.get("sim", {}) as Dictionary).duplicate()
+	own["sim"]["default_seed"] = world.world_seed
+	return own
+
+
+# The one where the player is.
+func world() -> World:
+	return worlds[here]
+
+
+# On which side of this one's ground the other lies.
+func side_from(which: int) -> int:
+	return side if which == 0 else -side
+
+
+# One tick of all of them. Where the player is not, everybody lives by themselves.
+func tick(input: TickInput) -> void:
+	for i in range(worlds.size()):
+		worlds[i].tick(input if i == here else TickInput.away())
+	for i in range(worlds.size()):
+		if i != here:
+			worlds[i].drain_events()  # Nobody is there to see it.
+	if worlds.size() == 1:
+		_wait_for_daughter()
+	elif not _go_where_there_is_life():
+		_go_over(input)
+
+
+# --- A nest of her own --------------------------------------------------------------------------
+
+func _wait_for_daughter() -> void:
+	var mother := worlds[0]
+	if founds_in < 0.0:
+		if mother.flown > 0:
+			founds_in = float(_tuning["kin"]["founding_time"])
+			mother.queens_wanted = 0
+		return
+	founds_in -= mother.tick_seconds
+	if founds_in <= 0.0:
+		founds_in = 0.0
+		_found()
+
+
+# She has raised her first workers. The nest is as small as any that begins with one queen.
+func _found() -> void:
+	var mother := worlds[0]
+	var tuning := _tuning.duplicate(true)
+	for section: String in tuning.get("small_start", {}):
+		if tuning["small_start"][section] is Dictionary:
+			tuning[section].merge(tuning["small_start"][section], true)
+	tuning["sim"]["default_seed"] = mother.world_seed + NEXT_SEED
+	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning)
+	if daughter == null:
+		return  # It has been reported.
+	daughter.daytime.hour = mother.daytime.hour
+	daughter.surface.wind = mother.surface.wind
+	daughter.kin_side = side_from(1)
+	worlds.append(daughter)
+	mother.report(SimEvent.Type.NEST_FOUNDED, SceneSim.SceneId.SURFACE, mother.surface.entrances[0].place)
+
+
+# --- From one to the other -----------------------------------------------------------------------
+
+# Whether the player's ant has got to the edge, and wants to go on.
+func _go_over(input: TickInput) -> void:
+	var from := worlds[here]
+	var ant := from.find_ant(from.possessed_id)
+	if ant == null or not ant.is_steered or ant.scene_id != SceneSim.SceneId.SURFACE:
+		return
+	var way := side_from(here)
+	var gap := from.surface.size.x - ant.position.x if way > 0 else ant.position.x
+	if gap > AT_EDGE or input.move.x * way <= 0.2:
+		return
+	var to := worlds[1 - here]
+	var share := ant.position.y / from.surface.size.y
+	var place := Vector2(COMES_OUT_AT if way > 0 else to.surface.size.x - COMES_OUT_AT, share * to.surface.size.y)
+	var larva := from.let_leave(ant)
+	to.welcome(ant, place, larva)
+	here = 1 - here
+
+
+# When the last ant of a colony is gone the player goes on in the other, if anybody lives there.
+# Returns whether that is so.
+func _go_where_there_is_life() -> bool:
+	if not worlds[here].colony.is_dead or worlds[1 - here].colony.is_dead:
+		return false
+	here = 1 - here
+	worlds[here].take_anybody()
+	return true

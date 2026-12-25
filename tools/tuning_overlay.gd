@@ -213,6 +213,9 @@ const SLIDERS := {
 		"other": [
 			["movement", "climb_speed", 0.1, 1.0, 0.05, "x"],
 			["presentation", "night_opacity", 0.0, 1.0, 0.02, ""],
+			["kin", "queens_from", 0, 100, 1, " ants"],
+			["kin", "queens", 0, 5, 1, ""],
+			["kin", "founding_time", 0.0, 900.0, 10.0, " s"],
 		],
 	},
 	"new": {
