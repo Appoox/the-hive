@@ -58,7 +58,8 @@ A new colony takes the place of the old one, so as long as that lives you have t
 the sign until its ring is full. Your colony is kept once a minute and whenever you
 leave the app, and stands still until you are back.
 
-You are the ant with the cyan outline, one of the colony's workers.
+You are the ant with the cyan outline, one of the colony's workers. The first time there
+is a use for a stroke, a small hand shows it.
 
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
   wherever you drag. Walk onto the dark hole to go back in. While it is off

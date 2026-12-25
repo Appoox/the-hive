@@ -144,6 +144,8 @@ var _alarm_button: AlarmButton
 var _again_button: AgainButton
 var _glow_renderer: GlowRenderer
 var _thumb_buttons: Control
+# What shows a new player the strokes.
+var _hands: Hands
 # Whether the buttons for the free thumb are on the left, because the other one steers with
 # the right.
 var _is_steered_on_right := false
@@ -355,6 +357,7 @@ func _clear() -> void:
 	_worm_renderers.clear()
 	_start_picture = null
 	_end_picture = null
+	_hands = null
 	_is_portrait = false
 	for child in get_children():
 		remove_child(child)
@@ -421,6 +424,8 @@ func _watch(is_watching: bool) -> void:
 	_is_watching = is_watching
 	_thumb_input.is_steering = not is_watching
 	_thumb_buttons.visible = not is_watching
+	if _hands != null:
+		_hands.visible = not is_watching
 	_driver.input = TickInput.away() if is_watching else TickInput.new()
 	if not is_watching:
 		_driver.go_at_game_speed()
@@ -490,6 +495,13 @@ func _build_hud() -> void:
 	_alarm_button.driver = _driver
 	_alarm_button.colour = alarm_colour
 	_thumb_buttons.add_child(_alarm_button)
+	if not begins_at_once:
+		_hands = Hands.new()
+		_hands.driver = _driver
+		_hands.tile_render_size = _tile_size
+		_hands.deed_button = _deed_button
+		_hands.alarm_button = _alarm_button
+		hud.add_child(_hands)
 	_again_button = AgainButton.new()
 	_again_button.visible = false
 	# Deferred, because the button that was tapped is one of the things to go.

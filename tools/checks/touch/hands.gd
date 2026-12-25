@@ -1,0 +1,48 @@
+# The hands that show the strokes: when each comes, and that it never comes again once it has been done. args: out=<dir> for pictures
+extends SceneTree
+var checks := 0; var failed := 0; var out := ""; var view; var world: World
+func ok(yes: bool, what: String, seen = "") -> void:
+	checks += 1; failed += 0 if yes else 1
+	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
+func frames(n: int) -> void: for i in range(n): await process_frame
+func touch(pressed: bool, pos: Vector2, index := 0) -> void:
+	var k := root.get_visible_rect().size.y / float(root.size.y)
+	var e := InputEventScreenTouch.new(); e.index = index; e.pressed = pressed; e.position = pos / k; Input.parse_input_event(e)
+func slide(pos: Vector2) -> void:
+	var k := root.get_visible_rect().size.y / float(root.size.y)
+	var e := InputEventScreenDrag.new(); e.index = 0; e.position = pos / k; Input.parse_input_event(e)
+func swipe(way: Vector2, n: int) -> void:
+	var c := Vector2(700, 700); touch(true, c); await frames(1)
+	for i in range(1, n + 1): slide(c + way * i / n); await frames(1)
+	touch(false, c); await frames(8)
+func tap(control: Control) -> void: touch(true, control.global_position + control.size / 2.0, 1); await frames(6); touch(false, control.global_position + control.size / 2.0, 1); await frames(4)
+func shot(name: String) -> void: if out != "": await frames(1); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+func shows() -> String: return "none" if view._hands._lesson < 0 or view._hands._useful_for < Hands.COMES_AFTER else Hands.Lesson.keys()[view._hands._lesson]
+func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.terrain, at)
+func launch() -> void:
+	if view != null: root.remove_child(view); view.queue_free(); await frames(2)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(20)
+	touch(true, view._start_picture._signs[1].position + Vector2(125, 125)); await frames(80); touch(false, view._start_picture._signs[1].position + Vector2(125, 125) if view._start_picture != null else Vector2.ZERO); await frames(5); world = view._driver.world
+func _initialize() -> void: run()
+func run() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
+	await process_frame
+	for path in [ColonyFile.PATH, Hands.MEMORY_PATH, "user://tuning_overlay.json"]: if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	await launch(); world.raids().next_in = 1e9; world.colony.food = 300.0; var ant := world.find_ant(world.possessed_id)
+	ok(shows() == "none", "at first there is none")
+	await frames(140); ok(shows() == "WALK", "then a hand walks", shows()); await shot("hand_walk")
+	await swipe(Vector2(200, 0), 70); await frames(20); ok(view._hands.is_done(Hands.Lesson.WALK) and shows() == "none", "after walking it is gone", shows())
+	view._hands._played_for = 100.0; put(ant, Vector2(34.0, 5.3)); await frames(150); ok(shows() == "DIG", "standing in the nest after a while: how to dig", shows()); await shot("hand_dig")
+	for i in range(6): await swipe(Vector2(0, 110), 4)
+	await frames(60); ok(view._hands.is_done(Hands.Lesson.DIG) and shows() == "none", "after the first bite it is gone", shows())
+	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; ant.position = world.surface.sources[0].position + Vector2(0.4, 0.0); await frames(120)
+	ok(shows() == "TAKE", "at a source: how to take a crumb", shows()); await shot("hand_take")
+	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.FOOD and view._hands.is_done(Hands.Lesson.TAKE), "taken")
+	world.come_in(ant); ant.is_steered = true; put(ant, world.nest.granary); await frames(120); ok(shows() == "GIVE", "at the store: how to put it down", shows())
+	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and shows() == "none", "stored", shows())
+	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.head.position = world.surface.entrances[0].place + Vector2(2, 0); worm.entrance_id = 0; worm.path.clear(); worm.path_scenes.clear()
+	put(ant, Vector2(36.5, 13.9)); for i in range(600): await process_frame; if shows() == "ALARM": break
+	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")
+	await tap(view._alarm_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.ALARM) and shows() != "ALARM", "raised")
+	print("--- the next time"); await launch(); world.raids().next_in = 1e9; await frames(200); ok(shows() == "none", "nobody is shown again how to walk", shows())
+	print("%d checks, %d failed" % [checks, failed]); ColonyFile.erase(); DirAccess.remove_absolute(Hands.MEMORY_PATH); quit(failed)

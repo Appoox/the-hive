@@ -1,0 +1,241 @@
+# game/hud/hands.gd
+# Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
+# button for taking up and putting down, close a tunnel, and raise the alarm. No words, and
+# nothing that has to be tapped away. Each comes when there is a use for it, and only until it
+# has been done once on this device.
+class_name Hands
+extends Control
+
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG }
+# How the hand moves: along with a finger on the glass, a tap, or a finger that stays.
+enum Motion { SLIDE, TAP, HOLD }
+
+# Which of them comes first if there is a use for several.
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.WALK, Lesson.DIG]
+const MEMORY_PATH := "user://hands.json"
+# There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
+# how to dig before they have played for so long, unless the nest is crowded.
+const COMES_AFTER := 1.2
+const DIGS_AFTER := 75.0
+# How long one round of it takes, in seconds, and so many of them before the hand rests for a
+# while.
+const ROUND := 2.3
+const ROUNDS := 3
+const RESTS := 4.0
+# When in a round the finger lands, when it has got to the end of its way, and when it is gone.
+const LANDS := 0.45
+const ARRIVES := 1.35
+const GONE := 1.9
+# It walks somewhere at the lower left, where a thumb rests, as shares of the screen, and
+# slides this far, in design pixels. To dig it sets off from the ant.
+const WALKS_AT := Vector2(0.2, 0.66)
+const WALKS := 190.0
+const DIGS := 170.0
+# Walking has been done once the thumb has steered for so long, in seconds.
+const WALKED_FOR := 0.8
+# The hand, with the tip of its finger at the origin, as pieces with two round ends: from, to and
+# radius, in design pixels. And how far it leans.
+const PIECES: Array[Array] = [
+	[Vector2(0, 15), Vector2(0, 84), 15.0], [Vector2(27, 66), Vector2(27, 96), 14.0], [Vector2(52, 72), Vector2(52, 98), 13.0],
+	[Vector2(74, 82), Vector2(74, 100), 11.0], [Vector2(6, 104), Vector2(66, 106), 25.0], [Vector2(12, 134), Vector2(58, 134), 28.0],
+	[Vector2(-10, 116), Vector2(-40, 90), 13.0],
+]
+const LEANS := -0.28
+const EDGE := 4.0
+const RIPPLE := 52.0
+
+# Set by the owning view before this enters the tree.
+var driver: WorldDriver
+var tile_render_size := 0.0
+var deed_button: DeedButton
+var alarm_button: AlarmButton
+
+# What has been done once, by the name of the lesson.
+var _done := {}
+var _lesson := -1
+# How long there has been a use for that, how long its hand has been there, how long the player
+# has played, and for how long the thumb has steered so far, all in seconds.
+var _useful_for := 0.0
+var _shown_for := 0.0
+var _played_for := 0.0
+var _steered_for := 0.0
+var _was_held := false
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # The thumb goes right through it.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var kept: Variant = JSON.parse_string(FileAccess.get_file_as_string(MEMORY_PATH)) if FileAccess.file_exists(MEMORY_PATH) else null
+	if kept is Array:
+		for name: Variant in kept:
+			_done[name] = true
+	driver.events_drained.connect(_hear)
+
+
+func is_done(lesson: Lesson) -> bool:
+	return _done.has(Lesson.keys()[lesson])
+
+
+func _learn(lesson: Lesson) -> void:
+	if is_done(lesson):
+		return
+	_done[Lesson.keys()[lesson]] = true
+	var file := FileAccess.open(MEMORY_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(_done.keys()))
+
+
+func _process(delta: float) -> void:
+	if driver.speed == 0 or not is_visible_in_tree():
+		return
+	_played_for += delta
+	_notice(delta)
+	var next := _next_lesson()
+	if next != _lesson:
+		_lesson = next
+		_useful_for = 0.0
+		_shown_for = 0.0
+		queue_redraw()
+	if _lesson < 0:
+		return
+	_useful_for += delta
+	if _useful_for >= COMES_AFTER:
+		_shown_for += delta
+		queue_redraw()
+
+
+# --- What has been done, and what there is a use for ------------------------------------------
+
+func _notice(delta: float) -> void:
+	if driver.input.move != Vector2.ZERO:
+		_steered_for += delta
+		if _steered_for >= WALKED_FOR:
+			_learn(Lesson.WALK)
+	var ant := driver.possessed_ant()
+	if ant != null and ant.alarm_left > 0.0:
+		_learn(Lesson.ALARM)
+	if deed_button.is_held() and not _was_held:
+		match deed_button.shown_deed():
+			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA:
+				_learn(Lesson.TAKE)
+			Handling.Deed.STORE_FOOD, Handling.Deed.FEED_QUEEN, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA:
+				_learn(Lesson.GIVE)
+	_was_held = deed_button.is_held()
+
+
+func _hear(events: Array[SimEvent]) -> void:
+	for event in events:
+		if event.subject_id != driver.world.possessed_id:
+			continue
+		if event.type == SimEvent.Type.TILE_DUG:
+			_learn(Lesson.DIG)
+		elif event.type == SimEvent.Type.TILE_COLLAPSED:
+			_learn(Lesson.CLOSE)
+
+
+func _next_lesson() -> int:
+	for lesson in ORDER:
+		if not is_done(lesson) and _is_useful(lesson):
+			return lesson
+	return -1
+
+
+func _is_useful(lesson: Lesson) -> bool:
+	var world := driver.world
+	var ant := driver.possessed_ant()
+	if ant == null:
+		return false
+	var worm := world.raids().worm
+	var is_worm_about := worm != null and worm.is_alive() and worm.state < Worm.State.LEAVING
+	var deed := world.deed()
+	match lesson:
+		Lesson.WALK:
+			return driver.input.move == Vector2.ZERO
+		Lesson.TAKE:
+			return deed == Handling.Deed.TAKE_FOOD and ant.scene_id == SceneSim.SceneId.SURFACE
+		Lesson.GIVE:
+			return deed == Handling.Deed.STORE_FOOD or deed == Handling.Deed.FEED_QUEEN
+		Lesson.ALARM:
+			# As soon as the player could know of it: by its smell, or because it is close.
+			return is_worm_about and (world.raids().is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
+				or (ant.scene_id == SceneSim.SceneId.SURFACE and world.raids().is_smelled_from(ant.position, world.surface)))
+		Lesson.CLOSE:
+			return is_worm_about and deed == Handling.Deed.CLOSE_TUNNEL and is_done(Lesson.ALARM)
+		Lesson.DIG:
+			return is_done(Lesson.WALK) and ant.scene_id == SceneSim.SceneId.NEST and ant.is_on_surface() and driver.input.move == Vector2.ZERO \
+				and not is_worm_about and ant.carried == Ant.Carried.NOTHING and (_played_for >= DIGS_AFTER or world.nest.is_crowded)
+	return false
+
+
+# --- Drawing the hand -------------------------------------------------------------------------
+
+func _draw() -> void:
+	if _lesson < 0 or _useful_for < COMES_AFTER:
+		return
+	var cycle := ROUND * ROUNDS + RESTS
+	var in_cycle := fposmod(_shown_for, cycle)
+	if in_cycle >= ROUND * ROUNDS:
+		return
+	var at := fposmod(in_cycle, ROUND)
+	var motion := Motion.TAP
+	var from := Vector2.ZERO
+	var way := Vector2.ZERO
+	match _lesson:
+		Lesson.WALK:
+			motion = Motion.SLIDE
+			from = size * WALKS_AT
+			way = _along_the_ground() * WALKS
+		Lesson.DIG:
+			motion = Motion.SLIDE
+			var ant := driver.possessed_ant()
+			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size)
+			way = -ant.normal * DIGS
+		Lesson.ALARM:
+			from = alarm_button.global_position + alarm_button.size / 2.0
+		Lesson.CLOSE:
+			motion = Motion.HOLD
+			from = deed_button.global_position + deed_button.size / 2.0
+		_:
+			from = deed_button.global_position + deed_button.size / 2.0
+	_draw_round(at, motion, from, way)
+
+
+# A way to walk on whatever the ant stands on: rather to the right than to the left.
+func _along_the_ground() -> Vector2:
+	var ant := driver.possessed_ant()
+	if ant == null or ant.scene_id == SceneSim.SceneId.SURFACE:
+		return Vector2.RIGHT
+	var along := Vector2(-ant.normal.y, ant.normal.x)
+	return along if along.x >= 0.0 else -along
+
+
+func _draw_round(at: float, motion: Motion, from: Vector2, way: Vector2) -> void:
+	var opacity := smoothstep(0.0, 0.3, at) * (1.0 - smoothstep(GONE - 0.3, GONE, at))
+	if opacity <= 0.0:
+		return
+	var lifts := ARRIVES if motion != Motion.TAP else LANDS + 0.28
+	var is_down := at >= LANDS and at < lifts
+	var tip := from + way * smoothstep(LANDS + 0.1, ARRIVES, at)
+	# It comes down onto the glass, and goes up from it again.
+	var above := 26.0 * (1.0 - smoothstep(LANDS - 0.2, LANDS, at) + smoothstep(lifts, lifts + 0.2, at))
+	if motion == Motion.SLIDE and at >= LANDS:
+		_draw_capsule(from, tip, 11.0, Color(TouchControl.TEXT_COLOUR, 0.4 * opacity))
+	if at >= LANDS:
+		var spread := smoothstep(LANDS, LANDS + 0.5, at)
+		draw_arc(from if motion == Motion.SLIDE else tip, RIPPLE * (0.4 + 0.6 * spread), 0.0, TAU, 40, Color(TouchControl.TEXT_COLOUR, (1.0 - spread) * opacity), 5.0, true)
+	if motion == Motion.HOLD and is_down:
+		draw_arc(tip, RIPPLE, -PI / 2.0, -PI / 2.0 + TAU * inverse_lerp(LANDS, ARRIVES, at), 40, Color(TouchControl.TEXT_COLOUR, opacity), 7.0, true)
+	for edge: float in [EDGE, 0.0]:
+		var colour := Color(0.1, 0.07, 0.05, opacity) if edge > 0.0 else Color(TouchControl.TEXT_COLOUR, opacity)
+		for piece in PIECES:
+			_draw_capsule(tip + (piece[0] + Vector2(above * 0.4, above)).rotated(LEANS), tip + (piece[1] + Vector2(above * 0.4, above)).rotated(LEANS), piece[2] + edge, colour)
+
+
+func _draw_capsule(from: Vector2, to: Vector2, radius: float, colour: Color) -> void:
+	var points := PackedVector2Array()
+	var along := (to - from).normalized() if to.distance_to(from) > 0.1 else Vector2.RIGHT
+	for i in range(13):
+		points.append(to + along.rotated(PI * i / 12.0 - PI / 2.0) * radius)
+	for i in range(13):
+		points.append(from - along.rotated(PI * i / 12.0 - PI / 2.0) * radius)
+	draw_colored_polygon(points, colour)

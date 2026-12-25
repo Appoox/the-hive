@@ -59,6 +59,11 @@ func _read() -> void:
 	queue_redraw()
 
 
+# What its sign says now.
+func shown_deed() -> Handling.Deed:
+	return _deed
+
+
 func _landed(_at: Vector2) -> void:
 	driver.act(true)
 	queue_redraw()
