@@ -353,7 +353,7 @@ The signature system. Everything about the colony's behaviour flows through it.
 
 ### 5.1 Structure
 
-- **Two channels: `FORAGE` and `ALARM`.** No others in v1.
+- **Two channels that ants lay: `FORAGE` and `ALARM`.** No others in v1. Since the second round of v0.5 there is a third that they do not lay: the scent that the **worm** leaves where it has been (§9).
 - One cell per terrain tile, per channel, per scene.
 - Float value per cell.
 
@@ -946,7 +946,14 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 **The question v0.5 answers** is *does the worm make it a real bet how far out you go.*
 
-**Still to be decided by playing:** whether you dig by holding still or by strokes of the thumb (§11.1).
+**What the first playing changed (25 December 2026).** The worm does make you think about how far out you go, so that question is answered. And v0.4's is too: digging and the surface are one game. This is the second round, from what was said after playing:
+
+- **You dig by strokes of the thumb.** They feel better than holding still, so holding still is gone, and the switch with it (§11.1).
+- **The worm has a scent of its own** (§9). The wind carries it, as it does that of food, and ants that get into it raise the alarm. It stays on the ground for about a minute where the worm has been, and ants that cross it raise the alarm too. And soldiers shy away from it: they do not dare to bite while there is only weak alarm.
+- **Any worm can kill the queen,** the first one too. Before, the first three could not.
+- **The queen walks** (§7.2). She strolls through her chamber and lays wherever she is, gets away from the worm as far as she can, and comes to your ant if it has a crumb for her. She also breathes, moves her feelers and her head, and cleans herself. In nature the big queens mostly stay in one place, but there are kinds, like *Diacamma*, whose queen walks through the nest.
+- **You see how the worm eats.** A real one [rakes its prey in with the front half of its lower jaw, which flexes rapidly in and out](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
+- **The alarm button is smaller,** so that nobody presses it by accident.
 
 **Why the worm is not the one that was planned.** Before anything was built, the worm of `tuning.json` was worked out on 80 colonies of half an hour each: 200 health every time, the first at the nest after five minutes, one about every three and a half minutes after that. The nest then has two to four soldiers, and it takes four. Not one of 64 raids was driven off, even with every soldier there at once. With a first worm of 60 health, and 20 more each time, 57 of 64 were. Such a colony had 46 ants after half an hour, against 35 if its soldiers never came, and 50 without worms. So the alarm is worth raising, and a raid that gets through is not the end.
 

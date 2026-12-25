@@ -59,7 +59,9 @@ list, say so instead of building it.
 
 ## Systems
 
-28. **No pheromone type beyond FORAGE and ALARM.**
+28. **No pheromone type beyond FORAGE and ALARM.** The scent of the worm is the
+    exception: decided on 25 December 2026, it stays on the ground for about a
+    minute where the worm has been.
 29. **No spoil as a player-facing economy.** Workers haul it in the background.
 30. **No A\* pathfinding.** Gradient following plus the nest-distance field.
 31. **No per-ant inspector UI, visible names, or stats screen.** The data

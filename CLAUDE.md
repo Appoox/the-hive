@@ -173,16 +173,25 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 6 — wind that carries the smell of food (`sim/surface_sim.gd`, `DESIGN.md` §6.3)
 - [x] Item 7 — the animations (`game/ant_shape.gd`, `game/queen_renderer.gd`, `DESIGN.md` §11.3), and digging by strokes of the thumb as a switch in Tune, to be tried out (§11.1)
 - [x] Item 8 — the numbers: the second worm costs a colony of 11 ants 2.0 larvae if you are far out, 0.6 if you come home and raise the alarm, and 0.1 if you close the shaft as well. After 40 minutes a colony with a player has about 40 ants, and 60 without worms; left alone two of four died. For that a raid had to last longer (`DESIGN.md` §15.4)
-- [ ] Item 9 — play it on the phone
+- [x] Item 9 — played. The worm makes you think about how far out you go: "yes". What was said after playing is the second round, below
+
+**Second round** (`DESIGN.md` §15.4, "What the first playing changed"):
+
+- [ ] Item 10 — digging by strokes only, any worm can kill the queen, a smaller alarm button
+- [ ] Item 11 — a queen who walks (`DESIGN.md` §7.2)
+- [ ] Item 12 — the worm's scent: carried by the wind, left on the ground, and shied away from by soldiers (`DESIGN.md` §9)
+- [ ] Item 13 — seeing the worm eat
+- [ ] Item 14 — the numbers again
+- [ ] Item 15 — play it on the phone
 
 After it comes **v0.6**: a nest of its own for every game, how a game begins, ends
 and is kept, and the build for your friend.
 
-### v0.4 — built
+### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,
 and workers that dig and carry the dirt out. Its question was *is this one game
-or two?* It has not been answered yet.
+or two?* The answer: "one game".
 
 **Progress against `DESIGN.md` §15.3:**
 
@@ -192,7 +201,7 @@ or two?* It has not been answered yet.
 - [x] Item 4 — a surface worth crossing: stones, twigs, and bigger finds further out (`sim/obstacle.gd`, `DESIGN.md` §10.1, §8.1). With them, ants that keep to a trail round a sharp bend (§6.3)
 - [x] Item 5 — numbers and pause on the screen (`game/hud/`, `DESIGN.md` §11.1, §11.2)
 - [x] Item 6 — the numbers: with a player who scouts and digs about 48 ants after 30 minutes and 78 after an hour; one who does not dig has 34 and 58, and a colony left alone 27 and 49 (`DESIGN.md` §15.3). An entrance you dig does not bring in more food: what would change that is left for v2 (`DESIGN.md` §17). Ways through the nest no longer stop the game when something is dug (`sim/outline_graph.gd`)
-- [ ] Item 7 — play it on the phone
+- [x] Item 7 — played, together with v0.5
 
 ### v0.3 — done
 
