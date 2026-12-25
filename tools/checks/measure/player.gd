@@ -15,6 +15,8 @@ var run_home := 0  # for how many ticks more it runs to the brood, to tell every
 var who := {}; var deaths := {}
 var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
+var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
+var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
@@ -37,6 +39,7 @@ func _init() -> void:
 					small = true
 					for section: String in tuning["small_start"]:
 						if tuning["small_start"][section] is Dictionary: tuning[section].merge(tuning["small_start"][section], true)
+			"foods": if int(v) == 0: tuning.erase("foods")  # only crumbs, that everybody lives on
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77
@@ -78,6 +81,10 @@ func _init() -> void:
 				elif e.type == SimEvent.Type.ANT_DIED:
 					died += 1
 					var a: Array = who.get(e.subject_id, ["?", "?", "?", "?"]); var how := "%s %s %s %s" % a; deaths[how] = deaths.get(how, 0) + 1; died_of[a[3]] = died_of.get(a[3], 0) + 1
+				elif e.type == SimEvent.Type.MEAT_STORED:
+					if e.subject_id == world.possessed_id: meat_mine += 1
+					else: meat_theirs += 1
+				elif e.type == SimEvent.Type.INSECT_HOME: insects_home += 1
 				elif e.type == SimEvent.Type.QUEEN_FED: queen_fed += 1
 				elif e.type == SimEvent.Type.LARVA_LAID: laid += 1
 				elif e.type == SimEvent.Type.FOOD_TAKEN: taken += 1
@@ -92,6 +99,7 @@ func _init() -> void:
 	for k in spent: all += spent[k]
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
+	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
 	quit()
@@ -100,7 +108,15 @@ func _with_buttons(input: TickInput) -> TickInput:
 	var ant := world.find_ant(world.possessed_id)
 	if ant == null: return input
 	var deed := world.deed()
-	input.act = world.tick_count % 4 == 0 and (deed == Handling.Deed.STORE_FOOD or (deed == Handling.Deed.TAKE_FOOD and ant.scene_id == 1))
+	var presses := [Handling.Deed.STORE_FOOD, Handling.Deed.STORE_MEAT, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE]
+	if ant.scene_id == 1: presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_MEAT, Handling.Deed.TAKE_HOLD, Handling.Deed.DRINK]
+	if ant.scene_id == 1 and not _wants_meat(): presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.DRINK]
+	if ant.insect_id >= 0:
+		helped += 1
+		for i in world.surface.insects: if i.id == ant.insect_id and i.still_for > 6.0: presses = [Handling.Deed.LET_GO]  # They have all gone away.
+	input.act = world.tick_count % 4 == 0 and deed in presses
+	if input.act and deed == Handling.Deed.DRINK: drunk += 1
+	if input.act and (deed == Handling.Deed.TAKE_MEAT or deed == Handling.Deed.TAKE_HOLD): prey = world.surface.insect_near(ant.position, 1.5)
 	var worm := world.raids().worm
 	if alarm > 0 and worm != null and worm.is_alive() and worm.state < Worm.State.LEAVING and (run_home <= 0 or is_running) and ant.alarm_left <= 0.0:
 		var d := worm.mouth() - ant.position
@@ -126,7 +142,8 @@ func _steer(trips: int) -> TickInput:
 		elif ant.segment_index >= 0 or ant.crossing: world._movement.follow(ant, world.nest.terrain, world.nest.way_to_brood, 0.05)
 		return TickInput.new()
 	if ant.scene_id == SceneSim.SceneId.NEST:
-		var field := world.nest.way_in if ant.carried == Ant.Carried.FOOD else world.nest.entrances[out_by % world.nest.entrances.size()].way
+		var field := world.nest.way_in if ant.carried == Ant.Carried.FOOD or (ant.has_drunk and ant.carried == Ant.Carried.NOTHING) else world.nest.entrances[out_by % world.nest.entrances.size()].way
+		if ant.carried == Ant.Carried.MEAT: field = world.nest.way_to_place(world.foods().larder_of(world.nest).place, world._movement)
 		if ant.crossing or ant.segment_index < 0 or field.way_from(ant.square, ant.segment_index) != DistanceField.Way.HERE:
 			# In the nest it goes as the colony's ants do, at its own speed.
 			# (The World takes it for a player who does nothing, and lets it forget how long it has faced a gap.)
@@ -136,14 +153,23 @@ func _steer(trips: int) -> TickInput:
 			gap_time = ant.facing_gap_time
 			world._foraging.lay_trail(ant, world.nest, NestSim.nose_of(ant), before.distance_to(NestSim.nose_of(ant)))
 			return TickInput.new()
-		if ant.carried == Ant.Carried.FOOD: return TickInput.new()
+		if ant.carried != Ant.Carried.NOTHING: return TickInput.new()
 		heading = rng.randf() * TAU; out_by += 1
 		var along := Vector2(-ant.normal.y, ant.normal.x)
 		return TickInput.new(along if Surface.next_segment(world.nest.terrain, ant.square, Surface.segments_in(world.nest.terrain, ant.square)[ant.segment_index], true).is_empty() else -along)
 	var home := (world.surface.nearest_entrance(ant.position).place - ant.position)
-	if ant.carried == Ant.Carried.FOOD: return _round(ant, home.normalized())
+	if ant.insect_id >= 0: return TickInput.new(home.normalized())
+	if ant.carried != Ant.Carried.NOTHING: return _round(ant, home.normalized())
 	# What a phone's screen shows: 13 x 6 tiles around the ant.
 	var target := Vector2.INF
+	if prey != null and (not prey in world.surface.insects or prey.pieces <= 0 or not _wants_meat()): prey = null
+	for i in world.surface.insects:
+		var d := i.position - ant.position
+		if _wants_meat() and i.pieces > 0 and absf(d.x) < 6.5 and absf(d.y) < 3.0: prey = i
+	if prey != null: return _round(ant, (prey.position - ant.position).normalized())
+	for s in world.surface.drops:
+		var d := s.position - ant.position
+		if s.crumbs > 0 and world.foods().is_thirsty(ant, world.colony) and absf(d.x) < 6.5 and absf(d.y) < 3.0: return _round(ant, d.normalized())
 	for s in world.surface.sources:
 		var d := s.position - ant.position
 		if s.crumbs > 0 and absf(d.x) < 6.5 and absf(d.y) < 3.0 and (target == Vector2.INF or d.length() < (target - ant.position).length()): target = s.position
@@ -161,6 +187,9 @@ func _steer(trips: int) -> TickInput:
 	var ahead := ant.position + Vector2.from_angle(heading) * 5.0
 	if not Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(ahead): heading = (world.surface.size / 2.0 - ant.position).angle() + rng.randf_range(-1.2, 1.2)
 	return _round(ant, Vector2.from_angle(heading), true)
+# It goes by the two numbers at the top: for meat if there is less of that than of the rest.
+func _wants_meat() -> bool:
+	return world.foods().is_on and (world.colony.pieces_stored() < 12 or world.colony.pieces_stored() < world.colony.crumbs_stored() * 0.5)
 # Goes round what is in the way with a little room, on the side it leans to, as a person would.
 func _round(ant: Ant, way: Vector2, free := false) -> TickInput:
 	var o := world.surface.obstacle_near(ant.position)
