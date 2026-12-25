@@ -43,13 +43,13 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh hud` | the numbers and the pause | 18 |
 | `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
-| `touch.sh start` (`out=<dir>`) | the start picture, and that a colony is kept when the app is left | 17 |
+| `touch.sh start` (`out=<dir>`) | the start picture, and that a colony is kept when the app is left | 19 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
 | `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 12 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
-| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `worms=0` keeps worms away | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
+| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
 | `colonies.sh list.txt result.txt` | many of those, four at a time | scouts and digs: about 20, 32 and 36 ants after 20, 30 and 40 minutes, whether it raises the alarm or not; 60 without worms. Left alone three of four die after 12 minutes |
 | `measure.sh raid ants=11 soldiers=3 larvae=9 health=130 at=far seeds=10` (`home`, `close`) | single raids on a ready-made colony, with the player far out, at home, or closing the shaft too. `LOG=1` shows one second by second | 2.0, 0.5 and no larvae lost |
 | `measure.sh alarm ants=12 run=1` | how fast one tap of alarm rouses the nest, if the player's ant runs down to the brood (`run=0`: it stays) | 84% after 6 seconds, 18% if it stays |
@@ -62,7 +62,8 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `break.sh name sim/alarm.gd alarm < change` | breaks one rule on purpose, to see whether a test notices | |
 
 New sliders have to be added to the `users` table in `touch/touch_tuning.gd`, and some
-scripts use places in the present hand-made nest.
+scripts use places in the present hand-made nest. Those that set `begins_at_once` play in it,
+and the others (`start`, `end`, `hands`) in a nest of its own, as the game does.
 
 A script that moves the player's ant with `Movement.follow` and then ticks the World with
 an empty `TickInput` has to keep `ant.facing_gap_time` itself, or the ant gets stuck at the

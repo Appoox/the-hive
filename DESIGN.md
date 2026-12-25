@@ -129,7 +129,8 @@ res://
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data: where its body is, how strong it is
     terrain.gd              #   Tile grid, dig_progress, solidity queries
-    map_shapes.gd           #   Turns a hand-made map's shapes into terrain cells
+    map_shapes.gd           #   Turns a map's shapes into terrain cells
+    nest_plan.gd            #   Draws up such a map for every new colony (§4.7)
     surface.gd              #   The smoothed outline ants crawl on
     pheromone_field.gd      #   One channel's scent grid: lay, diffuse, decay, sample
     distance_field.gd       #   The way to one place from everywhere, rebuilt on terrain change
@@ -337,15 +338,21 @@ Collapse is player-triggered only in v1. No environmental or spontaneous collaps
 
 ### 4.7 Generation
 
-Procedurally generated from a seed, with a small pre-dug starting nest: queen chamber, one nursery with 3 larvae, a small food store, ~8 ants, and a single tunnel to the surface.
+Every new colony has a nest of its own, drawn up from its seed (`sim/nest_plan.gd`). It is described in the same shapes as the hand-made one, and is built like it (§4.8): a steep, winding shaft that is open at the top, and low, flat chambers off it, with the food above the brood. The same seed always gives the same nest.
+
+- **A large one** has three chambers, the queen, 3 larvae, a small food store and 8 ants. **A small one** has a single chamber for everything (§15.5).
+- **What differs:** how deep the chambers lie, to which side, how wide they are, how the shaft winds, and where the stones are.
+- **The plan differs too.** There may be a second shaft from the surface, a fork below the first chamber, which leads to the food on one side and to the brood on the other, and a loop that joins two chambers at their far ends. How likely each is, is in `nest_plan` in `data/tuning.json`. Workers dig on along the shaft that leads to the brood.
 
 Dirt contains `ROCK` formations and natural air pockets. Nothing else in v1 — no roots, no clay layers, no buried food.
+
+**An air pocket** is a hollow that no ant has dug, like an old burrow. Nobody can get in, and it is no room for anybody. Once somebody has dug into it, it is part of the nest, with all its room.
 
 Note: air pockets create open regions disconnected from the nest. The distance field must treat unreachable open tiles as having no gradient rather than infinite distance.
 
 ### 4.8 The shape of the hand-made nest
 
-`data/maps/handmade_colony.json` is shaped like real nests, as casts and digs of them show:
+`data/maps/handmade_colony.json` is the model for the nests that new colonies get (§4.7), and the tests and most measurements still use it. It is shaped like real nests, as casts and digs of them show:
 
 - **Chambers are low and flat,** and all about as high as each other, however wide they are. Those of harvester ants have [level floors, flat or slightly domed ceilings and a height of about a centimetre](https://www.bio.fsu.edu/~tschink/publications/2004-2.pdf), whatever their area.
 - **They lie one below another along a steep shaft,** to its left and right by turns, and further apart the deeper they are. The shaft is hardly wider than the ants need. A nest of an ant with up to 200 workers is [just that: flat chambers on one shaft](https://www.bio.fsu.edu/~tschink/publications/2003-3.pdf).
@@ -1010,10 +1017,10 @@ Decided on 25 December 2026:
 **In this order:**
 
 1. **A colony is kept** (`sim/world_state.gd`, `game/colony_file.gd`): once a minute, and whenever the app is left. `WorldState` has no list of what has to be kept. It goes from the World to everything that it has, and notes every variable by its name, so that what is added one day is kept too. What can be worked out again is left out, such as the ways through the nest. That makes 11 KB for 50 ants, and takes 5 ms on the development machine. A colony that is taken up again goes by today's `tuning.json`.
-2. **The start picture** (`game/start/`): the whole nest as it was left, and three signs below it: go on, a new colony with a large nest, and one with a small nest. As long as a colony lives, the signs for a new one have to be held until their ring is full. The small nest (`data/maps/small_nest.json`) has a single chamber for the queen, the brood and the store. It starts with the queen, 3 workers, 1 larva and 4 crumbs, and its first worm comes after nine minutes instead of four and a half (`small_start` in `data/tuning.json`). It is harder: with the scripted player it had 18 ants on average after half an hour, instead of 32, and one of six died. Left alone five of six died with the first worm.
+2. **The start picture** (`game/start/`): the whole nest as it was left, and three signs below it: go on, a new colony with a large nest, and one with a small nest. As long as a colony lives, the signs for a new one have to be held until their ring is full. If nobody lives there yet, the nest behind the signs is the one that a large new colony gets. The small nest has a single chamber for the queen, the brood and the store. It starts with the queen, 3 workers, 1 larva and 4 crumbs, and its first worm comes after nine minutes instead of four and a half (`small_start` in `data/tuning.json`). It is harder: with the scripted player it had 23 ants on average after half an hour, instead of 28. Left alone five of six died with the first worm.
 3. **A colony without its queen** lives on (§8.5). **When its last ant is gone** the view goes out to the whole nest (`game/end/end_picture.gd`), and its life goes by once more in five to eleven seconds: the nest grows as it was dug, bite by bite, and below it a curve shows how many ants there were. Every worm has its mark there, crossed out if it was killed, and so has the queen's death. Then there are five numbers: minutes lived, ants at most, larvae raised, crumbs brought home, and worms killed of those that came. A touch goes straight to these. What it needs is noted from the first tick on in `sim/chronicle.gd`.
 4. **Hands that show the strokes** (`game/hud/hands.gd`), moving over the place where the thumb should go. How to walk comes right at the beginning. How to take a crumb and how to put it down come when the button is there for it for the first time, and how to raise the alarm when a worm can be seen or smelled. How to close a tunnel comes after that, when there is a worm and a tunnel to close. How to dig comes when the ant stands in the nest and it is crowded, or after 75 seconds. Each goes for good once it has been done, on this device, and rests for a while after three rounds.
-5. A nest of its own for every game.
+5. **A nest of its own for every game** (`sim/nest_plan.gd`, §4.7). 240 of them were looked through: every chamber can be reached from every entrance, and the queen and the brood have the room they need. Colonies do as well in them as in the hand-made one, with 28 ants on average after half an hour in both. `tools/colony_run.gd` plays in them too.
 6. The icon and the splash screen.
 
 ---
@@ -1035,7 +1042,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Chamber detection by contiguous open region** (§4.5) — Round 1 said rooms are functional entities but not how they come to exist. Detection rather than designation follows from having no designation system.
 - **Food respawn on the surface** (§8.1) — Round 1 said food respawns; rate and distribution are unspecified and are in the tuning file.
 - **Spoil piles do not block movement** (§4.3) — never asked. Blocking would create pathing problems for no gain.
-- **Air pockets and the distance field** (§4.7) — the consequence of Q125 was never worked through. Unreachable open tiles need explicit handling.
+- **How new nests differ** (§4.7, §15.5) — the decision was that plans differ too: one shaft or two, forks and loops. How likely each is, that there may be several of them at once, that a fork leads to the food and to the brood, and which way workers dig on are defaults I added.
+- **Air pockets** (§4.7) — what follows from hollows that nobody can get into was open. That they are no room for anybody until somebody has dug into them, and that there are up to four, is a default I added.
 - **All numeric starting values** — every number in `data/tuning.json` is a guess calibrated to the constraints given (90s maturation, ~80 ant ceiling, 20-minute sessions). v0.2 exists to find out which are wrong. It found two: food grew back too slowly (`food_respawn_interval` was 45 seconds for 3 crumbs), and the queen could lay too fast (`egg_interval` was 20, now 30). v0.3 found more, once there was scent to try them on: `diffusion_rate` spread a trail over 12 tiles to each side, 3 crumbs were not worth a trail, and 200 × 120 tiles of surface with 12 sources held so much food at the start that the colony grew past what it could keep (§15.2).
 - **`corner_ease` and the adhesion feel parameters** — invented, because they cannot be reasoned about, only felt.
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.

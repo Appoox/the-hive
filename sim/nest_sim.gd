@@ -61,6 +61,10 @@ var bites: Array[Digging.Bite] = []
 var way_to_bite: DistanceField
 # Where tunnels have been closed and not opened again yet, the first first (Closing).
 var plugs: Array[Closing.Plug] = []
+# Hollows in the ground that nobody has dug into yet (§4.7). x and y are the middle of each, in
+# tiles, and z is how large it is, in square tiles. Until then no way leads there, and they are
+# no room for anybody.
+var pockets: Array[Vector3] = []
 # How often all the ways have been built, and terrain.changes() as it was when the last
 # change was noticed.
 var ways_built := 0
@@ -247,6 +251,28 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	return opened
 
 
+# Notes a hollow, given by any place in it.
+func note_pocket(place: Vector2) -> void:
+	var cells := terrain.hollow_around(place).size()
+	pockets.append(Vector3(place.x, place.y, float(cells) / (terrain.cells_per_tile * terrain.cells_per_tile)))
+
+
+# A hollow that somebody has dug into is part of the nest from then on.
+func _look_for_pockets() -> void:
+	for i in range(pockets.size() - 1, -1, -1):
+		var wall := Surface.nearest(terrain, Vector2(pockets[i].x, pockets[i].y))
+		if way_in.distance_from(wall["square"], wall["index"]) < INF:
+			pockets.remove_at(i)
+
+
+# How much open ground belongs to the nest, in square tiles.
+func open_area() -> float:
+	var area := terrain.open_area()
+	for pocket in pockets:
+		area -= pocket.z
+	return area
+
+
 # Builds one of the ways again. They take turns, and go on doing so when something else is
 # dug before all have had theirs. So however much is dug, none is ever long out of date.
 func _build_next_way(movement: Movement) -> void:
@@ -256,6 +282,7 @@ func _build_next_way(movement: Movement) -> void:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	elif _last_way == entrances.size():
 		way_in = way_to(granary, movement)
+		_look_for_pockets()
 	elif _last_way == entrances.size() + 2:
 		way_to_brood = way_to(nursery, movement)
 	elif _last_way == entrances.size() + 1:

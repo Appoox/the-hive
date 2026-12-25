@@ -15,8 +15,8 @@
 # pointed back at it.
 extends Node2D
 
+# The hand-made nest, for the checks: a game has one of its own (NestPlan).
 const MAP_PATH := "res://data/maps/handmade_colony.json"
-const SMALL_MAP_PATH := "res://data/maps/small_nest.json"
 const TUNING_PATH := "res://data/tuning.json"
 # How much sky is shown over the whole nest, in tiles: enough for the entrance's mound.
 const SKY_OVER_NEST := 1.5
@@ -173,7 +173,7 @@ func _ready() -> void:
 	# screen (wider on the phone than on desktop), so re-fit on every resize.
 	get_viewport().size_changed.connect(_fit_view)
 	if begins_at_once:
-		_start(_load_json(TUNING_PATH))
+		_start(_load_json(TUNING_PATH), _load_json(MAP_PATH))
 	else:
 		_open()
 
@@ -194,9 +194,7 @@ func _open() -> void:
 	var tuning := _load_json(TUNING_PATH)
 	var kept := ColonyFile.read()
 	_clear()
-	if kept == null:
-		tuning["sim"]["default_seed"] = _new_seed()
-	_start(tuning, MAP_PATH, kept)
+	_start(tuning, _new_nest(tuning, _new_seed()) if kept == null else {}, kept)
 	_start_picture = StartPicture.new()
 	_start_picture.layer = START_LAYER
 	_start_picture.has_colony = kept != null
@@ -295,8 +293,14 @@ func _show_portrait() -> void:
 func _nest_extent() -> Rect2:
 	var ground := _driver.world.nest.terrain
 	var extent := Rect2(_driver.world.nest.entrances[0].x, 0.0, 0.0, 0.0)
+	# Hollows that nobody has dug into yet are no part of it.
+	var pockets := {}
+	for pocket in _driver.world.nest.pockets:
+		for cell in ground.hollow_around(Vector2(pocket.x, pocket.y)):
+			pockets[floori(float(cell) / ground.width / ground.cells_per_tile) * ground.width_tiles() \
+				+ floori(float(cell % ground.width) / ground.cells_per_tile)] = true
 	for i in range(ground.open_tiles.size()):
-		if ground.open_tiles[i] == 1:
+		if ground.open_tiles[i] == 1 and not pockets.has(i):
 			extent = extent.merge(Rect2(i % ground.width_tiles(), floori(float(i) / ground.width_tiles()), 1.0, 1.0))
 	return Rect2(extent.position.x - PORTRAIT_MARGIN.x, -SKY_OVER_NEST, extent.size.x + PORTRAIT_MARGIN.x * 2.0, extent.end.y + SKY_OVER_NEST + PORTRAIT_MARGIN.y)
 
@@ -304,15 +308,22 @@ func _nest_extent() -> Rect2:
 # Begins another colony in place of the old one.
 func _begin_anew(is_small: bool) -> void:
 	var tuning := _load_json(TUNING_PATH)
-	tuning["sim"]["default_seed"] = _new_seed()
+	# The nest that is behind the signs is the one that you get, unless somebody lives there.
+	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.world.world_seed
 	if is_small:
 		for section: String in tuning["small_start"]:
 			if tuning["small_start"][section] is Dictionary:
 				tuning[section].merge(tuning["small_start"][section], true)
 	_clear()
-	_start(tuning, SMALL_MAP_PATH if is_small else MAP_PATH)
+	_start(tuning, _new_nest(tuning, world_seed, is_small))
 	_fade.color.a = 1.0
 	_keep()
+
+
+# The map of a nest that nobody has lived in yet (NestPlan), for a colony with this seed.
+func _new_nest(tuning: Dictionary, world_seed: int, is_small := false) -> Dictionary:
+	tuning["sim"]["default_seed"] = world_seed
+	return NestPlan.draw_up(world_seed, is_small, tuning["nest_plan"])
 
 
 # Every colony is another one. The Colony panel says which seed it has.
@@ -343,9 +354,10 @@ func _show_tools(are_shown: bool) -> void:
 # same again. For the debug tools.
 func _restart() -> void:
 	var tuning := _load_json(TUNING_PATH)
+	var nest_map := _new_nest(tuning, _driver.world.world_seed + 1) if not begins_at_once else _load_json(MAP_PATH)
 	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
 	_clear()
-	_start(tuning)
+	_start(tuning, nest_map)
 
 
 # Takes away everything there is.
@@ -365,7 +377,7 @@ func _clear() -> void:
 
 
 # Builds everything there is to see, and starts the World: a new one, or one that was kept.
-func _start(tuning: Dictionary, map_path := MAP_PATH, kept: World = null) -> void:
+func _start(tuning: Dictionary, nest_map: Dictionary, kept: World = null) -> void:
 	if kept != null:
 		tuning["sim"]["default_seed"] = kept.world_seed
 
@@ -374,7 +386,7 @@ func _start(tuning: Dictionary, map_path := MAP_PATH, kept: World = null) -> voi
 	# game/ uses itself.
 	_driver = WorldDriver.new()
 	add_child(_driver)
-	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(_load_json(map_path), tuning)):
+	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning)):
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])

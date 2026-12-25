@@ -134,10 +134,13 @@ static func from_dict(nestwork_tuning: Dictionary) -> Digging:
 
 
 # The plan of a nest that a map describes in shapes (MapShapes): its tunnels, each
-# beginning where the last ended, are the shaft.
+# beginning where the last ended, are the shaft. Those that lie aside are not: a second shaft, one
+# way of a fork, or a loop (NestPlan). Nobody digs on by them.
 static func layout_of(nest_map: Dictionary) -> Layout:
 	var layout := Layout.new()
 	for tunnel in nest_map.get("tunnels", []):
+		if tunnel.get("is_aside", false):
+			continue
 		for point in tunnel["points"]:
 			if layout.shaft.is_empty() or float(point[1]) > layout.shaft[-1].y:
 				layout.shaft.append(Vector2(float(point[0]), float(point[1])))
@@ -158,7 +161,7 @@ func largest_bite() -> float:
 
 # How many ants the nest has room for.
 func room_for(nest: NestSim) -> int:
-	return floori(nest.terrain.open_area() / room_per_ant)
+	return floori(nest.open_area() / room_per_ant)
 
 
 # Whether an idle worker that has rested takes it up now, by chance: if it is crowded, or

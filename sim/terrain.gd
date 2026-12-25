@@ -223,6 +223,28 @@ func open_area() -> float:
 	return float(_open_cells) / (cells_per_tile * cells_per_tile)
 
 
+# All the open cells that hang together with the one at this point, by their places in the grid,
+# or none if it is not open. It goes to every one of them, so it is for once in a while.
+func hollow_around(point: Vector2) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	var first := cell_at(point)
+	if is_solid(first) or not in_bounds(first):
+		return found
+	var is_found := PackedByteArray()
+	is_found.resize(width * height)
+	found.append(_index(first))
+	is_found[found[0]] = 1
+	var next := 0
+	while next < found.size():
+		var cell := Vector2i(found[next] % width, floori(float(found[next]) / width))
+		next += 1
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if in_bounds(cell + step) and is_found[_index(cell + step)] == 0 and not is_solid(cell + step):
+				found.append(_index(cell + step))
+				is_found[_index(cell + step)] = 1
+	return found
+
+
 # How far below the top of the map a cell is, in tiles.
 func depth_of(cell: Vector2i) -> float:
 	return float(cell.y) / cells_per_tile

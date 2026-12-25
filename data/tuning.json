@@ -92,8 +92,18 @@
     "food_per_crumb": 10
   },
 
+  "nest_plan": {
+    "_comment": "Every new colony has a nest of its own, drawn up from its seed (DESIGN.md §4.7). A large one has three chambers off a shaft, and besides, with these chances, a second shaft from the surface, a fork below the first chamber, and a loop that joins two chambers at their far ends. In the ground around them there are from rocks_least to rocks_most stones, and up to pockets_most air pockets: hollows that are part of the nest once somebody has dug into them.",
+    "second_shaft_chance": 0.35,
+    "fork_chance": 0.3,
+    "loop_chance": 0.35,
+    "rocks_least": 4,
+    "rocks_most": 8,
+    "pockets_most": 4
+  },
+
   "small_start": {
-    "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (data/maps/small_nest.json). It grows more slowly at first, so the first worm comes later too.",
+    "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (sim/nest_plan.gd). It grows more slowly at first, so the first worm comes later too.",
     "colony": {
       "starting_ants": 3,
       "starting_soldiers": 0,

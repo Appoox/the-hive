@@ -311,3 +311,21 @@ func test_bite_leaves_rock():
 		assert_ne(cell, Vector2i(14, 6), "the rock cell is never opened")
 	assert_eq(terrain.material_at(Vector2i(14, 6)), ROCK)
 	assert_gt(opened.size(), 0, "the soil around the rock is dug")
+
+
+# --- What hangs together ----------------------------------------------------
+
+func test_a_hollow_is_all_the_open_ground_that_hangs_together():
+	# Two short tunnels with soil between them.
+	var terrain := _terrain({"width_tiles": 6, "height_tiles": 3, "pockets": [
+		{"width": 1.0, "points": [[1.0, 1.5], [2.0, 1.5]]}, {"width": 1.0, "points": [[4.0, 1.5], [5.0, 1.5]]}]})
+	var left := terrain.hollow_around(Vector2(1.5, 1.5))
+	var right := terrain.hollow_around(Vector2(4.5, 1.5))
+	assert_gt(left.size(), 20)
+	assert_eq(left.size(), right.size())
+	assert_almost_eq((left.size() + right.size()) / 16.0, terrain.open_area(), 1e-6, "together they are all there is")
+	assert_true(Array(left).all(func(place: int) -> bool: return place % terrain.width < 12))
+	assert_eq(terrain.hollow_around(Vector2(3.0, 1.5)).size(), 0, "in the soil there is none")
+	# Dug through, they are one.
+	terrain.apply_bite(Vector2(3.0, 1.5), 0.6, 1e6)
+	assert_gt(terrain.hollow_around(Vector2(1.5, 1.5)).size(), left.size() + right.size())

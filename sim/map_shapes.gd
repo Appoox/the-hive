@@ -1,7 +1,7 @@
 # sim/map_shapes.gd
 # Turns a hand-made map, described as shapes, into terrain cells.
 #
-# Maps are authored in tiles as chambers, tunnels, pillars and rocks
+# Maps are authored in tiles as chambers, tunnels, pockets, pillars and rocks
 # (data/maps/*.json) rather than cell by cell: at several cells per tile, a
 # character grid is too big to draw by hand. This file is geometry only. It
 # reads no files (CLAUDE.md hard rule 1); callers pass the parsed JSON.
@@ -22,7 +22,7 @@ const CHAMBER_FLATNESS := 5.0
 # Terrain.TileMaterial, indexed y * width + x}, or {} after push_error.
 #
 # Shapes are applied in a fixed order, which is part of the map format:
-# everything starts as SOIL, chambers and tunnels are carved to OPEN, pillars
+# everything starts as SOIL, chambers, tunnels and pockets are carved to OPEN, pillars
 # put SOIL back, and rocks go in last so they can bulge into tunnels.
 static func rasterize(map: Dictionary, cells_per_tile: int) -> Dictionary:
 	if not (_is_number(map.get("width_tiles")) and _is_number(map.get("height_tiles"))):
@@ -40,6 +40,10 @@ static func rasterize(map: Dictionary, cells_per_tile: int) -> Dictionary:
 			return {}
 	for tunnel in map.get("tunnels", []):
 		if not grid.carve_tunnel(tunnel):
+			return {}
+	# A pocket is a hollow that nobody has dug: a short tunnel that leads nowhere.
+	for pocket in map.get("pockets", []):
+		if not grid.carve_tunnel(pocket):
 			return {}
 	for pillar in map.get("pillars", []):
 		if not grid.fill_ellipse(pillar, Terrain.TileMaterial.SOIL, "pillar"):

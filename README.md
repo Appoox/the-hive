@@ -115,9 +115,11 @@ about a minute on four cores:
 "$GODOT" --headless --path . -s res://tools/colony_run.gd
 ```
 
-After `--` it takes other numbers for that run only, for anything in
-`data/tuning.json`, along with how many colonies to play, for how many minutes,
-and from which minute on no food grows back outside:
+Each colony has a nest of its own, as in the game. After `--` it takes other
+numbers for that run only, for anything in `data/tuning.json`, along with how
+many colonies to play, for how many minutes, and from which minute on no food
+grows back outside. `own_nests=0` puts all of them into the hand-made nest, and
+`small=1` lets them begin with a small one:
 
 ```sh
 "$GODOT" --headless --path . -s res://tools/colony_run.gd -- colonies=8 minutes=120 famine=60 colony.egg_interval=40

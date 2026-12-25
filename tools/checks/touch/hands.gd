@@ -23,6 +23,8 @@ func launch() -> void:
 	if view != null: root.remove_child(view); view.queue_free(); await frames(2)
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(20)
 	touch(true, view._start_picture._signs[1].position + Vector2(125, 125)); await frames(80); touch(false, view._start_picture._signs[1].position + Vector2(125, 125) if view._start_picture != null else Vector2.ZERO); await frames(5); world = view._driver.world
+# In the middle of a chamber, just above its floor. Every game has a nest of its own.
+func floor_of(i: int) -> Vector2: var chamber: Digging.Chamber = world.nest.layout.chambers[i]; return Vector2((world.nest.layout.shaft_x(chamber.floor_y) + chamber.far_end) / 2.0, chamber.floor_y - 0.3)
 func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
@@ -32,7 +34,7 @@ func run() -> void:
 	ok(shows() == "none", "at first there is none")
 	await frames(140); ok(shows() == "WALK", "then a hand walks", shows()); await shot("hand_walk")
 	await swipe(Vector2(200, 0), 70); await frames(20); ok(view._hands.is_done(Hands.Lesson.WALK) and shows() == "none", "after walking it is gone", shows())
-	view._hands._played_for = 100.0; put(ant, Vector2(34.0, 5.3)); await frames(150); ok(shows() == "DIG", "standing in the nest after a while: how to dig", shows()); await shot("hand_dig")
+	view._hands._played_for = 100.0; put(ant, floor_of(0)); await frames(150); ok(shows() == "DIG", "standing in the nest after a while: how to dig", shows()); await shot("hand_dig")
 	for i in range(6): await swipe(Vector2(0, 110), 4)
 	await frames(60); ok(view._hands.is_done(Hands.Lesson.DIG) and shows() == "none", "after the first bite it is gone", shows())
 	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; ant.position = world.surface.sources[0].position + Vector2(0.4, 0.0); await frames(120)
@@ -41,7 +43,7 @@ func run() -> void:
 	world.come_in(ant); ant.is_steered = true; put(ant, world.nest.granary); await frames(120); ok(shows() == "GIVE", "at the store: how to put it down", shows())
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and shows() == "none", "stored", shows())
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.head.position = world.surface.entrances[0].place + Vector2(2, 0); worm.entrance_id = 0; worm.path.clear(); worm.path_scenes.clear()
-	put(ant, Vector2(36.5, 13.9)); for i in range(600): await process_frame; if shows() == "ALARM": break
+	put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
 	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")
 	await tap(view._alarm_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.ALARM) and shows() != "ALARM", "raised")
 	print("--- the next time"); await launch(); world.raids().next_in = 1e9; await frames(200); ok(shows() == "none", "nobody is shown again how to walk", shows())

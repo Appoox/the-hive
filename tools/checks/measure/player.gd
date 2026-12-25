@@ -1,4 +1,5 @@
 # Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
+# Each has a nest of its own, as in the game (NestPlan). own=0: the hand-made one for all
 extends SceneTree
 var world: World
 var rng := RandomNumberGenerator.new()
@@ -16,7 +17,7 @@ var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
-	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0
+	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0; var own := 1; var small := false
 	for a in OS.get_cmdline_user_args():
 		var key := a.get_slice("=", 0); var v := a.get_slice("=", 1)
 		match key:
@@ -29,14 +30,16 @@ func _init() -> void:
 			"second": second = int(v)
 			"dig": dig = int(v)
 			"alarm": alarm = int(v)
+			"own": own = int(v)
 			"small":  # a new colony with a small nest
 				if int(v) > 0:
-					map = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/small_nest.json"))
+					small = true
 					for section: String in tuning["small_start"]:
 						if tuning["small_start"][section] is Dictionary: tuning[section].merge(tuning["small_start"][section], true)
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77
+	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"])
 	world = World.from_dict(map, tuning)
 	var crowded := 0; var spent := {}
 	var line := "%s seed %d:" % ["player" if player else "alone ", world.world_seed]

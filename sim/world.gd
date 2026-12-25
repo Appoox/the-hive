@@ -122,14 +122,18 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		push_error("World: the nest is closed at its entrance. A tunnel has to reach the top of the map there.")
 		return null
 	world.nest.look_for_entrances()
+	for pocket in nest_map.get("pockets", []):
+		var middle: Array = pocket["points"][floori(pocket["points"].size() / 2.0)]
+		world.nest.note_pocket(Vector2(float(middle[0]), float(middle[1])))
 	world.nest.build_ways(world._movement)
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
 		return null
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
-	# What was dug for the nest before the game begins lies around its entrance.
-	world._hauling.heap_up(world.nest.entrances[0], floori(terrain.open_area() / world._hauling.spoil_load))
+	# What was dug for the nest before the game begins lies around its entrance, or around both.
+	for entrance in world.nest.entrances:
+		world._hauling.heap_up(entrance, floori(world.nest.open_area() / world._hauling.spoil_load / world.nest.entrances.size()))
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)

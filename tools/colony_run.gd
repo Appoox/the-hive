@@ -10,6 +10,8 @@
 #   colonies=N         how many colonies to play, each from a seed of its own
 #   minutes=N          how long to play each one, in minutes of the game's time
 #   famine=N           from minute N on, no food grows back outside
+#   own_nests=0        all of them in the hand-made nest, instead of each in one of its own
+#   small=1            each begins with a small nest
 #   section.key=value  another number for this run only, for anything in tuning.json
 extends SceneTree
 
@@ -21,7 +23,7 @@ const ROWS := 12
 # The options and what they are when not given. The last two are for the processes
 # this one starts: which part of the colonies to play, out of how many. Given only
 # part=0, this one plays them all itself, slowly, and shows any error they run into.
-var _options := {"colonies": 12, "minutes": 60, "famine": -1, "part": -1, "parts": 1}
+var _options := {"colonies": 12, "minutes": 60, "famine": -1, "own_nests": 1, "small": 0, "part": -1, "parts": 1}
 var _nest_map: Dictionary
 var _tuning: Dictionary
 var _minutes_per_row: int
@@ -30,6 +32,10 @@ var _minutes_per_row: int
 func _init() -> void:
 	_nest_map = JSON.parse_string(FileAccess.get_file_as_string(NEST_MAP_PATH))
 	_tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	if OS.get_cmdline_user_args().has("small=1"):
+		for section: String in _tuning["small_start"]:
+			if _tuning["small_start"][section] is Dictionary:
+				_tuning[section].merge(_tuning["small_start"][section], true)
 	# Building a world first finds an impossible number before anything is played.
 	if not _read_command_line() or World.from_dict(_nest_map, _tuning) == null:
 		quit(1)
@@ -104,7 +110,10 @@ func _play_all() -> Array[Dictionary]:
 func _play(number: int) -> Dictionary:
 	var tuning := _tuning.duplicate(true)
 	tuning["sim"]["default_seed"] = int(tuning["sim"]["default_seed"]) + number
-	var world := World.from_dict(_nest_map, tuning)
+	var nest_map := _nest_map
+	if _options["own_nests"] > 0 or _options["small"] > 0:
+		nest_map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), _options["small"] > 0, tuning["nest_plan"])
+	var world := World.from_dict(nest_map, tuning)
 	var nobody_steers := TickInput.away()
 	var events: Array[SimEvent] = []
 	var rows := [_standing(world, events)]
