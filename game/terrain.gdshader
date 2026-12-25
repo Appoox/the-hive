@@ -133,7 +133,9 @@ void fragment() {
 	// ends, and is at its full height once the ground is as solid as its top gets:
 	// with three cells of air above, two thirds.
 	float wave = GROUND_WAVE_PX * (0.5 + 0.5 * sin(p.x / GROUND_WAVE_LENGTH_PX * 6.2831853));
-	float mound = p.y < 0.0 ? mound_at(p.x) : 0.0;
+	// Below that there is no need to look for mounds. The horizon is soft, so a little of it is
+	// still under the top edge.
+	float mound = p.y < 1.0 ? mound_at(p.x) : 0.0;
 	float top = top_density(p.x);
 	float ground = -(wave + mound) * smoothstep(0.5, 0.66, top);
 
