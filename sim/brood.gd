@@ -226,12 +226,11 @@ func _look_after(world: World) -> void:
 			if is_sent and not is_unsafe:
 				return
 			continue
-		for ant in world.surface.ants:
-			if ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING \
-					and ant.position.distance_to(larva.place) <= NOTICED_FROM:
-				take(ant, larva)
-				ant.state = Ant.State.CARRYING_BROOD
-				break
+		var passer_by := SpatialIndex.nearest_of(world.surface.ants, larva.place, NOTICED_FROM,
+			func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING)
+		if passer_by != null:
+			take(passer_by, larva)
+			passer_by.state = Ant.State.CARRYING_BROOD
 
 
 # One tick in the life of an ant that has a larva outside: it goes home with it, as soon as
@@ -249,12 +248,8 @@ func _bring_home(ant: Ant, world: World, dt: float) -> void:
 # Sends the nearest worker that is free, as `is_free` has it, to fetch a larva. Returns
 # whether there was one.
 func send_for(larva: Colony.Larva, world: World, is_free: Callable) -> bool:
-	var found: Ant = null
-	for ant in world.nest.ants:
-		if ant.caste != Ant.Caste.WORKER or ant.is_steered or not is_free.call(ant):
-			continue
-		if found == null or ant.position.distance_to(larva.place) < found.position.distance_to(larva.place):
-			found = ant
+	var found := SpatialIndex.nearest_of(world.nest.ants, larva.place, INF,
+		func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and is_free.call(ant))
 	if found == null:
 		return false
 	found.state = Ant.State.CARRYING_BROOD

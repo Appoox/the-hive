@@ -10,6 +10,18 @@ class_name SpatialIndex
 extends RefCounted
 
 
+# The ant nearest to `place`, no further than `reach` tiles from it, among those that fit. Null if
+# there is none. Of two just as near, the one that comes first.
+static func nearest_of(ants: Array[Ant], place: Vector2, reach: float, fits: Callable) -> Ant:
+	var found: Ant = null
+	for ant in ants:
+		var gap := ant.position.distance_to(place)
+		if (gap < reach or (found == null and gap <= reach)) and fits.call(ant):
+			reach = gap
+			found = ant
+	return found
+
+
 # The ant of this caste nearest to `place`, or null if there is none. Of two just as
 # near, the one that comes first.
 static func nearest(ants: Array[Ant], caste: Ant.Caste, place: Vector2) -> Ant:

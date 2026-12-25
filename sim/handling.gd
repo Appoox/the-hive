@@ -198,13 +198,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 func _other_beside(ant: Ant, caste: Ant.Caste, world: World) -> Ant:
 	if ant.move_intent != Vector2.ZERO:
 		return null
-	var found: Ant = null
-	var reach := take_reach
-	for other in world.scenes[ant.scene_id].ants:
-		if other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING and other.position.distance_to(ant.position) <= reach:
-			reach = other.position.distance_to(ant.position)
-			found = other
-	return found
+	return SpatialIndex.nearest_of(world.scenes[ant.scene_id].ants, ant.position, take_reach,
+		func(other: Ant) -> bool: return other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING)
 
 
 # How far it is to the nearest larva that would take something to eat, in tiles, or INF.

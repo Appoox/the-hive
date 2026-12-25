@@ -219,17 +219,16 @@ func _go_on(thief: Thief, is_over: bool, world: World, dt: float) -> void:
 
 # A soldier kills it, and an ant that is steered scares it away. Returns whether it is dead.
 func _is_caught(thief: Thief, world: World) -> bool:
-	for ant in world.nest.ants:
-		if ant.position.distance_to(thief.body.position) > CAUGHT_WITHIN:
-			continue
-		if ant.caste == Ant.Caste.SOLDIER:
-			_drop(thief, world)
-			thieves.erase(thief)
-			world.report(SimEvent.Type.THIEF_DIED, world.nest.id, thief.body.position, ant.id)
-			return true
-		if ant.is_steered:
-			_drop(thief, world)
-			thief.is_leaving = true
+	var place := thief.body.position
+	var soldier := SpatialIndex.nearest_of(world.nest.ants, place, CAUGHT_WITHIN, func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER)
+	if soldier != null:
+		_drop(thief, world)
+		thieves.erase(thief)
+		world.report(SimEvent.Type.THIEF_DIED, world.nest.id, place, soldier.id)
+		return true
+	if SpatialIndex.nearest_of(world.nest.ants, place, CAUGHT_WITHIN, func(ant: Ant) -> bool: return ant.is_steered) != null:
+		_drop(thief, world)
+		thief.is_leaving = true
 	return false
 
 

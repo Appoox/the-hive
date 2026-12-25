@@ -279,8 +279,8 @@ func _choose_goal(world: World, rng: Rng) -> float:
 # --- What she notices -----------------------------------------------------------------------
 
 func _meets_somebody(nest: NestSim) -> bool:
-	return nest.ants.any(func(ant: Ant) -> bool: return ant.position.distance_to(mouth()) <= MEETS_WITHIN \
-		and (ant.position.x - place.x) * side > MOUTH_AHEAD)
+	return SpatialIndex.nearest_of(nest.ants, mouth(), MEETS_WITHIN,
+		func(ant: Ant) -> bool: return (ant.position.x - place.x) * side > MOUTH_AHEAD) != null
 
 
 # Whether something is in the same chamber as she is.
