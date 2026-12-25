@@ -115,6 +115,14 @@ const TAKES_IN := Vector2(0.08, 0.26)
 # The player's ant can have more dirt in its jaws than the others: the lump is up to so many times as
 # large.
 const LARGEST_LOAD := 1.9
+# A piece of meat is so much larger than a crumb.
+const MEAT_LARGER := 1.35
+# From how full on its crop shows, as a share, between how many plates of its hind part, and how often
+# it sips in a second while it drinks.
+const SHOWS_FROM := 0.12
+const PLATES := 4
+const SWELLS := 0.16
+const SIPS := 1.6
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
 const NODS := 0.07
@@ -145,6 +153,8 @@ var body_length: float = 0.0
 var colour := Color.BLACK
 var crumb_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
+var meat_colour := Color.WHITE
+var crop_colour := Color.WHITE
 var spoil_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
@@ -229,6 +239,8 @@ class DrawnAnt:
 	# to another, as a share.
 	var meal := 0.0
 	var drop := 0.0
+	# How full its crop is, from 0 to 1.
+	var full := 0.0
 	var footing: Footing = null  # on the surface: how it stands there
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
@@ -285,6 +297,9 @@ func _process(delta: float) -> void:
 			drawn.load_size = clampf(sqrt(ant.load_cells / float(driver.world.hauling().cells_per_load(driver.world.nest.terrain))), 0.8, LARGEST_LOAD)
 		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
 		drawn.drop = drop
+		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
+		if ant.drinks_left > 0.0:
+			drawn.bow += NODS * absf(sin(ant.drinks_left * SIPS * PI)) * drawn.side
 		if ant.meal_left > 0.0:
 			drawn.meal = ant.meal_left / driver.world.eating().meal_time
 			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
@@ -334,7 +349,10 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> 
 		turned = absf(angle_difference(before.bearing, pose.bearing))
 	var moved := before.position.distance_to(pose.position) / level
 	var stepped := maxf(moved, turned * TURN_RADIUS)
-	gait.walked += stepped
+	# One that drags something walks backward.
+	var goes_back := pose.scene_id == SceneSim.SceneId.SURFACE and moved >= turned * TURN_RADIUS \
+		and (pose.position - before.position).dot(Vector2.from_angle(pose.bearing)) < 0.0
+	gait.walked += -stepped if goes_back else stepped
 	gait.still_for = 0.0 if stepped > STANDS_BELOW * delta else gait.still_for + delta
 	gait.here_for = 0.0 if moved > STANDS_BELOW * delta else gait.here_for + delta
 
@@ -446,6 +464,8 @@ func _draw() -> void:
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, Color(mark_colour, drawn.mark.a), RING_WIDTH_PX, true)
 		_draw_ant(drawn, length_px, drawn.tint)
+		if drawn.full > SHOWS_FROM:
+			_draw_crop(drawn, length_px)
 		if drawn.is_raking:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
@@ -512,12 +532,12 @@ func _tint(ant: Ant) -> Color:
 
 
 # Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer
-# draws, and seeds BroodRenderer does.
+# draws, seeds BroodRenderer does, and insects FindsRenderer.
 func _draw_the_dead(zoom: float, length_px: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
 	for body in scene_sim.remains:
-		if body.of == Remains.Of.WORM or body.of == Remains.Of.SEEDS or not view.has_point(body.position):
+		if body.of in [Remains.Of.WORM, Remains.Of.SEEDS, Remains.Of.INSECT] or not view.has_point(body.position):
 			continue
 		var place := body.position - (Vector2.ZERO if is_from_above else Vector2(0.0, LIES_HIGH * body_length))
 		draw_set_transform(place * tile_render_size, body.bearing if is_from_above else 0.0, Vector2.ONE / zoom)
@@ -659,6 +679,11 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	var centre := _held(drawn)
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
 	var load_colour := crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour
+	var picture: Texture2D = CrumbTexture.get_texture()
+	if drawn.carried == Ant.Carried.MEAT:
+		half *= MEAT_LARGER
+		load_colour = meat_colour
+		picture = MorselTexture.get_texture()
 	if drawn.carried == Ant.Carried.LARVA:
 		# Held by its middle, across the way the ant goes as seen from above.
 		var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
@@ -667,7 +692,31 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.is_marked:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
-	draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half, half * 2.0), false, load_colour)
+	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# What it has drunk shines through its hind part, between the dark plates on that: in real ants these
+# come apart as it fills, and one sees through the skin in between.
+func _draw_crop(drawn: DrawnAnt, length_px: float) -> void:
+	var there := _shape.hind_part(drawn.look)
+	if drawn.footing != null:
+		there = drawn.footing.of_body(length_px) * there
+	var share := smoothstep(SHOWS_FROM, 1.0, drawn.full)
+	# It swells as well, and between the plates it is amber, brightest where light falls through it.
+	there = there * Transform2D(0.0, Vector2.ONE * (1.0 + SWELLS * share), 0.0, Vector2.ZERO)
+	var whole := AntShape.ellipse(Vector2.ZERO, Vector2.ONE * 0.96)
+	for i in range(whole.size()):
+		whole[i] = there * whole[i]
+	draw_colored_polygon(whole, drawn.tint.lerp(crop_colour.darkened(0.45), 0.35 + 0.5 * share))
+	for i in range(PLATES):
+		var at := (i + 0.5) / PLATES * 2.0 - 1.0
+		var half := sqrt(1.0 - at * at) * 0.8
+		var wide := (0.4 + 0.45 * share) / PLATES * 0.7
+		var band := PackedVector2Array()
+		for corner: Vector2 in [Vector2(at - wide, -half * 0.96), Vector2(at + wide, -half * 0.9), Vector2(at + wide * 1.5, 0.0), Vector2(at + wide, half * 0.9),
+				Vector2(at - wide, half * 0.96), Vector2(at - wide * 0.6, 0.0)]:
+			band.append(there * corner)
+		draw_colored_polygon(band, Color(crop_colour, lerpf(0.25, 0.75, share)))
 
 
 # The crumb that an ant eats. It has just come into its jaws, and gets smaller with every bite.

@@ -11,6 +11,8 @@ const SIZE := 48.0
 const LARVA_RADII := Vector2(23.0, 12.65)
 const CRUMBS: Array[Vector2] = [Vector2(-11.5, 9.0), Vector2(11.5, 9.0), Vector2(0.0, -10.5)]
 const CRUMB_RADIUS := 11.5
+const PIECES: Array[Vector2] = [Vector2(-10.0, 5.0), Vector2(11.0, -5.0)]
+const PIECE_RADIUS := 15.0
 # How much darker one crumb is than the next.
 const CRUMB_SHADE := 0.1
 # An ant's feelers reach further ahead of its middle than its legs do behind it, by so much of
@@ -29,6 +31,7 @@ const NIGHT_COLOUR := Color(0.13, 0.12, 0.13)
 
 var larva_colour := Color.WHITE
 var crumb_colour := Color.WHITE
+var meat_colour := Color.WHITE
 var worm_colour := Color.WHITE
 var queen_colour := Color.WHITE
 
@@ -55,6 +58,16 @@ func draw_larva(canvas: CanvasItem, middle: Vector2, share := 1.0) -> void:
 func draw_crumbs(canvas: CanvasItem, middle: Vector2) -> void:
 	for i in range(CRUMBS.size()):
 		draw_crumb(canvas, middle + CRUMBS[i], CRUMB_RADIUS, crumb_colour.darkened(CRUMB_SHADE * i))
+
+
+# Pieces of meat, as they lie in the larder.
+func draw_meat(canvas: CanvasItem, middle: Vector2) -> void:
+	for i in range(PIECES.size()):
+		draw_piece(canvas, middle + PIECES[i], PIECE_RADIUS, meat_colour.darkened(CRUMB_SHADE * i))
+
+
+func draw_piece(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:
+	canvas.draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(middle, radius), false, colour)
 
 
 func draw_crumb(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:

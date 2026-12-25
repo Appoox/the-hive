@@ -171,6 +171,7 @@ var tile_render_size: float = 0.0
 var colour := Color.BLACK
 var stripe_colour := Color.WHITE
 var crumb_colour := Color.WHITE
+var meat_colour := Color.WHITE
 var wound_colour := Color.BLACK
 var dead_colour := Color.WHITE
 
@@ -579,7 +580,11 @@ func _draw_crumb() -> void:
 		var from := (_handed_from - _at) * _length_px / Queen.LENGTH
 		middle = from.lerp(middle, smoothstep(0.0, 1.0, _handed_for / HANDED_OVER_IN))
 	var radius := CRUMB_RADIUS / Queen.LENGTH * _length_px * sqrt(clampf(left, 0.0, 1.0))
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle, radius), false, crumb_colour)
+	# She eats the seeds first (Queen).
+	if world.foods().is_on and queen.seeds == 0:
+		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(middle, radius * 1.2), false, meat_colour)
+	else:
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle, radius), false, crumb_colour)
 
 
 func _draw_line(points: Array, line_colour: Color, width: float) -> void:

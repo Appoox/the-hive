@@ -8,6 +8,9 @@
 shader_type canvas_item;
 
 uniform vec4 smell_colour : source_color;
+// Of something sweet, and of meat (DESIGN.md §8.8), so that one can tell from afar what is there.
+uniform vec4 sweet_colour : source_color;
+uniform vec4 meat_colour : source_color;
 uniform float opacity = 0.5;
 // How far the smell reaches with the wind and all round, how wide it is at the food, to
 // either side, and by how much more after every tile, all in tiles: as SurfaceSim has it.
@@ -31,9 +34,11 @@ const float CLEAR_MIDDLE = 0.55;
 
 // So every source has strands of its own.
 varying flat vec2 own;
+varying flat vec3 tint;
 
 void vertex() {
 	own = COLOR.rg * 57.0;
+	tint = COLOR.b < 0.25 ? smell_colour.rgb : (COLOR.b < 0.75 ? sweet_colour.rgb : meat_colour.rgb);
 }
 
 float hash(vec2 p) {
@@ -71,5 +76,5 @@ void fragment() {
 	float uneven = 0.65 + 0.7 * value_noise(UV * 1.6 + vec2(-TIME * DRIFT_SPEED * 0.5, own.y));
 	shown = max(shown, HAZE * uneven * smoothstep(0.0, 0.9, all_round));
 	shown *= smoothstep(CLEAR_MIDDLE * 0.5, CLEAR_MIDDLE, distance_out);
-	COLOR = vec4(smell_colour.rgb, shown * opacity);
+	COLOR = vec4(tint, shown * opacity);
 }

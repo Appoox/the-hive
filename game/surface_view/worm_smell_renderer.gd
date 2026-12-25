@@ -13,12 +13,13 @@ var driver: WorldDriver
 
 
 # From the same places along its body as in the sim.
-func _origins() -> Array[Vector2]:
-	var origins: Array[Vector2] = []
+func _origins() -> Array[Vector4]:
+	var origins: Array[Vector4] = []
 	for i in range(Raids.SMELLS_FROM):
 		var place := worm_renderer.drawn_place(i / float(Raids.SMELLS_FROM - 1))
 		if place != Vector2.INF:
-			origins.append(place)
+			# The worm moves, and the strands go with it.
+			origins.append(Vector4(place.x, place.y, 0.0, i * 0.31))
 	return origins
 
 
@@ -29,8 +30,3 @@ func _reach() -> float:
 # Upwind nobody smells it.
 func _near() -> float:
 	return 0.01
-
-
-# The worm moves, and the strands go with it.
-func _own(i: int, _origin: Vector2) -> Color:
-	return Color(i * 0.31, 0.2 + i * 0.27, 0.0)

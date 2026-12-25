@@ -1,6 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
-# a crumb or a larva, put it down, bring food to the store or to the queen, or close a tunnel.
+# a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
+# take hold of an insect, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -21,6 +22,13 @@ const ARROW := Vector2(30.0, 20.0)
 const HEAP: Array[Vector2] = [Vector2(-27.0, 46.0), Vector2(-9.0, 46.0), Vector2(9.0, 46.0), Vector2(27.0, 46.0),
 	Vector2(-18.0, 31.0), Vector2(0.0, 31.0), Vector2(18.0, 31.0)]
 const HEAP_CRUMB_RADIUS := 9.0
+# A piece of meat, a drop, which is round below and pointed on top, and a beetle: half its length.
+const PIECE_RADIUS := 27.0
+const DROP_RADIUS := 23.0
+const BEETLE := 36.0
+# Not packed arrays: Godot 4.8 takes constant ones for what they are not, and draws wild lines.
+const BEETLE_LEGS: Array[Array] = [[Vector2(0.3, 0.3), Vector2(0.5, 0.8), Vector2(0.85, 0.88)],
+	[Vector2(0.0, 0.4), Vector2(-0.05, 0.92), Vector2(-0.22, 1.1)], [Vector2(-0.35, 0.36), Vector2(-0.6, 0.8), Vector2(-0.98, 0.86)]]
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -29,12 +37,17 @@ var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
 var thief_colour := Color.WHITE
+var meat_colour := Color.WHITE
+var drop_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
+# Whether it is meat that the ant has in its jaws, and not a crumb.
+var _gives_meat := false
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
 var _thief_sign: ArrayMesh
+var _beetle_sign: ArrayMesh
 
 
 func _init() -> void:
@@ -47,6 +60,7 @@ func _init() -> void:
 func _ready() -> void:
 	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
 	_thief_sign = AntShape.sign_from_above(ANT_LENGTH * 0.5)
+	_beetle_sign = _beetle()
 	driver.ticked.connect(_read)
 	_read()
 
@@ -59,9 +73,12 @@ func _read() -> void:
 		_progress = progress
 		queue_redraw()
 	var deed := driver.world.deed()
-	if deed == _deed or _is_held:
+	var ant := driver.possessed_ant()
+	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
+	if (deed == _deed and gives_meat == _gives_meat) or _is_held:
 		return
 	_deed = deed
+	_gives_meat = gives_meat
 	visible = deed != Handling.Deed.NONE
 	queue_redraw()
 
@@ -120,10 +137,10 @@ func _draw() -> void:
 			_draw_jaws(middle)
 		Handling.Deed.FEED_LARVAE:
 			_draw_larva(middle + Vector2(16.0, 6.0))
-			_draw_crumb(middle - Vector2(46.0, 0.0))
+			_draw_food(middle - Vector2(46.0, 0.0))
 		Handling.Deed.FEED_QUEEN:
 			draw_mesh(_queen_sign, null, Transform2D(PI, middle + Vector2(22.0, 0.0)), queen_colour)
-			_draw_crumb(middle - Vector2(48.0, 0.0))
+			_draw_food(middle - Vector2(48.0, 0.0))
 		Handling.Deed.CLOSE_TUNNEL:
 			_draw_plug(middle)
 		Handling.Deed.TAKE_DIRT:
@@ -132,10 +149,67 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_DIRT:
 			_draw_dirt(middle - Vector2(0.0, 20.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.DRINK:
+			_draw_drop(middle + Vector2(0.0, 26.0))
+			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
+		Handling.Deed.TAKE_MEAT:
+			_draw_piece(middle + Vector2(0.0, 20.0), PIECE_RADIUS)
+			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
+		Handling.Deed.PUT_DOWN_MEAT:
+			_draw_piece(middle - Vector2(0.0, 22.0), PIECE_RADIUS)
+			_draw_arrow(middle + Vector2(0.0, 34.0), 1.0)
+		Handling.Deed.STORE_MEAT:
+			_draw_piece(middle - Vector2(0.0, 40.0), PIECE_RADIUS * 0.85)
+			_draw_arrow(middle, 1.0)
+			for crumb in HEAP:
+				_draw_piece(middle + crumb, HEAP_CRUMB_RADIUS * 1.2, meat_colour.darkened(0.12))
+		Handling.Deed.TAKE_HOLD:
+			draw_mesh(_beetle_sign, null, Transform2D(0.0, middle + Vector2(0.0, 20.0)), TEXT_COLOUR)
+			_draw_arrow(middle - Vector2(0.0, 46.0), -1.0)
+		Handling.Deed.LET_GO:
+			draw_mesh(_beetle_sign, null, Transform2D(0.0, middle - Vector2(0.0, 20.0)), TEXT_COLOUR)
+			_draw_arrow(middle + Vector2(0.0, 46.0), 1.0)
 
 
 func _draw_crumb(at: Vector2) -> void:
 	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at, CRUMB_RADIUS), false, crumb_colour)
+
+
+# What the ant has in its jaws to give away.
+func _draw_food(at: Vector2) -> void:
+	if _gives_meat:
+		_draw_piece(at, PIECE_RADIUS * 0.9)
+	else:
+		_draw_crumb(at)
+
+
+func _draw_piece(at: Vector2, radius: float, colour := meat_colour) -> void:
+	draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at, radius), false, colour)
+
+
+# A drop of something sweet, with the light on it.
+func _draw_drop(at: Vector2) -> void:
+	var outline := PackedVector2Array([at - Vector2(0.0, DROP_RADIUS * 1.9)])
+	for i in range(25):
+		outline.append(at + Vector2.from_angle(lerpf(-0.18 * PI, 1.18 * PI, i / 24.0)) * DROP_RADIUS)
+	draw_colored_polygon(outline, drop_colour)
+	outline.append(outline[0])
+	draw_polyline(outline, drop_colour.darkened(0.35), 2.0, true)
+	draw_circle(at + Vector2(-8.0, -4.0), 5.0, Color(1.0, 1.0, 1.0, 0.8), true, -1.0, true)
+
+
+# An insect from above, as something to drag.
+func _beetle() -> ArrayMesh:
+	var shape := Silhouette.new()
+	for side: float in [1.0, -1.0]:
+		for leg: Array in BEETLE_LEGS:
+			var points := PackedVector2Array()
+			for point: Vector2 in leg:
+				points.append(Vector2(point.x, point.y * side) * BEETLE)
+			shape.add_line(points, 4.5)
+	for part: Rect2 in [Rect2(-0.26, 0.0, 0.76, 0.5), Rect2(0.58, 0.0, 0.25, 0.36), Rect2(0.88, 0.0, 0.16, 0.2)]:
+		shape.add_shape(AntShape.ellipse(part.position * BEETLE, part.size * BEETLE), part.position * BEETLE)
+	return shape.to_mesh()
 
 
 func _draw_larva(at: Vector2) -> void:

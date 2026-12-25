@@ -197,6 +197,15 @@ func legs(of_look: Vector3i) -> Array[PackedVector3Array]:
 	return all
 
 
+# Where its hind part is and how large, as a transform from a circle with a radius of 1, in pixels: what
+# an ant has drunk shines through there.
+func hind_part(of_look: Vector3i) -> Transform2D:
+	var view := _view(of_look)
+	var part: Array = BODY[-1]
+	var ellipse_there := _seen_ellipse(part, of_look, view, Vector3(0.0, _bob(of_look), 0.0), 0.0)
+	return Transform2D(ellipse_there[2], ellipse_there[1], 0.0, ellipse_there[0])
+
+
 # How thick a leg is, in pixels, with an edge of this width all round.
 func leg_width(edge_px := 0.0) -> float:
 	return _width(LEG_WIDTH, edge_px)
@@ -256,6 +265,15 @@ func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 
 # One part of the body: an ellipsoid, and so an ellipse from any side.
 func _add_part(shape: Silhouette, part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float) -> void:
+	var seen := _seen_ellipse(part, of_look, view, bob, edge)
+	var outline := PackedVector2Array()
+	for unit in _circle:
+		outline.append(seen[0] + (unit * seen[1] as Vector2).rotated(seen[2]))
+	shape.add_shape(outline, seen[0])
+
+
+# Its middle, half its length and height, and how far it is tilted, in pixels and radians.
+func _seen_ellipse(part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float) -> Array:
 	var centre := _seen(Vector3(part[0], part[1], 0.0) + bob, of_look, view)
 	var half_length: float = part[2]
 	var half_height: float = part[3]
@@ -267,11 +285,7 @@ func _add_part(shape: Silhouette, part: Array, of_look: Vector3i, view: Vector3,
 		half = Vector2(Vector2(half_length * cos(view.x), half_width * sin(view.x)).length(),
 			Vector2(half_height * cos(view.y), half_width * sin(view.y)).length())
 	half = half * _scale(of_look) + Vector2(edge, edge)
-	var tilt := 0.0 if of_look.x & 1 == 1 else view.z * cos(view.x)
-	var outline := PackedVector2Array()
-	for unit in _circle:
-		outline.append(centre + (unit * half).rotated(tilt))
-	shape.add_shape(outline, centre)
+	return [centre, half, 0.0 if of_look.x & 1 == 1 else view.z * cos(view.x)]
 
 
 # A leg as hip, knee and foot, where it is in this frame of what the ant does.

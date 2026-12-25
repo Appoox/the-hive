@@ -6,6 +6,8 @@ class_name FoodSmellRenderer
 extends Node2D
 
 const SMELL_SHADER := preload("res://game/surface_view/food_smell.gdshader")
+# The smell of an insect that is dragged along follows it in steps of this many tiles.
+const SNAPS := 0.5
 # Set by the owning view before this enters the tree.
 var scene_sim: SurfaceSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
@@ -18,7 +20,7 @@ var opacity := 0.0:
 
 var _material := ShaderMaterial.new()
 # What is drawn now: where there is food, and where the wind blows to.
-var _drawn: Array[Vector2] = []
+var _drawn: Array[Vector4] = []
 var _drawn_wind := INF
 
 
@@ -46,14 +48,25 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-# Where the smell comes from now, in tiles, and how far the wind carries it, and how far it
-# gets all round.
-func _origins() -> Array[Vector2]:
-	var origins: Array[Vector2] = []
+# Where the smell comes from now, in tiles, what it is that smells there, 0 for seeds, 0.5 for
+# something sweet and 1 for meat, and a number that makes the strands of each strip its own.
+func _origins() -> Array[Vector4]:
+	var origins: Array[Vector4] = []
 	for source in scene_sim.sources:
 		if source.crumbs > 0:
-			origins.append(source.position)
+			origins.append(Vector4(source.position.x, source.position.y, 0.0, _own(hash(source.position))))
+	for drop in scene_sim.drops:
+		if drop.crumbs > 0:
+			origins.append(Vector4(drop.position.x, drop.position.y, 0.5, _own(hash(drop.position))))
+	for insect in scene_sim.insects:
+		if insect.pieces > 0:
+			# In steps, because all of it is drawn again whenever one of them has moved.
+			var place := insect.position.snappedf(SNAPS)
+			origins.append(Vector4(place.x, place.y, 1.0, _own(insect.id)))
 	return origins
+
+
+# How far the wind carries it, and how far it gets all round.
 
 
 func _reach() -> float:
@@ -64,9 +77,9 @@ func _near() -> float:
 	return scene_sim.food_smell_near
 
 
-# Two numbers from 0 to 1, as red and green, that make the strands of each strip its own.
-func _own(_i: int, origin: Vector2) -> Color:
-	return Color((hash(origin) % 997) / 997.0, (hash(origin + Vector2.ONE) % 991) / 991.0, 0.0)
+# A number from 0 to 1 for each of them.
+static func _own(of: int) -> float:
+	return fposmod(of * 0.618034, 1.0)
 
 
 # Each strip is drawn as the shape that holds it, narrow at the food and wide at the end. The
@@ -81,9 +94,9 @@ func _draw() -> void:
 		Vector2(maxf(_reach(), near), end), Vector2(-near, start)])
 	var along := Vector2.from_angle(_drawn_wind)
 	for i in range(_drawn.size()):
-		var source := _drawn[i]
+		var source := Vector2(_drawn[i].x, _drawn[i].y)
 		var corners := PackedVector2Array()
 		for corner in strip:
 			corners.append((source + along * corner.x + along.orthogonal() * -corner.y) * tile_render_size)
-		var own := _own(i, source)
+		var own := Color(_drawn[i].w, fposmod(_drawn[i].w * 7.31, 1.0), _drawn[i].z)
 		draw_polygon(corners, PackedColorArray([own, own, own, own]), strip)

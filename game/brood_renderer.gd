@@ -59,11 +59,13 @@ const BITES := 5
 class Meal:
 	var from: Vector2
 	var is_drop: bool  # from the crop of its nurse, and not a piece of a crumb
+	var is_meat: bool
 	var since := 0.0
 
-	func _init(nurse: Vector2, is_from_crop: bool) -> void:
+	func _init(nurse: Vector2, is_from_crop: bool, is_of_meat: bool) -> void:
 		from = nurse
 		is_drop = is_from_crop
+		is_meat = is_of_meat
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -74,6 +76,7 @@ var queen_renderer: QueenRenderer
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 var crumb_colour := Color.WHITE
+var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
@@ -107,8 +110,8 @@ func _process(delta: float) -> void:
 
 # A larva has been fed, from the crop of its nurse or with a piece of a crumb. `from` is where she has
 # her jaws, in tiles.
-func show_meal(larva_id: int, from: Vector2, is_from_crop: bool) -> void:
-	_meals[larva_id] = Meal.new(from, is_from_crop)
+func show_meal(larva_id: int, from: Vector2, is_from_crop: bool, is_meat := false) -> void:
+	_meals[larva_id] = Meal.new(from, is_from_crop, is_meat)
 
 
 # An ant has let go of a crumb: `from` is where its jaws are, in tiles. The sim has it on the floor
@@ -138,6 +141,8 @@ func _draw() -> void:
 	for crumb in scene_sim.loose_crumbs:
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect((crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size),
 			false, crumb_colour)
+	for piece in scene_sim.loose_meat:
+		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect((piece - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * 1.3 * tile_render_size), false, meat_colour)
 	for larva in world.colony.larvae:
 		if larva.scene_id == scene_sim.id and not larva.is_carried:
 			var out := queen_renderer.birth_share(larva.id) if queen_renderer != null else 1.0
@@ -205,7 +210,10 @@ func _draw_piece(meal: Meal, place: Vector2, mouth: Vector2, length: float) -> v
 	var left := 1.0 - floorf(maxf(meal.since - HANDED_OVER_IN, 0.0) / NIBBLES_FOR * BITES) / BITES
 	var at := (meal.from - place).lerp(mouth, there)
 	var radius := DROP_RADIUS if meal.is_drop else PIECE_RADIUS
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour if meal.is_drop else crumb_colour)
+	if meal.is_meat:
+		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at / length, radius * 1.15 * sqrt(left) / length), false, meat_colour)
+	else:
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour if meal.is_drop else crumb_colour)
 
 
 # A pupa lies on its side. The older it is, the more it has the colour of an ant.

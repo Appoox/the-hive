@@ -11,6 +11,8 @@ extends Node2D
 # between two of the row below. The heap is as steep as one of loose things is: every row ends
 # one crumb further in than the one below.
 const CRUMB_RADIUS := 0.105
+# A piece of meat is a little larger, so that they lie close.
+const MEAT_LARGER := 1.2
 const CRUMB_SPACING := 0.21
 const CRUMB_ROW_HEIGHT := 0.18
 # No crumb lies quite where it should, by up to so much, in tiles.
@@ -50,6 +52,7 @@ var scene_sim: NestSim
 var tile_render_size: float = 0.0
 # The owning view's export.
 var crumb_colour := Color.WHITE
+var meat_colour := Color.WHITE
 
 # How many crumbs are drawn now in each store.
 var _crumbs := PackedInt32Array()
@@ -71,8 +74,26 @@ func _ready() -> void:
 # An ant has just laid a crumb down at a store, or taken one from there. `at` is where its jaws are,
 # in tiles.
 func show_crumb(at: Vector2, is_taken: bool) -> void:
-	var store := scene_sim.stores.find(scene_sim.store_near(at))
-	var count := world.colony.crumbs_in(scene_sim.stores[store].food)
+	_show(at, is_taken, scene_sim.stores.find(scene_sim.store_near(at)))
+
+
+# The same with a piece of meat, at a larder.
+func show_piece(at: Vector2, is_taken: bool) -> void:
+	var nearest := -1
+	for i in range(scene_sim.larders.size()):
+		if nearest < 0 or scene_sim.larders[i].place.distance_to(at) < scene_sim.larders[nearest].place.distance_to(at):
+			nearest = i
+	if nearest >= 0:
+		_show(at, is_taken, scene_sim.stores.size() + nearest)
+
+
+# All the heaps there are: those of crumbs, and after them those of meat.
+func _heaps() -> Array[NestSim.Store]:
+	return scene_sim.stores + scene_sim.larders
+
+
+func _show(at: Vector2, is_taken: bool, store: int) -> void:
+	var count := world.colony.crumbs_in(_heaps()[store].food)
 	# The last one that is there, or the one that has just gone. If several come at once, each has a
 	# place of its own.
 	var index := count if is_taken else count - 1
@@ -87,7 +108,7 @@ func show_crumb(at: Vector2, is_taken: bool) -> void:
 # and it stays the same for seconds at a time.
 func _process(delta: float) -> void:
 	var crumbs := PackedInt32Array()
-	for store in scene_sim.stores:
+	for store in _heaps():
 		crumbs.append(world.colony.crumbs_in(store.food))
 	if crumbs != _crumbs or _places_for != scene_sim.terrain.changes():
 		_crumbs = crumbs
@@ -108,7 +129,7 @@ func _draw() -> void:
 	for i in range(_crumbs.size()):
 		for index in range(mini(_crumbs[i], _places[i].size())):
 			if not _flights.any(func(flight: Flight) -> bool: return flight.store == i and flight.index == index and not flight.is_out):
-				_draw_crumb(self, _places[i][index], index)
+				_draw_crumb(self, _places[i][index], index, i >= scene_sim.stores.size())
 
 
 func _draw_flying() -> void:
@@ -117,12 +138,16 @@ func _draw_flying() -> void:
 		var share := 1.0 - flight.share if flight.is_out else flight.share
 		var rises := RISES + RISES_PER_TILE * flight.jaws.distance_to(place)
 		# It is laid there, not thrown: it sets off gently and comes to rest gently.
-		_draw_crumb(_flying, flight.jaws.lerp(place, smoothstep(0.0, 1.0, share)) - Vector2(0.0, sin(share * PI) * rises), flight.index)
+		_draw_crumb(_flying, flight.jaws.lerp(place, smoothstep(0.0, 1.0, share)) - Vector2(0.0, sin(share * PI) * rises), flight.index, flight.store >= scene_sim.stores.size())
 
 
 # Mixed as if by chance, but always the same: presentation draws nothing at random (CLAUDE.md hard
 # rule 3 keeps chance to the sim).
-func _draw_crumb(canvas: CanvasItem, place: Vector2, index: int) -> void:
+func _draw_crumb(canvas: CanvasItem, place: Vector2, index: int, is_meat := false) -> void:
+	if is_meat:
+		canvas.draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(place * tile_render_size, CRUMB_RADIUS * MEAT_LARGER * tile_render_size),
+			false, meat_colour.darkened(CRUMB_SHADES[hash(index) % CRUMB_SHADES.size()]))
+		return
 	canvas.draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place * tile_render_size, CRUMB_RADIUS * tile_render_size),
 		false, crumb_colour.darkened(CRUMB_SHADES[hash(index) % CRUMB_SHADES.size()]))
 
@@ -139,7 +164,7 @@ func _place_of(flight: Flight) -> Vector2:
 func _look_for_places() -> void:
 	_places_for = scene_sim.terrain.changes()
 	_places.clear()
-	for store in scene_sim.stores:
+	for store in _heaps():
 		_places.append(_heap_on(scene_sim.floor_below(store.place)))
 
 
