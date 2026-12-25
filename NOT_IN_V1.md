@@ -102,16 +102,14 @@ list, say so instead of building it.
 
 ## Held for v2
 
-In rough priority order, if v0.6 turns out to be worth continuing:
+In rough priority order, if v0.6 turns out to be worth continuing. Much of it was taken
+off this list on 25 December 2026 and built (`DESIGN.md` §15.7). What is left:
 
-1. Satellite colonies via alates
-2. Designation-based digging
-3. Messenger ants replacing entrance glow
-4. Soldier possession
-5. Audio
-6. Enemy tunnelling and a second enemy type
-7. Day/night and seasons
-8. Levels of difficulty
-9. Food that is brought in in three ways, each with a food of its own: from mouth
+1. Audio
+2. Levels of difficulty
+3. Designation-based digging, as far as it goes beyond workers that finish the tunnel
+   you have begun (`DESIGN.md` §4.4)
+4. Weather and seasons
+5. Food that is brought in in three ways, each with a food of its own: from mouth
    to mouth, dropped near the entrance for others to carry on, and all the way
    (`DESIGN.md` §17)

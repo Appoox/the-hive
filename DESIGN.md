@@ -1160,20 +1160,14 @@ Where the questionnaires did not settle something, I have specified a default ra
 
 ## 17. Open for v2, deliberately
 
-Recorded so they are not forgotten, and not built:
+Recorded so they are not forgotten, and not built. What the user took off this list on 25 December 2026 is in §15.7:
 
-- Satellite colonies via alates — the v2 headline
-- Designation-based digging — the other v2 headline
-- Messenger ants replacing entrance glow
-- Soldier possession
+- Designation-based digging. Since v0.7 workers finish the tunnel that the player has begun (§4.4), which is part of it
 - Follower squad
-- **An enemy that tunnels.** Asked for on 24 December 2026, and left for v2 so that the worm is playable sooner. Wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia), so big worms could dig from the side of the map straight to the brood, and a tunnel that you closed would hold any of them up only for a while. Or a second enemy: thief ants, whose nests are [connected to those they rob by galleries that are too small for the other ants](https://animaldiversity.org/accounts/Solenopsis_molesta/).
-- Day/night, weather, seasons
+- Weather and seasons
 - **Three ways of bringing food in, each with a food of its own.** Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
 - Rival colonies
 - Audio
-- Corpses as food
-- Nurse ants physically feeding larvae
-- Spoil as a player-facing economy
+- Spoil as something that is counted
