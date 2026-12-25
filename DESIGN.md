@@ -158,7 +158,9 @@ res://
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary
     brood_renderer.gd       #   Draws the larvae, and crumbs that lie about
-    worm_renderer.gd
+    worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
+    worm.gdshader
+    worm_head.gd            #   Its head from the side, and how it eats
     queen_renderer.gd
     scent_overlay.gd        #   Shows one kind of scent in a scene, with scent.gdshader
     scent.gdshader
@@ -737,6 +739,8 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - A digging ant turns to where the thumb aims, leans into the ground, bites, and rakes the loose earth back under its body with its front feet. Real ants [dig with their jaws and push the soil back with their front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/).
   - A soldier is a little longer than a worker, and has a much larger head and larger jaws.
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
+  - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
+  - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
@@ -962,7 +966,7 @@ Ordered, like the lists above. Decided on 24 December 2026:
 - **The worm has a scent of its own** (§9). The wind carries it, as it does that of food, and ants that get into it raise the alarm. It stays on the ground for about a minute where the worm has been, and ants that cross it raise the alarm too. And soldiers shy away from it: they do not dare to bite while there is only weak alarm.
 - **Any worm can kill the queen,** the first one too. Before, the first three could not.
 - **The queen walks** (§7.2). She strolls through her chamber and lays wherever she is, gets away from the worm as far as she can, and comes to your ant if it has a crumb for her. She also breathes, moves her feelers and her head, and cleans herself. There are kinds of ant whose queen walks a lot: that of *Diacamma* [frequently roams the nest](https://pmc.ncbi.nlm.nih.gov/articles/PMC10075462/).
-- **You see how the worm eats.** A real one [rakes its prey in with the front half of its lower jaw, which flexes rapidly in and out](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
+- **You see how the worm eats.** A real one [rakes its prey in with the front half of its lower jaw, which flexes rapidly in and out](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/). And how it crawls is more like a real snake.
 - **The alarm button is smaller,** so that nobody presses it by accident.
 
 **Why the worm is not the one that was planned.** Before anything was built, the worm of `tuning.json` was worked out on 80 colonies of half an hour each: 200 health every time, the first at the nest after five minutes, one about every three and a half minutes after that. The nest then has two to four soldiers, and it takes four. Not one of 64 raids was driven off, even with every soldier there at once. With a first worm of 60 health, and 20 more each time, 57 of 64 were. Such a colony had 46 ants after half an hour, against 35 if its soldiers never came, and 50 without worms. So the alarm is worth raising, and a raid that gets through is not the end.

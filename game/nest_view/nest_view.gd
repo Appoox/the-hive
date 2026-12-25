@@ -476,6 +476,7 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
 	renderer.bite_colour = worm_bite_colour
 	renderer.hole_colour = hole_colour
 	renderer.soil_colour = heap_colour
+	renderer.shadow_colour = shadow_colour
 	renderer.larva_colour = larva_colour
 	renderer.crumb_colour = crumb_colour
 	renderer.ant_colour = ant_colour

@@ -1,6 +1,6 @@
 # game/worm_head.gd
 # The head of the worm in the nest, where it is seen from the side, and how it eats (DESIGN.md
-# §9, §11.3). WormRenderer has it drawn over the front end of the body.
+# §9, §11.3): what WormRenderer draws over the front end of the body, and behind it.
 #
 # Real blind snakes eat in a way of their own: the front half of the lower jaw flexes rapidly
 # in and out of the mouth, and with every stroke the prey is ratcheted in a little further. So
@@ -17,20 +17,25 @@ const STROKES := 5
 const OUT_UNTIL := 0.4
 const IN_UNTIL := 0.92
 # All of it is measured in how thick the worm is, from its middle to its side: x goes ahead and
-# y toward the ground. The upper head as [ahead, down, half length, half height].
-const SKULL: Array[float] = [0.03, -0.1, 0.72, 0.53]
+# y toward the ground. Its mouth when that is closed, from the front to the corner: the upper lip
+# stays there. And the front end of that.
+const MOUTH_LINE: Array[Vector2] = [Vector2(0.5, 0.2), Vector2(0.3, 0.25), Vector2(0.05, 0.25), Vector2(-0.2, 0.2), Vector2(-0.38, 0.12)]
+const UPPER_LIP := Vector2(0.56, 0.18)
 # The jaw: where its hinge is, how long it is, how thick from its middle to its side, how far
 # it opens, in radians, and how much further it reaches out then.
-const HINGE := Vector2(-0.42, 0.26)
+const HINGE := Vector2(-0.42, 0.3)
+const THROAT := Vector2(-0.55, 0.78)
 const JAW_LENGTH := 0.92
 const JAW_THICKNESS := 0.15
 const JAW_OPENS := 0.72
 const JAW_REACHES := 0.3
-# Where its lips are. What is further in than that is out of sight.
-const LIPS := Vector2(0.46, 0.3)
+# Where its lips are, and how far behind them prey is cut off: there it is in the dark.
+const LIPS := Vector2(0.42, 0.34)
+const OUT_OF_SIGHT := 0.4
 # Its one eye that shows, and how large that is.
-const EYE := Vector2(0.26, -0.24)
+const EYE := Vector2(0.1, -0.2)
 const EYE_RADIUS := 0.085
+const NOSTRIL := Vector2(0.42, -0.08)
 # How far the head jerks back with every stroke. And until when in its mouthful it takes hold,
 # as a share.
 const JERKS := 0.16
@@ -70,49 +75,52 @@ static func dart(share: float, reach: float) -> float:
 	return smoothstep(0.0, TAKES_HOLD_UNTIL, share) * (reach * (1.0 - smoothstep(0.85, 1.0, share)) - JERKS * (1.0 - jaw_out(share)))
 
 
-# Draws it on `canvas`. `place` is the middle of its head and `radius` how thick it is, in
-# pixels, `ahead` the way it faces and `down` the way to the ground it is on. `share` is how far
-# it is through with its mouthful, or below 0 if it has none. `larva_size` is half the length of
-# the larva, as `radius` is measured. `floor_y` is where the ground lies below, in pixels, and
-# `seconds` is for what goes on by itself.
-func draw(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2, down: Vector2, share: float, food: Food, larva_size: float, floor_y: float, tile: float, seconds: float) -> void:
+# Its eye, its nostril and its lips, over the front end of its body. `place` is the middle of its
+# head and `radius` how thick it is, in pixels, `ahead` the way it faces and `down` the way to the
+# ground that it is on.
+func draw_face(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2, down: Vector2, is_open: bool, tile: float) -> void:
 	canvas.draw_set_transform_matrix(Transform2D(ahead, down, place))
-	var out := jaw_out(share) if share >= 0.0 else 0.0
+	canvas.draw_circle(EYE * radius, EYE_RADIUS * radius, edge_colour, true, -1.0, true)
+	canvas.draw_circle(NOSTRIL * radius, EYE_RADIUS * 0.4 * radius, edge_colour, true, -1.0, true)
+	# Closed, its mouth is only a line. Open, that is the edge of the upper lip.
+	canvas.draw_polyline(_scaled(MOUTH_LINE, radius), Color(edge_colour, 1.0 if is_open else 0.8), edge_width * tile * (1.2 if is_open else 0.8), true)
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# Its open mouth, behind the upper half of its head: the jaw, and what it is eating. `share` is
+# how far it is through with its mouthful. `larva_size` is half the length of the larva, measured
+# as `radius` is. `floor_y` is where the ground lies below, in pixels, and `seconds` is for what
+# goes on by itself.
+func draw_mouth(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2, down: Vector2, share: float, food: Food, larva_size: float, floor_y: float, tile: float, seconds: float) -> void:
+	canvas.draw_set_transform_matrix(Transform2D(ahead, down, place))
+	var out := jaw_out(share)
 	var along := Vector2.from_angle(JAW_OPENS * out)
-	var hinge := HINGE * radius
-	var tip := hinge + along * (JAW_LENGTH + JAW_REACHES * out) * radius
-	if out > 0.02:
-		canvas.draw_colored_polygon(PackedVector2Array([hinge + Vector2(0.0, -0.3) * radius, Vector2(LIPS.x + 0.12, 0.0) * radius, tip, hinge + Vector2(-0.1, 0.12) * radius]), mouth_colour)
-	if share >= 0.0:
-		if food == Food.LARVA:
-			var inside := swallowed(share)
-			var turn := _off_the_ground(place + (ahead * LIPS.x + down * LIPS.y) * radius, ahead, down, larva_size * 2.0 * (1.0 - inside) * radius, floor_y)
-			_draw_larva(canvas, radius, inside, larva_size, turn + sin(seconds * WRIGGLES * TAU) * WRIGGLE * (1.0 - inside))
-		elif food == Food.CRUMBS:
-			_draw_crumbs(canvas, radius, share, tile)
-	# The jaw is thicker at the hinge, and its far end is round.
-	var jaw := PackedVector2Array()
+	var tip := (HINGE + along * (JAW_LENGTH + JAW_REACHES * out)) * radius
+	canvas.draw_colored_polygon(PackedVector2Array([Vector2(MOUTH_LINE[-1].x, -0.1) * radius, Vector2(UPPER_LIP.x - 0.06, -0.1) * radius, UPPER_LIP * radius,
+		tip + along * JAW_THICKNESS * radius, THROAT * radius]), mouth_colour)
+	if food == Food.LARVA:
+		var inside := swallowed(share)
+		var turn := _off_the_ground(place + (ahead * LIPS.x + down * LIPS.y) * radius, ahead, down, larva_size * 2.0 * (1.0 - inside) * radius, floor_y)
+		_draw_larva(canvas, radius, inside, larva_size, turn + sin(seconds * WRIGGLES * TAU) * WRIGGLE * (1.0 - inside))
+	elif food == Food.CRUMBS:
+		_draw_crumbs(canvas, radius, share, tile)
+	# The jaw goes from the corner of its mouth to a round tip, and back to the throat below.
+	var jaw := PackedVector2Array([MOUTH_LINE[-1] * radius])
 	var across := along.orthogonal()
 	for i in range(9):
 		var turn := PI * i / 8.0 - PI / 2.0
 		jaw.append(tip + (along * cos(turn) - across * sin(turn)) * JAW_THICKNESS * radius)
-	jaw.append(hinge - across * JAW_THICKNESS * 1.7 * radius)
-	jaw.insert(0, hinge + across * JAW_THICKNESS * 1.7 * radius)
+	jaw.append(THROAT * radius)
 	canvas.draw_colored_polygon(jaw, colour)
-	# Neither the hinge nor the back of its head has an edge: there the neck begins.
-	jaw[0] = jaw[0].lerp(jaw[1], 0.35)
-	jaw[jaw.size() - 1] = jaw[jaw.size() - 1].lerp(jaw[jaw.size() - 2], 0.35)
-	canvas.draw_polyline(jaw, edge_colour, edge_width * 1.3 * tile, true)
-	var skull := _ellipse(Vector2(SKULL[0], SKULL[1]) * radius, Vector2(SKULL[2], SKULL[3]) * radius)
-	canvas.draw_colored_polygon(skull, colour)
-	var front := PackedVector2Array()
-	for i in range(skull.size()):
-		var point := skull[(i + roundi(skull.size() / 2.0)) % skull.size()]
-		if point.x > -0.12 * radius:
-			front.append(point)
-	canvas.draw_polyline(front, edge_colour, edge_width * 1.3 * tile, true)
-	canvas.draw_circle(EYE * radius, EYE_RADIUS * radius, edge_colour, true, -1.0, true)
+	canvas.draw_polyline(jaw, edge_colour, edge_width * tile * 1.2, true)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func _scaled(points: Array[Vector2], radius: float) -> PackedVector2Array:
+	var scaled := PackedVector2Array()
+	for point in points:
+		scaled.append(point * radius)
+	return scaled
 
 
 # How far something this long has to be turned that sticks out of its mouth, so that it lies on
@@ -133,7 +141,7 @@ func _draw_larva(canvas: CanvasItem, radius: float, inside: float, size: float, 
 	var outline := PackedVector2Array()
 	for point in BroodRenderer.shape(BroodRenderer.THICKNESS, BroodRenderer.BEND * 0.5, BroodRenderer.TAPER):
 		outline.append((LIPS + Vector2(middle + point.x * size, point.y * size).rotated(turn)) * radius)
-	outline = _cut_off(outline, LIPS.x * radius)
+	outline = _cut_off(outline, (LIPS.x - OUT_OF_SIGHT) * radius)
 	if outline.size() < 3:
 		return
 	canvas.draw_colored_polygon(outline, larva_colour)
@@ -150,13 +158,6 @@ func _draw_crumbs(canvas: CanvasItem, radius: float, share: float, tile: float) 
 		var from := CRUMBS_FROM + Vector2(CRUMBS_APART * (i % 3), -0.16 if i >= 3 else 0.0)
 		var place := from.lerp(LIPS, raked) * radius
 		canvas.draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * tile * (1.0 - raked * raked * 0.6)), false, crumb_colour)
-
-
-static func _ellipse(middle: Vector2, half: Vector2) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in range(28):
-		points.append(middle + Vector2.from_angle(TAU * i / 28.0) * half)
-	return points
 
 
 # What is left of a shape beyond this line across it.
