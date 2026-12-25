@@ -107,7 +107,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._foraging = Foraging.from_dict(tuning.get("foraging", {}), pheromone_tuning)
 	if world._foraging == null:
 		return null
-	world._hauling = Hauling.from_dict(tuning.get("nestwork", {}))
+	world._hauling = Hauling.from_dict(tuning.get("nestwork", {}), terrain_tuning)
 	if world._hauling == null:
 		return null
 	world._digging = Digging.from_dict(tuning["nestwork"])
@@ -164,7 +164,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
 	for entrance in world.nest.entrances:
-		world._hauling.heap_up(entrance, floori(world.nest.open_area() / world._hauling.spoil_load / world.nest.entrances.size()))
+		world._hauling.heap_up(entrance, world.nest.open_area() / world.nest.entrances.size())
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
@@ -318,7 +318,7 @@ func retune(tuning: Dictionary) -> bool:
 	if movement == null:
 		return false  # Movement has already reported why.
 	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
-	var hauling := Hauling.from_dict(tuning.get("nestwork", {}))
+	var hauling := Hauling.from_dict(tuning.get("nestwork", {}), terrain_tuning)
 	var digging := Digging.from_dict(tuning.get("nestwork", {})) if hauling != null else null
 	var handling := Handling.from_dict(tuning.get("foraging", {})) if foraging != null else null
 	var alarm := Alarm.from_dict(tuning.get("pheromone", {})) if handling != null else null

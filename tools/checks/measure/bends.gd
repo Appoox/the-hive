@@ -10,7 +10,7 @@ func _init() -> void:
 		if k == "seeds": seeds = int(v)
 		elif k == "kind": kind = v
 		elif k.contains("."): tuning[k.get_slice(".", 0)][k.get_slice(".", 1)] = float(v)
-	movement = Movement.from_dict(tuning["movement"], tuning["terrain"]); foraging = Foraging.from_dict(tuning["foraging"], tuning["pheromone"]); hauling = Hauling.from_dict(tuning["nestwork"])
+	movement = Movement.from_dict(tuning["movement"], tuning["terrain"]); foraging = Foraging.from_dict(tuning["foraging"], tuning["pheromone"]); hauling = Hauling.from_dict(tuning["nestwork"], tuning["terrain"])
 	var T := Obstacle.Kind.TWIG; var O := Obstacle.Kind.STONE
 	var layouts := {"open": [], "twig across": [Obstacle.new(T, Vector2(76, 35), Vector2(76, 46), 0.35)], "twig, near its end": [Obstacle.new(T, Vector2(76, 39), Vector2(76, 53), 0.35)],
 		"twig aslant": [Obstacle.new(T, Vector2(70, 36), Vector2(82, 45), 0.35)], "large stone": [Obstacle.new(O, Vector2(75, 40.5), Vector2(75, 40.5), 3.8)], "small stone": [Obstacle.new(O, Vector2(75, 40.2), Vector2(75, 40.2), 1.2)],

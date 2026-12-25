@@ -94,7 +94,7 @@ func test_the_players_ant_wades_through_it_slowly():
 
 
 func test_the_player_can_carry_it_away_and_put_it_in_somebodys_way():
-	_dig_down(1)
+	_dig_down(2)
 	_tick(0.2)
 	world._movement.place(ant, nest.terrain, TOP_FLOOR + Vector2(-0.3, 0.0))
 	assert_eq(world.deed(), Handling.Deed.TAKE_DIRT)
@@ -104,9 +104,12 @@ func test_the_player_can_carry_it_away_and_put_it_in_somebodys_way():
 	world.tick(press)
 	_tick(0.1)
 	assert_eq(ant.carried, Ant.Carried.SPOIL)
-	assert_almost_eq(nest.dirt_area(), dirt - float(tuning["nestwork"]["player_load"]), 0.02)
-	# In the shaft between the store and the brood three loads close the way.
-	for i in range(3):
+	# As much as it can carry, if there is so much within its reach.
+	var taken := dirt - nest.dirt_area()
+	assert_almost_eq(taken, ant.load_cells / 64.0, 0.001)
+	assert_between(taken, 1.2, float(tuning["nestwork"]["player_load"]) + 0.02)
+	# In the shaft between the store and the brood two loads close the way.
+	for i in range(2):
 		ant.carried = Ant.Carried.SPOIL
 		ant.load_cells = world.hauling().cells_per_load(nest.terrain, true)
 		world._movement.place(ant, nest.terrain, Vector2(30.1, 11.0 + i * 0.3))
@@ -115,6 +118,35 @@ func test_the_player_can_carry_it_away_and_put_it_in_somebodys_way():
 		_tick(0.1)
 	assert_eq(ant.carried, Ant.Carried.NOTHING)
 	assert_eq(_way(nest.granary, nest.nursery), INF, "nobody gets down to the brood")
+
+
+func test_whoever_is_cut_off_clears_the_way_however_hungry_it_is():
+	tuning["nestwork"]["haul_chance"] = 0.0
+	_build()
+	# The way from the top chamber down to the store is full of dirt.
+	nest.put_dirt(Vector2(30.1, 8.0), 180)
+	_tick(0.5)
+	var others := nest.ants.filter(func(other: Ant) -> bool: return other != ant and other.caste == Ant.Caste.WORKER)
+	for other: Ant in others:
+		world._movement.place(other, nest.terrain, Vector2(33.0, 5.3))
+		other.reserve = other.full_reserve * 0.35
+	others[0].carried = Ant.Carried.FOOD
+	others[0].state = Ant.State.RETURNING
+	assert_true(nest.is_cut_off(others[0]))
+	_tick(90.0)
+	assert_false(nest.is_cut_off(others[0]), "they have got through")
+	assert_lt(others[0].hunger(), 0.6, "and to the food")
+
+
+func test_dirt_across_from_where_one_stands_can_be_got_at():
+	# It lies along one wall of the shaft. An ant on the other wall can step over into it.
+	var wall := Surface.nearest(nest.terrain, Vector2(29.0, 7.0))
+	var across := Surface.nearest(nest.terrain, Vector2(30.4, 7.0))
+	nest.put_dirt((wall["point"] as Vector2) + Vector2(0.15, 0.0), 24)
+	_tick(0.5)
+	assert_true(OutlineGraph.is_loose(nest.terrain, wall["square"], wall["index"]))
+	assert_false(OutlineGraph.is_loose(nest.terrain, across["square"], across["index"]))
+	assert_lt(nest.way_to_spoil.distance_from(across["square"], across["index"]), 0.3)
 
 
 func test_the_worm_does_not_get_through_either():

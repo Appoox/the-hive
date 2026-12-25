@@ -37,8 +37,8 @@ func follow(trails: Array, age: float) -> Array:
 	var n := 300
 	for i in range(n):
 		var ant := Ant.new(i); ant.state = Ant.State.FORAGING; foraging.set_out(ant, surface, rng); surface.add_ant(ant)
-	var hauling := Hauling.from_dict(t["nestwork"])
+	var hauling := Hauling.from_dict(t["nestwork"], t["terrain"])
 	for i in range(700):
-		for home in surface.update_ants(movement, foraging, Hauling.from_dict(t["nestwork"]) if i == 0 else hauling, 0.05, rng, []): surface.ants.erase(home)
+		for home in surface.update_ants(movement, foraging, Hauling.from_dict(t["nestwork"], t["terrain"]) if i == 0 else hauling, 0.05, rng, []): surface.ants.erase(home)
 	for i in range(trails.size()): got[i] = (100000 - surface.sources[i].crumbs) / float(n)
 	return got

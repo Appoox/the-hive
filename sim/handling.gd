@@ -162,7 +162,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.nest.put_dirt(NestSim.nose_of(ant), ant.load_cells)
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
-				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
+				world.hauling().drop_by_hand(ant, world.surface)
 		Deed.CLOSE_GALLERY:
 			world.thieves().close(world)
 		Deed.GO_ON_AS_SOLDIER:

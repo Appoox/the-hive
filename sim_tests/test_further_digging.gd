@@ -102,7 +102,8 @@ func test_the_queen_waits_while_all_the_beds_are_taken_and_a_worker_widens_the_n
 	_tick(3.0)
 	assert_true(nest.is_nursery_full)
 	assert_eq(world.colony.larvae.size(), larvae)
-	for i in range(20 * 60):
+	# She needs about a minute for an egg.
+	for i in range(20 * 90):
 		world.colony.intake = 1e3
 		world.tick(TickInput.away())
 	assert_gt(nest.layout.chambers[2].far_end, end + 1.0)

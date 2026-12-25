@@ -92,13 +92,14 @@ func look_for_dirt(terrain: Terrain, area: Rect2i) -> bool:
 
 
 # The pieces from which one steps into loose dirt, by their numbers: that is where ants get at
-# it.
+# it. That can be the wall across from it, too: somebody may be on a strip of ground from which
+# there is no other way.
 func edges_of_dirt() -> PackedInt32Array:
 	var edges := PackedInt32Array()
 	for number in range(is_filled.size()):
 		if is_filled[number] == 1 or is_gone[number] == 1:
 			continue
-		for other: int in [ahead[number], behind[number]]:
+		for other: int in [ahead[number], behind[number], facing[number]]:
 			if other >= 0 and is_filled[other] == 1 and is_gone[other] == 0:
 				edges.append(number)
 				break

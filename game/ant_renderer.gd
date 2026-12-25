@@ -112,6 +112,9 @@ const BOWS_FOR := 0.36
 const BOW := 0.17
 const FRONT_FEET := 0.34
 const TAKES_IN := Vector2(0.08, 0.26)
+# The player's ant can have more dirt in its jaws than the others: the lump is up to so many times as
+# large.
+const LARGEST_LOAD := 1.9
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
 const NODS := 0.07
@@ -220,6 +223,7 @@ class DrawnAnt:
 	# How much of its load has come into its jaws, from 0 to 1, and how far it bows, in radians.
 	var load_share := 1.0
 	var bow := 0.0
+	var load_size := 1.0  # how much larger its load of dirt is than a worker's
 	var mark := Color.WHITE  # of the player's
 	# How much of the crumb is left that it eats, from 0 to 1, and how large the drop is that it gives
 	# to another, as a share.
@@ -277,6 +281,8 @@ func _process(delta: float) -> void:
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
+		if ant.carried == Ant.Carried.SPOIL:
+			drawn.load_size = clampf(sqrt(ant.load_cells / float(driver.world.hauling().cells_per_load(driver.world.nest.terrain))), 0.8, LARGEST_LOAD)
 		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
 		drawn.drop = drop
 		if ant.meal_left > 0.0:
@@ -488,7 +494,7 @@ func _draw_shadow(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look)), null, footing.of_body(length_px).translated(of_body), shadow_colour)
 	if drawn.carried != Ant.Carried.NOTHING:
 		var place := _held(drawn) + of_body
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * length_px * drawn.load_share), false, shadow_colour)
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size), false, shadow_colour)
 
 
 # Where it holds what it has in its jaws, in pixels.
@@ -651,7 +657,7 @@ func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
 # too if the ant has one.
 func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	var centre := _held(drawn)
-	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share
+	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
 	var load_colour := crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour
 	if drawn.carried == Ant.Carried.LARVA:
 		# Held by its middle, across the way the ant goes as seen from above.

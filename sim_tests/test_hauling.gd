@@ -46,7 +46,7 @@ var world: World
 var nest: NestSim
 # The first entrance, and how much lay there at the start.
 var entrance: Entrance
-var heap_before: int
+var heap_before: float
 
 
 func before_each():
@@ -86,8 +86,8 @@ func _spoil_cells() -> int:
 # --- What digging leaves -----------------------------------------------------------
 
 func test_a_nest_starts_with_a_heap_of_what_was_dug_for_it():
-	assert_almost_eq(entrance.heap, floori(nest.terrain.open_area() / 0.25), 0)
-	assert_between(entrance.heap, 170, 200, "47 square tiles or so")
+	assert_almost_eq(entrance.heap, nest.terrain.open_area() / Hauling.HANDFUL, 1e-4)
+	assert_between(entrance.heap, 215.0, 250.0, "47 square tiles or so")
 	assert_almost_eq(entrance.heap_reach, entrance.radius + 0.1 * pow(entrance.heap, 1.0 / 3.0), 1e-4)
 	assert_eq(nest.spoil.size(), 0, "and none of it inside")
 
@@ -121,13 +121,12 @@ func test_idle_workers_carry_all_of_it_out():
 	var took := _run(200.0, func() -> bool: return nest.spoil.is_empty() and nest.ants.all(func(ant: Ant) -> bool: return ant.state == Ant.State.IDLE) \
 		and world.surface.ants.is_empty())
 	assert_lt(took, 150.0, "%d loads" % loads)
-	# A load may have dirt from two piles in it, so there can be fewer.
-	assert_between(entrance.heap, heap_before + loads - 2, heap_before + loads)
-	loads = entrance.heap - heap_before
+	var carried_out := cells / 64.0 / Hauling.HANDFUL
+	assert_almost_eq(entrance.heap, heap_before + carried_out, 1e-4)
 	assert_eq(_spoil_cells(), 0, "the ground is clean")
 	assert_eq(nest.spoil.size(), 0)
 	_run(20.0)
-	assert_eq(entrance.heap, heap_before + loads, "and then they stop")
+	assert_almost_eq(entrance.heap, heap_before + carried_out, 1e-4, "and then they stop")
 	assert_eq(world.surface.ants.size(), 0)
 	for ant in nest.ants:
 		assert_eq(ant.state, Ant.State.IDLE)
@@ -138,7 +137,7 @@ func test_every_load_taken_and_dropped_is_reported():
 	_dig(9.0)
 	var loads := world._hauling.loads_in(nest)
 	world.drain_events()
-	_run(120.0, func() -> bool: return entrance.heap == heap_before + loads)
+	_run(120.0, func() -> bool: return nest.spoil.is_empty() and nest.ants.all(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.NOTHING) and world.surface.ants.is_empty())
 	var taken := 0
 	var dropped := 0
 	for event in world.drain_events():
@@ -232,9 +231,9 @@ func test_a_hauler_that_the_player_goes_on_as_keeps_its_load():
 func test_missing_and_impossible_values_are_rejected():
 	var tuning: Dictionary = TUNING["nestwork"].duplicate()
 	tuning.erase("spoil_load")
-	assert_null(Hauling.from_dict(tuning))
+	assert_null(Hauling.from_dict(tuning, TUNING["terrain"]))
 	assert_push_error("missing \"spoil_load\"")
-	assert_null(Hauling.from_dict(TUNING["nestwork"].merged({"spoil_load": 0.0}, true)))
+	assert_null(Hauling.from_dict(TUNING["nestwork"].merged({"spoil_load": 0.0}, true), TUNING["terrain"]))
 	assert_push_error("spoil_load must be above 0")
-	assert_null(Hauling.from_dict(TUNING["nestwork"].merged({"haul_chance": 2.0}, true)))
+	assert_null(Hauling.from_dict(TUNING["nestwork"].merged({"haul_chance": 2.0}, true), TUNING["terrain"]))
 	assert_push_error("haul_chance must be at most 1")

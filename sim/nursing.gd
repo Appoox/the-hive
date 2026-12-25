@@ -78,6 +78,8 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 		return false
 	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST:
 		return false  # She has nothing to give them, and had better look for food.
+	if nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
+		return false  # She cannot get there. Something else has to be done first.
 	var first := nest.wards[0]
 	var hers := 0
 	for larva: Colony.Larva in nest.wards.duplicate():

@@ -17,6 +17,9 @@ const ZERO_OR_MORE: Array[String] = ["spoil_haul_time", "haul_chance", "heap_spr
 const CLEAR_OF_HOLE := 0.5
 # An ant gets at loose dirt that is no further from its nose than this, in tiles.
 const GRASP := 1.4
+# Heaps are measured in handfuls of so many square tiles of ground, however much anybody carries
+# at a time.
+const HANDFUL := 0.2
 
 
 # The spoil of one bite, where it was dug.
@@ -40,13 +43,15 @@ var spoil_haul_time: float
 # is fetching.
 var haul_chance: float
 # How far a heap reaches: this many tiles from the edge of the hole, times the cube root
-# of how many loads there are in it. Heaps of any size have the same shape.
+# of how many handfuls there are in it. Heaps of any size have the same shape.
 var heap_spread: float
+# How many cells of terrain there are in a square tile.
+var cells_in_tile: int
 
 
 # Reads and checks the "nestwork" tuning section. Returns null after push_error if
 # anything is missing or out of range.
-static func from_dict(nestwork_tuning: Dictionary) -> Hauling:
+static func from_dict(nestwork_tuning: Dictionary, terrain_tuning: Dictionary) -> Hauling:
 	if not TuningCheck.passes("Hauling", nestwork_tuning, ABOVE_ZERO, ZERO_OR_MORE, []):
 		return null
 	if float(nestwork_tuning["haul_chance"]) > 1.0:
@@ -58,6 +63,7 @@ static func from_dict(nestwork_tuning: Dictionary) -> Hauling:
 	hauling.spoil_haul_time = float(nestwork_tuning["spoil_haul_time"])
 	hauling.haul_chance = float(nestwork_tuning["haul_chance"])
 	hauling.heap_spread = float(nestwork_tuning["heap_spread"])
+	hauling.cells_in_tile = int(terrain_tuning["cells_per_tile"]) ** 2
 	return hauling
 
 
@@ -77,10 +83,14 @@ func loads_in(nest: NestSim) -> int:
 # Whether an idle worker that has rested takes it up now, by chance: only if there is more
 # spoil than ants on their way to it, and only while it has eaten its fill. A hungry
 # colony has more urgent things to do.
+#
+# But if the dirt cuts it off from the food or from the way out it takes it up at once, however
+# hungry it is.
 func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
-	if ant.caste != Ant.Caste.WORKER or ant.hunger() > nest.hungry_from or nest.spoil.is_empty():
+	if ant.caste != Ant.Caste.WORKER or nest.spoil.is_empty():
 		return false
-	if rng.next_float() >= haul_chance:
+	var is_cut_off := nest.is_cut_off(ant)
+	if not is_cut_off and (ant.carried != Ant.Carried.NOTHING or ant.hunger() > nest.hungry_from or rng.next_float() >= haul_chance):
 		return false
 	var fetching := 0
 	for other in nest.ants:
@@ -88,6 +98,10 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 			fetching += 1
 	if fetching >= loads_in(nest):
 		return false
+	if ant.carried == Ant.Carried.FOOD:
+		# It needs its jaws. Somebody will take the crumb to the store.
+		ant.carried = Ant.Carried.NOTHING
+		nest.drop_crumb(nest.jaws_place(ant))
 	ant.state = Ant.State.HAULING_SPOIL
 	ant.work_left = spoil_haul_time
 	return true
@@ -140,26 +154,31 @@ func is_far_enough(ant: Ant, surface: SurfaceSim) -> bool:
 func drop(ant: Ant, surface: SurfaceSim) -> void:
 	ant.carried = Ant.Carried.NOTHING
 	ant.work_left = spoil_haul_time
-	heap_up(surface.entrance_of(ant), 1)
+	heap_up(surface.entrance_of(ant), _area_of_load(ant))
 
 
 # The player's ant puts its load down outside. On a heap it belongs to the heap, and anywhere
 # else it is lost among the soil.
-func drop_by_hand(ant: Ant, surface: SurfaceSim, terrain: Terrain) -> void:
+func drop_by_hand(ant: Ant, surface: SurfaceSim) -> void:
 	var entrance := surface.nearest_entrance(ant.position)
 	if ant.position.distance_to(entrance.place) <= entrance.heap_reach + CLEAR_OF_HOLE:
-		heap_up(entrance, maxi(roundi(float(ant.load_cells) / cells_per_load(terrain)), 1))
+		heap_up(entrance, _area_of_load(ant))
 
 
-# Adds this many loads to the heap at an entrance.
-func heap_up(entrance: Entrance, loads: int) -> void:
-	entrance.heap += loads
+# How much ground an ant carries, in square tiles.
+func _area_of_load(ant: Ant) -> float:
+	return ant.load_cells / float(cells_in_tile)
+
+
+# Adds so much ground to the heap at an entrance, in square tiles.
+func heap_up(entrance: Entrance, area: float) -> void:
+	entrance.heap += area / HANDFUL
 	entrance.heap_reach = entrance.radius + heap_spread * pow(entrance.heap, 1.0 / 3.0)
 
 
 # What an ant does next that has come back in without a load: it goes for another, if
 # there is one and it has eaten its fill. Otherwise it is idle.
 func go_on(ant: Ant, nest: NestSim, stride: float) -> void:
-	if nest.spoil.is_empty() or ant.hunger() > nest.hungry_from:
+	if nest.spoil.is_empty() or (ant.hunger() > nest.hungry_from and not nest.is_cut_off(ant)):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = stride

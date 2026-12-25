@@ -242,7 +242,7 @@ const SLIDERS := {
 	"new": {
 		"dirt": [
 			["movement", "loose_dirt_speed", 0.05, 1.0, 0.05, "x"],
-			["nestwork", "player_load", 0.1, 2.0, 0.1, " tiles²"],
+			["nestwork", "player_load", 0.1, 4.0, 0.1, " tiles²"],
 			["nestwork", "tunnel_width_most", 1.5, 5.0, 0.1, " tiles"],
 			["nestwork", "dirt_reach", 0.0, 10.0, 0.5, " tiles"],
 			["nestwork", "scrape_rate", 0.1, 5.0, 0.1, " tiles²/s"],

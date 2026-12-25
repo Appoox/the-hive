@@ -43,7 +43,7 @@ func before_each():
 	surface = SurfaceSim.from_dict(SURFACE_TUNING, [entrance], rng)
 	surface.forage_scent = PheromoneField.from_dict(Vector2i(100, 60), PackedByteArray(), PHEROMONE_TUNING)
 	foraging = Foraging.from_dict(TUNING, PHEROMONE_TUNING)
-	hauling = Hauling.from_dict(NESTWORK_TUNING)
+	hauling = Hauling.from_dict(NESTWORK_TUNING, {"cells_per_tile": 8})
 	digging = Digging.from_dict(NESTWORK_TUNING)
 	nest = NestSim.new(Terrain.from_dict(NEST_MAP, TERRAIN_TUNING))
 	# Nothing opens the top of that ground. It does as well for the way out to end at the

@@ -31,7 +31,7 @@ func before_each():
 	rng = Rng.new(8471)
 	movement = Movement.from_dict(MOVEMENT_TUNING, TERRAIN_TUNING)
 	foraging = Foraging.from_dict(FORAGING_TUNING, PHEROMONE_TUNING)
-	hauling = Hauling.from_dict(NESTWORK_TUNING)
+	hauling = Hauling.from_dict(NESTWORK_TUNING, {"cells_per_tile": 8})
 
 
 func _surface(changes := {}) -> SurfaceSim:

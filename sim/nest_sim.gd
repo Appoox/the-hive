@@ -496,6 +496,12 @@ func _way_to_dirt(movement: Movement) -> DistanceField:
 	return way if way != null else way_to(spoil[0].place, movement)
 
 
+# Whether loose dirt cuts an ant off from the stores or from the way out. Then nothing is more
+# urgent than to clear it away.
+func is_cut_off(ant: Ant) -> bool:
+	return not spoil.is_empty() and ant.is_on_surface() and (way_in.distance_from(ant.square, ant.segment_index) == INF or distance_to(nearest_entrance(ant), ant) == INF)
+
+
 # Whether there is any loose dirt within reach of a place.
 func has_dirt_near(place: Vector2, reach: float) -> bool:
 	for pile in spoil:
@@ -613,8 +619,9 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				foraging.idle(ant, self, movement, hauling, digging, dt, rng, closing)
 				continue
 			var way := entrance_of(ant).way if ant.state == Ant.State.FORAGING else way_in
-			if not plugs.is_empty() and ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF:
-				# The player has closed the way. It waits here, and may help to open it again.
+			if (not plugs.is_empty() or not spoil.is_empty()) and ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF:
+				# The player has closed the way, or there is loose dirt in it. It waits here, and may help to
+				# open it again.
 				ant.state = Ant.State.IDLE
 				ant.stride_left = 0.0
 				continue
