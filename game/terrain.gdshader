@@ -184,7 +184,7 @@ void fragment() {
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
 	air = mix(air, sky_colour.rgb, daylight(p));
 	float spoil = smoothstep(0.45, 0.6, density.b);
-	air = mix(air, loose_dirt, spoil * 0.7);
+	air = mix(air, loose_dirt * 0.94, spoil * 0.92);
 
 	// Antialiased edge between air and ground at the outline (density 0.5).
 	float aa = max(fwidth(density.r), 1e-4);
