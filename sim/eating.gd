@@ -107,6 +107,7 @@ func update(world: World, dt: float) -> void:
 			ant.busy_left = maxf(ant.busy_left - dt, 0.0)
 			ant.meal_left = maxf(ant.meal_left - dt, 0.0)
 			ant.share_left = maxf(ant.share_left - dt, 0.0)
+			ant.drinks_left = maxf(ant.drinks_left - dt, 0.0)
 			if is_on:
 				_digest(ant, world.colony)
 	if not is_on:
@@ -119,7 +120,7 @@ func update(world: World, dt: float) -> void:
 			_feed_yours(ant, world)
 		elif ant.state == Ant.State.EATING:
 			_go_to_eat(ant, world, dt)
-		elif ant.hunger() >= eats_from and ant.crop <= 0.0 and _is_free(ant) and _can_get_food(ant, world):
+		elif ant.hunger() >= eats_from and ant.crop <= 0.0 and _is_free(ant) and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null):
 			ant.state = Ant.State.EATING
 			ant.rest_left = 0.0
 	for ant in world.surface.ants:
@@ -135,7 +136,7 @@ func _digest(ant: Ant, colony: Colony) -> void:
 		var amount := ant.crop
 		ant.crop = 0.0
 		swallow(ant, amount, colony)
-	if ant.carried == Ant.Carried.FOOD and ant.hunger() >= EATS_ITS_LOAD_FROM:
+	if ant.has_food() and ant.hunger() >= EATS_ITS_LOAD_FROM:
 		ant.carried = Ant.Carried.NOTHING
 		_begin_meal(ant, colony)
 	ant.vigour = lerpf(1.0, faint_speed, faintness(ant)) if ant.is_steered else 1.0
@@ -192,8 +193,27 @@ func _can_get_food(ant: Ant, world: World) -> bool:
 	return world.nest.crumbs_to_spare > 0 and world.nest.way_to_food.distance_from(ant.square, ant.segment_index) < INF
 
 
+# With nothing left in the stores a hungry ant eats what is meant for the larvae: the larder where she
+# finds that, or null.
+func _has_to_eat_meat(ant: Ant, world: World) -> NestSim.Store:
+	if not world.foods().is_on or not world.nest.is_out_of_food or ant.hunger() < Foods.EATS_MEAT_FROM:
+		return null
+	var larder := world.foods().larder_with_meat(world.nest)
+	if larder == null or world.nest.way_to_place(larder.place, world.movement()).distance_from(ant.square, ant.segment_index) == INF:
+		return null
+	return larder
+
+
 func _go_to_eat(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
+	var larder := _has_to_eat_meat(ant, world) if ant.is_on_surface() else null
+	if larder != null:
+		if world.movement().follow(ant, nest.terrain, nest.way_to_place(larder.place, world.movement()), dt) or nest.is_at_store(ant, larder):
+			ant.state = Ant.State.IDLE
+			ant.stride_left = 0.0
+			world.foods().take_piece(larder, ant, world)
+			_begin_meal(ant, world.colony)
+		return
 	if ant.is_on_surface() and not _can_get_food(ant, world):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = 0.0

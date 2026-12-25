@@ -79,6 +79,10 @@ var discouraged_time: float
 var idle_walk: float
 var idle_rest: float
 var idle_speed_share: float
+# Whether whatever has died is meat, and not just any food (Foods). World says so. And how many times
+# as much scent an ant lays that comes from an insect: it takes several to bring that home.
+var has_meat := false
+var calls_for_help := 1.0
 
 
 # Reads and checks the "foraging" and "pheromone" tuning sections. Returns null after
@@ -150,6 +154,12 @@ func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
 	if ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
 		return false
 	var crumb := scene.loose_crumb_near(ant.position, food_reach) if not scene.loose_crumbs.is_empty() else -1
+	var piece := scene.loose_meat_near(ant.position, food_reach) if crumb < 0 and not scene.loose_meat.is_empty() else -1
+	if piece >= 0:
+		scene.loose_meat.remove_at(piece)
+		ant.carried = Ant.Carried.MEAT
+		ant.state = Ant.State.RETURNING
+		return true
 	if crumb < 0:
 		return takes_from_remains(ant, scene)
 	scene.loose_crumbs.remove_at(crumb)
@@ -166,7 +176,7 @@ func takes_from_remains(ant: Ant, scene: SceneSim) -> bool:
 	if body == null:
 		return false
 	body.crumbs -= 1
-	ant.carried = Ant.Carried.FOOD
+	ant.carried = Ant.Carried.MEAT if has_meat and body.is_meat() else Ant.Carried.FOOD
 	ant.state = Ant.State.RETURNING
 	return true
 
@@ -299,7 +309,7 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	ant.stride_left = stride
 	# Food that it smells comes before any trail, and for scouts too. The closer it is, the
 	# likelier the ant turns that way (DESIGN.md §6.3).
-	var food := surface.smelliest_near(ant.position)
+	var food := surface.smelliest_near(ant.position, ant)
 	if food != Vector2.INF and rng.next_float() < surface.food_smell_at(food, ant.position):
 		ant.wanted_bearing = (food - ant.position).angle()
 		return
@@ -375,8 +385,11 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 # An ant that carries food lays scent along its way, in the nest too (DESIGN.md
 # §5.2). `nose` is where it has got to, `walked` tiles from where it was.
 func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
-	if ant.carried == Ant.Carried.FOOD:
-		scene.forage_scent.lay(nose, (player_trail_strength if ant.is_steered else ai_trail_strength) * walked)
+	if ant.has_food() or ant.has_drunk:
+		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
+		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
+			strength *= calls_for_help
+		scene.forage_scent.lay(nose, strength * walked)
 
 
 # The player has let go of an ant, which goes on by itself from where it is: home with
@@ -388,7 +401,9 @@ func take_over(ant: Ant) -> void:
 	ant.stride_left = stride
 	ant.search_left = search_time
 	ant.rest_left = 0.0
-	if ant.carried == Ant.Carried.FOOD:
+	if ant.insect_id >= 0:
+		ant.state = Ant.State.PULLING
+	elif ant.has_food() or (ant.has_drunk and ant.scene_id == SceneSim.SceneId.SURFACE):
 		ant.state = Ant.State.RETURNING
 	elif ant.carried == Ant.Carried.LARVA:
 		ant.state = Ant.State.CARRYING_BROOD

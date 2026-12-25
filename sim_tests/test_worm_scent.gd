@@ -23,6 +23,7 @@ func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
 	# A start of its own: how many the game begins with may change.
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
+	tuning.erase("foods")  # Everybody lives on crumbs here.
 	tuning["worm"] = WORM.duplicate()
 	tuning["combat"] = COMBAT.duplicate()
 	tuning["pheromone"]["worm_half_life"] = 20.0

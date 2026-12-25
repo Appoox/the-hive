@@ -25,6 +25,12 @@ enum Deed {
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
 	CLOSE_GALLERY,   # Closing the hole that thief ants come through.
 	BITE,            # A soldier bites the worm, for as long as the button is held.
+	DRINK,           # Its fill of something sweet, to give to the others at home.
+	TAKE_MEAT,       # A piece, from an insect, from whatever has died, or from the larder.
+	PUT_DOWN_MEAT,
+	STORE_MEAT,
+	TAKE_HOLD,       # Of an insect, to drag it along. The thumb says where to.
+	LET_GO,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -65,11 +71,13 @@ static func from_dict(foraging_tuning: Dictionary) -> Handling:
 # What the button does for this ant now.
 func deed_for(ant: Ant, world: World) -> Deed:
 	var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
+	if ant.insect_id >= 0:
+		return Deed.LET_GO
 	if ant.caste == Ant.Caste.SOLDIER:
-		# A soldier carries nothing and closes nothing. It fights.
+		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
-		return Deed.NONE
+		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else Deed.NONE
 	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
 		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
@@ -86,15 +94,23 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if minf(to_store, to_queen) > granary_reach:
 			return Deed.FOUND_STORE if _can_found_store(ant, world.nest) else Deed.PUT_DOWN_FOOD
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
+	if ant.carried == Ant.Carried.MEAT:
+		return _where_meat_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
 		return Deed.PUT_DOWN_DIRT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
 	var scene := world.scenes[ant.scene_id]
+	if _insect_to_pull(ant, world) != null:
+		return Deed.TAKE_HOLD
+	if _meat_near(ant, world):
+		return Deed.TAKE_MEAT
 	if scene.loose_crumb_near(ant.position, take_reach) >= 0 or scene.remains_near(ant.position, food_reach) != null:
 		return Deed.TAKE_FOOD
 	if not is_in_nest:
-		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
+		if world.surface.food_near(ant.position, food_reach) != null:
+			return Deed.TAKE_FOOD
+		return Deed.DRINK if world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony) else Deed.NONE
 	var store := world.nest.store_near(ant.position)
 	if ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food):
 		return Deed.TAKE_FOOD
@@ -147,6 +163,19 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			_take_crumb(ant, world)
 			ant.carried = Ant.Carried.FOOD
 			ant.is_scouting = false
+		Deed.DRINK:
+			world.foods().drink(ant, world.surface.drop_near(ant.position, food_reach), world.colony)
+		Deed.TAKE_HOLD:
+			world.foods().take_hold(ant, _insect_to_pull(ant, world), world.surface)
+		Deed.LET_GO:
+			ant.insect_id = -1
+		Deed.TAKE_MEAT:
+			_take_piece(ant, world)
+		Deed.PUT_DOWN_MEAT:
+			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
+			scene.let_fall(ant)
+		Deed.STORE_MEAT:
+			world.foods().store_piece(ant, world)
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
 			scene.drop_crumb(scene.jaws_place(ant))
@@ -182,8 +211,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.carried = Ant.Carried.NOTHING
 			world.store_crumb(ant)
 		Deed.FEED_QUEEN:
+			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or not world.foods().is_on)
 			ant.carried = Ant.Carried.NOTHING
-			world.nest.queen.take_crumb()
 			if not world.eating().is_on:
 				world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
@@ -207,6 +236,70 @@ func _to_hungry_larva(ant: Ant, world: World) -> float:
 		if larva.scene_id == ant.scene_id and world.colony.is_due(larva, HUNGRY_FROM):
 			nearest = minf(nearest, larva.place.distance_to(ant.position))
 	return nearest
+
+
+# The insect beside the ant, if it is of any use to take hold of that: if the ant can drag it all by
+# itself, or if there are others who pull as well. Else null: whoever finds one alone bites off a piece
+# and goes for help.
+func _insect_to_pull(ant: Ant, world: World) -> Insect:
+	if ant.scene_id != SceneSim.SceneId.SURFACE:
+		return null
+	var insect := world.surface.insect_near(ant.position, take_reach)
+	if insect == null or insect.is_home or insect.holders >= insect.places():
+		return null
+	return insect if insect.holders > 0 or world.foods().is_light_enough(insect) else null
+
+
+# Whether there is a piece of meat to be had here: from an insect, from something that has died, one
+# that lies about, or from the larder.
+func _meat_near(ant: Ant, world: World) -> bool:
+	if not world.foods().is_on:
+		return false
+	var scene := world.scenes[ant.scene_id]
+	var body := scene.remains_near(ant.position, food_reach)
+	if scene.loose_meat_near(ant.position, take_reach) >= 0 or (body != null and body.is_meat()):
+		return true
+	if scene == world.surface:
+		return world.surface.insect_near(ant.position, take_reach) != null
+	return _larder_near(ant, world) != null
+
+
+func _larder_near(ant: Ant, world: World) -> NestSim.Store:
+	for larder in world.nest.larders:
+		if larder.place.distance_to(ant.position) <= granary_reach and world.colony.is_a_crumb(larder.food):
+			return larder
+	return null
+
+
+func _take_piece(ant: Ant, world: World) -> void:
+	var scene := world.scenes[ant.scene_id]
+	var loose := scene.loose_meat_near(ant.position, take_reach)
+	var body := scene.remains_near(ant.position, food_reach)
+	if loose >= 0:
+		scene.loose_meat.remove_at(loose)
+	elif body != null and body.is_meat():
+		body.crumbs -= 1
+	elif scene == world.surface:
+		world.foods().cut(ant, world.surface.insect_near(ant.position, take_reach), world)
+		return
+	else:
+		world.foods().take_piece(_larder_near(ant, world), ant, world)
+	ant.carried = Ant.Carried.MEAT
+
+
+# What the button does with a piece of meat: larvae, the queen and the larder are often close together,
+# so it is whatever is nearest.
+func _where_meat_goes(ant: Ant, world: World) -> Deed:
+	if ant.scene_id == SceneSim.SceneId.SURFACE:
+		return Deed.PUT_DOWN_MEAT
+	var to_larva := _to_hungry_larva(ant, world)
+	var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
+	var to_larder := ant.position.distance_to(world.foods().larder_of(world.nest).place)
+	if to_larva <= take_reach and to_larva < minf(to_larder, to_queen):
+		return Deed.FEED_LARVAE
+	if minf(to_larder, to_queen) > granary_reach:
+		return Deed.PUT_DOWN_MEAT
+	return Deed.FEED_QUEEN if to_queen < to_larder else Deed.STORE_MEAT
 
 
 # Whether a crumb that the ant puts down here is the first of a new store.

@@ -32,6 +32,11 @@ static func of(world: World) -> PackedByteArray:
 	for bite in world.nest.bites:
 		state.append([bite.centre, bite.radius, bite.direction])
 	state.append(world.surface.earth.heights)
+	state.append([world.colony.meat, world.surface.loose_meat, world.nest.loose_meat])
+	for drop in world.surface.drops:
+		state.append([drop.position, drop.crumbs])
+	for insect in world.surface.insects:
+		state.append([insect.id, insect.position, insect.bearing, insect.pieces, insect.is_home])
 	state.append([world.surface.regrowth, world.surface.wind, world.surface._wind_goal, world.surface._wind_left])
 	for obstacle in world.surface.obstacles:
 		state.append([obstacle.kind, obstacle.from, obstacle.to, obstacle.radius])

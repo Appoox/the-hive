@@ -19,6 +19,12 @@ const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_de
 
 # A larva that becomes a queen eats so many times as much.
 const ROYAL_EATS := 3.0
+# Where eggs cost meat, the queen lays as fast as she can when the ants are no hungrier than the first of
+# these on average, and not at all from the second on. And there has to be food at home for all of
+# them for so long, in seconds.
+const WELL_FED_AT := 0.22
+const HUNGRY_AT := 0.32
+const LASTS_FOR := 120.0
 # An egg gets to be this large, as a share of a grown larva.
 const EGG_GROWS := 0.08
 
@@ -47,6 +53,9 @@ class Larva:
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0
 	var nurse_id := -1
+	# How much longer it can grow on the meat that it has been given, in seconds (Foods). On anything
+	# else it only stays alive.
+	var grows_for := 0.0
 	# Whether it becomes a queen. Then it eats more.
 	var is_royal := false
 
@@ -60,6 +69,10 @@ class Larva:
 
 # The food in the granary. It arrives in crumbs and is one pool from then on.
 var food := 0.0
+# The meat in the larders, measured as `food` is: a piece is as much as a crumb. And how much of it a
+# larva needs until it is grown (Foods). Where that is 0 it grows on crumbs.
+var meat := 0.0
+var meat_per_larva := 0.0
 # The food that has been coming in lately, per second: an average over about the
 # last intake_time seconds, in which what came in longer ago counts for less.
 var intake := 0.0
@@ -230,9 +243,40 @@ func reckon_eggs(dt: float, ant_count: int, eggs_per_crumb: int) -> void:
 	next_larva = minf(next_larva + clampf(left_over / cost, 0.0, 1.0 / _egg_interval) * dt, eggs_per_crumb)
 
 
+# The same where eggs are laid for meat, and that is what an ant costs (Foods). Then she lays as fast as
+# she can while the ants are well fed, and not at all once they go hungry. `in_reach` is all the other
+# food at home, in the stores and in their crops. What comes in need not be reckoned up for that: if it
+# is too little for so many ants, they get hungrier.
+func reckon_eggs_by_hunger(dt: float, ants: Array[Ant], in_reach: float, eggs_per_piece: int) -> void:
+	intake *= exp(-dt / _intake_time)
+	alert *= exp(-dt / _alert_time)
+	var hunger := 0.0
+	for ant in ants:
+		hunger += ant.hunger()
+	hunger /= maxi(ants.size(), 1)
+	var share := clampf(inverse_lerp(HUNGRY_AT, WELL_FED_AT, hunger), 0.0, 1.0)
+	if in_reach < ants.size() * _food_upkeep_per_ant * LASTS_FOR:
+		share = 0.0
+	next_larva = minf(next_larva + share / _egg_interval * dt, eggs_per_piece)
+
+
 func store_crumb() -> void:
 	food += _food_per_crumb
-	intake += _food_per_crumb / _intake_time
+	count_intake(_food_per_crumb)
+
+
+# So much food has come in, whether into a store or in the crop of an ant.
+func count_intake(amount: float) -> void:
+	intake += amount / _intake_time
+
+
+# How many pieces of meat there are, the last of them perhaps only in part.
+func pieces_stored() -> int:
+	return crumbs_in(meat)
+
+
+func has_piece() -> bool:
+	return is_a_crumb(meat)
 
 
 # Whether there is a whole crumb in the store.
@@ -304,7 +348,14 @@ func needs_nurses() -> bool:
 
 # Whether a larva could do with something to eat: whether what it has got is down to this share.
 func is_due(larva: Larva, share: float) -> bool:
-	return needs_nurses() and larva.is_at_home() and stage_of(larva) == Stage.LARVA and larva.fed_for <= _fed_lasts * share
+	if not needs_nurses() or not larva.is_at_home() or stage_of(larva) != Stage.LARVA:
+		return false
+	return larva.fed_for <= _fed_lasts * share or (has_piece() and lacks_meat(larva, share))
+
+
+# Whether a larva could do with some meat, in the same way.
+func lacks_meat(larva: Larva, share: float) -> bool:
+	return meat_per_larva > 0.0 and larva.grows_for <= _fed_lasts * share
 
 
 # Gives a crumb to these larvae, as much to each as it can take. Returns what is left of it.
@@ -320,6 +371,23 @@ func feed_brood(eaters: Array[Larva], amount: float) -> float:
 		larva.fed_for += bite / _ration(larva)
 		left -= bite
 	return left
+
+
+# The same with meat: on that they grow.
+func feed_meat(eaters: Array[Larva], amount: float) -> float:
+	var left := amount
+	for larva in eaters:
+		var ration := _meat_ration(larva)
+		var bite := minf((_fed_lasts - larva.grows_for) * ration, left)
+		larva.grows_for += bite / ration
+		larva.fed_for = maxf(larva.fed_for, larva.grows_for)
+		left -= bite
+	return left
+
+
+# How much meat a larva eats in a second.
+func _meat_ration(larva: Larva) -> float:
+	return (ROYAL_EATS if larva.is_royal else 1.0) * meat_per_larva * _food_per_crumb / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
 
 
 # How much food fills a larva that has nothing left.
@@ -401,6 +469,7 @@ func spread_ages() -> void:
 	for i in range(larvae.size()):
 		larvae[i].growth = _larva_maturation_time * (larvae.size() - i) / (larvae.size() + 1.0)
 		larvae[i].fed_for = _fed_lasts
+		larvae[i].grows_for = _fed_lasts
 
 
 # Takes the larvae that are ready to be ants out of the brood, and returns them. One that
@@ -465,7 +534,9 @@ func _feed_larvae(dt: float) -> void:
 		elif larva.fed_for > 0.0:
 			# It has eaten that already: a nurse has taken it out of the store.
 			larva.fed_for = maxf(larva.fed_for - dt, 0.0)
-			larva.growth += dt
+			if meat_per_larva <= 0.0 or larva.grows_for > 0.0:
+				larva.growth += dt
+			larva.grows_for = maxf(larva.grows_for - dt, 0.0)
 			larva.hunger = maxf(larva.hunger - dt, 0.0)
 		else:
 			larva.hunger += dt

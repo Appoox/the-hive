@@ -61,6 +61,13 @@ var obstacles: Array[Obstacle] = []
 # What has been carried out of the nest, where it lies.
 var earth: EarthField
 var sources: Array[FoodSource] = []
+# Where there is something sweet to drink, and the dead insects that lie about (Foods).
+var drops: Array[FoodSource] = []
+var insects: Array[Insect] = []
+# Whether the workers look for meat now, and with how much in its crop an ant still wants to drink.
+# Foods says so. What they have no use for does not draw them.
+var is_meat_wanted := true
+var thirsty_below := 0.0
 # How far the wind carries the smell of a source, in tiles, by how much it gets wider on
 # every tile of the way, to either side, and how far it can be smelled all round, wherever
 # the wind goes.
@@ -182,6 +189,28 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	return nearest
 
 
+# The nearest drop within `reach` tiles that has any left in it, or null.
+func drop_near(place: Vector2, reach: float) -> FoodSource:
+	var nearest: FoodSource = null
+	for drop in drops:
+		var distance := place.distance_to(drop.position)
+		if drop.crumbs > 0 and distance <= reach:
+			nearest = drop
+			reach = distance
+	return nearest
+
+
+# The nearest insect whose edge is within `reach` tiles, or null.
+func insect_near(place: Vector2, reach: float) -> Insect:
+	var nearest: Insect = null
+	for insect in insects:
+		var distance := insect.distance_to(place)
+		if insect.pieces > 0 and distance <= reach:
+			nearest = insect
+			reach = distance
+	return nearest
+
+
 # How strongly a source smells at a place, from 0 to 1.
 #
 # This is no pheromone. No ant lays it, and it neither spreads nor fades: it is there
@@ -221,8 +250,8 @@ func food_smelled(place: Vector2) -> FoodSource:
 
 
 # Where the food lies that smells strongest at a place: a source, or something that has died.
-# Vector2.INF if there is nothing to smell.
-func smelliest_near(place: Vector2) -> Vector2:
+# Vector2.INF if there is nothing to smell. With an ant it is only what that one has any use for.
+func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 	var source := food_smelled(place)
 	var found := source.position if source != null else Vector2.INF
 	var strongest := smell_of(source, place) if source != null else 0.0
@@ -230,6 +259,14 @@ func smelliest_near(place: Vector2) -> Vector2:
 		if body.crumbs > 0 and food_smell_at(body.position, place) > strongest:
 			strongest = food_smell_at(body.position, place)
 			found = body.position
+	for drop in drops if ant == null or ant.crop < thirsty_below else []:
+		if drop.crumbs > 0 and food_smell_at(drop.position, place) > strongest:
+			strongest = food_smell_at(drop.position, place)
+			found = drop.position
+	for insect in insects if ant == null or is_meat_wanted else []:
+		if insect.pieces > 0 and food_smell_at(insect.position, place) > strongest:
+			strongest = food_smell_at(insect.position, place)
+			found = insect.position
 	return found
 
 
@@ -260,7 +297,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			continue  # Those are up to Brood and Defence, or are eating.
 		var before := ant.position
 		if ant.is_steered:
-			var strength := minf(ant.move_intent.length(), 1.0)
+			var strength := minf(ant.move_intent.length(), 1.0) if ant.insect_id < 0 else 0.0
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
 				movement.walk(ant, strength, dt, self)
@@ -367,23 +404,35 @@ func is_going_in(ant: Ant) -> bool:
 # Fills a source, somewhere by chance: anywhere but close to the first entrance. Close to
 # one that the player has dug it may lie.
 func _grow(source: FoodSource, rng: Rng) -> void:
+	source.position = place_for_food(rng)
+	source.crumbs = _crumbs_at(source.position)
+
+
+# Somewhere by chance where food can lie: not close to the first entrance, nor to a stone.
+func place_for_food(rng: Rng) -> Vector2:
+	var place := Vector2.ZERO
 	for i in range(MOST_TRIES):
-		source.position = _somewhere(rng)
-		if source.position.distance_to(entrances[0].place) >= _food_distance_min and _is_clear(source.position):
+		place = _somewhere(rng)
+		if place.distance_to(entrances[0].place) >= _food_distance_min and _is_clear(place):
 			break
 	# If all of them were bad it lies beside a stone at least, and not underneath.
 	for obstacle in obstacles:
-		source.position = obstacle.beside(source.position, FOOD_TO_OBSTACLE)
-	source.crumbs = _crumbs_at(source.position)
+		place = obstacle.beside(place, FOOD_TO_OBSTACLE)
+	return place
 
 
 # How many crumbs a source has that lies here. The further from the first entrance, the
 # more: food_per_source at food_distance_min, and food_per_source_far in the corners.
 func _crumbs_at(place: Vector2) -> int:
+	return roundi(lerpf(_food_per_source, _food_per_source_far, farness(place)))
+
+
+# How far out a place is: from 0, as near to the first entrance as food ever lies, to 1 in the
+# corners.
+func farness(place: Vector2) -> float:
 	var furthest := (size / 2.0 - Vector2(EDGE_MARGIN, EDGE_MARGIN)).length()
 	var beyond := place.distance_to(entrances[0].place) - _food_distance_min
-	var share := clampf(beyond / maxf(furthest - _food_distance_min, 1.0), 0.0, 1.0)
-	return roundi(lerpf(_food_per_source, _food_per_source_far, share))
+	return clampf(beyond / maxf(furthest - _food_distance_min, 1.0), 0.0, 1.0)
 
 
 func _is_clear(place: Vector2) -> bool:

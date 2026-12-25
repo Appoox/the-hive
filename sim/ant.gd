@@ -10,12 +10,12 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last seven does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming and Eating say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last nine does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating and Foods say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -30,6 +30,8 @@ enum State {
 	NURSING,         # Fetching a crumb for the larvae, or giving it to them.
 	SWARMING,        # On her way out of the nest to fly off, and in the air.
 	EATING,          # Hungry, and on its way to a store.
+	PULLING,         # Dragging a dead insect home together with others, or biting a piece off it.
+	BRINGING_MEAT,   # Taking a piece of one to the larder beside the brood.
 }
 
 var id: int
@@ -157,6 +159,13 @@ var is_biting := false
 var carried := Carried.NOTHING
 # If that is loose dirt: how many cells of ground it was.
 var load_cells := 0
+# The dead insect that it has hold of: its id, or -1, and at which place around its edge.
+var insect_id := -1
+var hold := 0
+# Whether it has filled its crop with something sweet and is on its way home with that, and how much
+# longer it is still drinking, in seconds.
+var has_drunk := false
+var drinks_left := 0.0
 # The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.
 var larva: Colony.Larva
 # The larva that it is going to feed (Nursing). Else null.
@@ -222,6 +231,11 @@ func height() -> float:
 # How hungry it is: 0 when it has eaten its fill, 1 when it starves.
 func hunger() -> float:
 	return clampf(1.0 - reserve / full_reserve, 0.0, 1.0) if full_reserve > 0.0 else 0.0
+
+
+# Whether it has something in its jaws that somebody can eat.
+func has_food() -> bool:
+	return carried == Carried.FOOD or carried == Carried.MEAT
 
 
 # How much of its life is over, from 0 to 1.

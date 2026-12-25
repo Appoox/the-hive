@@ -70,6 +70,7 @@ var _nursing: Nursing
 var _thieves: Thieves
 var _swarming: Swarming
 var _eating: Eating
+var _foods: Foods
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -132,7 +133,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.daytime = Daytime.from_dict(tuning.get("day", {}))
 	world._thieves = Thieves.from_dict(tuning.get("thieves", {}))
 	world._eating = Eating.from_dict(tuning.get("eating", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null:
+	world._foods = Foods.from_dict(tuning.get("foods", {}))
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -203,6 +205,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		if ant.life > 0.0:
 			ant.age = ant.life * world._rng.float_between(FIRST_AGES.x, FIRST_AGES.y)
 	world.surface.start_wind(world._rng)
+	world._foods.lay_out(world, world._rng)
 	return world
 
 
@@ -213,6 +216,8 @@ func take_up_again() -> void:
 	surface.entrances = nest.entrances
 	if _eating == null:
 		_eating = Eating.new()  # A colony that was kept before ants ate for themselves.
+	if _foods == null:
+		_foods = Foods.new()  # Or before there were three kinds of food.
 	for field: PheromoneField in [nest.forage_scent, nest.alarm_scent, nest.worm_scent]:
 		field.spread_in(nest.terrain.open_tiles)
 	nest.build_ways(_movement)
@@ -275,6 +280,7 @@ func tick(input: TickInput) -> void:
 	_nursing.update(self, tick_seconds)
 	_swarming.update(self, tick_seconds)
 	_eating.update(self, tick_seconds)
+	_foods.update(self, tick_seconds, _rng)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -331,7 +337,7 @@ func retune(tuning: Dictionary) -> bool:
 	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
 	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -356,6 +362,7 @@ func retune(tuning: Dictionary) -> bool:
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
 	_eating.retune(tuning.get("eating", {}))
+	_foods.retune(tuning.get("foods", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()
@@ -463,6 +470,18 @@ func defence() -> Defence:
 
 func eating() -> Eating:
 	return _eating
+
+
+func foods() -> Foods:
+	return _foods
+
+
+func foraging() -> Foraging:
+	return _foraging
+
+
+func handling() -> Handling:
+	return _handling
 
 
 # From how close ants take food that lies outside, in tiles.
@@ -580,6 +599,11 @@ func _arrive(ant: Ant) -> void:
 	if entrance != null:
 		ant.entrance_id = entrance.id
 		go_out(ant)
+	elif ant.has_drunk:
+		# There is nothing to put down. The others get it from mouth to mouth (Eating).
+		_foods.come_home(ant, colony)
+		ant.state = Ant.State.IDLE
+		ant.stride_left = 0.0
 	elif ant.carried == Ant.Carried.FOOD:
 		if Nursing.goes_on_to_queen(ant, nest):
 			return
@@ -591,6 +615,10 @@ func _arrive(ant: Ant) -> void:
 		if nest.outings < 1.0 and _rng.next_float() >= nest.outings:
 			ant.state = Ant.State.IDLE  # It is getting dark.
 			ant.stride_left = 0.0
+	elif _foods.is_on and ant.search_left > 0.0:
+		# It has not looked in vain, but has helped to bring something home, or came home to eat.
+		ant.state = Ant.State.IDLE
+		ant.stride_left = 0.0
 	else:
 		_foraging.settle(ant, _rng)
 
@@ -665,7 +693,13 @@ func _update_colony() -> void:
 # starves. Returns the larva that she lays, or null.
 func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 	var queen := nest.queen
-	colony.reckon_eggs(tick_seconds, ants.size(), queen.eggs_per_crumb)
+	if _foods.is_on:
+		var in_reach := colony.food
+		for ant in ants:
+			in_reach += ant.crop
+		colony.reckon_eggs_by_hunger(tick_seconds, ants, in_reach, queen.eggs_per_crumb)
+	else:
+		colony.reckon_eggs(tick_seconds, ants.size(), queen.eggs_per_crumb)
 	nest.is_queen_due = false
 	nest.is_queen_hungry = false
 	if colony.is_queen_dead:
@@ -676,8 +710,10 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 		report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
 		return null
 	nest.is_queen_hungry = queen.crumbs == 0 and queen.hunger() >= _eating.queen_due_from
+	# What there is of meat goes to the larvae first.
+	var is_enough := not _foods.is_on or colony.meat >= colony.food_per_crumb() * (1.0 + nest.wards.size() * 0.5)
 	nest.is_queen_due = nest.is_queen_hungry \
-		or (queen.crumbs == 0 and queen.eggs == 0 and has_room and colony.next_larva >= queen.eggs_per_crumb)
+		or (queen.crumbs == 0 and queen.eggs == 0 and has_room and is_enough and colony.next_larva >= queen.eggs_per_crumb)
 	if queen.eggs == 0 or not has_room or not queen.can_lay():
 		return null
 	queen.eggs -= 1
@@ -688,6 +724,11 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 func _tell_how_to_eat() -> void:
 	nest.crumb_size = colony.food_per_crumb() if _eating.is_on else 0.0
 	nest.queen.eggs_per_crumb = _eating.eggs_per_crumb if _eating.is_on else 0
+	if _foods.is_on:
+		nest.queen.eggs_per_crumb = _foods.eggs_per_piece
+	colony.meat_per_larva = _foods.meat_per_larva if _foods.is_on else 0.0
+	_foraging.has_meat = _foods.is_on
+	_foraging.calls_for_help = _foods.calls_for_help if _foods.is_on else 1.0
 	if _eating.is_on:
 		nest.queen.lasts = _eating.queen_starve_time
 

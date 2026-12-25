@@ -35,6 +35,10 @@ enum Type {
 	FOOD_TAKEN,
 	CRUMB_DROPPED,
 	NEST_FOUNDED,
+	MEAT_CUT,
+	MEAT_STORED,
+	MEAT_TAKEN,
+	INSECT_HOME,
 }
 
 var type: Type

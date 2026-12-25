@@ -101,10 +101,8 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 			fetching += 1
 	if fetching >= loads_in(nest):
 		return false
-	if ant.carried == Ant.Carried.FOOD:
-		# It needs its jaws. Somebody will take the crumb to the store.
-		ant.carried = Ant.Carried.NOTHING
-		nest.drop_crumb(nest.jaws_place(ant))
+	# It needs its jaws. Somebody will take the crumb to the store.
+	nest.let_fall(ant)
 	ant.state = Ant.State.HAULING_SPOIL
 	ant.work_left = spoil_haul_time
 	return true

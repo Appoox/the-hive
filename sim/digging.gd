@@ -222,10 +222,8 @@ func _opens_plug(ant: Ant, nest: NestSim, closing: Closing) -> bool:
 	if nest.bites.is_empty() or nest.bites[0].plug != nest.plugs[0]:
 		nest.bites.push_front(closing.bite_for(nest.plugs[0]))
 		nest.way_to_bite = null
-	if ant.carried == Ant.Carried.FOOD:
-		# It needs its jaws. Somebody will take the crumb to the store.
-		ant.carried = Ant.Carried.NOTHING
-		nest.drop_crumb(nest.jaws_place(ant))
+	# It needs its jaws. Somebody will take the crumb to the store.
+	nest.let_fall(ant)
 	ant.state = Ant.State.DIGGING
 	return true
 

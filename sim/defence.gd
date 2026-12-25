@@ -247,7 +247,7 @@ func _calm_down(ant: Ant) -> void:
 	ant.is_daring = false
 	ant.stride_left = 0.0
 	ant.rest_left = 0.0
-	if ant.scene_id == SceneSim.SceneId.SURFACE or ant.carried == Ant.Carried.FOOD:
+	if ant.scene_id == SceneSim.SceneId.SURFACE or ant.has_food():
 		ant.state = Ant.State.RETURNING
 	else:
 		ant.state = Ant.State.IDLE

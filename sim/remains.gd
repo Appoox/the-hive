@@ -7,7 +7,7 @@
 class_name Remains
 extends RefCounted
 
-enum Of { WORKER, SOLDIER, WORM, SEEDS }
+enum Of { WORKER, SOLDIER, WORM, SEEDS, INSECT }
 
 # Whose they are: its id, among ants or among worms.
 var of: Of
@@ -20,6 +20,8 @@ var facing_sign := 1
 # The places along the body of a worm, in tiles: ants get at any part of it. Of an ant it is just the
 # one.
 var parts := PackedVector2Array()
+# What an insect looked like that has been dragged into the nest whole. Else null.
+var insect: Insect
 # How much there was, and how much is left.
 var full: int
 var crumbs: int
@@ -35,6 +37,11 @@ func _init(whose: Of, whose_id: int, place: Vector2, amount: int, seconds: float
 	full = amount
 	crumbs = amount
 	left_for = seconds
+
+
+# Whether it is meat (Foods). Only seeds are not.
+func is_meat() -> bool:
+	return of != Of.SEEDS
 
 
 # How far it is from a place to the nearest part, in tiles.

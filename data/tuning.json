@@ -214,6 +214,28 @@
     "faint_from": 0.6,
     "faint_speed": 0.5
   },
+  "foods": {
+    "_comment": "The three kinds of food (DESIGN.md §8.8). SWEET drops: there are drop_count of them, and drop_drinks ants can drink their fill at one, which is worth drink_crumbs crumbs and takes drink_time seconds. An empty one is full again somewhere else after drop_interval seconds. SEEDS are the crumbs of the other sections. INSECTS: at most insect_count lie about, and the next comes insect_interval seconds after one has gone. One has insect_pieces pieces near the nest and up to insect_pieces_far in the corners. With an ant for every pieces_per_ant pieces it is dragged at drag_speed tiles a second, with fewer more slowly or not at all; your ant pulls like your_pull others. One that pulls in vain waits waits_for_help seconds, and then bites off a piece, which takes cut_time. On her way home she lays calls_for_help times as much scent as with a crumb. MEAT: a larva eats meat_per_larva pieces until it is grown and grows on nothing else, and the queen lays eggs_per_piece eggs for one, as long as the ants themselves are well fed. With enough_meat pieces in store the others leave insects alone. A colony begins with starting_meat pieces.",
+    "drop_count": 2,
+    "drop_drinks": 14,
+    "drop_interval": 200.0,
+    "drink_time": 2.5,
+    "drink_crumbs": 2.0,
+    "insect_count": 2,
+    "insect_interval": 200.0,
+    "insect_pieces": 16,
+    "insect_pieces_far": 40,
+    "pieces_per_ant": 6.0,
+    "drag_speed": 1.1,
+    "your_pull": 2.0,
+    "waits_for_help": 14.0,
+    "calls_for_help": 3.0,
+    "cut_time": 2.0,
+    "meat_per_larva": 3.0,
+    "eggs_per_piece": 1,
+    "enough_meat": 30,
+    "starting_meat": 16
+  },
   "foraging": {
     "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it. And the player can go on as a soldier, or as a worker again, that is go_on_reach tiles away.",
     "idle_walk": 8.0,

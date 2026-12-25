@@ -63,6 +63,8 @@ var terrain: Terrain
 # of its own. The first of `stores` is the granary.
 var granary := Vector2.ZERO
 var stores: Array[Store] = []
+# Where meat lies, beside the brood (Foods): one place, and any that the brood has moved away from.
+var larders: Array[Store] = []
 var nursery := Vector2.ZERO
 var queen: Queen
 # The way to the granary from everywhere an ant can stand (DESIGN.md §6.3). Every
@@ -94,6 +96,8 @@ var needs_room := false
 # whether there is not a single crumb left in any store (Eating).
 var hungry_from := 0.0
 var is_out_of_food := false
+# Whether there is a piece of meat in any larder (Foods).
+var has_meat := false
 # How many crumbs there are for the ants and the larvae. The last one is for the queen if she is
 # hungry: without her there is no colony.
 var crumbs_to_spare := 0
@@ -190,6 +194,7 @@ func look_for_food(movement: Movement) -> void:
 		if stores[i].food >= crumb_size:
 			there.append(i)
 	is_out_of_food = there.size() == 1
+	has_meat = larders.any(func(larder: Store) -> bool: return larder.food >= crumb_size)
 	_food_way_age += 1
 	if is_out_of_food or there.size() == stores.size() + 1:
 		way_to_food = way_in
@@ -233,7 +238,12 @@ func is_at_heap(ant: Ant, for_food := false) -> bool:
 	if crumb_size <= 0.0 or ant.normal.y > -0.7:
 		return false
 	var store := store_near(ant.position)
-	if for_food and store.food < crumb_size:
+	return (not for_food or store.food >= crumb_size) and is_at_store(ant, store)
+
+
+# The same with one particular heap.
+func is_at_store(ant: Ant, store: Store) -> bool:
+	if crumb_size <= 0.0 or ant.normal.y > -0.7:
 		return false
 	var foot := _foot_of(store).foot
 	return absf(ant.position.y - foot.y) <= HEADROOM and absf(ant.position.x - foot.x) <= heap_edge(store) + STANDS_BESIDE
@@ -405,6 +415,10 @@ func jaws_place(ant: Ant) -> Vector2:
 # In the nest it falls to the floor.
 func drop_crumb(place: Vector2) -> void:
 	loose_crumbs.append(floor_below(place))
+
+
+func drop_meat(place: Vector2) -> void:
+	loose_meat.append(floor_below(place))
 
 
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
@@ -626,7 +640,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				ant.stride_left = 0.0
 				continue
 			var before := ant.position
-			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and ant.carried == Ant.Carried.FOOD and is_at_heap(ant)):
+			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and (ant.carried == Ant.Carried.FOOD or ant.has_drunk) and is_at_heap(ant)):
 				arrived.append(ant)
 			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 			continue

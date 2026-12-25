@@ -48,8 +48,11 @@ const SLIDERS := {
 			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
 			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 		],
-		"soldier": [
+		"others": [
 			["foraging", "go_on_reach", 0.5, 10.0, 0.5, " tiles"],
+			["foods", "your_pull", 0.5, 10.0, 0.5, " ants"],
+			["foods", "waits_for_help", 1.0, 120.0, 1.0, " s"],
+			["foods", "calls_for_help", 1.0, 10.0, 0.5, "x"],
 		],
 		"view": [
 			["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
@@ -156,6 +159,27 @@ const SLIDERS := {
 			["worm", "starve_time", 0.0, 1800.0, 10.0, " s"],
 			["worm", "comes_back_after", 0.0, 900.0, 5.0, " s"],
 			["worm", "hungry_vigour", 0.1, 1.0, 0.05, "x"],
+		],
+		"drops": [
+			["foods", "drop_count", 0, 8, 1, ""],
+			["foods", "drop_drinks", 1, 60, 1, " ants"],
+			["foods", "drop_interval", 10.0, 900.0, 10.0, " s"],
+			["foods", "drink_crumbs", 0.5, 5.0, 0.5, ""],
+			["foods", "drink_time", 0.5, 10.0, 0.5, " s"],
+		],
+		"insects": [
+			["foods", "insect_count", 0, 6, 1, ""],
+			["foods", "insect_interval", 10.0, 900.0, 10.0, " s"],
+			["foods", "insect_pieces", 2, 60, 1, ""],
+			["foods", "insect_pieces_far", 2, 120, 1, ""],
+			["foods", "pieces_per_ant", 1.0, 20.0, 0.5, ""],
+		],
+		"meat": [
+			["foods", "meat_per_larva", 0.0, 10.0, 0.5, ""],
+			["foods", "eggs_per_piece", 1, 6, 1, ""],
+			["foods", "enough_meat", 4, 120, 2, ""],
+			["foods", "drag_speed", 0.2, 3.0, 0.1, " tiles/s"],
+			["foods", "cut_time", 0.5, 10.0, 0.5, " s"],
 		],
 	},
 	"worm": {

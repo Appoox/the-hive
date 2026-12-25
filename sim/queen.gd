@@ -83,6 +83,8 @@ var left: float
 var right: float
 # The crumbs in front of her that she has been given and has not eaten yet.
 var crumbs := 0
+# How many of those are no meat, where she lays only for that (Foods).
+var seeds := 0
 # How many eggs she can lay for what she has eaten, and how much longer she lives without eating
 # again, in seconds (Eating). Where she lives off the store neither of them matters.
 var eggs := 0
@@ -171,8 +173,10 @@ func lay(new_larva_id: int) -> void:
 
 
 # Somebody gives her a crumb. If she is busy it waits in front of her.
-func take_crumb() -> void:
+func take_crumb(is_for_eggs := true) -> void:
 	crumbs += 1
+	if not is_for_eggs:
+		seeds += 1
 
 
 # DESIGN.md §3.3 step 7.
@@ -188,7 +192,10 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		return
 	if doing == Doing.EATING:
 		crumbs = maxi(crumbs - 1, 0)
-		eggs = mini(eggs + eggs_per_crumb, MOST_EGGS)
+		if seeds > 0:
+			seeds -= 1
+		else:
+			eggs = mini(eggs + eggs_per_crumb, MOST_EGGS)
 		reserve = lasts
 		_rest(rng)
 	var danger := _danger(world)
@@ -312,12 +319,12 @@ func _is_with_her(there: Vector2) -> bool:
 # is away it lives as the others do, and they bring their crumbs to the store.
 func _giver(world: World) -> Ant:
 	var nurse := world.nest.find_ant(world.nest.queen_nurse_id) if world.nest.queen_nurse_id >= 0 else null
-	if nurse != null and nurse.serves_queen and nurse.carried == Ant.Carried.FOOD and _is_with_her(nurse.position) \
+	if nurse != null and nurse.serves_queen and nurse.has_food() and _is_with_her(nurse.position) \
 			and nurse.position.distance_to(mouth()) <= sees_crumb_from:
 		return nurse
 	var ant := world.nest.find_ant(world.possessed_id)
-	if ant == null or not ant.is_steered or ant.carried != Ant.Carried.FOOD or not _is_with_her(ant.position) \
-			or ant.position.distance_to(mouth()) > sees_crumb_from or world.deed() == Handling.Deed.STORE_FOOD:
+	if ant == null or not ant.is_steered or not ant.has_food() or not _is_with_her(ant.position) \
+			or ant.position.distance_to(mouth()) > sees_crumb_from or world.deed() == Handling.Deed.STORE_FOOD or world.deed() == Handling.Deed.STORE_MEAT:
 		return null
 	return ant
 

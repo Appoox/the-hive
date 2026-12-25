@@ -31,6 +31,8 @@ var worm_scent: PheromoneField
 # Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
 # that lies in sources and in the granary is not among them.
 var loose_crumbs := PackedVector2Array()
+# The same with pieces of meat.
+var loose_meat := PackedVector2Array()
 # What has died here and has neither been carried off nor withered, the oldest first.
 var remains: Array[Remains] = []
 
@@ -60,12 +62,36 @@ func drop_crumb(place: Vector2) -> void:
 	loose_crumbs.append(place)
 
 
+# An ant lets go of the crumb or the piece of meat in its jaws, wherever it is.
+func let_fall(ant: Ant) -> void:
+	if ant.carried == Ant.Carried.FOOD:
+		drop_crumb(jaws_place(ant))
+	elif ant.carried == Ant.Carried.MEAT:
+		drop_meat(jaws_place(ant))
+	else:
+		return
+	ant.carried = Ant.Carried.NOTHING
+
+
+func drop_meat(place: Vector2) -> void:
+	loose_meat.append(place)
+
+
 # The nearest crumb that lies about within `reach` tiles: its place in loose_crumbs, or -1.
 func loose_crumb_near(place: Vector2, reach: float) -> int:
+	return _nearest_of(loose_crumbs, place, reach)
+
+
+# The same with a piece of meat, in loose_meat.
+func loose_meat_near(place: Vector2, reach: float) -> int:
+	return _nearest_of(loose_meat, place, reach)
+
+
+static func _nearest_of(places: PackedVector2Array, place: Vector2, reach: float) -> int:
 	var found := -1
-	for i in range(loose_crumbs.size()):
-		if loose_crumbs[i].distance_to(place) <= reach:
-			reach = loose_crumbs[i].distance_to(place)
+	for i in range(places.size()):
+		if places[i].distance_to(place) <= reach:
+			reach = places[i].distance_to(place)
 			found = i
 	return found
 

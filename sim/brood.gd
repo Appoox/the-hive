@@ -78,7 +78,7 @@ static func room_in(nest: NestSim) -> int:
 # The beds in a row, from the middle of the nursery outward, to its left and right by turns: as
 # far as its floor goes, but not at the queen's own place, nor at a store, nor in loose dirt.
 static func _beds_in(nest: NestSim, middle: Vector2) -> PackedVector2Array:
-	var key := Vector3(middle.x, middle.y, nest.terrain.changes() + nest.stores.size() * 1e7)
+	var key := Vector3(middle.x, middle.y, nest.terrain.changes() + (nest.stores.size() + nest.larders.size() * 16) * 1e7)
 	if nest.beds_for == key:
 		return nest.beds
 	var beds := _look_for_beds(nest, middle)
@@ -101,7 +101,7 @@ static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array
 		var place := nest.floor_below(Vector2(x, middle.y))
 		if place.distance_to(nest.queen.home) < QUEEN_ROOM and not nest.queen.home == Vector2.ZERO:
 			continue
-		if nest.stores.any(func(store: NestSim.Store) -> bool: return nest.floor_below(store.place).distance_to(place) < STORE_ROOM):
+		if (nest.stores + nest.larders).any(func(store: NestSim.Store) -> bool: return nest.floor_below(store.place).distance_to(place) < STORE_ROOM):
 			continue
 		if nest.terrain.material_at(nest.terrain.cell_at(place - Vector2(0.0, 0.2))) == Terrain.TileMaterial.SPOIL_PILE:
 			continue

@@ -69,14 +69,14 @@ func _look(world: World) -> void:
 # too.
 static func takes_up(ant: Ant, nest: NestSim) -> bool:
 	if nest.is_queen_due and nest.queen_nurse_id < 0 and ant.caste == Ant.Caste.WORKER and ant.carried == Ant.Carried.NOTHING \
-			and ant.is_on_surface() and not nest.is_out_of_food:
+			and ant.is_on_surface() and not (nest.is_out_of_food and not nest.has_meat):
 		_goes_to_queen(ant, nest)
 		return true
 	if nest.wards.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
 	if ant.age_share() > YOUNG_UNTIL and nest.wards[0].fed_for > 0.0:
 		return false
-	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST:
+	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST and not nest.has_meat:
 		return false  # She has nothing to give them, and had better look for food.
 	if nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
 		return false  # She cannot get there. Something else has to be done first.
@@ -105,8 +105,8 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 	if ward == null or not ward.is_at_home() or not ward in world.colony.larvae or ant.work_left <= 0.0 or world.defence().is_unsafe(world):
 		_stop(ant)
 		return
-	# With enough in her crop she need not fetch anything.
-	if ant.carried == Ant.Carried.FOOD or (world.eating().is_on and ant.crop >= world.colony.meal_of(ward)):
+	# With enough in her crop she need not fetch anything, unless it is meat that they want.
+	if ant.has_food() or (world.eating().is_on and ant.crop >= world.colony.meal_of(ward) and not nest.has_meat):
 		if world.brood().go_to(ant, ward.place, world, dt):
 			feed(ant, ward.place, world)
 			ant.busy_left = HANDS_OVER_FOR
@@ -115,9 +115,26 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 	_fetch_crumb(ant, world, dt)
 
 
-# One tick on her way to the nearest store. There she takes a crumb, or gives up if there is none.
+# One tick on her way to the larder. There she takes a piece of meat.
+func _fetch_meat(ant: Ant, larder: NestSim.Store, world: World, dt: float) -> void:
+	var nest := world.nest
+	var way := nest.way_to_place(larder.place, world.movement())
+	if ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF:
+		_stop(ant)
+	elif world.movement().follow(ant, nest.terrain, way, dt) or nest.is_at_store(ant, larder):
+		world.foods().take_piece(larder, ant, world)
+		ant.carried = Ant.Carried.MEAT
+
+
+# One tick on her way to the nearest store. There she takes a crumb, or gives up if there is none. If
+# there is meat she fetches that instead: larvae grow on nothing else, nor does the queen lay for it. But
+# if the queen is only hungry, a crumb will do as well.
 func _fetch_crumb(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
+	var larder := world.foods().larder_with_meat(nest) if world.foods().is_on else null
+	if larder != null and not (ant.serves_queen and nest.is_queen_hungry and world.colony.has_crumb()):
+		_fetch_meat(ant, larder, world, dt)
+		return
 	var way := nest.way_to_food if world.eating().is_on else nest.way_in
 	var is_hers_alone := world.eating().is_on and not ant.serves_queen and nest.crumbs_to_spare <= 0
 	if is_hers_alone or not world.colony.has_crumb() or (ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF):
@@ -139,13 +156,15 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 	if world.colony.is_queen_dead or ant.work_left <= 0.0 or world.defence().is_unsafe(world):
 		_stop(ant)
 		return
-	if ant.carried != Ant.Carried.FOOD:
+	if not ant.has_food():
 		_fetch_crumb(ant, world, dt)
 		return
 	if ant.position.distance_to(queen.mouth()) <= HANDS_OVER_WITHIN:
+		var is_for_eggs := ant.carried == Ant.Carried.MEAT or not world.foods().is_on
 		ant.carried = Ant.Carried.NOTHING
-		queen.take_crumb()
-		world.colony.next_larva = maxf(world.colony.next_larva - world.eating().eggs_per_crumb, 0.0)
+		queen.take_crumb(is_for_eggs)
+		if is_for_eggs:
+			world.colony.next_larva = maxf(world.colony.next_larva - queen.eggs_per_crumb, 0.0)
 		world.report(SimEvent.Type.QUEEN_FED, world.nest.id, NestSim.nose_of(ant), ant.id)
 		ant.busy_left = HANDS_OVER_FOR
 		_stop(ant)
@@ -160,7 +179,7 @@ func _stop(ant: Ant) -> void:
 	if ant.ward != null and ant.ward.nurse_id == ant.id:
 		ant.ward.nurse_id = -1
 	ant.ward = null
-	ant.state = Ant.State.RETURNING if ant.carried == Ant.Carried.FOOD else Ant.State.IDLE
+	ant.state = Ant.State.RETURNING if ant.has_food() else Ant.State.IDLE
 	ant.stride_left = 0.0
 
 
@@ -192,7 +211,9 @@ func feed(ant: Ant, place: Vector2, world: World) -> int:
 		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
 	var crumb := world.colony.food_per_crumb() if ant.carried == Ant.Carried.FOOD else 0.0
 	var eaters := around.slice(0, PER_CRUMB)
-	if world.eating().is_on:
+	if ant.carried == Ant.Carried.MEAT:
+		world.foods().put_back(world.colony.feed_meat(eaters, world.colony.food_per_crumb()), world)
+	elif world.eating().is_on:
 		var left := world.colony.feed_brood(eaters, crumb + ant.crop)
 		if crumb == 0.0:
 			world.eating().give_from_crop(ant)
