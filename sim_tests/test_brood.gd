@@ -23,6 +23,7 @@ const TUNING := {
 		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_rest": 5.0, "patience": 5.0},
 	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0,
 		"worm_sight": 3.0, "roused_time": 4.0},
+	"queen": {"stroll_speed": 0.0, "hurry_speed": 1.0, "rest_time": 10.0, "sees_worm_from": 5.0, "sees_crumb_from": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
 		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85},
@@ -262,9 +263,10 @@ func test_the_player_feeds_the_queen_and_she_lays_at_once():
 	var food := world.colony.food
 	_touch()
 	assert_eq(ant.carried, Ant.Carried.NOTHING)
-	assert_eq(world.colony.larvae.size(), 4)
 	assert_almost_eq(world.colony.food, food, 1.0, "the crumb was for her and not for the store")
-	# Both are reported, so that she can be seen to eat before she lays.
+	assert_eq(world.colony.larvae.size(), 3, "first she eats it")
+	_wait(1.5)
+	assert_eq(world.colony.larvae.size(), 4)
 	var types := world.drain_events().map(func(event: SimEvent) -> int: return event.type)
 	assert_lt(types.find(SimEvent.Type.QUEEN_FED), types.find(SimEvent.Type.LARVA_LAID))
 	assert_gte(types.find(SimEvent.Type.QUEEN_FED), 0)
@@ -275,6 +277,7 @@ func test_a_queen_who_has_been_fed_waits_for_room():
 	_put(Vector2(20.5, 8.8))
 	world._digging.room_per_ant = 100.0
 	_touch()
+	_wait(3.0)
 	assert_eq(world.colony.larvae.size(), 3)
 	world._digging.room_per_ant = 0.01
 	_wait(0.1)

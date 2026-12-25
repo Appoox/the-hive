@@ -279,12 +279,29 @@ func _hunt(world: World, dt: float) -> void:
 			worm.has_lost_them = true
 			worm.prey = Worm.Prey.NONE
 		return
+	if worm.prey == Worm.Prey.QUEEN:
+		_hunt_queen(world, dt)
+		return
 	var place := _prey_place(world)
 	if worm.mouth().distance_to(place) <= float(_tuning["bite_reach"]):
 		_begin_to_eat(world)
 		return
 	var way := nest.way_to_place(place, world.movement())
 	if world.movement().follow(worm.head, nest.terrain, way, dt, _share(world)):
+		_begin_to_eat(world)
+
+
+# The queen gets away from it, so it has to go after her. It bites whatever part of her it
+# reaches first. The way to her is only worked out anew when she has come to another tile,
+# because that takes a while: from anywhere on that tile it can reach her.
+func _hunt_queen(world: World, dt: float) -> void:
+	var queen := world.nest.queen
+	var reach := float(_tuning["bite_reach"])
+	if queen.distance_to(worm.mouth()) <= reach:
+		_begin_to_eat(world)
+		return
+	var way := world.nest.way_to_place(Vector2(floorf(queen.place.x) + 0.5, queen.place.y), world.movement())
+	if world.movement().follow(worm.head, world.nest.terrain, way, dt, _share(world)) and queen.distance_to(worm.mouth()) <= reach + 0.5:
 		_begin_to_eat(world)
 
 
@@ -352,7 +369,7 @@ func _choose_prey(world: World) -> void:
 		worm.prey = Worm.Prey.CARRIED
 	elif world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF:
 		worm.prey = Worm.Prey.STORE
-	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen) < INF:
+	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen.place) < INF:
 		worm.prey = Worm.Prey.QUEEN
 	else:
 		worm.prey = Worm.Prey.NONE
@@ -391,7 +408,7 @@ func _prey_place(world: World) -> Vector2:
 			return worm.larva.place
 		Worm.Prey.STORE:
 			return world.nest.floor_below(world.nest.granary)
-	return world.nest.floor_below(world.nest.queen)
+	return world.nest.queen.place
 
 
 # It has finished its mouthful.
@@ -413,7 +430,7 @@ func _swallow(world: World) -> void:
 			worm.queen_bites += 1
 			if worm.queen_bites >= QUEEN_BITES:
 				world.colony.lose_queen()
-				world.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, world.nest.queen)
+				world.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, world.nest.queen.place)
 				worm.eaten = worm.meal
 	if worm.eaten >= worm.meal:
 		worm.state = Worm.State.LEAVING

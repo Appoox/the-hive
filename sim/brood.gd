@@ -12,10 +12,8 @@ extends RefCounted
 # tiles, and only when the floor is full on top of each other, this much higher.
 const BED_SPACING := 0.8
 const BED_ROW_HEIGHT := 0.35
-# How much of the floor the queen needs for herself, from her middle, in tiles.
+# How much of the floor is left free at the queen's own place, from the middle of it, in tiles.
 const QUEEN_ROOM := 1.35
-# How far behind her middle a larva comes to lie that the queen has laid, in tiles.
-const LAID_BEHIND := 0.95
 # From how close an ant gets hold of a larva, in tiles.
 const GRASP := 0.45
 # What lies this close to the middle of the nursery, to the side and in height, lies in the
@@ -57,7 +55,7 @@ func put_to_bed(larva: Colony.Larva, colony: Colony, nest: NestSim) -> void:
 # in and out.
 static func bed_place(nest: NestSim, bed: int) -> Vector2:
 	var floor_place := nest.floor_below(nest.nursery)
-	var beside := minf(nest.floor_beside(floor_place), absf(nest.queen.x - nest.nursery.x) - QUEEN_ROOM)
+	var beside := minf(nest.floor_beside(floor_place), absf(nest.queen.home.x - nest.nursery.x) - QUEEN_ROOM)
 	var in_a_row := maxi(2 * floori(beside / BED_SPACING), 2)
 	var away := floori((bed % in_a_row) / 2.0) + 1
 	var row := floori(float(bed) / in_a_row)
@@ -70,9 +68,9 @@ static func is_in_nursery(place: Vector2, nest: NestSim) -> bool:
 	return absf(place.y - nest.nursery.y) <= ON_THE_FLOOR and absf(place.x - nest.nursery.x) <= ALONG_THE_FLOOR
 
 
-# Where a larva comes to lie that the queen lays: right behind her.
+# Where a larva comes to lie that the queen lays: right behind her, wherever she is.
 static func birth_place(nest: NestSim) -> Vector2:
-	return nest.floor_below(nest.queen + Vector2(LAID_BEHIND, 0.0))
+	return nest.floor_below(nest.queen.tail())
 
 
 # An ant takes a larva in its jaws.

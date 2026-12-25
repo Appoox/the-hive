@@ -109,7 +109,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest = NestSim.new(terrain)
 	world.nest.granary = _place(nest_map, "granary")
 	world.nest.nursery = _place(nest_map, "nursery")
-	world.nest.queen = _place(nest_map, "queen")
+	world.nest.queen = Queen.from_dict(tuning.get("queen", {}), _place(nest_map, "queen"), world.nest)
+	if world.nest.queen == null:
+		return null
 	world.nest.layout = Digging.layout_of(nest_map)
 	# The one that the map names is the first.
 	if world.nest.open_entrance(_place(nest_map, "entrance").x) == null:
@@ -207,6 +209,7 @@ func tick(input: TickInput) -> void:
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
+		nest.queen.update(self, tick_seconds, _rng)
 		_update_colony()
 	# 8. Check fail conditions. The queen's death is one, and Raids sees to that.
 	if living_ants().is_empty():
@@ -243,7 +246,8 @@ func retune(tuning: Dictionary) -> bool:
 	var alarm := Alarm.from_dict(tuning.get("pheromone", {})) if handling != null else null
 	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
-	if defence == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
+	if defence == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
 	# The last that can refuse, and the first to take anything.
@@ -263,6 +267,7 @@ func retune(tuning: Dictionary) -> bool:
 	_defence.heal_time = defence.heal_time
 	_raids.retune(tuning["worm"], tuning["combat"])
 	colony.retune(tuning["colony"])
+	nest.queen.retune(tuning["queen"])
 	surface.retune(tuning["surface"])
 	for scene in scenes:
 		scene.forage_scent.retune(tuning["pheromone"])
@@ -486,8 +491,9 @@ func come_in(ant: Ant) -> void:
 func _update_colony() -> void:
 	var ants := living_ants()
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
-	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded)
+	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and nest.queen.can_lay())
 	if laid != null:
+		nest.queen.lay(laid.id)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
 	colony.feed(ants, tick_seconds)

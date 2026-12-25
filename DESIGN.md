@@ -115,6 +115,7 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 ```
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
+    queen.gd                #   Where the queen is in her chamber, and what she is doing
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
     brood.gd                #   Where the larvae lie, and who carries them
     handling.gd             #   What the player's ant can take up, put down or close
@@ -243,7 +244,7 @@ Fixed, and documented because changing it changes behaviour:
 4. Rebuild the distance fields if terrain has changed since the last time, one per tick (§6.3), and open the entrances that this has made
 5. Update the worm, or how long it is until the next one
 6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
-7. Update colony (the queen's laying, food consumption, larva maturation and starvation)
+7. Update colony (where the queen goes, her laying, food consumption, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
 
@@ -525,12 +526,16 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - **The worm in sight:** goes for it at once and bites whatever part of it is nearest. Soldiers that hang on to it also hold it back: enough of them hold it fast, and fewer only slow it down
 
 **Queen**
-- Not an ant agent. A static object in the queen chamber.
+- Not an ant like the others. Until the second round of v0.5 she never moved. Now she **walks** (`sim/queen.gd`), but only on the floor of her chamber, and she never leaves it.
+  - She **strolls**, slowly: to the brood, to her own place, or anywhere. In between she stands for about `rest_time`. She stops for an ant that she meets.
+  - She **lays wherever she is,** and stands still for it. Nobody lays while they eat or run.
+  - She **gets away from the worm** when it is near, and from alarm when she smells it, to the end of her chamber that is furthest from it. She is slower than the worm, so it still catches her. But soldiers that hold it back give her time. While it has its teeth in her she cannot go on.
+  - She **comes to your ant** when that is close by with a crumb, and waits in front of it. She does not take the crumb by herself: the button gives it to her. At the store she leaves the ant alone. If both the store and she are in reach the button is for the nearer one.
 - Lays by the food that comes in (§8.3).
-- Cannot be possessed — she does nothing but lay.
+- Cannot be possessed.
 - Her death is a hard fail condition.
 - She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
-- In the hand-made nest she sits beside the brood in the lowest chamber.
+- In the hand-made nest her own place is beside the brood in the lowest chamber.
 
 **Nobody sets the share of soldiers** (decided on 24 December 2026; the first plan was a slider). It is `soldier_ratio_default` of all new ants, one in five, while all is quiet, and rises to `soldier_ratio_most`, one in two, the more alarm there has been in the last ten minutes or so, false alarms included. So the player steers it by the alarm they lay. Real colonies [raise more soldiers once they have noticed foreign ones nearby](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc).
 
@@ -727,6 +732,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - A digging ant turns to where the thumb aims, leans into the ground, bites, and rakes the loose earth back under its body with its front feet. Real ants [dig with their jaws and push the soil back with their front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/).
   - A soldier is a little longer than a worker, and has a much larger head and larger jaws.
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
+  - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
@@ -992,6 +998,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
 - **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that it takes larvae out of the jaws of ants, that soldiers wait inside the entrance and hold it back, that only an uproar is passed on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
+- **How the queen walks in detail** (§7.2) — the decision was that she strolls and lays anywhere, gets away from the worm, and comes to your crumb. How often she strolls, that she goes to the brood more often than elsewhere, that alarm makes her run too, that she waits for the button instead of taking the crumb, and that she lets you store it at the store are defaults I added.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, that it takes two or three to open a hole, and that strokes do nothing for a moment after breaking through are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.
 - **Chamber detection by contiguous open region** (§4.5) — Round 1 said rooms are functional entities but not how they come to exist. Detection rather than designation follows from having no designation system.

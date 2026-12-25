@@ -82,6 +82,7 @@ const SLIDERS := {
 			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
 			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
 			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
+			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
 		],
 		"wander": [
 			["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
@@ -186,6 +187,13 @@ const SLIDERS := {
 			["pheromone", "entrance_transfer_rate", 0.0, 0.5, 0.01, ""],
 			["combat", "roused_time", 0.5, 20.0, 0.5, " s"],
 			["pheromone", "uproar_from", 5.0, 300.0, 5.0, ""],
+		],
+		"queen": [
+			["queen", "stroll_speed", 0.0, 3.0, 0.1, " tiles/s"],
+			["queen", "hurry_speed", 0.1, 4.0, 0.1, " tiles/s"],
+			["queen", "rest_time", 0.0, 60.0, 1.0, " s"],
+			["queen", "sees_worm_from", 0.0, 12.0, 0.5, " tiles"],
+			["queen", "sees_crumb_from", 0.0, 10.0, 0.5, " tiles"],
 		],
 		"soldiers": [
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],

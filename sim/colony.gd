@@ -224,21 +224,22 @@ func hunger_share(larva: Larva) -> float:
 # on the bursts she would raise more ants than the lean times feed. What she does not
 # count on goes into the store, and that is what the lean times are lived on.
 #
-# And if there is no room for another ant in the nest she waits until there is.
+# And if there is no room for another ant in the nest she waits until there is. She also
+# waits while she is busy or running away (Queen.can_lay): then she is not `ready` either.
 #
 # For a crumb that she has been brought she lays right away, unless there is no room.
 # Returns the larva that she has laid, or null.
-func lay(dt: float, ant_count: int, has_room := true) -> Larva:
+func lay(dt: float, ant_count: int, is_ready := true) -> Larva:
 	intake *= exp(-dt / _intake_time)
 	alert *= exp(-dt / _alert_time)
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
 	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant
 	next_larva += clampf(left_over / _food_per_larva, 0.0, 1.0 / _egg_interval) * dt
-	if gifts > 0 and has_room:
+	if gifts > 0 and is_ready:
 		gifts -= 1
 		return _add_larva()
-	if next_larva >= 1.0 and food >= _food_per_larva and has_room:
+	if next_larva >= 1.0 and food >= _food_per_larva and is_ready:
 		next_larva = 0.0
 		return _add_larva()
 	return null

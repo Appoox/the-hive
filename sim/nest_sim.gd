@@ -24,11 +24,11 @@ class Errand:
 
 var terrain: Terrain
 
-# Where a colony living here stores its food, has its brood and has its queen, in
-# tiles. The entrances are openings in the top of the ground.
+# Where a colony living here stores its food and has its brood, in tiles, and its queen.
+# The entrances are openings in the top of the ground.
 var granary := Vector2.ZERO
 var nursery := Vector2.ZERO
-var queen := Vector2.ZERO
+var queen: Queen
 # The way to the granary from everywhere an ant can stand (DESIGN.md §6.3). Every
 # entrance has the way out by it. Null until build_ways(): a nest with no colony does
 # without.

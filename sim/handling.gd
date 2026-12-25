@@ -25,8 +25,8 @@ enum Deed {
 const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach"]
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
-# how close it gets at the store and at the queen. And from how close it takes up a single
-# thing that lies about, a larva or a crumb.
+# how close it gets at the store and at the queen's mouth. And from how close it takes up a
+# single thing that lies about, a larva or a crumb.
 var food_reach: float
 var granary_reach: float
 var take_reach: float
@@ -50,11 +50,14 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.carried == Ant.Carried.LARVA:
 		return Deed.PUT_DOWN_LARVA
 	if ant.carried == Ant.Carried.FOOD:
-		if is_in_nest and ant.position.distance_to(world.nest.queen) <= granary_reach and not world.colony.is_dead:
-			return Deed.FEED_QUEEN
-		if is_in_nest and ant.position.distance_to(world.nest.granary) <= granary_reach:
-			return Deed.STORE_FOOD
-		return Deed.PUT_DOWN_FOOD
+		if not is_in_nest:
+			return Deed.PUT_DOWN_FOOD
+		# If both are in reach it is the nearer one.
+		var to_store := ant.position.distance_to(world.nest.granary)
+		var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_dead else INF
+		if minf(to_store, to_queen) > granary_reach:
+			return Deed.PUT_DOWN_FOOD
+		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
 	if ant.carried != Ant.Carried.NOTHING:
 		return Deed.NONE
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
@@ -112,6 +115,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.store_crumb(ant)
 		Deed.FEED_QUEEN:
 			ant.carried = Ant.Carried.NOTHING
+			world.nest.queen.take_crumb()
 			world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
 

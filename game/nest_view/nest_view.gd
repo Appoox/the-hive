@@ -72,8 +72,7 @@ const TOOLS_LAYER := 3
 @export var scent_wisp_colour := Color(1.0, 1.0, 0.97)
 @export var scent_weak_colour := Color(1.0, 0.97, 0.86)
 @export var scent_strong_colour := Color(1.0, 0.8, 0.42)
-# The queen: over twice as long as the others, and of another colour.
-@export_range(0.1, 5.0) var queen_length_tiles := 1.9
+# The queen: over twice as long as the others (Queen.LENGTH), and of another colour.
 @export var queen_colour := Color(0.36, 0.13, 0.07)
 @export var queen_stripe_colour := Color(0.86, 0.66, 0.4)
 # What a colony has in its nest besides ants.
@@ -348,8 +347,6 @@ func _build_nest() -> void:
 	queen_renderer.driver = _driver
 	queen_renderer.world = _driver.world
 	queen_renderer.tile_render_size = _tile_size
-	queen_renderer.place = nest.floor_below(nest.queen)
-	queen_renderer.body_length = queen_length_tiles
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
 	queen_renderer.crumb_colour = crumb_colour
@@ -542,9 +539,7 @@ func _show_events(events: Array[SimEvent]) -> void:
 				or event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 		elif event.type == SimEvent.Type.QUEEN_FED:
-			_queen_renderer.eat()
-		elif event.type == SimEvent.Type.LARVA_LAID:
-			_queen_renderer.lay(event.subject_id)
+			_queen_renderer.take_crumb(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
 			# The next one is somewhere else, so the view does not glide there.
 			_fade.color.a = 1.0
