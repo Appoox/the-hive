@@ -90,7 +90,7 @@ is a use for a stroke, a small hand shows it.
   comes to fetch you.
 - **A closed tunnel** only holds a worm up, for about 20 seconds. And from the fourth on,
   some come through the ground, from the side straight to the larvae. You see it crack
-  open, and the others feel it.
+  open, and the others feel it. Where crumbs trickle from a wall, one is about to come through.
 - **A worm gets hungry too.** One that has hardly found anything comes back after a minute or
   two, thinner and weaker. After five minutes without a bite it dies, wherever it is, and is
   food for you. So hide the larvae from it, or shut it in.

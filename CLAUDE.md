@@ -230,7 +230,7 @@ From the list for v2, by the user's word on 25 December 2026 (`DESIGN.md` §15.7
 - [x] Item 11 — a worm that gets hungry: it comes back thinner and weaker, and starves (`sim/raids.gd`, `sim/worm.gd`, `DESIGN.md` §9)
 - [x] Item 12 — loose dirt that workers really clear away, and larger loads for everybody (`sim/hauling.gd`, `DESIGN.md` §4.3)
 - [x] Item 13 — more soldiers from the beginning, and a button of its own to go on as one (`game/hud/caste_button.gd`, `DESIGN.md` §7.4)
-- [ ] Item 14 — a worm that digs like a real burrowing snake
+- [x] Item 14 — a worm that digs like a real burrowing snake, by thrusts of its head, and earth that cracks and falls around it (`game/moving_earth.gd`, `DESIGN.md` §11.3)
 - [ ] Item 15 — dirt that is dropped outside makes a brown mound with a height
 - [ ] Item 16 — play it
 

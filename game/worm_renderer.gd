@@ -83,17 +83,37 @@ const SNAP_TIME := 0.45
 # thinner, down to this share.
 const TWITCHES_FOR := 2.5
 const LEFT_THIN := 0.4
-# DIGGING. The ground cracks open ahead of it: so many cracks, so long and spread so far to both
-# sides, in tiles and radians. And so many lumps come loose and fall, each for so many seconds and
-# from so far around its snout, in tiles.
-const CRACKS := 6
-const CRACK_LENGTH := Vector2(0.45, 1.15)
-const CRACKS_SPREAD := 1.25
-const CRACK_WIDTH := 0.05
-const LOOSE_LUMPS := 11
-const LUMP_FALLS_FOR := 0.65
-const LUMPS_FROM := 0.75
-const LUMP_SIZE := Vector2(0.05, 0.12)
+# DIGGING (DESIGN.md §11.3). A burrowing snake holds on to the walls with the bends of its body,
+# thrusts its head into the ground, and then shovels from side to side with it. One such movement
+# takes about so long, in seconds. Out in the ground there is one for every bite.
+const THRUST_EVERY := 0.9
+# So much of its neck comes straight from behind when it digs, in tiles, and so long it takes to line
+# that up, in seconds.
+const LINED_UP := 1.9
+const LINES_UP_IN := 0.5
+# Where the rest of it is still in the ground it gets thinner over so many tiles.
+const OUT_OF_EARTH := 0.7
+# How closely it looks for where the ground ends ahead of it, in tiles.
+const FEELS_EVERY := 0.1
+# It goes from 0, when its head strikes, to 1. Until the first of these it shovels, and until the
+# second it draws back. How far ahead of where the sim has it the head strikes, and how far it draws
+# back for the next time, in tiles.
+const SHOVELS_UNTIL := 0.66
+const DRAWS_BACK_UNTIL := 0.86
+const STRIKES := 0.2
+const DRAWS_BACK := 0.22
+# How often its head swings to and fro while it shovels, how far to each side, in tiles, and how much
+# of its neck goes along.
+const SWINGS := 1.5
+const SWING := 0.21
+const SWINGS_WITH := 1.3
+# In a tunnel of its own there is only so much room to each side of it that its bends can use, in
+# tiles. How long one of them is, and how much of it is left while it thrusts.
+const BRACE_LENGTH := 1.9
+const BRACE_ROOM := 0.03
+const STRETCHED := 0.35
+# The first so many tiles of its body stretch and draw together with that.
+const STRETCHES := 3.2
 # How often its middle line is evened out.
 const SMOOTHINGS := 10
 const EDGE_WIDTH := 0.035
@@ -138,6 +158,20 @@ var _was_sinking := false
 # wall, in tiles, on the side where the other one is. 0 where there is none.
 var _walls: Array[Vector2] = []
 var _room: PackedFloat32Array
+# Where it is in a tunnel that it has just dug, with ground close to it on both sides: 1, else 0.
+var _is_in_own: PackedFloat32Array
+# The earth that it moves when it digs. How far it had come at its last bite, how many thrusts it takes
+# for one, how far it is through with this one, and where its last hole was.
+var _earth := MovingEarth.new()
+var _come_at_bite := 0.0
+var _thrusts := 1
+var _thrust := 0.0
+var _hole_before := Vector2.INF
+# Where the ground ends ahead of it, and how much there is left of it until then, in tiles.
+var _wall := Vector2.INF
+var _ground_left := INF
+# How far it has lined up its neck with the way that it digs, from 0 to 1.
+var _lined_up := 0.0
 # How far it is through with its mouthful, from 0 to 1, before the last tick and now. Below 0 if
 # it has none.
 var _bite_before := -1.0
@@ -178,6 +212,12 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	driver.ticked.connect(_look)
 	_room.resize(PLACES)
+	_is_in_own.resize(PLACES)
+	_earth.soil_colour = soil_colour
+	_earth.hole_colour = hole_colour
+	_earth.is_ground = func(place: Vector2) -> bool:
+		var terrain := driver.world.nest.terrain
+		return terrain.is_solid(terrain.cell_at(place))
 	_skin.shader = BODY_SHADER
 	_skin.set_shader_parameter("back_colour", colour)
 	_skin.set_shader_parameter("belly_colour", belly_colour)
@@ -217,6 +257,8 @@ func _look() -> void:
 		_eaten = 0.0
 		_lumps.clear()
 		_walls.clear()
+		_earth.clear()
+		_hole_before = Vector2.INF
 		_writhing = 0.0
 		if is_outside:
 			_holes.append(Vector3(_head.x, _head.y, HOLE_FOR))
@@ -232,7 +274,34 @@ func _look() -> void:
 		_now[int(place.z)] = Vector2(place.x, place.y)
 	if not is_outside:
 		_feel_walls(worm, step)
+		_look_at_ground(worm)
 	_look_at_mouth(worm)
+
+
+# What it has dug since the last tick, and what is ahead of it.
+func _look_at_ground(worm: Worm) -> void:
+	_ground_left = INF
+	if worm.state != Worm.State.DIGGING:
+		_hole_before = Vector2.INF
+		return
+	var ahead := Vector2.from_angle(worm.head.bearing)
+	if worm.dug_at != _hole_before and worm.dug_at != Vector2.INF:
+		_earth.break_ground(worm.dug_at, ahead, worm.radius + Raids.WIDER, _hole_before)
+		_hole_before = worm.dug_at
+		_come_at_bite = _come
+		_thrusts = maxi(roundi(Raids.BITE_EVERY / driver.world.raids().digs_at() / THRUST_EVERY), 1)
+	# A tunnel or a chamber that it is about to break into.
+	var terrain := driver.world.nest.terrain
+	var is_in_ground := false
+	var far := worm.radius
+	while far < worm.radius + Raids.WIDER + MovingEarth.TRICKLES_FROM:
+		far += FEELS_EVERY
+		var is_solid := terrain.is_solid(terrain.cell_at(_head + ahead * far))
+		if is_in_ground and not is_solid:
+			_wall = _head + ahead * far
+			_ground_left = maxf(far - worm.radius - Raids.WIDER, 0.0)
+			return
+		is_in_ground = is_in_ground or is_solid
 
 
 # Which wall its head crawls along, and where on its body there is room for a bend.
@@ -243,12 +312,19 @@ func _feel_walls(worm: Worm, step: Vector2) -> void:
 			_walls.append(Vector2(side, _come))
 	var spacing := worm.length / (PLACES - 1)
 	var free := minf(TUNNEL_WIDTH - worm.radius * 2.0 - 0.06, BENDS)
+	var terrain := driver.world.nest.terrain
 	for number in range(PLACES):
 		_room[number] = 0.0
-		if free <= 0.0 or not (_now.has(number) and _now.has(number + 1)):
+		_is_in_own[number] = 0.0
+		if not (_now.has(number) and _now.has(number + 1)):
 			continue
 		var away := (_now[number] - _now[number + 1]).normalized().orthogonal() * _wall_at(_come - number * spacing)
-		var terrain := driver.world.nest.terrain
+		var close := away * (worm.radius + Raids.WIDER + 0.14)
+		if terrain.is_solid(terrain.cell_at(_now[number] + close)) and terrain.is_solid(terrain.cell_at(_now[number] - close)):
+			_is_in_own[number] = 1.0
+			continue
+		if free <= 0.0:
+			continue
 		if terrain.is_solid(terrain.cell_at(_now[number] + away * (TUNNEL - worm.radius))):
 			_room[number] = free
 
@@ -301,13 +377,16 @@ func _process(delta: float) -> void:
 		_holes[i].z -= delta
 	_holes = _holes.filter(func(hole: Vector3) -> bool: return hole.z > 0.0)
 	var worm := driver.world.raids().worm
+	var is_earth_moving := not _earth.is_still()
 	var was_here := not _middles.is_empty()
 	if worm != null:
+		_lined_up = move_toward(_lined_up, 1.0 if worm.state == Worm.State.DIGGING else 0.0, delta / LINES_UP_IN)
 		_writhing = move_toward(_writhing, 1.0 if worm.is_fighting else 0.0, WRITHE_STARTS * delta)
 		_bend_body(worm)
 	else:
 		_middles.clear()
-	if was_here or not _middles.is_empty() or not _holes.is_empty():
+	_move_earth(worm, delta)
+	if was_here or is_earth_moving or not _middles.is_empty() or not _holes.is_empty():
 		queue_redraw()
 		_under.queue_redraw()
 		_body.queue_redraw()
@@ -337,11 +416,16 @@ func _bend_body(worm: Worm) -> void:
 	if track.size() < 3:
 		return
 	_has_head = first == 0
+	_line_up(track, worm, spacing)
 	_even_out(track, SMOOTHINGS)
 	var is_alive := worm.state != Worm.State.DEAD
 	var cycle := fposmod(come / PUSH_EVERY, 1.0)
 	var twitching := maxf(1.0 - worm.dead_for / TWITCHES_FOR, 0.0) if not is_alive else _writhing
 	var bends := _bends(come, cycle, first, track.size(), spacing) if is_in_nest else PackedVector2Array()
+	var is_digging := worm.state == Worm.State.DIGGING and _has_head
+	var phase := _thrust_at(come) if is_digging else 0.0
+	var ahead := _thrust_ahead(phase, Raids.BITE_EVERY / _thrusts) if is_digging else 0.0
+	var aside := _swing_at(phase) if is_digging else 0.0
 	var places := PackedVector2Array()
 	for i in range(track.size()):
 		var number := first + i
@@ -349,12 +433,15 @@ func _bend_body(worm: Worm) -> void:
 		var from_head := number * spacing
 		var at := float(i)
 		if is_in_nest and is_alive:
-			at = minf(i + _lag(cycle + along * 0.5) / spacing, track.size() - 1.0)
+			at = i + _lag(cycle + along * 0.5) * (smoothstep(STRETCHES * 0.5, STRETCHES * 1.5, from_head) if is_digging else 1.0) / spacing
 		var place := _on_track(track, at)
 		var side := (_on_track(track, at - 0.5) - _on_track(track, at + 0.5)).normalized().orthogonal()
 		var begins := smoothstep(0.0, HEAD_IS_STEADY, from_head)
 		if is_in_nest:
 			place += side * bends[i].x
+			if is_digging:
+				place += (_on_track(track, at - 0.5) - _on_track(track, at + 0.5)).normalized() * ahead * (1.0 - smoothstep(0.0, STRETCHES, from_head))
+				place += side * aside * pow(maxf(1.0 - from_head / SWINGS_WITH, 0.0), 1.5)
 		else:
 			var scaled := worm.length / WINDS_AT_LENGTH
 			place += side * sin((come - from_head) / (WINDING * sqrt(scaled)) * TAU) * WINDS * sqrt(scaled) * begins
@@ -367,6 +454,41 @@ func _bend_body(worm: Worm) -> void:
 	if _has_head:
 		_dart(places, worm)
 	_draw_out(places, first, worm)
+
+
+# When it digs its neck comes straight from behind, whatever way its head has taken to get there: to a
+# tunnel that has been closed it crawls along the wall, and then across to the middle.
+func _line_up(track: PackedVector2Array, worm: Worm, spacing: float) -> void:
+	if _lined_up <= 0.0 or not _has_head:
+		return
+	var head := track[0]
+	var back := -Vector2.from_angle(worm.head.bearing)
+	for i in range(1, track.size()):
+		var share := (1.0 - smoothstep(0.35, 1.0, i * spacing / LINED_UP)) * _lined_up
+		if share <= 0.0:
+			return
+		track[i] = track[i].lerp(head + back * i * spacing, share)
+
+
+# How far it is through with a thrust when it has come so far, from 0, when its head strikes, to 1.
+func _thrust_at(come: float) -> float:
+	return fposmod(clampf((come - _come_at_bite) / Raids.BITE_EVERY, 0.0, 0.9999) * _thrusts, 1.0)
+
+
+# How far ahead of where the sim has it its head is then, in tiles, if it comes ahead by `advance` with
+# every thrust. While it shovels, its head stays where it struck, and its body comes after. Then it
+# draws back, and strikes again.
+static func _thrust_ahead(phase: float, advance: float) -> float:
+	if phase < DRAWS_BACK_UNTIL:
+		return STRIKES - advance * phase - DRAWS_BACK * smoothstep(SHOVELS_UNTIL, DRAWS_BACK_UNTIL, phase)
+	var share := (phase - DRAWS_BACK_UNTIL) / (1.0 - DRAWS_BACK_UNTIL)
+	return lerpf(STRIKES - advance * DRAWS_BACK_UNTIL - DRAWS_BACK, STRIKES, share * share)
+
+
+# How far to the side its head is then, in tiles.
+static func _swing_at(phase: float) -> float:
+	var share := clampf(phase / SHOVELS_UNTIL, 0.0, 1.0)
+	return sin(TAU * SWINGS * share) * sqrt(sin(PI * share)) * SWING
 
 
 # How far behind its even pace a part of its body is, in tiles, at this point of its movements.
@@ -385,15 +507,48 @@ func _bends(come: float, cycle: float, first: int, count: int, spacing: float) -
 		var from_head := (first + i) * spacing
 		var holds_on := 0.5 + 0.5 * cos(TAU * (cycle - 0.75 + 0.5 * (first + i) / float(PLACES - 1)))
 		var bend := 0.5 + 0.5 * sin((come - from_head) / BEND_LENGTH * TAU)
-		bends.append(Vector2(_wall_at(come - from_head) * _room[first + i] * bend * (0.2 + 0.8 * holds_on) * smoothstep(0.0, HEAD_IS_STEADY, from_head), 0.0))
+		var out := _wall_at(come - from_head) * _room[first + i] * bend * (0.2 + 0.8 * holds_on)
+		if _is_in_own[first + i] > 0.0:
+			# There it presses against both walls by turns.
+			out = sin((come - from_head) / BRACE_LENGTH * TAU) * (Raids.WIDER - BRACE_ROOM) * _braced(from_head, come)
+		bends.append(Vector2(out * smoothstep(0.0, HEAD_IS_STEADY, from_head), 0.0))
 	# Where a tunnel ends, or the wall is on the other side from there on, that goes over evenly.
 	_even_out(bends, 6)
 	return bends
 
 
+# How much a part of its body is bent, as a share, in a tunnel of its own: less while it stretches for a
+# thrust.
+func _braced(from_head: float, come: float) -> float:
+	var worm := driver.world.raids().worm
+	if worm == null or worm.state != Worm.State.DIGGING:
+		return 1.0
+	var phase := _thrust_at(come)
+	var stretched := maxf(smoothstep(DRAWS_BACK_UNTIL, 1.0, phase), 1.0 - smoothstep(0.0, SHOVELS_UNTIL, phase))
+	return lerpf(1.0, STRETCHED, stretched * (1.0 - smoothstep(STRETCHES * 0.6, STRETCHES * 1.4, from_head)))
+
+
+# The earth around its head: with every thrust the ground cracks, and its head pushes the lumps aside.
+func _move_earth(worm: Worm, delta: float) -> void:
+	_earth.move(delta)
+	if worm == null or worm.state != Worm.State.DIGGING or not _has_head or _middles.is_empty() or delta <= 0.0:
+		return
+	var ahead := Vector2.from_angle(worm.head.bearing)
+	var phase := _thrust_at(lerpf(_come_before, _come, driver.blend()))
+	if phase < _thrust - 0.5:
+		_earth.strike(_middles[0], worm.mouth(), ahead, worm.radius + Raids.WIDER)
+	elif phase < SHOVELS_UNTIL:
+		_earth.shovel(_middles[0], ahead.orthogonal() * signf(_swing_at(phase) - _swing_at(_thrust)), ahead, worm.radius)
+	_thrust = phase
+	if _ground_left < INF:
+		_earth.trickle(_wall, ahead, _ground_left, 1.0, delta)
+
+
+# Behind the end of the track it goes on straight: a tail that lags behind is further back than where
+# the sim has its end, and would be squeezed into one point otherwise.
 static func _on_track(track: PackedVector2Array, at: float) -> Vector2:
 	var i := clampi(floori(at), 0, track.size() - 2)
-	return track[i].lerp(track[i + 1], clampf(at - i, 0.0, 1.0))
+	return track[i].lerp(track[i + 1], maxf(at - i, 0.0))
 
 
 # Rounds off the corners of a line. Its ends stay where they are.
@@ -448,9 +603,13 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 		for share: float in [0.25, 0.5, 0.72, 0.88, 0.97, 1.0]:
 			line.insert(0, places[0] + ahead * AHEAD * worm.radius * share)
 			_away.insert(0, -AHEAD * worm.radius * share)
+	# What is still in the ground at the side of the map, where it comes from, nobody can see.
+	var is_cut := scene_sim.id == SceneSim.SceneId.NEST and worm.hole != Vector2.INF and first + places.size() < PLACES
 	for i in range(line.size()):
+		var from_cut := (_away[-1] - _away[i]) / OUT_OF_EARTH if is_cut else 1.0
 		_sides.append((line[maxi(i - 1, 0)] - line[mini(i + 1, line.size() - 1)]).normalized().orthogonal())
-		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(line[i])))
+		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(line[i])) \
+			* sqrt(1.0 - (1.0 - minf(from_cut, 1.0)) ** 2.0))
 	_middles = line
 
 
@@ -571,17 +730,16 @@ func _draw_body() -> void:
 # What is over its body: its wounds, its eyes, its tongue and its mouth.
 func _draw_front() -> void:
 	var worm := driver.world.raids().worm
+	_earth.draw(_front, tile_render_size, true)
 	if _middles.is_empty() or worm == null:
 		return
 	_draw_bites(worm)
 	if not _has_head or (worm.state == Worm.State.DEAD and worm.faded_for > 0.0):
 		return
-	if worm.state == Worm.State.DIGGING:
-		_draw_moving_earth(worm)
 	# After the points of the snout comes the place that the sim has for its head.
 	var place := _middles[6]
 	var ahead := (_middles[0] - _middles[7]).normalized()
-	if _mouthful() < 0.0 and worm.state != Worm.State.DEAD:
+	if _mouthful() < 0.0 and worm.state != Worm.State.DEAD and worm.state != Worm.State.DIGGING:
 		_draw_tongue(_middles[0], ahead, worm.radius)
 	if scene_sim.id == SceneSim.SceneId.NEST:
 		_head_shape.draw_face(_front, place * tile_render_size, worm.radius * tile_render_size, ahead, _down(worm, ahead), _mouthful() >= 0.0, tile_render_size)
@@ -591,39 +749,6 @@ func _draw_front() -> void:
 		var aside := ahead.orthogonal() * side
 		_front.draw_circle((place + aside * worm.radius * 0.36 + ahead * worm.radius * 0.02) * tile_render_size, worm.radius * 0.085 * tile_render_size, edge_colour, true, -1.0, true)
 		_front.draw_circle((place + aside * worm.radius * 0.17 + ahead * worm.radius * 0.4) * tile_render_size, worm.radius * 0.03 * tile_render_size, edge_colour, true, -1.0, true)
-
-
-# The ground gives way ahead of its snout: it cracks, and lumps come loose and fall.
-func _draw_moving_earth(worm: Worm) -> void:
-	var ahead := (_middles[0] - _middles[7]).normalized()
-	var snout := _middles[0]
-	# The cracks are others after every bite, and open wider until the next.
-	var bite := floori(_come / Raids.BITE_EVERY)
-	var open := lerpf(0.35, 1.0, fposmod(_come / Raids.BITE_EVERY, 1.0))
-	for i in range(CRACKS):
-		var chance := _by_chance(bite * 31 + i * 7)
-		var way := ahead.rotated(lerpf(-CRACKS_SPREAD, CRACKS_SPREAD, (i + chance) / CRACKS))
-		var bend := way.rotated((_by_chance(bite * 17 + i * 5) - 0.5) * 1.1)
-		var reach := lerpf(CRACK_LENGTH.x, CRACK_LENGTH.y, _by_chance(bite * 13 + i * 3)) * open
-		var from := snout + way * worm.radius * 0.35
-		var middle := from + way * reach * 0.5
-		_front.draw_polyline(PackedVector2Array([from * tile_render_size, middle * tile_render_size, (middle + bend * reach * 0.5) * tile_render_size]),
-			Color(hole_colour, 0.75 * open), CRACK_WIDTH * tile_render_size * lerpf(0.6, 1.0, chance), true)
-	for i in range(LOOSE_LUMPS):
-		var time := _seconds / LUMP_FALLS_FOR + i / float(LOOSE_LUMPS)
-		var share := fposmod(time, 1.0)
-		var which := floori(time) * 19 + i * 11
-		var from := snout + ahead.rotated((_by_chance(which) - 0.5) * PI) * worm.radius * lerpf(0.7, 1.0 + LUMPS_FROM, _by_chance(which + 1))
-		var place := from + Vector2((_by_chance(which + 2) - 0.5) * 0.5 * share, share * share * 0.55)
-		var shade := lerpf(0.35, 0.0, _by_chance(which + 3))
-		_front.draw_circle(place * tile_render_size, lerpf(LUMP_SIZE.x, LUMP_SIZE.y, _by_chance(which + 4)) * tile_render_size,
-			Color(soil_colour.darkened(shade), 1.0 - share * share), true, -1.0, true)
-
-
-# A number from 0 to 1 that is always the same for the same `which`, and quite another for the
-# next.
-static func _by_chance(which: int) -> float:
-	return fposmod(sin(which * 12.9898) * 43758.5453, 1.0)
 
 
 func _draw_bites(worm: Worm) -> void:
@@ -669,6 +794,7 @@ func _down(worm: Worm, ahead: Vector2) -> Vector2:
 
 # Its open mouth, with what it is eating, behind the upper half of its head.
 func _draw_under() -> void:
+	_earth.draw(_under, tile_render_size, false)
 	var worm := driver.world.raids().worm
 	if _middles.is_empty() or worm == null or not _has_head or _mouthful() < 0.0:
 		return

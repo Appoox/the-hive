@@ -24,6 +24,12 @@ func run() -> void:
 	ok(worm != null and worm.is_in_ground(), "it comes from the side of the map", worm.mouth() if worm != null else ""); if worm == null: quit(1); return
 	await run_until(func() -> bool: return absf(worm.mouth().x - nest.nursery.x) < 10.0, 90.0)
 	put(ant, worm.mouth() + (Vector2(6, 0) if worm.mouth().x < nest.nursery.x else Vector2(-6, 0))); view._camera.jump(); await frames(30); await shot("digging_1"); await frames(20); await shot("digging_2")
+	var drawn: WormRenderer = view._worm_renderers[0]; var least := INF; var most := -INF; var cracks := 0
+	for i in range(100):
+		await process_frame
+		if worm.state != Worm.State.DIGGING: break
+		var ahead: float = (drawn._middles[0] - worm.mouth()).dot(Vector2.from_angle(worm.head.bearing)); least = minf(least, ahead); most = maxf(most, ahead); cracks = maxi(cracks, drawn._earth._cracks.size())
+	ok(most - least > 0.35, "its head thrusts, draws back and thrusts again", "%.2f to %.2f tiles ahead" % [least, most]); ok(cracks > 0 and drawn._earth._lumps.size() > 10, "the ground cracks and breaks to crumbs", [cracks, drawn._earth._lumps.size()])
 	ok(await run_until(func() -> bool: return worm.state != Worm.State.DIGGING, 60.0), "it comes out in the nest"); await frames(20); await shot("through")
 	print("--- the dead"); ant = world.find_ant(world.possessed_id); worm.health = 0.0; await frames(200); ok(worm.state == Worm.State.DEAD and nest.remains.size() >= 1, "killed, it stays and is food", nest.remains.map(func(b): return b.crumbs))
 	put(ant, worm.head.position + Vector2(0, 0)); view._camera.jump(); var dead: Ant = world._add_colony_ant(Ant.Caste.WORKER, nest.nursery); put(dead, nest.floor_below(ant.position + Vector2(-2.5, 0.3))); world.kill(dead); await frames(30); await shot("dead")

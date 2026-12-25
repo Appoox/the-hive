@@ -908,8 +908,10 @@ func _change_tuning(tuning: Dictionary) -> bool:
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
-				or event.type == SimEvent.Type.DIRT_PUT_DOWN or event.type == SimEvent.Type.WORM_DUG:
+				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+		elif event.type == SimEvent.Type.WORM_DUG:
+			_terrain_renderer.rebuild_around(event.position, Worm.RADIUS.y + Raids.WIDER)
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
 		elif event.type == SimEvent.Type.QUEEN_FED:

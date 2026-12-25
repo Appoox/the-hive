@@ -772,6 +772,11 @@ func _dig(world: World, dt: float) -> void:
 		_come_out(world)
 
 
+# How fast it digs where nothing hinders it, in tiles a second.
+func digs_at() -> float:
+	return worm.pace if worm != null and worm.closed != null else float(_tuning["dig_speed"])
+
+
 func _bite_ground(world: World) -> void:
 	var nest := world.nest
 	var opened := nest.terrain.apply_bite(worm.head.position, worm.radius + WIDER, INF)
