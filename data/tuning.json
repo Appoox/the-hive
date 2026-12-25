@@ -120,10 +120,10 @@
   "small_start": {
     "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (sim/nest_plan.gd). It grows more slowly at first, so the first worm comes later too.",
     "colony": {
-      "starting_ants": 3,
-      "starting_soldiers": 0,
-      "starting_larvae": 1,
-      "starting_food": 40
+      "starting_ants": 5,
+      "starting_soldiers": 1,
+      "starting_larvae": 2,
+      "starting_food": 60
     },
     "worm": {
       "first_arrival": 540.0

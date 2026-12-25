@@ -678,7 +678,7 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens is what a colony is for, and most new colonies [begin with one that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html).
 
 - **A strong colony raises young queens:** from `queens_from`, 30 ants, on, two of the eggs become larvae that eat three times as much, and then young queens with wings. On a quiet day they walk out of the nest and fly off.
-- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony lives, but hardly grows: in four that were played for 40 minutes it had between 13 and 18 ants at the end. With three workers, as in the small nest that you can begin with, the first worm killed the queen every time.
+- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony lives, but hardly grows: in four that were played for 40 minutes it had between 13 and 18 ants at the end. With three workers, as in the small nest that one could begin with until then, the first worm killed the queen every time.
 - **Its ground joins ours.** A second notch beside your ant, golden, points to the edge where one goes over. Walk on over the edge there, and you come out on the other side, with what you carry. So you can bring the young colony crumbs, and even larvae.
 - **Both live on all the time,** each with its own food, worms and thief ants, whether you are there or not. That is the bet: whoever looks after the one leaves the other alone.
 - **If one of them dies, you go on in the other.** It is over when both are dead.
@@ -1068,7 +1068,7 @@ So it matters most while the colony is small. A large one with enough soldiers l
 Decided on 25 December 2026:
 
 - **Every nest is different,** and so are the plans: one shaft or two, forks and loops, besides the depth, the sides, the widths and the stones.
-- **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants: then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
+- **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants (5 since 25 December 2026, one of them a soldier: §15.7): then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
 - **A start picture,** with a sign to go on and signs for a new colony. All of them are always there. Whoever begins a new colony ends the old one, and there is no other way to give one up.
 - **Small hands show what the thumb does,** such as a swipe into the ground, each only until it has been done once. There are still no words.
 - **When the queen is dead the colony lives on,** without new larvae, until its last ant is gone. That is closest to nature: in one kind of ant [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/).
@@ -1109,7 +1109,7 @@ Decided on the same day: *does it stay alive when you know it?* Most of what §1
 - **The world:** day and night (§10.4), your ant as a soldier (§7.4), seeds in the ground (§4.7) and thief ants (§9.1).
 - **A second nest,** founded by a young queen (§8.7).
 
-**The numbers.** All of it together was too hard at first: with a player who scouts, digs and raises the alarm a colony had 11 ants after 30 minutes, where it had 18 before. Age cost it four of them, thief ants and the night three to four each, and digging worms one. So ants live longer now, thief ants come later and take less, more ants go out at night, and worms get stronger more slowly and come less often. With that it has 24 (21 to 28 in four colonies), and in 30 minutes four worms come, of which not quite three are killed.
+**The numbers.** All of it together was too hard at first: with a player who scouts, digs and raises the alarm a colony had 11 ants after 30 minutes, where it had 18 before. Age cost it four of them, thief ants and the night three to four each, and digging worms one. So ants live longer now, thief ants come later and take less, more ants go out at night, and worms get stronger more slowly and come less often. With that it has 24 (21 to 28 in four colonies), and in 30 minutes four worms come, of which not quite three are killed. A small nest begins with five ants instead of three, one of them a soldier. So it has about 11 after 30 minutes, as many as before; with three it had 4.
 
 ---
 
