@@ -274,7 +274,8 @@ func fetch(ant: Ant, world: World, dt: float) -> bool:
 		let_go(ant)
 		ant.state = Ant.State.FLEEING
 		return false
-	if larva.is_carried or larva.carrier_id != ant.id or not larva in world.colony.larvae or ant.work_left <= 0.0:
+	# It has none any more if that has starved in its jaws.
+	if larva == null or larva.is_carried or larva.carrier_id != ant.id or not larva in world.colony.larvae or ant.work_left <= 0.0:
 		let_go(ant)
 		ant.state = Ant.State.IDLE
 		ant.stride_left = 0.0

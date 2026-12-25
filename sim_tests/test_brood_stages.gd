@@ -138,6 +138,19 @@ func test_one_that_starves_in_the_jaws_of_an_ant_is_not_carried_on():
 
 # --- Old age ----------------------------------------------------------------------------------------
 
+func test_an_ant_whose_larva_starves_in_its_jaws_goes_on_with_its_life():
+	var larva := _only(100.0)
+	var ant := nest.ants[2]
+	world.brood().take(ant, larva)
+	ant.state = Ant.State.CARRYING_BROOD
+	larva.hunger = 1e6
+	world.tick(TickInput.away())
+	assert_true(colony.larvae.is_empty())
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	_tick(1.0)
+	assert_ne(ant.state, Ant.State.CARRYING_BROOD)
+
+
 func test_ants_die_of_age_and_yours_does_not_while_you_steer_it():
 	tuning["colony"]["life_min"] = 20.0
 	tuning["colony"]["life_max"] = 30.0
