@@ -112,7 +112,9 @@
     "loop_chance": 0.35,
     "rocks_least": 4,
     "rocks_most": 8,
-    "pockets_most": 4
+    "pockets_most": 4,
+    "seeds_least": 2,
+    "seeds_most": 5
   },
 
   "small_start": {

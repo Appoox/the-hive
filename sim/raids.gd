@@ -141,6 +141,11 @@ func is_felt_from(place: Vector2) -> bool:
 	return worm != null and worm.is_in_ground() and worm.mouth().distance_to(place) <= felt
 
 
+# Whether a soldier is close enough to bite it.
+func is_in_bite(ant: Ant) -> bool:
+	return is_about() and not worm.is_in_ground() and worm.distance_to(ant.position, ant.scene_id) <= attack_range
+
+
 # How long a mouthful takes it when nobody holds it back, in seconds.
 func bite_time() -> float:
 	return float(_tuning["bite_time"])

@@ -18,6 +18,10 @@ const MOST_ERRANDS := 6
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
+# Buried seeds count as dug up when the ground is open anywhere on a circle of this radius round
+# them, in tiles. It is looked at in so many places.
+const FIND_REACH := 0.45
+const FIND_SIDES := 8
 # A floor is followed in steps of this, so far at most, and it goes on where there is so much
 # room above it and no higher step than that. All in tiles.
 const FLOOR_STEP := 0.1
@@ -93,6 +97,8 @@ var way_to_bite: DistanceField
 # The way to whatever has died in the nest and is still to be brought to a store. Null if there is
 # nothing, or if it has not been worked out yet.
 var way_to_remains: DistanceField
+# Seeds that still lie buried. Dug up, they are among the remains.
+var buried: Array[Remains] = []
 # The tunnel that the player has dug last, for as long as nobody has gone on with it. Or null.
 var begun: Digging.Begun
 # Where tunnels have been closed and not opened again yet, the first first (Closing).
@@ -323,6 +329,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 				entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 		_ways_outdated = entrances.size() + OTHER_WAYS
 		way_to_remains = null
+		_look_for_finds()
 	# First those that somebody is waiting for.
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
@@ -336,6 +343,19 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	elif _ways_outdated > 0:
 		_build_next_way(movement)
 	return opened
+
+
+# Seeds that somebody has dug up are there for everybody. It is enough to have come upon their edge.
+func _look_for_finds() -> void:
+	for i in range(buried.size() - 1, -1, -1):
+		var find := buried[i]
+		for k in range(FIND_SIDES):
+			if not terrain.is_solid(terrain.cell_at(find.position + Vector2.from_angle(TAU * k / FIND_SIDES) * FIND_REACH)):
+				buried.remove_at(i)
+				remains.append(find)
+				# They fall to where one can get at them.
+				find.parts = [find.position]
+				break
 
 
 # Notes a hollow, given by any place in it.

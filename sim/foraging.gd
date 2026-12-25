@@ -378,6 +378,7 @@ func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 # what it carries, or else looking for food if it is out, or idle in the nest.
 func take_over(ant: Ant) -> void:
 	ant.is_steered = false
+	ant.is_biting = false
 	ant.is_scouting = false
 	ant.stride_left = stride
 	ant.search_left = search_time
@@ -388,8 +389,11 @@ func take_over(ant: Ant) -> void:
 		ant.state = Ant.State.CARRYING_BROOD
 	elif ant.carried == Ant.Carried.SPOIL:
 		ant.state = Ant.State.HAULING_SPOIL
+	elif ant.scene_id == SceneSim.SceneId.NEST:
+		ant.state = Ant.State.IDLE
 	else:
-		ant.state = Ant.State.FORAGING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
+		# Soldiers have no business outside but to fight.
+		ant.state = Ant.State.FORAGING if ant.caste == Ant.Caste.WORKER else Ant.State.RETURNING
 
 
 # --- Choosing -------------------------------------------------------------------

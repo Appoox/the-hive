@@ -12,8 +12,9 @@ extends RefCounted
 
 # What it reads from the "nest_plan" section of tuning.json: how likely each of the three is, and
 # how many stones and air pockets there may be.
-const ZERO_OR_MORE: Array[String] = ["second_shaft_chance", "fork_chance", "loop_chance", "rocks_least", "rocks_most", "pockets_most"]
-const WHOLE: Array[String] = ["rocks_least", "rocks_most", "pockets_most"]
+const ZERO_OR_MORE: Array[String] = ["second_shaft_chance", "fork_chance", "loop_chance", "rocks_least", "rocks_most", "pockets_most",
+	"seeds_least", "seeds_most"]
+const WHOLE: Array[String] = ["rocks_least", "rocks_most", "pockets_most", "seeds_least", "seeds_most"]
 # The plan draws from chance of its own, so that nothing on the surface goes along with it.
 const OWN_CHANCE := 7919
 # The ground that all of them lie in, in tiles.
@@ -62,6 +63,10 @@ const POCKET_BENDS := 0.45
 const DISTANCE := 1.5
 const ROOM_BELOW := Vector2(3.2, 9.0)
 const TRIES := 60
+# Seeds that lie buried: how much room they take, from the middle to the edge, and how many crumbs
+# they are, close to the top and at the bottom of the map.
+const SEEDS_SIZE := 0.55
+const SEEDS_CRUMBS := Vector2(6.0, 20.0)
 
 
 # A chamber as it is planned: which side of the shaft it is on, 1 for the right, where the shaft
@@ -126,6 +131,7 @@ static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary) ->
 	var laid: Array[Vector3] = []
 	map["rocks"] = _strew_rocks(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(int(plan_tuning["rocks_least"]), int(plan_tuning["rocks_most"])))
 	map["pockets"] = _leave_pockets(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(0, int(plan_tuning["pockets_most"])))
+	map["seeds"] = _bury_seeds(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(int(plan_tuning["seeds_least"]), int(plan_tuning["seeds_most"])))
 	return map
 
 
@@ -223,6 +229,19 @@ static func _leave_pockets(rng: Rng, rooms: Array[Room], tunnels: Array, laid: A
 			laid.append(Vector3(middle.x, middle.y, reach))
 			pockets.append({"width": width, "points": [_noted(middle - half), _noted(middle + bend), _noted(middle + half)]})
 	return pockets
+
+
+# Finds for whoever digs there. The deeper, the more.
+static func _bury_seeds(rng: Rng, rooms: Array[Room], tunnels: Array, laid: Array[Vector3], wanted: int) -> Array[Dictionary]:
+	var seeds: Array[Dictionary] = []
+	for i in range(TRIES):
+		if seeds.size() >= wanted:
+			break
+		var middle := _somewhere(rng)
+		if _is_free(middle, SEEDS_SIZE, rooms, tunnels, laid):
+			laid.append(Vector3(middle.x, middle.y, SEEDS_SIZE))
+			seeds.append({"place": _noted(middle), "crumbs": roundi(lerpf(SEEDS_CRUMBS.x, SEEDS_CRUMBS.y, middle.y / GROUND.y) * rng.float_between(0.75, 1.25))})
+	return seeds
 
 
 static func _somewhere(rng: Rng) -> Vector2:

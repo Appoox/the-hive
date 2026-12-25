@@ -27,6 +27,7 @@ enum Type {
 	WORM_DUG,
 	POSSESSED_ANT_CALLED,
 	LARVA_FED,
+	POSSESSED_ANT_CHANGED,
 }
 
 var type: Type

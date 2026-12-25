@@ -169,11 +169,11 @@ func held_at(of_look: Vector3i) -> Vector2:
 	return _seen(Vector3(tip.x + (SOLDIER_JAWS_AHEAD if is_soldier else 0.0), HELD_HEIGHT + _bob(of_look), 0.0), of_look, _view(of_look))
 
 
-# A worker seen from above, standing still, as a sign: white, and `length` pixels long.
-static func sign_from_above(length: float) -> ArrayMesh:
+# A worker or a soldier seen from above, standing still, as a sign: white, and `length` pixels long.
+static func sign_from_above(length: float, is_soldier := false) -> ArrayMesh:
 	var shape := AntShape.new()
 	shape.length_px = length
-	return shape.mesh(look(true, false, Pose.REST, 0))
+	return shape.mesh(look(true, is_soldier, Pose.REST, 0))
 
 
 # The outline of a body part. The queen is made of these too (QueenRenderer).

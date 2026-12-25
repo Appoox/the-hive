@@ -173,6 +173,7 @@ class DrawnAnt:
 	var side := 1.0
 	var is_calling := false  # the player's ant (Messenger)
 	var tint := Color.BLACK  # by its age
+	var mark := Color.WHITE  # of the player's
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -218,6 +219,9 @@ func _process(delta: float) -> void:
 		drawn.tint = _tint(ant)
 		if drawn.is_marked:
 			marked = drawn
+			# The more a soldier is hurt, the more its edge has the colour of alarm. It has no other bar.
+			var full := driver.world.raids().soldier_health
+			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste == Ant.Caste.SOLDIER else mark_colour
 		else:
 			_drawn.append(drawn)
 	# Over all the others, so that no crowd hides it.
@@ -326,7 +330,7 @@ func _draw() -> void:
 		_place(drawn.pose, zoom)
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
-			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, mark_colour)
+			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, drawn.mark)
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, mark_colour, RING_WIDTH_PX, true)
 		draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, drawn.tint)
@@ -351,12 +355,12 @@ func _tint(ant: Ant) -> Color:
 
 
 # Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer
-# draws.
+# draws, and seeds BroodRenderer does.
 func _draw_the_dead(zoom: float, length_px: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
 	for body in scene_sim.remains:
-		if body.of == Remains.Of.WORM or not view.has_point(body.position):
+		if body.of == Remains.Of.WORM or body.of == Remains.Of.SEEDS or not view.has_point(body.position):
 			continue
 		var place := body.position - (Vector2.ZERO if is_from_above else Vector2(0.0, LIES_HIGH * body_length))
 		draw_set_transform(place * tile_render_size, body.bearing if is_from_above else 0.0, Vector2.ONE / zoom)

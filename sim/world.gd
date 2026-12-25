@@ -132,6 +132,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	for pocket in nest_map.get("pockets", []):
 		var middle: Array = pocket["points"][floori(pocket["points"].size() / 2.0)]
 		world.nest.note_pocket(Vector2(float(middle[0]), float(middle[1])))
+	for find: Dictionary in nest_map.get("seeds", []):
+		world.nest.buried.append(Remains.new(Remains.Of.SEEDS, world.nest.buried.size(), Vector2(float(find["place"][0]), float(find["place"][1])),
+			int(find["crumbs"]), INF))
 	world.nest.build_ways(world._movement)
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
@@ -466,10 +469,10 @@ func _apply_input(input: TickInput) -> void:
 		if ant.carried != Ant.Carried.LARVA:
 			_brood.let_go(ant)
 	ant.move_intent = _held_on(ant, input.move)
-	ant.dig_intent = input.dig
+	ant.dig_intent = input.dig and ant.caste == Ant.Caste.WORKER  # Soldiers do not dig.
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
-	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes else 0
+	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
 	_handling.act(ant, input.act, self)
 	if input.alarm:
 		_alarm.raise(ant, self)
@@ -604,6 +607,21 @@ func _die(ant: Ant, is_eaten := false) -> void:
 		_possess_another(ant)
 
 
+# The player goes on as another ant, which stands beside the one it was so far (Handling). That one
+# lives on by itself.
+func go_on_as(other: Ant) -> void:
+	var before := find_ant(possessed_id)
+	if other == null or before == null or other == before:
+		return
+	before.is_biting = false
+	before.was_acting = false
+	_foraging.take_over(before)
+	possessed_id = other.id
+	# The button is still held.
+	other.was_acting = true
+	report(SimEvent.Type.POSSESSED_ANT_CHANGED, other.scene_id, other.position, other.id)
+
+
 # The player's ant has died, and the player goes on at once as the nearest worker
 # (DESIGN.md §7.4): one in the same scene if there is any, or else the nearest in the
 # other to the entrance that the dead one used last. With none left at all, the next one
@@ -630,6 +648,9 @@ func _possess_another(dead: Ant) -> void:
 			next = SpatialIndex.nearest(nest.ants, Ant.Caste.WORKER, Vector2(entrance.x, 0.0))
 		else:
 			next = SpatialIndex.nearest(surface.ants, Ant.Caste.WORKER, entrance.place)
+	if next == null:
+		# There are only soldiers left.
+		next = SpatialIndex.nearest(living_ants(), Ant.Caste.SOLDIER, dead.position)
 	possessed_id = next.id if next != null else -1
 
 

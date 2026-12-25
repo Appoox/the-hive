@@ -23,6 +23,9 @@ enum Deed {
 	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
 	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
+	BITE,            # A soldier bites the worm, for as long as the button is held.
+	GO_ON_AS_SOLDIER,  # The player goes on as the soldier beside its ant, or as a worker again.
+	GO_ON_AS_WORKER,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -60,6 +63,11 @@ static func from_dict(foraging_tuning: Dictionary) -> Handling:
 # What the button does for this ant now.
 func deed_for(ant: Ant, world: World) -> Deed:
 	var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
+	if ant.caste == Ant.Caste.SOLDIER:
+		# A soldier carries nothing and closes nothing. It fights.
+		if world.raids().is_in_bite(ant):
+			return Deed.BITE
+		return Deed.GO_ON_AS_WORKER if _other_beside(ant, Ant.Caste.WORKER, world) != null else Deed.NONE
 	if ant.carried == Ant.Carried.LARVA:
 		return Deed.PUT_DOWN_LARVA
 	if ant.carried == Ant.Carried.FOOD:
@@ -92,7 +100,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_DIRT
 	if world.closing().plug_behind(ant, world) != null:
 		return Deed.CLOSE_TUNNEL
-	return Deed.TAKE_DIRT if is_at_dirt else Deed.NONE
+	if is_at_dirt:
+		return Deed.TAKE_DIRT
+	return Deed.GO_ON_AS_SOLDIER if _other_beside(ant, Ant.Caste.SOLDIER, world) != null else Deed.NONE
 
 
 # One tick with the button held or not. Whatever is done in one go is done as the finger
@@ -102,6 +112,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 # Closing a tunnel takes a while, so that nobody does it by mistake. While the button is held
 # for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
+	if ant.caste == Ant.Caste.SOLDIER:
+		ant.is_biting = is_held and world.raids().is_in_bite(ant)
 	if not is_held:
 		ant.closing_time = 0.0
 	elif not ant.was_acting:
@@ -147,6 +159,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
+		Deed.GO_ON_AS_SOLDIER:
+			world.go_on_as(_other_beside(ant, Ant.Caste.SOLDIER, world))
+		Deed.GO_ON_AS_WORKER:
+			world.go_on_as(_other_beside(ant, Ant.Caste.WORKER, world))
 		Deed.FEED_LARVAE:
 			world.nursing().feed(ant, ant.position, world)
 		Deed.FOUND_STORE:
@@ -166,6 +182,18 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.nest.queen.take_crumb()
 			world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
+
+
+# The nearest ant of a caste that is close enough to go on as, or null. A worker that has something
+# in its jaws is left alone.
+func _other_beside(ant: Ant, caste: Ant.Caste, world: World) -> Ant:
+	var found: Ant = null
+	var reach := take_reach
+	for other in world.scenes[ant.scene_id].ants:
+		if other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING and other.position.distance_to(ant.position) <= reach:
+			reach = other.position.distance_to(ant.position)
+			found = other
+	return found
 
 
 # How far it is to the nearest larva that would take something to eat, in tiles, or INF.

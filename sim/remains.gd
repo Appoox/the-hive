@@ -1,10 +1,13 @@
 # sim/remains.gd
 # What is left of an ant or a worm that has died (DESIGN.md §7.5). It lies where it fell, and it
 # is food: the workers carry it home crumb by crumb. What nobody has come for withers away.
+#
+# Seeds that somebody has buried long ago (§4.8) are no different once they have been dug up, only
+# that they keep for ever.
 class_name Remains
 extends RefCounted
 
-enum Of { WORKER, SOLDIER, WORM }
+enum Of { WORKER, SOLDIER, WORM, SEEDS }
 
 # Whose they are: its id, among ants or among worms.
 var of: Of

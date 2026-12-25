@@ -148,10 +148,10 @@ func test_all_of_it_is_kept_while_it_digs():
 
 func test_a_worm_that_has_been_killed_is_carried_home():
 	tuning["worm"]["digs_chance"] = 0.0
-	tuning["foraging"]["scout_chance"] = 0.05
+	tuning["foraging"]["scout_chance"] = 0.5
 	_build()
 	var worm := _send()
-	worm.head.position = world.surface.entrances[0].place + Vector2(6.0, 0.0)
+	worm.head.position = world.surface.entrances[0].place + Vector2(3.5, 0.0)
 	worm.drag_body()
 	worm.health = 0.0
 	world.tick(TickInput.away())

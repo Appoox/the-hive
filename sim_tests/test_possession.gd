@@ -164,17 +164,18 @@ func test_a_worker_in_the_other_scene_will_do_if_there_is_none_in_this_one():
 	assert_eq(world.find_ant(world.possessed_id).scene_id, SceneSim.SceneId.NEST)
 
 
-func test_with_no_worker_left_the_next_one_born_is_the_players():
+func test_with_no_worker_left_the_player_goes_on_as_a_soldier():
 	_build({"colony": {"starting_ants": 2, "soldier_ratio_default": 0.5, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0}})
 	world.colony.food = 0.0
 	ant.reserve = 0.0
 	world.tick(TickInput.new())
-	assert_eq(world.possessed_id, -1, "only a soldier is left")
+	assert_eq(world.possessed_id, 1, "there is nobody else")
 	world.colony.food = 1000.0
 	world.colony.soldier_ratio = 0.0
 	world.colony._add_larva()
 	_steer(Vector2.ZERO, 10.5)
-	assert_eq(world.possessed_id, 2)
+	assert_eq(world.living_ants().size(), 2)
+	assert_eq(world.possessed_id, 1, "and it stays that until the player goes on as another")
 
 
 # --- On the surface ------------------------------------------------------------------

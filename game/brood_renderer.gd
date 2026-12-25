@@ -35,6 +35,12 @@ const PUPA_BODY: Array[Rect2] = [Rect2(-0.5, 0.02, 0.47, 0.36), Rect2(0.13, -0.0
 const PUPA_LEGS: Array[Vector2] = [Vector2(0.28, 0.12), Vector2(0.42, 0.36), Vector2(0.0, 0.42), Vector2(0.14, 0.13), Vector2(0.2, 0.4),
 	Vector2(-0.24, 0.42), Vector2(0.02, 0.12), Vector2(-0.06, 0.42), Vector2(-0.46, 0.4)]
 const PUPA_EYE := Vector2(0.72, -0.02)
+# Seeds in the ground: one for so many crumbs, half its length and half its width, how far apart
+# they lie, in tiles, and how much of the colour of the soil they have while they are buried.
+const CRUMBS_PER_SEED := 1.6
+const SEED_SIZE := Vector2(0.155, 0.095)
+const SEEDS_APART := 0.13
+const SEEDS_BURIED := 0.34
 const CRUMB_RADIUS := 0.105
 const EDGE_SHADE := 0.32
 
@@ -50,6 +56,8 @@ var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
 var young_colour := Color.WHITE
+var seed_colour := Color.WHITE
+var soil_colour := Color.BLACK
 
 var _seconds := 0.0
 
@@ -65,6 +73,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if scene_sim is NestSim:
+		for find: Remains in (scene_sim as NestSim).buried:
+			_draw_seeds(find, SEEDS_BURIED)
+	for body in scene_sim.remains:
+		if body.of == Remains.Of.SEEDS:
+			_draw_seeds(body, 0.0)
 	for crumb in scene_sim.loose_crumbs:
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect((crumb - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * tile_render_size),
 			false, crumb_colour)
@@ -74,6 +88,19 @@ func _draw() -> void:
 			if out > 0.0:
 				_draw_larva(larva, out)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# A handful of seeds, laid out as they are in the head of a sunflower, so that they lie close.
+func _draw_seeds(find: Remains, soiled: float) -> void:
+	for i in range(ceili(find.crumbs / CRUMBS_PER_SEED)):
+		var place := find.position + Vector2.from_angle(i * 2.39996 + find.subject_id) * SEEDS_APART * sqrt(i)
+		draw_set_transform(place * tile_render_size, i * 1.7 + find.subject_id, Vector2.ONE * tile_render_size)
+		var outline := AntShape.ellipse(Vector2.ZERO, SEED_SIZE)
+		var tint := seed_colour.darkened(0.12 * (i % 3)).lerp(soil_colour, soiled)
+		draw_colored_polygon(outline, tint)
+		outline.append(outline[0])
+		draw_polyline(outline, tint.darkened(0.4), 0.022, true)
+		draw_line(Vector2(-SEED_SIZE.x * 0.6, 0.0), Vector2(SEED_SIZE.x * 0.7, 0.0), tint.lightened(0.25), 0.02, true)
 
 
 # How much higher the middle of something this thick is drawn than where it lies. In the nest

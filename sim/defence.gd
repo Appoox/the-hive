@@ -74,6 +74,8 @@ func update(world: World, dt: float) -> void:
 	for ant: Ant in world.nest.ants.duplicate():
 		if not ant.is_steered:
 			_defend_nest(ant, world, dt)
+		elif ant.caste == Ant.Caste.SOLDIER and not ant.is_biting:
+			_heal(ant, world, dt)
 	for ant: Ant in world.surface.ants.duplicate():
 		if not ant.is_steered:
 			_defend_outside(ant, world, dt)
@@ -129,7 +131,7 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		if ant.state == Ant.State.ATTACKING:
 			_attack_in_nest(ant, sees, world, dt)
 		else:
-			ant.health = minf(ant.health + world.raids().soldier_health / heal_time * dt, world.raids().soldier_health)
+			_heal(ant, world, dt)
 		return
 	if ant.state == Ant.State.CARRYING_BROOD:
 		return  # Brood takes it wherever is safe.
@@ -140,6 +142,10 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		return
 	if smells:
 		_stay_in(ant)
+
+
+func _heal(ant: Ant, world: World, dt: float) -> void:
+	ant.health = minf(ant.health + world.raids().soldier_health / heal_time * dt, world.raids().soldier_health)
 
 
 # A soldier goes where the alarm comes from. If the worm is there it bites it. If the alarm

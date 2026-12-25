@@ -96,6 +96,8 @@ const KEEPS_EVERY := 60.0
 @export var alarm_colour := Color(1.0, 0.27, 0.16)
 # What an ant that has just come out of its pupa is coloured with. It gets darker with age.
 @export var young_colour := Color(0.78, 0.5, 0.25)
+# Seeds that lie buried in the ground.
+@export var seed_colour := Color(0.86, 0.66, 0.34)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
 @export var worm_scent_colour := Color(0.68, 0.36, 0.95)
@@ -525,6 +527,7 @@ func _build_hud() -> void:
 	_deed_button.larva_colour = larva_colour
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
+	_deed_button.mark_colour = possessed_colour
 	_thumb_buttons = Control.new()
 	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_thumb_buttons)
@@ -748,6 +751,8 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.larva_colour = larva_colour
 	renderer.ant_colour = ant_colour
 	renderer.young_colour = young_colour
+	renderer.seed_colour = seed_colour
+	renderer.soil_colour = soil_colour
 	layer.add_child(renderer)
 	return renderer
 

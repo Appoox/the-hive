@@ -13,6 +13,10 @@ const RING_WIDTH := 5.0
 const CRUMB_RADIUS := 23.0
 const LARVA_LENGTH := 34.0
 const QUEEN_LENGTH := 78.0
+const ANT_LENGTH := 92.0
+const JAW_LENGTH := 40.0
+const JAW_WIDTH := 13.0
+const JAW_POINTS := 10
 const ARROW := Vector2(30.0, 20.0)
 const HEAP: Array[Vector2] = [Vector2(-27.0, 46.0), Vector2(-9.0, 46.0), Vector2(9.0, 46.0), Vector2(27.0, 46.0),
 	Vector2(-18.0, 31.0), Vector2(0.0, 31.0), Vector2(18.0, 31.0)]
@@ -24,11 +28,14 @@ var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
+var mark_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
+var _worker_sign: ArrayMesh
+var _soldier_sign: ArrayMesh
 
 
 func _init() -> void:
@@ -40,6 +47,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
+	_worker_sign = AntShape.sign_from_above(ANT_LENGTH)
+	_soldier_sign = AntShape.sign_from_above(ANT_LENGTH, true)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -57,6 +66,12 @@ func _read() -> void:
 	_deed = deed
 	visible = deed != Handling.Deed.NONE
 	queue_redraw()
+
+
+# While a soldier bites its jaws move.
+func _process(_delta: float) -> void:
+	if _deed == Handling.Deed.BITE and _is_held:
+		queue_redraw()
 
 
 # What its sign says now.
@@ -100,6 +115,12 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_LARVA:
 			_draw_larva(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
+		Handling.Deed.BITE:
+			_draw_jaws(middle)
+		Handling.Deed.GO_ON_AS_SOLDIER, Handling.Deed.GO_ON_AS_WORKER:
+			# The ant that the player goes on as, in the colour that marks the player's.
+			var is_soldier := _deed == Handling.Deed.GO_ON_AS_SOLDIER
+			draw_mesh(_soldier_sign if is_soldier else _worker_sign, null, Transform2D(-PI / 2.0, middle + Vector2(0.0, 6.0)), mark_colour)
 		Handling.Deed.FEED_LARVAE:
 			_draw_larva(middle + Vector2(16.0, 6.0))
 			_draw_crumb(middle - Vector2(46.0, 0.0))
@@ -133,6 +154,18 @@ func _draw_larva(at: Vector2) -> void:
 func _draw_arrow(at: Vector2, way: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-ARROW.x, -ARROW.y * way) / 2.0, at + Vector2(ARROW.x, -ARROW.y * way) / 2.0,
 		at + Vector2(0.0, ARROW.y * way) / 2.0]), TEXT_COLOUR)
+
+
+# A pair of jaws from above, open. While a soldier bites they open and close.
+func _draw_jaws(at: Vector2) -> void:
+	var open := 0.3 + 0.3 * sin(Time.get_ticks_msec() * 0.014) if _is_held else 0.55
+	for side: float in [1.0, -1.0]:
+		var points := PackedVector2Array()
+		for i in range(JAW_POINTS + 1):
+			var way := lerpf(0.15, 2.5, i / float(JAW_POINTS))
+			points.append(at + Vector2(0.0, 40.0) + Vector2(sin(way) * JAW_LENGTH * side, (cos(way) - 1.0) * JAW_LENGTH).rotated(open * side))
+		draw_polyline(points, TEXT_COLOUR, JAW_WIDTH, true)
+		draw_circle(points[0], JAW_WIDTH / 2.0, TEXT_COLOUR, true, -1.0, true)
 
 
 # A handful of loose dirt.
