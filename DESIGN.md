@@ -41,7 +41,7 @@ This is the most distinctive decision in the design and must not be quietly erod
 - Target session: ~20 minutes
 - A badly-played colony dies in 20–30 minutes
 - A well-played colony persists indefinitely in principle, bounded in practice by map size and food yield — a natural ceiling near 80 ants
-- Hard fail: queen death, or zero ants
+- Hard fail: zero ants. When the queen dies the colony lives on for a while, but there are no more larvae (§8.5)
 
 ---
 
@@ -554,7 +554,7 @@ Assigned at birth from the current ratio. Not switchable at runtime.
   - She **comes to your ant** when that is close by with a crumb, and waits in front of it. She does not take the crumb by herself: the button gives it to her. At the store she leaves the ant alone. If both the store and she are in reach the button is for the nearer one.
 - Lays by the food that comes in (§8.3).
 - Cannot be possessed.
-- Her death is a hard fail condition.
+- When she dies nobody takes her place, and there will be no more larvae (§8.5).
 - She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
 - In the hand-made nest her own place is beside the brood in the lowest chamber.
 
@@ -660,7 +660,7 @@ One enemy type in v1. One.
 **Built in v0.5** (`sim/raids.gd`, `sim/worm.gd`), after a real animal: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
 
 - **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
-- **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and that is the end of the colony. A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
+- **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and after that there will be no more larvae (§8.5). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
 - **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
 - **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
 - **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.3 times as much each time, 1500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones a little sooner.
@@ -742,7 +742,7 @@ Permanently visible: food count, ant count, larva count, carried-item icon. Noth
 
 Food running low is communicated by the food number plus larvae visibly weakening.
 
-Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. The larvae do not weaken visibly yet.
+Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
 
 ### 11.3 Art
 
