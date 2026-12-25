@@ -94,6 +94,8 @@ const KEEPS_EVERY := 60.0
 @export var queen_stripe_colour := Color(0.86, 0.66, 0.4)
 # What a colony has in its nest besides ants.
 @export var crumb_colour := Color(0.93, 0.78, 0.38)
+# Food that goes from mouth to mouth.
+@export var drop_colour := Color(1.0, 0.82, 0.3, 0.95)
 @export var food_smell_colour := Color(1.0, 0.84, 0.36)
 # What the wind blows over the ground.
 @export var wind_colour := Color(0.98, 0.97, 0.88)
@@ -647,6 +649,7 @@ func _build_nest() -> void:
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
 	queen_renderer.crumb_colour = crumb_colour
+	queen_renderer.dead_colour = spoil_load_colour
 	queen_renderer.wound_colour = worm_bite_colour.darkened(0.75)
 	layer.add_child(queen_renderer)
 	var thief_renderer := ThiefRenderer.new()
@@ -798,6 +801,7 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.crumb_colour = crumb_colour
+	renderer.drop_colour = drop_colour
 	renderer.larva_colour = larva_colour
 	renderer.ant_colour = ant_colour
 	renderer.young_colour = young_colour
@@ -816,6 +820,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.body_length = ant_length_tiles
 	renderer.colour = ant_colour
 	renderer.crumb_colour = crumb_colour
+	renderer.drop_colour = drop_colour
 	renderer.spoil_colour = spoil_load_colour
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
@@ -903,6 +908,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_colony_renderer.show_crumb(_jaws_of(event), event.type == SimEvent.Type.FOOD_TAKEN)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
 			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
+		elif event.type == SimEvent.Type.LARVA_FED:
+			_show_larva_fed(event)
 		elif event.type == SimEvent.Type.ANT_DIED:
 			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
@@ -911,11 +918,21 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_camera.jump()
 
 
+# The nurse is whoever stands there.
+func _show_larva_fed(event: SimEvent) -> void:
+	var nurse := SpatialIndex.nearest_of(_driver.world.scenes[event.scene_id].ants, event.position, Nursing.FEEDS_WITHIN + 0.5,
+		func(ant: Ant) -> bool: return ant.busy_left > 0.0 or ant.is_steered)
+	_brood_renderers[event.scene_id].show_meal(event.subject_id, _jaws(nurse) if nurse != null else event.position,
+		nurse != null and nurse.is_giving and nurse.share_left > 0.0)
+
+
 # Where the ant that an event is about has its jaws, as it is drawn, in tiles.
 func _jaws_of(event: SimEvent) -> Vector2:
 	var ant := _driver.world.find_ant(event.subject_id)
-	if ant == null:
-		return event.position
+	return _jaws(ant) if ant != null else event.position
+
+
+func _jaws(ant: Ant) -> Vector2:
 	if ant.scene_id == SceneSim.SceneId.SURFACE:
 		return ant.position + Vector2.from_angle(ant.bearing) * JAWS_AHEAD * ant_length_tiles
 	return ant.position + (ant.along() * JAWS_AHEAD + ant.normal * JAWS_HIGH) * ant_length_tiles

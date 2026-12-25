@@ -118,6 +118,19 @@ const NOD := 0.16
 const CRUMB := Vector2(0.535, 0.185)
 const CRUMB_RADIUS := 0.105
 const HANDED_OVER_IN := 0.3
+# HUNGRY, she gets thinner: her abdomen by up to so much when she starves, from this hunger on. And
+# if nobody feeds her she lies there dead for so long, in seconds, paler, with her body so much
+# lower, in body lengths, her head down, in radians, and her legs drawn in, before she fades.
+const THINNER := 0.32
+const THINNER_FROM := 0.35
+# How fast she fills out again when she has eaten, as a share of the whole in a second.
+const FILLS_OUT := 0.55
+const LIES_FOR := 90.0
+const FADES_FOR := 8.0
+const DEAD_PALER := 0.42
+const DEAD_LOWER := -0.062
+const DEAD_HEAD := 0.62
+const LEGS_DRAWN_IN := 0.45
 # BITTEN by the worm, she flinches: for so long, in seconds, so far, in body lengths, and so
 # often a second. Every bite leaves a wound on her, at these places on her abdomen, along it
 # and up, as shares of its size. Once the worm is gone they heal, one in so many seconds.
@@ -159,6 +172,7 @@ var colour := Color.BLACK
 var stripe_colour := Color.WHITE
 var crumb_colour := Color.WHITE
 var wound_colour := Color.BLACK
+var dead_colour := Color.WHITE
 
 var _seconds := 0.0
 # Where she was before the last tick and is now, which way she faced, and how much longer she
@@ -192,6 +206,11 @@ var _wounds := 0.0
 var _flinches_for := 0.0
 # How long she is on screen, in pixels, while she is being drawn.
 var _length_px := 0.0
+# How hungry she looks, from 0 to 1.
+var _hunger := 0.0
+# How long she has been lying there dead, in seconds, and what colour she has.
+var _dead_for := 0.0
+var _tint := Color.BLACK
 
 
 func _ready() -> void:
@@ -201,6 +220,9 @@ func _ready() -> void:
 	_look()
 	_at = world.nest.queen.place
 	_yaw = acos(clampf(_now.y, -1.0, 1.0))
+	_hunger = world.nest.queen.hunger()
+	if world.nest.queen.is_starved():
+		_dead_for = LIES_FOR  # In a colony that was kept: nobody has to see her lie there again.
 	for side: float in [1.0, -1.0]:
 		for i in range(LEGS.size()):
 			var leg := Leg.new()
@@ -228,6 +250,11 @@ func _process(delta: float) -> void:
 	if world.colony.is_dead and not world.colony.is_queen_dead:
 		return
 	delta *= driver.speed  # In a pause everything holds still.
+	if world.nest.queen.is_starved():
+		if _dead_for < LIES_FOR:
+			_dead_for += delta
+			queue_redraw()
+		return
 	_seconds += delta
 	var queen := world.nest.queen
 	var drawn := _before.lerp(_now, driver.blend())
@@ -237,6 +264,7 @@ func _process(delta: float) -> void:
 	_shift = Vector2(sin(_seconds * SWAY_RATE) * SWAY.x + sin(_seconds * SWAY_RATE * 2.3 + 1.0) * SWAY.x * 0.4,
 		-absf(sin(_seconds * SWAY_RATE * 0.5)) * SWAY.y)
 	_feel_bites(delta)
+	_hunger = maxf(queen.hunger(), _hunger - FILLS_OUT * delta)
 	if delta > 0.0:
 		_step(delta)
 		_clean(delta)
@@ -400,20 +428,25 @@ func _somebody_near(head: Vector2) -> Vector2:
 # --- Drawing her ----------------------------------------------------------------------------
 
 func _draw() -> void:
-	if world.colony.is_queen_dead:
-		return  # The worm has eaten her.
+	var is_starved := world.nest.queen.is_starved()
+	if (world.colony.is_queen_dead and not is_starved) or _dead_for >= LIES_FOR:
+		return  # The worm has eaten her, or she has been lying there for long enough.
+	_tint = colour
+	if is_starved:
+		_tint = Color(colour.lerp(dead_colour, DEAD_PALER * minf(_dead_for, 1.0)), clampf((LIES_FOR - _dead_for) / FADES_FOR, 0.0, 1.0))
+		_lie_down(minf(_dead_for * 1.5, 1.0))
 	# At the size she has on screen, then scaled back down, as in AntRenderer._draw_ant.
 	var zoom := get_canvas_transform().get_scale().x
 	_length_px = Queen.LENGTH * tile_render_size * zoom
 	var flinch := sin(_flinches_for * FLINCHES_PER_SECOND * TAU) * FLINCH * _flinches_for / FLINCHES_FOR
 	draw_set_transform((_at + Vector2(flinch * Queen.LENGTH, 0.0)) * tile_render_size, 0.0, Vector2.ONE / zoom)
-	var edge_colour := colour.darkened(EDGE_SHADE)
+	var edge_colour := _tint.darkened(EDGE_SHADE)
 	# Whether the side is the near one that counts as 1 (Leg.side).
 	var near := 1.0 if _yaw < PI / 2.0 else -1.0
 	for leg in _legs:
 		if leg.side != near:
-			_draw_leg(leg, colour.darkened(FAR_SHADE), edge_colour)
-	_draw_feeler(1, -near, colour.darkened(FAR_SHADE))
+			_draw_leg(leg, _tint.darkened(FAR_SHADE), edge_colour)
+	_draw_feeler(1, -near, _tint.darkened(FAR_SHADE))
 	_draw_abdomen(edge_colour)
 	_draw_part(WAIST, edge_colour)
 	_draw_part(THORAX, edge_colour)
@@ -421,14 +454,30 @@ func _draw() -> void:
 		edge_colour, LEG_WIDTH * _length_px)
 	for leg in _legs:
 		if leg.side == near and leg.hip != LEGS[0][0]:
-			_draw_leg(leg, colour, edge_colour)
+			_draw_leg(leg, _tint, edge_colour)
 	_draw_crumb()
 	_draw_part(HEAD, edge_colour)
-	_draw_feeler(0, near, colour.lightened(0.08))
+	_draw_feeler(0, near, _tint.lightened(0.08))
 	for leg in _legs:
 		if leg.side == near and leg.hip == LEGS[0][0]:
-			_draw_leg(leg, colour, edge_colour)
+			_draw_leg(leg, _tint, edge_colour)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# She has starved: her body sinks to the ground, and her legs go under it. `share` is how far that
+# has got, from 0 to 1.
+func _lie_down(share: float) -> void:
+	_shift = Vector2(0.0, DEAD_LOWER * share)
+	_head_down = maxf(_head_down, DEAD_HEAD * share)
+	_flinches_for = 0.0
+	_cleans_for = 0.0
+	for i in range(_feelers.size()):
+		_feelers[i] = _feelers[i].lerp(IS_CLEANED, share)
+	for leg in _legs:
+		leg.swung = 1.0
+		var ahead := lerpf(leg.rest.x, lerpf(leg.rest.x, leg.hip.x, LEGS_DRAWN_IN), share)
+		var aside := lerpf(leg.rest.z, leg.rest.z * (1.0 - LEGS_DRAWN_IN), share) * leg.side
+		leg.foot = Vector2(_at.x, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
 
 
 # A leg, with an edge, so that it can be told from the body behind it.
@@ -489,7 +538,7 @@ func _draw_part(part: Array[float], edge_colour: Color, swell := 1.0, tilt := 0.
 	var outline := PackedVector2Array()
 	for point in AntShape.ellipse(Vector2.ZERO, half * _length_px):
 		outline.append(middle + point.rotated(tilt * cos(_yaw)))
-	draw_colored_polygon(outline, colour)
+	draw_colored_polygon(outline, _tint)
 	outline.append(outline[0])
 	draw_polyline(outline, edge_colour, maxf(EDGE_WIDTH * _length_px, AntShape.MIN_LINE_PX), true)
 
@@ -499,6 +548,7 @@ func _draw_abdomen(edge_colour: Color) -> void:
 	var bend := _bend()
 	var swell := 1.0 + lerpf(sin(_seconds * BREATHS_PER_SECOND * TAU) * BREATH_DEPTH,
 		sin(_laying_for() * PRESSES_PER_SECOND * TAU) * PRESS_DEPTH, bend / BEND)
+	swell *= 1.0 - THINNER * smoothstep(THINNER_FROM, 1.0, _hunger)
 	_draw_part(ABDOMEN, edge_colour, swell, -bend)
 	for along in STRIPES:
 		# It goes all the way round her, and what is seen of it is the half that faces us.
@@ -510,7 +560,7 @@ func _draw_abdomen(edge_colour: Color) -> void:
 			var place := _bent(Vector2(ABDOMEN[0] + ABDOMEN[2] * along, ABDOMEN[1] + ABDOMEN[3] * swell * ring * sin(round_her) * 0.96))
 			points.append(_seen(_body(place.x, place.y, aside * ABDOMEN[4] * 0.6)))
 		# When she faces us they lie one inside the other, and are hardly seen.
-		_draw_line(points, Color(stripe_colour, clampf(absf(cos(_yaw)) * 1.6, 0.25, 1.0)), STRIPE_WIDTH * _length_px)
+		_draw_line(points, Color(stripe_colour, clampf(absf(cos(_yaw)) * 1.6, 0.25, 1.0) * _tint.a), STRIPE_WIDTH * _length_px)
 	for i in range(mini(ceili(_wounds), WOUNDS.size())):
 		var wound := _bent(Vector2(ABDOMEN[0] + WOUNDS[i].x * ABDOMEN[2], ABDOMEN[1] + WOUNDS[i].y * ABDOMEN[3]))
 		draw_circle(_seen(_body(wound.x, wound.y)), WOUND_RADIUS * _length_px, Color(wound_colour, minf(_wounds - i, 1.0)), true, -1.0, true)

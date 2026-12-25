@@ -45,6 +45,25 @@ const CRUMB_RADIUS := 0.105
 # A crumb that somebody lets go of falls so much faster every second, in tiles a second.
 const FALLS := 26.0
 const EDGE_SHADE := 0.32
+# A larva that has just been fed has a piece of a crumb at its mouth, or a drop: so large, in tiles.
+# That comes there from the jaws of its nurse in so many seconds, and then it nibbles at it for so
+# long.
+const PIECE_RADIUS := 0.075
+const DROP_RADIUS := 0.055
+const HANDED_OVER_IN := 0.25
+const NIBBLES_FOR := 2.2
+const BITES := 5
+
+
+# What a larva has just been given: where from, in tiles, and how long ago, in seconds.
+class Meal:
+	var from: Vector2
+	var is_drop: bool  # from the crop of its nurse, and not a piece of a crumb
+	var since := 0.0
+
+	func _init(nurse: Vector2, is_from_crop: bool) -> void:
+		from = nurse
+		is_drop = is_from_crop
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -55,6 +74,7 @@ var queen_renderer: QueenRenderer
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 var crumb_colour := Color.WHITE
+var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
 var young_colour := Color.WHITE
@@ -65,6 +85,7 @@ var _seconds := 0.0
 # Crumbs that are still falling: where to (x, y) and from how high above (z), in tiles, and for how
 # long so far, in seconds (w).
 var _falls: Array[Vector4] = []
+var _meals: Dictionary[int, Meal] = {}  # by the id of the larva
 
 
 func _ready() -> void:
@@ -77,7 +98,17 @@ func _process(delta: float) -> void:
 	for i in range(_falls.size()):
 		_falls[i].w += delta * driver.speed
 	_falls = _falls.filter(func(fall: Vector4) -> bool: return fall.z > FALLS * fall.w * fall.w / 2.0)
+	for id: int in _meals.keys():
+		_meals[id].since += delta * driver.speed
+		if _meals[id].since > HANDED_OVER_IN + NIBBLES_FOR:
+			_meals.erase(id)
 	queue_redraw()
+
+
+# A larva has been fed, from the crop of its nurse or with a piece of a crumb. `from` is where she has
+# her jaws, in tiles.
+func show_meal(larva_id: int, from: Vector2, is_from_crop: bool) -> void:
+	_meals[larva_id] = Meal.new(from, is_from_crop)
 
 
 # An ant has let go of a crumb: `from` is where its jaws are, in tiles. The sim has it on the floor
@@ -159,11 +190,22 @@ func _draw_larva(larva: Colony.Larva, out: float) -> void:
 	draw_polyline(outline, colour.darkened(EDGE_SHADE), 0.05, true)
 	if is_egg:
 		return
+	if larva.id in _meals:
+		_draw_piece(_meals[larva.id], place, Vector2(0.98, _bent(0.98, bend) - 0.12) * length, length)
 	for ring in range(1, RINGS + 1):
 		var along := lerpf(-0.75, 0.7, ring / (RINGS + 1.0))
 		var half := thick * sqrt(1.0 - along * along) * (1.0 - TAPER * maxf(along, 0.0)) * 0.9
 		var middle := Vector2(along, _bent(along, bend))
 		draw_line(middle - Vector2(0.03, half), middle + Vector2(0.03, half), colour.darkened(EDGE_SHADE * 0.55), 0.04, true)
+
+
+# The piece of a crumb that a larva nibbles at. `mouth` is where that is from its middle, in tiles.
+func _draw_piece(meal: Meal, place: Vector2, mouth: Vector2, length: float) -> void:
+	var there := smoothstep(0.0, 1.0, meal.since / HANDED_OVER_IN)
+	var left := 1.0 - floorf(maxf(meal.since - HANDED_OVER_IN, 0.0) / NIBBLES_FOR * BITES) / BITES
+	var at := (meal.from - place).lerp(mouth, there)
+	var radius := DROP_RADIUS if meal.is_drop else PIECE_RADIUS
+	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour if meal.is_drop else crumb_colour)
 
 
 # A pupa lies on its side. The older it is, the more it has the colour of an ant.

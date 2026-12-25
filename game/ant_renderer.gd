@@ -112,6 +112,22 @@ const BOWS_FOR := 0.36
 const BOW := 0.17
 const FRONT_FEET := 0.34
 const TAKES_IN := Vector2(0.08, 0.26)
+# EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
+const BITES := 5
+const NODS := 0.07
+# MOUTH TO MOUTH. Two ants that share food step up to each other until their middles are so far
+# apart, in body lengths, by at most so many tiles each, and back again at the end: each in this
+# share of the time. Then there is a drop between their mouths, of this size, in body lengths, that
+# swells and is drunk so often. And they stroke each other with their feelers, so much faster than
+# they feel about at other times.
+const HEADS_TOUCH := 1.2
+const STEPS_UP := 0.3
+const STEPS_UP_IN := 0.22
+const DROP_RADIUS := 0.075
+const DROPS := 3
+const FEELS_FASTER := 4.0
+# HUNGER. The edge of the player's ant fades down to this when it is about to starve.
+const FAINT_MARK := 0.12
 # Ants this far off the screen are not even looked at, in tiles. It is more than any of them
 # goes in one tick, or the view in one frame.
 const OUT_OF_VIEW := 2.0
@@ -125,6 +141,7 @@ var tile_render_size: float = 0.0
 var body_length: float = 0.0
 var colour := Color.BLACK
 var crumb_colour := Color.WHITE
+var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var spoil_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
@@ -204,6 +221,10 @@ class DrawnAnt:
 	var load_share := 1.0
 	var bow := 0.0
 	var mark := Color.WHITE  # of the player's
+	# How much of the crumb is left that it eats, from 0 to 1, and how large the drop is that it gives
+	# to another, as a share.
+	var meal := 0.0
+	var drop := 0.0
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
 	var flight := 0.0
@@ -236,6 +257,7 @@ func _process(delta: float) -> void:
 		if not view.has_point(ant.position):
 			continue
 		var pose := driver.drawn_pose(ant)
+		var drop := _step_up_to_the_other(ant, pose)
 		var gait: Gait = _gaits.get(ant.id)
 		if gait == null:
 			gait = Gait.new(pose)
@@ -253,6 +275,10 @@ func _process(delta: float) -> void:
 		drawn.tint = _tint(ant)
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
 		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
+		drawn.drop = drop
+		if ant.meal_left > 0.0:
+			drawn.meal = ant.meal_left / driver.world.eating().meal_time
+			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
 		drawn.is_winged = ant.caste == Ant.Caste.WINGED
 		drawn.flight = ant.flight
 		if drawn.is_marked:
@@ -260,6 +286,7 @@ func _process(delta: float) -> void:
 			# The more a soldier is hurt, the more its edge has the colour of alarm. It has no other bar.
 			var full := driver.world.raids().soldier_health
 			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste == Ant.Caste.SOLDIER else mark_colour
+			drawn.mark.a *= lerpf(1.0, FAINT_MARK, driver.world.eating().faintness(ant))
 		else:
 			_drawn.append(drawn)
 	# Over all the others, so that no crowd hides it.
@@ -298,6 +325,26 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float) -> void:
 	gait.walked += stepped
 	gait.still_for = 0.0 if stepped > STANDS_BELOW * delta else gait.still_for + delta
 	gait.here_for = 0.0 if moved > STANDS_BELOW * delta else gait.here_for + delta
+
+
+# Two ants that stand mouth to mouth in the sim have a little room between them. Here they step up
+# to each other. Moves `pose` for that, and returns how large the drop is that this one gives, as a
+# share: 0 if it gives none. The player's ant goes wherever the thumb takes it.
+func _step_up_to_the_other(ant: Ant, pose: AntPose) -> float:
+	if ant.share_left <= 0.0:
+		return 0.0
+	var other := scene_sim.find_ant(ant.shares_with)
+	if other == null:
+		return 0.0
+	var share := 1.0 - ant.share_left / driver.world.eating().share_time
+	var close := smoothstep(0.0, STEPS_UP_IN, share) * (1.0 - smoothstep(1.0 - STEPS_UP_IN, 1.0, share))
+	var gap := ant.position.distance_to(other.position)
+	var too_far := gap - HEADS_TOUCH * body_length
+	if not ant.is_steered:
+		pose.position += ant.position.direction_to(other.position) * clampf(too_far / (1.0 if other.is_steered else 2.0), -STEPS_UP, STEPS_UP) * close
+	if not ant.is_giving or too_far > STEPS_UP * 2.0:
+		return 0.0
+	return close * (0.55 + 0.45 * absf(sin(share * DROPS * PI)))
 
 
 # What an ant does that digs, or that bites the worm.
@@ -340,7 +387,7 @@ func _look(gait: Gait, ant: Ant) -> Vector3i:
 		round_share = gait.walked / AntShape.CYCLE
 	else:
 		# Each ant in a rhythm of its own.
-		round_share = _seconds * FEELS_PER_SECOND + sin(_seconds * UNEVEN_RHYTHM + ant.id * 1.7) * FEELS_UNEVENLY + ant.id * 0.37
+		round_share = _seconds * FEELS_PER_SECOND * (FEELS_FASTER if ant.share_left > 0.0 else 1.0) + sin(_seconds * UNEVEN_RHYTHM + ant.id * 1.7) * FEELS_UNEVENLY + ant.id * 0.37
 	var frame := floori(fposmod(round_share, 1.0) * AntShape.frames_in(pose))
 	return AntShape.look(scene_sim.id == SceneSim.SceneId.SURFACE, ant.caste == Ant.Caste.SOLDIER, pose, frame,
 		gait.yaw, acos(clampf(gait.pose.height, -1.0, 1.0)), gait.work_lean)
@@ -379,12 +426,17 @@ func _draw() -> void:
 			# First the same shape a little fatter, which shows all round it.
 			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, drawn.mark)
 			if length_px < RING_BELOW_PX:
-				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, mark_colour, RING_WIDTH_PX, true)
+				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, Color(mark_colour, drawn.mark.a), RING_WIDTH_PX, true)
 		draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, drawn.tint)
 		if drawn.is_raking:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
 			_draw_load(drawn, length_px, edge_px)
+		elif drawn.meal > 0.0:
+			_draw_meal(drawn, length_px)
+		if drawn.drop > 0.0:
+			var drop := CrumbTexture.rect(_shape.held_at(drawn.look), DROP_RADIUS * drawn.drop * length_px)
+			draw_texture_rect(CrumbTexture.get_texture(), drop, false, drop_colour)
 		if drawn.is_calling:
 			_draw_calls(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
@@ -557,5 +609,14 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		load_colour = larva_colour
 	if drawn.is_marked:
 		var edge := Vector2.ONE * edge_px
-		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, mark_colour)
+		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# The crumb that an ant eats. It has just come into its jaws, and gets smaller with every bite.
+func _draw_meal(drawn: DrawnAnt, length_px: float) -> void:
+	var gone := 1.0 - drawn.meal
+	var in_jaws := smoothstep(TAKES_IN.x, TAKES_IN.y, gone * driver.world.eating().meal_time)
+	var left := 1.0 - floorf(gone * BITES) / BITES
+	var radius := CRUMB_RADIUS * length_px * sqrt(left) * in_jaws
+	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(_shape.held_at(drawn.look), radius), false, crumb_colour)
