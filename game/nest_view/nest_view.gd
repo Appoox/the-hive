@@ -121,6 +121,7 @@ var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
 var _worm_smell_renderer: WormSmellRenderer
+var _worm_renderers: Dictionary[SceneSim.SceneId, WormRenderer] = {}
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
 var _queen_renderer: QueenRenderer
@@ -458,7 +459,7 @@ func _add_worm_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	overlay.driver = _driver
 	overlay.field = scene_sim.worm_scent
 	overlay.tile_render_size = _tile_size
-	overlay.set_look({"wisp_colour": worm_scent_colour, "weak_colour": worm_scent_weak_colour, "strong_colour": worm_scent_colour, "half_shown": 0.9})
+	overlay.set_look({"wisp_colour": worm_scent_colour, "weak_colour": worm_scent_weak_colour, "strong_colour": worm_scent_colour, "half_shown": 1.8})
 	layer.add_child(overlay)
 	_worm_scent_overlays.append(overlay)
 	return overlay
@@ -475,7 +476,12 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
 	renderer.bite_colour = worm_bite_colour
 	renderer.hole_colour = hole_colour
 	renderer.soil_colour = heap_colour
+	renderer.larva_colour = larva_colour
+	renderer.crumb_colour = crumb_colour
+	renderer.ant_colour = ant_colour
+	renderer.ant_length = ant_length_tiles
 	layer.add_child(renderer)
+	_worm_renderers[scene_sim.id] = renderer
 	return renderer
 
 
@@ -571,6 +577,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 		elif event.type == SimEvent.Type.QUEEN_FED:
 			_queen_renderer.take_crumb(event.position)
+		elif event.type == SimEvent.Type.ANT_DIED:
+			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
 			# The next one is somewhere else, so the view does not glide there.
 			_fade.color.a = 1.0

@@ -105,6 +105,11 @@ func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
 	return worm != null and worm.is_alive() and worm.distance_to(place, scene_id) <= sight
 
 
+# How long a mouthful takes it when nobody holds it back, in seconds.
+func bite_time() -> float:
+	return float(_tuning["bite_time"])
+
+
 # How far the wind carries its smell, in tiles.
 func smell_reach() -> float:
 	return float(_tuning["smell_reach"])
@@ -354,7 +359,7 @@ func _hunt_queen(world: World, dt: float) -> void:
 # need be. From then on nobody can take it away, but it drops it if it is driven off.
 func _begin_to_eat(world: World) -> void:
 	worm.state = Worm.State.EATING
-	worm.swallowing = float(_tuning["bite_time"])
+	worm.swallowing = bite_time()
 	if worm.prey != Worm.Prey.LARVA:
 		return
 	var carrier := world.find_ant(worm.larva.carrier_id)

@@ -201,7 +201,7 @@
     "scent_wisp_opacity": 0.35,
     "scent_heatmap_opacity": 0.75,
     "alarm_wisp_opacity": 0.6,
-    "worm_scent_opacity": 0.6,
+    "worm_scent_opacity": 0.5,
     "food_smell_opacity": 0.7,
     "wind_opacity": 0.4,
     "entrance_glow_scale": 1.0
