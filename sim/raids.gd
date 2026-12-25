@@ -16,7 +16,7 @@ extends RefCounted
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
 	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach"]
-const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience", "queen_from"]
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience"]
 const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "soldier_holds", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second"]
 # Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
@@ -340,7 +340,7 @@ func _is_prey_there(world: World) -> bool:
 			# Brood comes first, if any has been brought back.
 			return world.colony.has_crumb() and _nearest_larva(world) == null
 		Worm.Prey.QUEEN:
-			return _is_queen_in_danger(world) and _nearest_larva(world) == null
+			return not world.colony.is_queen_dead and _nearest_larva(world) == null
 	return false
 
 
@@ -352,16 +352,10 @@ func _choose_prey(world: World) -> void:
 		worm.prey = Worm.Prey.CARRIED
 	elif world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF:
 		worm.prey = Worm.Prey.STORE
-	elif _is_queen_in_danger(world) and _way_there(world, world.nest.queen) < INF:
+	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen) < INF:
 		worm.prey = Worm.Prey.QUEEN
 	else:
 		worm.prey = Worm.Prey.NONE
-
-
-# The first ones are too small to do anything to the queen. Otherwise a young colony, which has
-# no brood for a while and hardly anything in its store, would be dead after six minutes.
-func _is_queen_in_danger(world: World) -> bool:
-	return not world.colony.is_queen_dead and worm.full_health >= float(_tuning["queen_from"])
 
 
 # Whether workers have larvae in their jaws somewhere in the nest, and it has not looked there

@@ -25,7 +25,7 @@ const BUTTON_GAP := 16.0
 # How far the buttons for the free thumb keep from the corner that they are in, and from each
 # other.
 const THUMB_MARGIN := 56.0
-const THUMB_GAP := 26.0
+const THUMB_GAP := 56.0
 # What lies over what on the screen: the dark that the view fades in from, the game's
 # own buttons, and the debug tools.
 const FADE_LAYER := 1
@@ -301,7 +301,7 @@ func _place_thumb_buttons() -> void:
 	var area := TouchControl.safe_area(get_viewport())
 	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
 	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
-	_alarm_button.position = _deed_button.position - Vector2(0.0, AlarmButton.SIZE.y + THUMB_GAP)
+	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - THUMB_GAP)
 	_again_button.position = area.get_center() - AgainButton.SIZE / 2.0
 
 
@@ -507,10 +507,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	var input_tuning: Dictionary = tuning.get("input", {})
 	_thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
 	_thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
-	_thumb_input.dig_hold_time = float(input_tuning["dig_hold_time"])
-	_thumb_input.dig_aim_distance = float(input_tuning["dig_aim_distance"])
 	_thumb_input.dig_aim_step_deg = float(input_tuning["dig_aim_step_deg"])
-	_thumb_input.digs_by_strokes = float(input_tuning["dig_by_strokes"]) > 0.0
 	_thumb_input.stroke_length = float(input_tuning["stroke_length"])
 	_thumb_input.stroke_angle = deg_to_rad(float(input_tuning["stroke_angle_deg"]))
 	var presentation: Dictionary = tuning.get("presentation", {})

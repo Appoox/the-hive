@@ -101,8 +101,8 @@ var dig_direction := Vector2.ZERO
 # lifted. Set by Movement.
 var is_through := false
 
-# Whether the player digs by strokes of the thumb rather than by holding it still (TickInput),
-# and how many are still to be done. One that is made while the ant is on its way into the hole
+# Whether it digs by strokes, as the player's thumb makes them, rather than steadily
+# (TickInput), and how many are still to be done. One that is made while the ant is on its way into the hole
 # that it has just opened is not lost.
 var digs_by_strokes := false
 var strokes_due := 0

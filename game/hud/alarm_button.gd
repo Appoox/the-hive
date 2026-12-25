@@ -5,14 +5,15 @@
 class_name AlarmButton
 extends TouchControl
 
-# As large as the button beside it.
-const SIZE := DeedButton.SIZE
-const RING_WIDTH := 7.0
+# Much smaller than the button below it, so that nobody presses it by accident: about 7 mm on
+# the OnePlus 12, in design pixels.
+const SIZE := Vector2(104.0, 104.0)
+const RING_WIDTH := 5.0
 # The sign: a drop of scent, and rings that spread from it.
-const DROP_RADIUS := 13.0
-const WAVES: Array[float] = [30.0, 46.0, 62.0]
+const DROP_RADIUS := 9.0
+const WAVES: Array[float] = [20.0, 30.0]
 const WAVE_ANGLE := 0.62
-const WAVE_WIDTH := 7.0
+const WAVE_WIDTH := 5.0
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -29,6 +30,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	driver.ticked.connect(_read)
+
+
+# Only the circle counts, and not the corners around it, for the same reason.
+func _has_point(point: Vector2) -> bool:
+	return point.distance_to(size / 2.0) <= size.x / 2.0
 
 
 func _read() -> void:

@@ -33,15 +33,15 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | Run | What it does | Result |
 |---|---|---|
 | `tests.sh digging movement` | unit tests by file, side by side | all 474 pass |
-| `touch.sh touch_nest` | crawling, digging, the stick, by touch | 40 checks |
+| `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
 | `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
 | `touch.sh colony_view` | the Colony view, time, restart, both scenes | 40 |
 | `touch.sh hud` | the numbers and the pause | 18 |
 | `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
-| `touch.sh touch_through` | a held dig stops when it breaks through | 3 |
+| `touch.sh touch_through` | a dig stops when it breaks through | 3 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
-| `touch.sh strokes` | digging by strokes of the thumb (`input.dig_by_strokes`), and that steering stays as it was | 15 |
+| `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
 | `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player raise the alarm, `worms=0` keeps worms away | about 31 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
 | `colonies.sh list.txt result.txt` | many of those, four at a time | scouts, digs and raises the alarm: 20, 32 and 44 ants after 20, 30 and 40 minutes; after 40 it is 38 if it never raises it, 60 without worms, and 7 if left alone (two of four die) |

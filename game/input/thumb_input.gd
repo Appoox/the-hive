@@ -2,20 +2,16 @@
 # Turns one thumb on the screen into what the possessed ant is told each tick
 # (DESIGN.md §11.1, §15 item 11). A touch does one of two things:
 #
-# - Dragged away from where it landed, it steers. That spot is the centre of a
-#   floating stick: the ant crawls in the direction dragged, faster the further
-#   from the centre.
-# - Held still where it landed for dig_hold_time, it digs under the ant's feet.
-#   From then on, sliding it without lifting aims the dig.
+# - Dragged along the ground, or away from it, it steers. Where it landed is the centre of a
+#   floating stick: the ant crawls in the direction dragged, faster the further from the
+#   centre.
+# - Dragged into the ground under the ant it digs, by strokes: each one is a bite, that way.
+#   The thumb can lift in between, or rub to and fro. (Until v0.5 it dug while it was held
+#   still. The player tried both, and strokes feel better.)
 #
-# Which one is settled once and then kept until the thumb lifts. So a drag
-# brought back to its centre stops the ant without starting a dig, and a thumb
-# that drifts during a long dig does not break the dig off.
-#
-# Instead of holding it still the player can dig by strokes, which is there to be tried out
-# (digs_by_strokes, DESIGN.md §11.1). A drag that sets off into the ground under the ant is
-# then a stroke and does not steer, and each stroke is a bite. The thumb can lift in between
-# or rub to and fro.
+# Which one is settled once and then kept until the thumb lifts. So a drag brought back to
+# its centre stops the ant without starting a dig, and a thumb that strays while it rubs
+# does not make the ant run off.
 #
 # On desktop, holding the left mouse button stands in for the thumb.
 class_name ThumbInput
@@ -27,10 +23,9 @@ signal landed(at: Vector2)
 # What the touch being followed has turned out to be.
 enum Gesture {
 	NONE,    # No thumb is down.
-	LANDED,  # Down, but not yet dragged, nor held for long enough.
+	LANDED,  # Down, but not yet dragged far enough to tell which it is.
 	DRAG,    # Steering.
-	DIG,     # Digging.
-	STROKE,  # Digging by strokes.
+	STROKE,  # Digging.
 }
 
 # Stands in for a touch index while the left mouse button is down. Real touch
@@ -61,12 +56,9 @@ var is_steering := true:
 # length feels the same on any screen of the same size.
 var full_speed_drag: float = 0.0
 var drag_deadzone: float = 0.0
-var dig_hold_time: float = 0.0
-var dig_aim_distance: float = 0.0
 var dig_aim_step_deg: float = 0.0
-# Whether strokes of the thumb dig, how long one is, and how far its way may be from straight
-# into the ground, in radians, for a drag to be one.
-var digs_by_strokes := false
+# How long a stroke is, and how far its way may be from straight into the ground, in radians,
+# for a drag to be one.
 var stroke_length: float = 0.0
 var stroke_angle: float = 0.0
 
@@ -76,12 +68,10 @@ var _pointer := MOUSE
 # Where it landed, and how far it is from there now.
 var _centre := Vector2.ZERO
 var _drag := Vector2.ZERO
-# Seconds since it landed, counted only until its gesture is settled.
-var _held := 0.0
 # Where the dig is aimed, as a unit vector. Zero is not aimed: straight in.
 var _aim := Vector2.ZERO
-# When it digs by strokes: how long ago the last one was, in seconds, where on the screen the
-# next one sets off, or how far the last one went, and whether the thumb is still on that.
+# How long ago the last stroke was, in seconds, where on the screen the next one sets off, or
+# how far the last one went, and whether the thumb is still on that.
 var _since_stroke := INF
 var _stroke_from := Vector2.ZERO
 var _is_stroke_made := false
@@ -113,20 +103,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move(MOUSE, event.position)
 
 
-# A thumb held still sends no events, so the wait before digging is counted
-# here.
+# A dig is over when no other stroke has followed for a while, and there is no event for that.
 func _process(delta: float) -> void:
-	if _is_stroking():
-		_since_stroke += delta
-		if not _is_stroking():
-			_aim = Vector2.ZERO
-			_tell_driver()  # That was the last one, and the next one is a new dig.
-	if _gesture != Gesture.LANDED or digs_by_strokes:
+	if not _is_stroking():
 		return
-	_held += delta
-	if _held >= dig_hold_time:
-		_gesture = Gesture.DIG
-		_tell_driver()
+	_since_stroke += delta
+	if not _is_stroking():
+		_aim = Vector2.ZERO
+		_tell_driver()  # The next stroke is a new dig.
 
 
 func _notification(what: int) -> void:
@@ -146,7 +130,6 @@ func _land(pointer: int, at: Vector2) -> void:
 	_gesture = Gesture.LANDED
 	_centre = at
 	_drag = Vector2.ZERO
-	_held = 0.0
 	if not _is_stroking():
 		_aim = Vector2.ZERO
 	_stroke_from = at
@@ -160,7 +143,7 @@ func _move(pointer: int, to: Vector2) -> void:
 		return
 	_drag = to - _centre
 	if _gesture == Gesture.LANDED and _drag.length() > drag_deadzone:
-		if not (digs_by_strokes and _is_into_ground(_drag)):
+		if not _is_into_ground(_drag):
 			_gesture = Gesture.DRAG
 			_since_stroke = INF
 		elif _drag.length() >= stroke_length:
@@ -168,8 +151,6 @@ func _move(pointer: int, to: Vector2) -> void:
 			_make_stroke(to)
 	elif _gesture == Gesture.STROKE:
 		_go_on_stroking(to)
-	elif _gesture == Gesture.DIG:
-		_aim = _aim_after_moving()
 	_tell_driver()
 
 
@@ -198,8 +179,9 @@ func _is_into_ground(drag: Vector2) -> bool:
 # The thumb has gone as far as a stroke is long, and is here now. Its way is where the ant digs.
 func _make_stroke(to: Vector2) -> void:
 	var way := (to - _stroke_from).normalized()
-	# A thumb never makes the same stroke twice. The aim stays unless this one is clearly
-	# another, for the reason that _aim_after_moving() gives.
+	# A thumb never makes the same stroke twice. The aim stays until one has swung
+	# dig_aim_step_deg away from it, because every change of aim brings fresh soil into the
+	# bite. Followed exactly, that makes a bite take a quarter to a half longer.
 	if not _is_stroking() or absf(_aim.angle_to(way)) >= deg_to_rad(dig_aim_step_deg):
 		_aim = way
 	_since_stroke = 0.0
@@ -229,9 +211,8 @@ func _go_on_stroking(to: Vector2) -> void:
 func _tell_driver() -> void:
 	if not is_steering:
 		return
-	driver.input = TickInput.new(_steering(), _gesture == Gesture.DIG or _is_stroking(), _aim)
-	if digs_by_strokes:
-		driver.input.strokes = 0  # The driver counts them.
+	driver.input = TickInput.new(_steering(), _is_stroking(), _aim)
+	driver.input.strokes = 0  # The driver counts them.
 
 
 # The drag as the sim takes it: a direction in tile space, of length 0 to 1.
@@ -246,22 +227,3 @@ func _steering() -> Vector2:
 	if distance < full_speed_drag:
 		strength = (distance - drag_deadzone) / (full_speed_drag - drag_deadzone)
 	return _drag / distance * strength
-
-
-# Where the dig is aimed now that the thumb has moved. Sliding it as far as
-# dig_aim_distance from the centre aims the dig that way; bringing it back
-# inside the dead zone digs straight in again. Aiming takes a longer slide than
-# steering because a thumb pressed down for a long dig drifts.
-#
-# Once set, the aim holds until the thumb has swung dig_aim_step_deg away from
-# it. Every change of aim brings fresh soil into the bite, and a resting thumb
-# trembles by a degree or two: followed exactly, that makes a bite take a
-# quarter to a half longer.
-func _aim_after_moving() -> Vector2:
-	var distance := _drag.length()
-	if distance <= drag_deadzone:
-		return Vector2.ZERO
-	var direction := _drag / distance
-	if _aim == Vector2.ZERO:
-		return direction if distance >= dig_aim_distance else Vector2.ZERO
-	return direction if absf(_aim.angle_to(direction)) >= deg_to_rad(dig_aim_step_deg) else _aim

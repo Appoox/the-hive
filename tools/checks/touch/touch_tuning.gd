@@ -121,12 +121,12 @@ func _touches():
 	_ok("the other thumb changes tabs", _overlay._pages["thumb"].visible and not _overlay._pages["movement"].visible and _driver.input.move.is_equal_approx(Vector2(-1, 0)))
 	_touch(0, false, c); await _frames(1)
 	# thumb on a slider first, then steering
-	var hold = _slider("dig_hold_time")
+	var hold = _slider("stroke_length")
 	_touch(0, true, _middle(hold)); await _frames(1)
-	_touch(1, true, c); await _frames(1); _drag(1, c + Vector2(0, 200)); await _frames(1)
-	_ok("a slider held first does not stop the other thumb from steering", _driver.input.move.is_equal_approx(Vector2(0, 1)), _driver.input.move)
+	_touch(1, true, c); await _frames(1); _drag(1, c + Vector2(-200, 0)); await _frames(1)
+	_ok("a slider held first does not stop the other thumb from steering", _driver.input.move.is_equal_approx(Vector2(-1, 0)), _driver.input.move)
 	_drag(0, _middle(hold) + Vector2(12, 0)); await _frames(1); _drag(0, _middle(hold) + Vector2(12 + 100, 0)); await _frames(1)
-	_ok("and still moves", hold.value > 0.25 and _view._thumb_input.dig_hold_time == hold.value and _driver.input.move.is_equal_approx(Vector2(0, 1)), hold.value)
+	_ok("and still moves", hold.value > 45.0 and _view._thumb_input.stroke_length == hold.value and _driver.input.move.is_equal_approx(Vector2(-1, 0)), hold.value)
 	_touch(1, false, c); _touch(0, false, c); await _frames(2)
 	_ok("both lifted: the ant stops", _driver.input.move == Vector2.ZERO and not _driver.input.dig)
 
@@ -213,8 +213,6 @@ func _values():
 		"dig_aim_limit_deg": func(): return snappedf(rad_to_deg(acos(movement.call().aim_limit_cos)), 0.001),
 		"full_speed_drag": func(): return _view._thumb_input.full_speed_drag,
 		"drag_deadzone": func(): return _view._thumb_input.drag_deadzone,
-		"dig_hold_time": func(): return _view._thumb_input.dig_hold_time,
-		"dig_aim_distance": func(): return _view._thumb_input.dig_aim_distance,
 		"dig_aim_step_deg": func(): return _view._thumb_input.dig_aim_step_deg,
 		"default_zoom": func(): return _view._camera.zoom.x,
 		"camera_smoothing": func(): return _view._camera.smoothing,
@@ -238,7 +236,6 @@ func _values():
 		"wind_turn_deg": func(): return rad_to_deg(_driver.world.surface._wind_turn),
 		"wind_opacity": func(): return _view._wind_renderer.opacity,
 		"crosswind_pull": func(): return _driver.world._foraging.crosswind_pull,
-		"dig_by_strokes": func(): return 1.0 if _view._thumb_input.digs_by_strokes else 0.0,
 		"stroke_length": func(): return _view._thumb_input.stroke_length,
 		"stroke_angle_deg": func(): return rad_to_deg(_view._thumb_input.stroke_angle),
 		"stroke_dig_time": func(): return _driver.world._movement.stroke_dig_time,
@@ -264,7 +261,7 @@ func _values():
 		"soldier_damage_per_second": func(): return _driver.world.raids()._combat["soldier_damage_per_second"],
 		"soldier_holds": func(): return _driver.world.raids()._combat["soldier_holds"],
 	}
-	for name in ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_growth", "health_most", "move_speed", "meal", "bite_time", "bite_reach", "nest_speed_mult", "queen_from", "snap_rest", "crumbs_per_bite", "crumbs_fill", "ant_fill", "damage_per_second", "retreat_health_pct", "patience"]:
+	for name in ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_growth", "health_most", "move_speed", "meal", "bite_time", "bite_reach", "nest_speed_mult", "snap_rest", "crumbs_per_bite", "crumbs_fill", "ant_fill", "damage_per_second", "retreat_health_pct", "patience"]:
 		users[name] = func(): return _driver.world.raids()._tuning[name]
 	for name in ["close_time", "tunnel_width_max", "plug_radius"]:
 		users[name] = func(): return _driver.world.closing().get(name)
@@ -286,7 +283,7 @@ func _values():
 			n += 1
 			var was: float = users[slider.value_name].call()
 			if absf(was - slider.file_value) > 1e-3: wrong.append("%s started at %s" % [slider.value_name, was])
-			await _pull(slider, 700.0 if slider.value_name == "dig_by_strokes" else 90.0)  # That one is a switch: 0 or 1.
+			await _pull(slider, 90.0)
 			var now: float = users[slider.value_name].call()
 			if slider.value <= slider.file_value or absf(now - slider.value) > 1e-3 * maxf(1.0, slider.value): wrong.append("%s shows %s, in force %s" % [slider.value_name, slider.value, now])
 			if float(JSON.stringify(slider.value)) != slider.value: wrong.append("%s is %s" % [slider.value_name, var_to_str(slider.value)])

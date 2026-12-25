@@ -1,6 +1,5 @@
-# With real touches, crawls to surfaces
-# facing different ways, holds to dig, and saves a picture of each result.
-# Args after "--": case=<name> shots=<dir>
+# With real touches, digs into surfaces that face different ways, by strokes, and saves a
+# picture of each result. Args after "--": case=floor|wall|slope|ceiling aim=x,y bites=N shots=<dir>
 extends SceneTree
 
 var _view
@@ -74,22 +73,22 @@ func _run():
 	var face: Vector2 = _ant.normal
 	print("%s: crawl took %d frames; ant at (%.2f, %.2f), standing on ground it digs toward (%.2f, %.2f)" % [case, took, from.x, from.y, -face.x, -face.y])
 	await _shot(case + "_before")
-	_touch(true, _c)
 	var bites := [0]
 	_driver.events_drained.connect(func(events): bites[0] += events.filter(func(e): return e.type == SimEvent.Type.TILE_DUG).size())
 	var aim := Vector2.ZERO
 	if _args.has("aim"):
 		var xy = _args["aim"].split(",")
 		aim = Vector2(float(xy[0]), float(xy[1])).normalized()
-		for i in range(20): await process_frame   # until the hold has become a dig
-		_drag(_c + aim * 90.0)
-	for i in range(1600):
-		await process_frame
-		if i == 95: await _shot(case + "_during")
+	# Strokes of the thumb, one after the other, toward the aim or else straight into the ground.
+	for stroke in range(120):
+		var way := aim if aim != Vector2.ZERO else -face
+		_touch(true, _c); await process_frame
+		for i in range(4): _drag(_c + way * 25.0 * (i + 1)); await process_frame
+		_touch(false, _c)
+		for i in range(6): await process_frame
+		if stroke == 1: await _shot(case + "_during")
 		if bites[0] >= int(_args.get("bites", "3")): break
 	for i in range(70): await process_frame
-	_touch(false, _c)
-	for i in range(6): await process_frame
 	await _shot(case + "_after")
 	var moved: Vector2 = _ant.position - from
 	if aim == Vector2.ZERO: print("%s: %d bites, moved (%.2f, %.2f): %.1f tiles, %d degrees off straight in" % [case, bites[0], moved.x, moved.y, moved.length(), roundi(rad_to_deg(moved.angle_to(-face)))])

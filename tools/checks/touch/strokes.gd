@@ -1,4 +1,4 @@
-# Digging by strokes of the thumb (input.dig_by_strokes), tried as a thumb would.
+# Digging by strokes of the thumb, tried as a thumb would.
 extends SceneTree
 var checks := 0
 var failed := 0
@@ -33,15 +33,11 @@ func run() -> void:
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(10)
 	world = view._driver.world; ant = view._driver.possessed_ant(); world.raids().next_in = 1e9
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
-	ok(float(tuning["input"]["dig_by_strokes"]) == 0.0, "the game starts with digging by holding still")
 	await put(Vector2(37.0, 5.4))
 	var from := ant.position
 	view._driver.events_drained.connect(func(events): bites += events.filter(func(e): return e.type == SimEvent.Type.TILE_DUG).size())
-	await swipe(Vector2(0, 90)); ok(world.nest.terrain.changes() >= 0 and not ant.digs_by_strokes, "and then a swipe into the ground is no stroke")
-	await put(Vector2(37.0, 5.4)); from = ant.position
-	tuning["input"]["dig_by_strokes"] = 1.0; ok(view._change_tuning(tuning), "strokes can be switched on")
 	touch(true, c); await frames(90)
-	ok(bites == 0 and not ant.digging and ant.position.distance_to(from) < 0.01, "holding still does nothing any more"); touch(false, c); await frames(20)
+	ok(bites == 0 and not ant.digging and ant.position.distance_to(from) < 0.01, "holding still does nothing"); touch(false, c); await frames(20)
 	# Steering.
 	await put(Vector2(32.0, 5.4)); from = ant.position; touch(true, c); await frames(1); slide(c + Vector2(120, 10)); await frames(30); touch(false, c + Vector2(120, 10)); await frames(5)
 	ok(ant.position.x > from.x + 1.0, "a drag along the ground steers as before: %.1f tiles" % (ant.position.x - from.x))

@@ -78,11 +78,9 @@ outline, one of the colony's workers.
   your ant carries. Crumbs turn amber when there are none left, and ants when the
   nest has no room for another.
 - The buttons in the **top right corner** pause the game and show scent plainly.
-- **Hold still** to dig, in the nest. It stops when it breaks through into a
-  chamber or a tunnel. Lift your thumb and hold still again to dig on.
-  There is another way to try out: in **Tune**, under "more" and "stroke", set
-  `dig_by_strokes` to 1. Then you swipe into the ground instead, and every swipe
-  is a bite.
+- **Swipe into the ground** to dig, in the nest: every swipe is a bite that way, and
+  two or three open a hole. Lift in between, or rub to and fro. When you break
+  through into a chamber or a tunnel, pause for a moment before you dig on.
 - The others carry the spoil out when they have nothing better to do. When the
   nest is crowded the queen waits, and one of them digs, ten times as slowly as
   you. Whatever you dig is room too.

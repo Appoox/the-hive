@@ -18,9 +18,10 @@ var dig := false
 # Which way to dig, as a direction in tile space; its length does not matter.
 # Zero is not aimed: straight into the ground under the feet (§4.2).
 var aim := Vector2.ZERO
-# How it digs, while `dig` says that it does. STEADILY is what a held thumb means. Anything
-# else is by strokes of the thumb (DESIGN.md §11.1): how many it has made since the last tick,
-# each of them so much work as Movement.stroke_dig_time says.
+# How it digs, while `dig` says that it does: by strokes of the thumb (DESIGN.md §11.1), how
+# many of them since the last tick, each so much work as Movement.stroke_dig_time says. Or
+# STEADILY, a tick's work on every tick. No thumb does that any more, but it is how to tell
+# in a test how much work has gone into a dig.
 var strokes := STEADILY
 # Whether the button for taking up and putting down is held (Handling), and whether the one
 # for alarm has been tapped since the last tick (Alarm).

@@ -177,7 +177,7 @@ Anything that does not serve answering that question is out of scope for now.
 
 **Second round** (`DESIGN.md` §15.4, "What the first playing changed"):
 
-- [ ] Item 10 — digging by strokes only, any worm can kill the queen, a smaller alarm button
+- [x] Item 10 — digging by strokes only, any worm can kill the queen, a smaller alarm button
 - [ ] Item 11 — a queen who walks (`DESIGN.md` §7.2)
 - [ ] Item 12 — the worm's scent: carried by the wind, left on the ground, and shied away from by soldiers (`DESIGN.md` §9)
 - [ ] Item 13 — seeing the worm eat

@@ -651,7 +651,8 @@ func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
 # overlaps the hole the last one left. Discs that only touched would make a
 # tunnel pinched in at every join, like a string of beads.
 #
-# `seconds` is how much work it does on this tick, at the rate of a thumb that is held.
+# `seconds` is how much work it does on this tick: as much as so long a time of digging
+# steadily.
 func _dig(ant: Ant, terrain: Terrain, seconds: float) -> Dictionary:
 	var direction := _bite_direction(ant)
 	var centre := ant.position + direction * dig_bite_radius * (1.0 - 2.0 * dig_bite_overlap)

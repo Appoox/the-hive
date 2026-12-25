@@ -39,13 +39,13 @@ const SLIDERS := {
 			["terrain", "dig_bite_radius", 0.3, 1.2, 0.05, " tiles"],
 			["terrain", "dig_bite_overlap", 0.0, 0.6, 0.05, ""],
 			["terrain", "dig_aim_limit_deg", 0.0, 60.0, 1.0, "°"],
-			["movement", "still_held_deg", 0.0, 180.0, 5.0, "°"],
+			["terrain", "stroke_dig_time", 0.1, 2.0, 0.05, " s"],
 		],
 		"thumb": [
 			["input", "full_speed_drag", 30.0, 300.0, 5.0, " px"],
 			["input", "drag_deadzone", 0.0, 60.0, 1.0, " px"],
-			["input", "dig_hold_time", 0.05, 0.8, 0.05, " s"],
-			["input", "dig_aim_distance", 0.0, 120.0, 5.0, " px"],
+			["input", "stroke_length", 15.0, 150.0, 5.0, " px"],
+			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
 			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 		],
 		"view": [
@@ -76,7 +76,7 @@ const SLIDERS := {
 			["foraging", "trail_loyalty", 0.0, 6.0, 0.5, ""],
 			["foraging", "bend_share", 0.0, 1.0, 0.05, ""],
 			["foraging", "homeward_pull", 0.0, 1.0, 0.05, ""],
-			["worm", "queen_from", 0.0, 2000.0, 10.0, ""],
+			["movement", "still_held_deg", 0.0, 180.0, 5.0, "°"],
 		],
 		"sniff": [
 			["foraging", "sniff_angle_deg", 10.0, 90.0, 5.0, "°"],
@@ -166,13 +166,6 @@ const SLIDERS := {
 		],
 	},
 	"more": {
-		"stroke": [
-			["input", "dig_by_strokes", 0.0, 1.0, 1.0, ""],
-			["terrain", "stroke_dig_time", 0.1, 2.0, 0.05, " s"],
-			["input", "stroke_length", 15.0, 150.0, 5.0, " px"],
-			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
-			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
-		],
 		"wind": [
 			["surface", "food_smell_reach", 1.0, 30.0, 0.5, " tiles"],
 			["surface", "food_smell_widening", 0.0, 1.0, 0.02, ""],

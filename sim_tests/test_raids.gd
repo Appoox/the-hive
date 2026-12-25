@@ -9,7 +9,7 @@ const TUNING_PATH := "res://data/tuning.json"
 const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
 	"health_first": 60.0, "health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
 	"move_speed": 2.5, "nest_speed_mult": 1.0, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
-	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "queen_from": 0.0}
+	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0}
 const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "roused_time": 4.0}
 
 var tuning: Dictionary
@@ -258,19 +258,6 @@ func test_with_nothing_else_to_eat_it_kills_the_queen_and_that_is_the_end():
 	assert_true(_tick_until(func() -> bool: return world.colony.is_queen_dead, 60.0))
 	assert_true(world.colony.is_dead)
 	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_DIED).size(), 1)
-
-
-func test_a_small_one_leaves_the_queen_alone():
-	tuning["worm"]["queen_from"] = 100.0
-	tuning["worm"]["patience"] = 3.0
-	tuning["colony"]["starting_larvae"] = 0
-	tuning["colony"]["starting_food"] = 0.0
-	_build_defenceless()
-	var worm := _send()
-	_bring_close(worm)
-	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
-	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 10.0), "there is nothing for it here")
-	assert_eq(worm.queen_bites, 0)
 
 
 func test_a_worker_that_gets_too_close_is_eaten_and_fills_it_only_a_little():

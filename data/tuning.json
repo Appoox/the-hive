@@ -20,7 +20,7 @@
   },
 
   "terrain": {
-    "_comment": "Nest map is 150x80 tiles. Each tile holds cells_per_tile x cells_per_tile terrain cells: the resolution of digging and of the outline ants crawl on. Digging takes a round bite of dig_bite_radius tiles under the ant's feet; dig_bite_overlap of its width lies over the hole the last bite left, so a tunnel is not pinched in at every bite, and each bite gets that much less far; an aimed bite leans at most dig_aim_limit_deg from straight into the ground, and from 39 a sideways tunnel under a flat floor has holes in its roof; if you dig by strokes of the thumb (input.dig_by_strokes) each does the work of stroke_dig_time seconds; dig_time_base is seconds for a bite to dig through at depth 0; depth multiplier (per tile of depth) makes deep soil uneconomic rather than impossible — this is the bedrock mechanism.",
+    "_comment": "Nest map is 150x80 tiles. Each tile holds cells_per_tile x cells_per_tile terrain cells: the resolution of digging and of the outline ants crawl on. Digging takes a round bite of dig_bite_radius tiles under the ant's feet; dig_bite_overlap of its width lies over the hole the last bite left, so a tunnel is not pinched in at every bite, and each bite gets that much less far; an aimed bite leans at most dig_aim_limit_deg from straight into the ground, and from 39 a sideways tunnel under a flat floor has holes in its roof; each stroke of the thumb does the work of stroke_dig_time seconds; dig_time_base is seconds for a bite to dig through at depth 0; depth multiplier (per tile of depth) makes deep soil uneconomic rather than impossible — this is the bedrock mechanism.",
     "nest_width_tiles": 150,
     "nest_height_tiles": 80,
     "cells_per_tile": 8,
@@ -137,7 +137,7 @@
   },
 
   "worm": {
-    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. One that comes with less health than queen_from is too small to do anything to the queen. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is.",
+    "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is.",
     "first_arrival": 270.0,
     "spawn_interval": 300.0,
     "spawn_interval_min": 180.0,
@@ -156,8 +156,7 @@
     "bite_time": 1.5,
     "bite_reach": 0.8,
     "snap_rest": 5.0,
-    "patience": 15.0,
-    "queen_from": 190.0
+    "patience": 15.0
   },
 
   "combat": {
@@ -172,13 +171,10 @@
   },
 
   "input": {
-    "_comment": "How one thumb on the screen steers the possessed ant (DESIGN.md §11.1). Dragging is a floating stick centred where the thumb landed: within drag_deadzone of the centre it does not steer, and from there speed grows until it reaches crawl_speed at full_speed_drag. A thumb that stays within drag_deadzone for dig_hold_time seconds digs instead. Sliding it dig_aim_distance from the centre then aims the dig, and bringing it back within drag_deadzone digs straight in again; the aim changes only once the thumb has swung dig_aim_step_deg round, so that a trembling thumb does not slow the dig. dig_by_strokes 1 is another way to dig, to be tried out: a drag that sets off into the ground, at most stroke_angle_deg from straight in, does not steer. It is a stroke once it is stroke_length long, and each stroke is a bite, with the thumb lifted in between or rubbing to and fro. Holding still then does nothing. Distances are in design pixels, 1080 to the height of the screen: about 15 to a millimetre on the OnePlus 12.",
+    "_comment": "How one thumb on the screen steers the possessed ant (DESIGN.md §11.1). Dragging is a floating stick centred where the thumb landed: within drag_deadzone of the centre it does not steer, and from there speed grows until it reaches crawl_speed at full_speed_drag. A drag that sets off into the ground, at most stroke_angle_deg from straight in, does not steer but digs: it is a stroke once it is stroke_length long, and each stroke is a bite that way, with the thumb lifted in between or rubbing to and fro. The aim changes only once a stroke has swung dig_aim_step_deg from the last ones, so that a thumb that never strokes twice alike does not slow the dig. Distances are in design pixels, 1080 to the height of the screen: about 15 to a millimetre on the OnePlus 12.",
     "full_speed_drag": 120.0,
     "drag_deadzone": 15.0,
-    "dig_hold_time": 0.25,
-    "dig_aim_distance": 40.0,
     "dig_aim_step_deg": 10.0,
-    "dig_by_strokes": 0,
     "stroke_length": 45.0,
     "stroke_angle_deg": 45.0
   },
