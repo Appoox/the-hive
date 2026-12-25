@@ -5,7 +5,7 @@ extends GutTest
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers: 4 tiles per second, so 0.2 in a tick, and the same with a crumb.
 const MOVEMENT_TUNING := {"crawl_speed": 4.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-	"step_across_reach": 1.0, "carry_speed_mult": 1.0, "carry_turn_penalty": 0.0, "still_held_deg": 45.0}
+	"step_across_reach": 1.0, "carry_speed_mult": 1.0, "carry_turn_penalty": 0.0, "still_held_deg": 45.0, "loose_dirt_speed": 0.35}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 const TUNING := {"width_tiles": 120, "height_tiles": 80, "food_source_count": 6, "food_per_source": 1000,

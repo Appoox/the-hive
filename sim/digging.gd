@@ -164,6 +164,11 @@ func room_for(nest: NestSim) -> int:
 	return floori(nest.open_area() / room_per_ant)
 
 
+# The same once all the loose dirt in it has been carried out.
+func room_to_come(nest: NestSim) -> int:
+	return floori((nest.open_area() + nest.dirt_area()) / room_per_ant)
+
+
 # Whether an idle worker that has rested takes it up now, by chance: if it is crowded, or
 # something has been begun and not finished, and nobody is at it. One ant at a time is
 # as many as there is room for at the end of a tunnel. Hungry ones have more urgent
@@ -174,7 +179,7 @@ func room_for(nest: NestSim) -> int:
 func takes_up(ant: Ant, nest: NestSim, rng: Rng, closing: Closing = null) -> bool:
 	if ant.caste == Ant.Caste.WORKER and closing != null and not nest.plugs.is_empty() and not nest.is_alarmed:
 		return _opens_plug(ant, nest, closing)
-	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.is_crowded or not nest.bites.is_empty()):
+	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.needs_room or not nest.bites.is_empty()):
 		return false
 	if rng.next_float() >= dig_chance:
 		return false

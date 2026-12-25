@@ -131,7 +131,7 @@ func test_a_pocket_is_no_room_until_somebody_has_dug_into_it():
 	var pocket := nest.pockets[0]
 	# A shaft down to it.
 	for i in range(8):
-		nest.terrain.apply_bite(Vector2(pocket.x, pocket.y - 1.6 + i * 0.2), 0.5, 1e6)
+		nest.terrain.hollow_out(Vector2(pocket.x, pocket.y - 1.6 + i * 0.2), 0.5)
 	for i in range(40):
 		world.tick(TickInput.away())
 	assert_eq(nest.pockets.size(), 0)

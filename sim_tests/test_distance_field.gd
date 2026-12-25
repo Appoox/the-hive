@@ -10,7 +10,7 @@ const DT := 0.05  # one tick at 20 Hz
 # Round numbers: 1 tile per second, turning round (PI radians) takes 1 second,
 # and an ant that carries something does both at half that rate.
 const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
-	"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0}
+	"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 # Longer than any piece of outline at 4 cells to a tile. Ways are measured from

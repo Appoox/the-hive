@@ -16,6 +16,8 @@ const OTHER_WAYS := 4
 # at the earliest after this many ticks, when the ground has changed.
 const MOST_ERRANDS := 6
 const ERRAND_TICKS := 10
+# No cell of a pile of loose dirt is further from its middle than this, in tiles.
+const PILE_REACH := 3.0
 
 
 # The way to a single place that somebody has to get to.
@@ -54,6 +56,9 @@ var spoil: Array[Hauling.Pile] = []
 var way_to_spoil: DistanceField
 # Whether there are as many ants as the nest has room for (Digging). World says so.
 var is_crowded := false
+# And whether there will still be when all the loose dirt has been carried out. Only then does
+# more digging help.
+var needs_room := false
 # The nest's plan, as digging goes by it, and what is being dug at the moment: the bites
 # that are left of it, the next first, and the way to that one.
 var layout: Digging.Layout
@@ -91,7 +96,7 @@ func build_ways(movement: Movement) -> void:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	way_in = way_to(granary, movement)
 	way_to_brood = way_to(nursery, movement)
-	way_to_spoil = null if spoil.is_empty() else way_to(spoil[0].place, movement)
+	way_to_spoil = _way_to_dirt(movement)
 	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
 	_ways_changes = terrain.changes()
@@ -157,7 +162,7 @@ func _way_to_next_bite(movement: Movement) -> DistanceField:
 	if bites[0].plug != null:
 		# From either side of it.
 		return DistanceField.to_either(terrain, bites[0].plug.ends, movement.step_across_reach, movement.step_cost())
-	return way_to(bites[0].centre, movement)
+	return DistanceField.to(terrain, bites[0].centre, movement.step_across_reach, movement.step_cost(), true)
 
 
 # Makes the opening in the top of the ground around `x` an entrance, and returns it. Null
@@ -245,7 +250,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
 	elif way_to_spoil == null and not spoil.is_empty():
-		way_to_spoil = way_to(spoil[0].place, movement)
+		way_to_spoil = _way_to_dirt(movement)
 	elif _ways_outdated > 0:
 		_build_next_way(movement)
 	return opened
@@ -270,7 +275,77 @@ func open_area() -> float:
 	var area := terrain.open_area()
 	for pocket in pockets:
 		area -= pocket.z
-	return area
+	return area - dirt_area()
+
+
+# How much of the open ground is full of loose dirt, in square tiles. That is no room for
+# anybody.
+func dirt_area() -> float:
+	var cells := 0
+	for pile in spoil:
+		cells += pile.cells.size()
+	return float(cells) / (terrain.cells_per_tile * terrain.cells_per_tile)
+
+
+# The way to where loose dirt begins. What is left over in the middle of a tunnel is in
+# nobody's way, and is fetched where it lies. Null if there is none at all.
+func _way_to_dirt(movement: Movement) -> DistanceField:
+	if spoil.is_empty():
+		return null
+	var way := DistanceField.to_dirt(terrain, movement.step_across_reach, movement.step_cost())
+	return way if way != null else way_to(spoil[0].place, movement)
+
+
+# Whether there is any loose dirt within reach of a place.
+func has_dirt_near(place: Vector2, reach: float) -> bool:
+	for pile in spoil:
+		if pile.place.distance_to(place) > reach + PILE_REACH:
+			continue
+		for cell in pile.cells:
+			if terrain.cell_centre(cell).distance_to(place) <= reach:
+				return true
+	return false
+
+
+# How many cells of loose dirt there are within reach of a place.
+func dirt_near(place: Vector2, reach: float) -> int:
+	var count := 0
+	for pile in spoil:
+		if pile.place.distance_to(place) <= reach + PILE_REACH:
+			for cell in pile.cells:
+				count += 1 if terrain.cell_centre(cell).distance_to(place) <= reach else 0
+	return count
+
+
+# Takes so many cells of loose dirt away, those that are nearest to a place and no further than
+# `reach` from it. Returns them.
+func take_dirt(place: Vector2, count: int, reach: float) -> Array[Vector2i]:
+	var near: Array[Array] = []
+	for pile in spoil:
+		if pile.place.distance_to(place) > reach + PILE_REACH:
+			continue
+		for cell in pile.cells:
+			var distance := terrain.cell_centre(cell).distance_to(place)
+			if distance <= reach:
+				near.append([distance, near.size(), cell, pile])
+	# The second number keeps those that are equally near in one order.
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var taken: Array[Vector2i] = []
+	for entry: Array in near.slice(0, count):
+		taken.append(entry[2])
+		entry[3].cells.erase(entry[2])
+	if not taken.is_empty():
+		spoil = spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.cells.is_empty())
+		terrain.clear_spoil(taken)
+	return taken
+
+
+# Puts loose dirt down around a place, as many cells of it as this. Returns where it lies now.
+func put_dirt(place: Vector2, count: int) -> Array[Vector2i]:
+	var cells := terrain.put_spoil(place, count)
+	if not cells.is_empty():
+		spoil.append(Hauling.Pile.new(place, cells))
+	return cells
 
 
 # Builds one of the ways again. They take turns, and go on doing so when something else is
@@ -286,7 +361,7 @@ func _build_next_way(movement: Movement) -> void:
 	elif _last_way == entrances.size() + 2:
 		way_to_brood = way_to(nursery, movement)
 	elif _last_way == entrances.size() + 1:
-		way_to_spoil = null if spoil.is_empty() else way_to(spoil[0].place, movement)
+		way_to_spoil = _way_to_dirt(movement)
 	else:
 		way_to_bite = _way_to_next_bite(movement)
 	_ways_outdated -= 1
@@ -359,6 +434,9 @@ func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, d
 		hauling.go_on(ant, self, foraging.stride)
 	elif way_to_spoil == null:
 		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
+	elif ant.is_on_surface() and way_to_spoil.distance_from(ant.square, ant.segment_index) == INF:
+		ant.state = Ant.State.IDLE  # It cannot get at it.
+		ant.stride_left = 0.0
 	elif movement.follow(ant, terrain, way_to_spoil, dt):
 		var cleared := hauling.gather(ant, self, dt)
 		if not cleared.is_empty():
@@ -379,9 +457,15 @@ func _dig(ant: Ant, movement: Movement, foraging: Foraging, digging: Digging, dt
 		ant.stride_left = 0.0
 	elif movement.follow(ant, terrain, way_to_bite, dt):
 		var centre := bites[0].centre
+		var was_closed := bites[0].plug != null
 		var opened := digging.work(ant, self, movement, dt)
-		if not opened.is_empty():
-			_dug(ant, centre, opened, events)
+		if opened.is_empty():
+			return
+		_dug(ant, centre, opened, events)
+		if was_closed:
+			# The earth that closed a tunnel goes back into its walls. Otherwise the way would still
+			# not be free.
+			take_dirt(centre, opened.size(), PILE_REACH)
 
 
 # The entrance at one of whose rims an ant is, or null. Its own, if two of them have been

@@ -49,6 +49,8 @@ var outline: Dictionary[Vector2i, Array] = {}
 # How those pieces lie next to each other, once anybody has had to find a way along them
 # (OutlineGraph), and what has been dug since that was last looked at, in cells.
 var outline_graph: OutlineGraph
+# How often loose dirt has closed a way or opened one.
+var dirt_changes := 0
 var dug_areas: Array[Rect2i] = []
 # How many cells have been dug open so far. Whoever works something out from the
 # terrain can tell by it whether that still holds.
@@ -317,19 +319,30 @@ func apply_bite(centre: Vector2, radius: float, seconds: float, half_height := I
 # How often anything has been dug or filled in, in cells. Whoever works something out from
 # the terrain can tell by it whether that still holds.
 func changes() -> int:
-	return cells_opened + cells_closed
+	return cells_opened + cells_closed + dirt_changes
 
 
 # Fills every open cell with soil whose centre lies within `radius` tiles of `centre`, for a
 # tunnel that is closed. Returns those cells, in row-major order.
 func fill_in(centre: Vector2, radius: float) -> Array[Vector2i]:
+	return _fill(centre, radius, func(from_centre: Vector2) -> bool: return from_centre.length() <= radius)
+
+
+# The same right across a wide tunnel that goes this way: `thickness` tiles to both sides along it,
+# and `reach` tiles to both sides across.
+func fill_across(centre: Vector2, way: Vector2, thickness: float, reach: float) -> Array[Vector2i]:
+	return _fill(centre, maxf(thickness, reach) * 1.5, func(from_centre: Vector2) -> bool:
+		return absf(from_centre.dot(way)) <= thickness and absf(from_centre.cross(way)) <= reach)
+
+
+func _fill(centre: Vector2, radius: float, is_in_it: Callable) -> Array[Vector2i]:
 	var filled: Array[Vector2i] = []
 	var low := cell_at(centre - Vector2(radius, radius))
 	var high := cell_at(centre + Vector2(radius, radius))
 	for y in range(maxi(low.y, 0), mini(high.y, height - 1) + 1):
 		for x in range(maxi(low.x, 0), mini(high.x, width - 1) + 1):
 			var cell := Vector2i(x, y)
-			if is_solid(cell) or cell_centre(cell).distance_to(centre) > radius:
+			if is_solid(cell) or not is_in_it.call(cell_centre(cell) - centre):
 				continue
 			_materials[_index(cell)] = TileMaterial.SOIL
 			_dig_progress[_index(cell)] = 0.0
@@ -362,12 +375,51 @@ static func _area_of(cells: Array[Vector2i]) -> Rect2i:
 	return area
 
 
-# Clears these cells of spoil: somebody has carried it away. That changes nothing about
-# where ants can go, because a cell with spoil in it is open already.
+# Opens the ground around `centre` at once and leaves no loose dirt in it, as nobody can who
+# digs. For tests and measurements. Returns how many cells that has opened.
+func hollow_out(centre: Vector2, radius: float) -> int:
+	var opened := apply_bite(centre, radius, INF)
+	clear_spoil(opened)
+	return opened.size()
+
+
+# Clears these cells of spoil: somebody has carried it away. The ground stays as it is, but
+# where the dirt was in the way there is a way again (OutlineGraph).
 func clear_spoil(cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		if material_at(cell) == TileMaterial.SPOIL_PILE:
 			_materials[_index(cell)] = TileMaterial.OPEN
+	_look_for_dirt(cells)
+
+
+# Puts loose dirt down: into as many open cells as this, those that are nearest to a place.
+# Returns them. There may be fewer, if so many do not hang together there.
+func put_spoil(place: Vector2, count: int) -> Array[Vector2i]:
+	var filled: Array[Vector2i] = []
+	var first := cell_at(place)
+	if is_solid(first):
+		return filled
+	# From there outward, ring by ring, through what is open.
+	var waiting: Array[Vector2i] = [first]
+	var is_seen := {first: true}
+	var next := 0
+	while next < waiting.size() and filled.size() < count:
+		var cell := waiting[next]
+		next += 1
+		if material_at(cell) == TileMaterial.OPEN:
+			_materials[_index(cell)] = TileMaterial.SPOIL_PILE
+			filled.append(cell)
+		for step: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			if in_bounds(cell + step) and not is_seen.has(cell + step) and not is_solid(cell + step):
+				is_seen[cell + step] = true
+				waiting.append(cell + step)
+	_look_for_dirt(filled)
+	return filled
+
+
+func _look_for_dirt(cells: Array[Vector2i]) -> void:
+	if outline_graph != null and not cells.is_empty() and outline_graph.look_for_dirt(self, _area_of(cells)):
+		dirt_changes += 1
 
 
 # A copy of every cell's material, indexed y * width + x, for presentation to

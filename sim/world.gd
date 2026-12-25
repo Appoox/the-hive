@@ -349,9 +349,15 @@ func rng_state() -> int:
 # where the bite was centred (DESIGN.md §2.1); every cell it opened lies within this
 # distance of that point, so game/ can redraw that patch of ground and no more.
 #
-# The same goes for a TILE_COLLAPSED event, where a tunnel has been closed.
+# The same goes for loose dirt that is taken up or put down.
 func dig_bite_radius() -> float:
 	return maxf(maxf(_movement.dig_bite_radius, _digging.largest_bite()), _closing.plug_radius + Closing.OPENED_WIDER)
+
+
+# The same for a TILE_COLLAPSED event, where a tunnel has been closed. That can be a wide one, and
+# loose dirt may have gone from around it.
+func plug_reach() -> float:
+	return maxf(_closing.tunnel_width_most / 2.0 + Closing.WIDER, _closing.dirt_reach) + _closing.plug_radius
 
 
 # How many ants the nest has room for as it is now (DESIGN.md §8.3).
@@ -368,7 +374,7 @@ func deed() -> Handling.Deed:
 # How far the player's ant has got with closing a tunnel, from 0 to 1.
 func closing_share() -> float:
 	var ant := find_ant(possessed_id)
-	return ant.closing_time / _closing.close_time if ant != null and _closing.close_time > 0.0 else 0.0
+	return _closing.share_done(ant, self) if ant != null else 0.0
 
 
 # How ants move and how larvae are carried, for the other rules (Brood, Defence, Handling).
@@ -394,6 +400,10 @@ func defence() -> Defence:
 
 func closing() -> Closing:
 	return _closing
+
+
+func hauling() -> Hauling:
+	return _hauling
 
 
 # The worm has killed this ant. Whoever is near smells it.
@@ -424,10 +434,6 @@ func _apply_input(input: TickInput) -> void:
 		ant.is_steered = true
 		# Whatever it was doing, somebody else may do now.
 		ant.state = Ant.State.IDLE
-		# The player never hauls spoil (DESIGN.md §4.3). A load that it finds in the ant's
-		# jaws counts as carried out.
-		if ant.carried == Ant.Carried.SPOIL:
-			_hauling.drop(ant, surface)
 		if ant.carried != Ant.Carried.LARVA:
 			_brood.let_go(ant)
 	ant.move_intent = _held_on(ant, input.move)
@@ -526,6 +532,7 @@ func come_in(ant: Ant) -> void:
 func _update_colony() -> void:
 	var ants := living_ants()
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
+	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
 	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and nest.queen.can_lay())
 	if laid != null:
 		nest.queen.lay(laid.id)

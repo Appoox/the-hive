@@ -8,7 +8,7 @@ extends GutTest
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0},
+		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35},
 	"terrain": {"cells_per_tile": 8, "dig_time_base": 0.2, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.5,
 		"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0, "stroke_dig_time": 0.4},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 1e5, "egg_interval": 1e6,
@@ -26,7 +26,7 @@ const TUNING := {
 	"queen": {"stroll_speed": 0.0, "hurry_speed": 1.0, "rest_time": 10.0, "sees_worm_from": 5.0, "sees_crumb_from": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 1.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
-		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85},
+		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "tunnel_width_most": 3.0, "scrape_rate": 1.0, "dirt_reach": 4.0, "player_load": 0.5, "plug_radius": 0.85},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 0.0, "join_scent": 1e6,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
@@ -100,7 +100,7 @@ func test_the_players_digging_leaves_a_pile_for_every_bite():
 	for event in world.drain_events():
 		bites += 1 if event.type == SimEvent.Type.TILE_DUG else 0
 	assert_gt(bites, 1)
-	assert_eq(ant.carried, Ant.Carried.NOTHING, "the player never hauls any")
+	assert_eq(ant.carried, Ant.Carried.NOTHING, "the player hauls only by hand")
 	var cells := 0
 	for pile in nest.spoil:
 		cells += pile.cells.size()
@@ -118,9 +118,12 @@ func test_idle_workers_carry_all_of_it_out():
 	assert_between(loads, 7, 12)
 	var cells := _spoil_cells()
 	assert_gt(cells, 100)
-	var took := _run(200.0, func() -> bool: return entrance.heap == heap_before + loads)
+	var took := _run(200.0, func() -> bool: return nest.spoil.is_empty() and nest.ants.all(func(ant: Ant) -> bool: return ant.state == Ant.State.IDLE) \
+		and world.surface.ants.is_empty())
 	assert_lt(took, 150.0, "%d loads" % loads)
-	assert_eq(entrance.heap, heap_before + loads)
+	# A load may have dirt from two piles in it, so there can be fewer.
+	assert_between(entrance.heap, heap_before + loads - 2, heap_before + loads)
+	loads = entrance.heap - heap_before
 	assert_eq(_spoil_cells(), 0, "the ground is clean")
 	assert_eq(nest.spoil.size(), 0)
 	_run(20.0)
@@ -142,7 +145,7 @@ func test_every_load_taken_and_dropped_is_reported():
 		if event.type == SimEvent.Type.SPOIL_TAKEN:
 			taken += 1
 			assert_eq(event.scene_id, SceneSim.SceneId.NEST)
-			assert_eq(event.position, Vector2(9.0, 4.2), "where it was dug")
+			assert_lt(event.position.distance_to(Vector2(9.0, 4.2)), 0.8, "where it was dug")
 		elif event.type == SimEvent.Type.SPOIL_DROPPED:
 			dropped += 1
 			assert_eq(event.scene_id, SceneSim.SceneId.SURFACE)
@@ -152,13 +155,14 @@ func test_every_load_taken_and_dropped_is_reported():
 	assert_eq(dropped, loads)
 
 
-func test_the_oldest_pile_goes_first():
+func test_the_way_leads_to_the_nearest_dirt():
 	_dig(14.0)
 	_dig(6.0)
-	assert_eq(nest.spoil[0].place.x, 14.0)
-	_run(60.0, func() -> bool: return nest.spoil.size() == 1)
-	assert_eq(nest.spoil.size(), 1)
-	assert_eq(nest.spoil[0].place.x, 6.0)
+	world.tick(TickInput.away())
+	assert_not_null(nest.way_to_spoil)
+	for x: float in [7.5, 12.5]:
+		var here := Surface.nearest(nest.terrain, Vector2(x, 4.0))
+		assert_lt(nest.way_to_spoil.distance_from(here["square"], here["index"]), 2.0)
 
 
 func test_no_more_ants_fetch_than_there_are_loads():
@@ -175,15 +179,17 @@ func test_no_more_ants_fetch_than_there_are_loads():
 
 func test_a_load_goes_out_by_the_nearest_entrance():
 	for y in [1.6, 1.0, 0.4, 0.0]:
-		nest.terrain.apply_bite(Vector2(5.0, y), 0.5, 1000.0)
+		nest.terrain.hollow_out(Vector2(5.0, y), 0.5)
 	world.tick(TickInput.away())
 	assert_eq(nest.entrances.size(), 2)
-	_dig(7.0)
-	var loads := world._hauling.loads_in(nest)
-	_run(150.0, func() -> bool: return nest.entrances[1].heap == loads)
-	assert_eq(nest.entrances[1].heap, loads)
-	assert_eq(entrance.heap, heap_before)
-	assert_gt(nest.entrances[1].heap_reach, nest.entrances[1].radius)
+	# Dirt that lies right under the new one.
+	nest.put_dirt(Vector2(5.0, 2.4), 40)
+	var ant := nest.ants[0]
+	world._movement.place(ant, nest.terrain, Vector2(4.5, 1.9))
+	ant.work_left = 0.0
+	assert_false(world._hauling.gather(ant, nest, 0.05).is_empty())
+	assert_eq(ant.carried, Ant.Carried.SPOIL)
+	assert_eq(ant.entrance_id, nest.entrances[1].id)
 
 
 func test_hungry_ants_leave_it_lying():
@@ -202,7 +208,7 @@ func test_soldiers_do_not_work():
 	assert_eq(nest.spoil.size(), 1)
 
 
-func test_a_hauler_that_the_player_goes_on_as_has_its_jaws_free():
+func test_a_hauler_that_the_player_goes_on_as_keeps_its_load():
 	_dig(9.0)
 	var hauler: Ant = null
 	for i in range(1000):
@@ -215,8 +221,10 @@ func test_a_hauler_that_the_player_goes_on_as_has_its_jaws_free():
 	assert_not_null(hauler)
 	world.possessed_id = hauler.id
 	world.tick(TickInput.new())
-	assert_eq(hauler.carried, Ant.Carried.NOTHING)
-	assert_eq(entrance.heap, heap_before + 1, "and nothing is lost")
+	assert_eq(hauler.carried, Ant.Carried.SPOIL)
+	assert_eq(world.deed(), Handling.Deed.PUT_DOWN_DIRT)
+	world.tick(TickInput.away())
+	assert_eq(hauler.state, Ant.State.HAULING_SPOIL, "left alone it carries it out")
 
 
 # --- Tuning ------------------------------------------------------------------------

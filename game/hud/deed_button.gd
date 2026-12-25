@@ -103,6 +103,12 @@ func _draw() -> void:
 			_draw_crumb(middle - Vector2(48.0, 0.0))
 		Handling.Deed.CLOSE_TUNNEL:
 			_draw_plug(middle)
+		Handling.Deed.TAKE_DIRT:
+			_draw_dirt(middle + Vector2(0.0, 24.0))
+			_draw_arrow(middle - Vector2(0.0, 34.0), -1.0)
+		Handling.Deed.PUT_DOWN_DIRT:
+			_draw_dirt(middle - Vector2(0.0, 20.0))
+			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
 
 
 func _draw_crumb(at: Vector2) -> void:
@@ -122,6 +128,12 @@ func _draw_larva(at: Vector2) -> void:
 func _draw_arrow(at: Vector2, way: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-ARROW.x, -ARROW.y * way) / 2.0, at + Vector2(ARROW.x, -ARROW.y * way) / 2.0,
 		at + Vector2(0.0, ARROW.y * way) / 2.0]), TEXT_COLOUR)
+
+
+# A handful of loose dirt.
+func _draw_dirt(at: Vector2) -> void:
+	for crumb: Vector3 in [Vector3(-17, 8, 13), Vector3(4, 11, 14), Vector3(21, 7, 11), Vector3(-8, -9, 12), Vector3(12, -8, 12)]:
+		draw_circle(at + Vector2(crumb.x, crumb.y), crumb.z, soil_colour, true, -1.0, true)
 
 
 # Two walls, and earth between them.

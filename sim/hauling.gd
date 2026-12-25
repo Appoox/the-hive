@@ -10,11 +10,13 @@ extends RefCounted
 
 # The keys this class reads from the "nestwork" section of data/tuning.json: those that
 # must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["spoil_load"]
+const ABOVE_ZERO: Array[String] = ["spoil_load", "player_load"]
 const ZERO_OR_MORE: Array[String] = ["spoil_haul_time", "haul_chance", "heap_spread"]
 # Nobody drops spoil closer to a hole than this, in tiles from its edge: it would fall
 # back in.
 const CLEAR_OF_HOLE := 0.5
+# An ant gets at loose dirt that is no further from its nose than this, in tiles.
+const GRASP := 1.4
 
 
 # The spoil of one bite, where it was dug.
@@ -29,8 +31,9 @@ class Pile:
 		cells = dug
 
 
-# How much ground one ant carries at a time, in square tiles.
+# How much ground one ant carries at a time, in square tiles, and how much the player's does.
 var spoil_load: float
+var player_load: float
 # How long it takes to gather that, in seconds.
 var spoil_haul_time: float
 # How likely an idle worker is to take it up after a rest, if there is spoil that nobody
@@ -51,15 +54,16 @@ static func from_dict(nestwork_tuning: Dictionary) -> Hauling:
 		return null
 	var hauling := Hauling.new()
 	hauling.spoil_load = float(nestwork_tuning["spoil_load"])
+	hauling.player_load = float(nestwork_tuning["player_load"])
 	hauling.spoil_haul_time = float(nestwork_tuning["spoil_haul_time"])
 	hauling.haul_chance = float(nestwork_tuning["haul_chance"])
 	hauling.heap_spread = float(nestwork_tuning["heap_spread"])
 	return hauling
 
 
-# How many cells of terrain one load is.
-func cells_per_load(terrain: Terrain) -> int:
-	return maxi(roundi(spoil_load * terrain.cells_per_tile * terrain.cells_per_tile), 1)
+# How many cells of terrain one load is, of the player's ant or of any other.
+func cells_per_load(terrain: Terrain, is_players := false) -> int:
+	return maxi(roundi((player_load if is_players else spoil_load) * terrain.cells_per_tile * terrain.cells_per_tile), 1)
 
 
 # How many loads of spoil lie in the nest.
@@ -96,16 +100,17 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 	ant.work_left -= dt
 	if ant.work_left > 0.0:
 		return {}
-	var pile := nest.spoil[0]
-	var count := cells_per_load(nest.terrain)
-	nest.terrain.clear_spoil(pile.cells.slice(0, count))
-	pile.cells = pile.cells.slice(count)
-	if pile.cells.is_empty():
-		nest.spoil.pop_front()
+	# What is nearest to it, so that the way gets free from the outside in.
+	var taken := nest.take_dirt(NestSim.nose_of(ant), cells_per_load(nest.terrain), GRASP)
+	if taken.is_empty():
+		# Somebody else was quicker.
 		nest.way_to_spoil = null
+		ant.work_left = spoil_haul_time
+		return {}
 	ant.carried = Ant.Carried.SPOIL
+	ant.load_cells = taken.size()
 	ant.entrance_id = nest.nearest_entrance(ant).id
-	return {"place": pile.place}
+	return {"place": nest.terrain.cell_centre(taken[0])}
 
 
 # Puts an ant that has just come out with a load at the edge of its entrance. It is going
@@ -136,6 +141,14 @@ func drop(ant: Ant, surface: SurfaceSim) -> void:
 	ant.carried = Ant.Carried.NOTHING
 	ant.work_left = spoil_haul_time
 	heap_up(surface.entrance_of(ant), 1)
+
+
+# The player's ant puts its load down outside. On a heap it belongs to the heap, and anywhere
+# else it is lost among the soil.
+func drop_by_hand(ant: Ant, surface: SurfaceSim, terrain: Terrain) -> void:
+	var entrance := surface.nearest_entrance(ant.position)
+	if ant.position.distance_to(entrance.place) <= entrance.heap_reach + CLEAR_OF_HOLE:
+		heap_up(entrance, maxi(roundi(float(ant.load_cells) / cells_per_load(terrain)), 1))
 
 
 # Adds this many loads to the heap at an entrance.

@@ -57,6 +57,9 @@ var display_normal := Vector2(0, -1)
 var facing_sign := 1
 var heading := 0.0
 
+# Whether loose dirt fills the way where it is. Set by Movement.
+var is_in_dirt := false
+
 # What the player wants, set by input and read by Movement. move_intent is a
 # direction in tile space, length 0 to 1, where the length scales speed.
 # dig_intent digs under the ant's feet while it is standing still, toward
@@ -147,6 +150,8 @@ var is_biting := false
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
+# If that is loose dirt: how many cells of ground it was.
+var load_cells := 0
 # The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.
 var larva: Colony.Larva
 # Whether the player's button for taking up and putting down was held on the last tick

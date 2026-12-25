@@ -514,6 +514,7 @@ func _build_hud() -> void:
 	_colony_numbers.driver = _driver
 	_colony_numbers.crumb_colour = crumb_colour
 	_colony_numbers.larva_colour = larva_colour
+	_colony_numbers.soil_colour = spoil_load_colour
 	_colony_numbers.held_long.connect(_toggle_tools)
 	hud.add_child(_colony_numbers)
 	_deed_button = DeedButton.new()
@@ -826,8 +827,10 @@ func _change_tuning(tuning: Dictionary) -> bool:
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
-				or event.type == SimEvent.Type.TILE_COLLAPSED:
+				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+		elif event.type == SimEvent.Type.TILE_COLLAPSED:
+			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
 		elif event.type == SimEvent.Type.QUEEN_FED:
 			_queen_renderer.take_crumb(event.position)
 		elif event.type == SimEvent.Type.ANT_DIED:

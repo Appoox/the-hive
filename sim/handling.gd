@@ -19,6 +19,8 @@ enum Deed {
 	STORE_FOOD,
 	FEED_QUEEN,
 	CLOSE_TUNNEL,
+	TAKE_DIRT,       # Loose dirt, which is in everybody's way.
+	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -58,8 +60,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if minf(to_store, to_queen) > granary_reach:
 			return Deed.PUT_DOWN_FOOD
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
-	if ant.carried != Ant.Carried.NOTHING:
-		return Deed.NONE
+	if ant.carried == Ant.Carried.SPOIL:
+		return Deed.PUT_DOWN_DIRT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
 	if world.scenes[ant.scene_id].loose_crumb_near(ant.position, take_reach) >= 0:
@@ -68,7 +70,13 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
 	if ant.position.distance_to(world.nest.granary) <= granary_reach and world.colony.has_crumb():
 		return Deed.TAKE_FOOD
-	return Deed.CLOSE_TUNNEL if world.closing().plug_behind(ant, world) != null else Deed.NONE
+	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
+	# While there is danger, closing the tunnel is what matters.
+	if is_at_dirt and not world.nest.is_alarmed and world.raids().worm == null:
+		return Deed.TAKE_DIRT
+	if world.closing().plug_behind(ant, world) != null:
+		return Deed.CLOSE_TUNNEL
+	return Deed.TAKE_DIRT if is_at_dirt else Deed.NONE
 
 
 # One tick with the button held or not. Whatever is done in one go is done as the finger
@@ -110,6 +118,19 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
 			scene.loose_crumbs.append(scene.nose_place(ant))
+		Deed.TAKE_DIRT:
+			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP)
+			if not taken.is_empty():
+				ant.carried = Ant.Carried.SPOIL
+				ant.load_cells = taken.size()
+				world.report(SimEvent.Type.SPOIL_TAKEN, ant.scene_id, NestSim.nose_of(ant), ant.id)
+		Deed.PUT_DOWN_DIRT:
+			ant.carried = Ant.Carried.NOTHING
+			if scene == world.nest:
+				world.nest.put_dirt(NestSim.nose_of(ant), ant.load_cells)
+				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
+			else:
+				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
 		Deed.STORE_FOOD:
 			ant.carried = Ant.Carried.NOTHING
 			world.store_crumb(ant)

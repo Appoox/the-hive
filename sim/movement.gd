@@ -26,7 +26,7 @@ extends RefCounted
 
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
-	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg"]
+	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed"]
 const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg", "stroke_dig_time"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
@@ -73,6 +73,8 @@ var carry_turn_share: float
 # How far the thumb may turn after taking an ant into the nest, in radians, and still
 # mean "go on in" (World._held_on).
 var still_held: float
+# How much of its crawling speed an ant has left in loose dirt, as a share of 1.
+var loose_dirt_share: float
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
 # How much of a bite's width lies behind the ant's feet, over the hole it came
@@ -106,6 +108,7 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	var turn_penalty := float(movement_tuning["carry_turn_penalty"])
 	movement.carry_turn_share = 1.0 - turn_penalty
 	movement.still_held = deg_to_rad(float(movement_tuning["still_held_deg"]))
+	movement.loose_dirt_share = float(movement_tuning["loose_dirt_speed"])
 	var deadzone := float(movement_tuning["perpendicular_deadzone_deg"])
 	movement.dig_bite_radius = float(terrain_tuning["dig_bite_radius"])
 	movement.dig_bite_overlap = float(terrain_tuning["dig_bite_overlap"])
@@ -132,6 +135,9 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	# it home.
 	if movement.carry_speed_share <= 0.0 or movement.carry_speed_share > 1.0:
 		push_error("Movement: carry_speed_mult must be above 0 and at most 1, got %s." % movement.carry_speed_share)
+		return null
+	if movement.loose_dirt_share <= 0.0 or movement.loose_dirt_share > 1.0:
+		push_error("Movement: loose_dirt_speed must be above 0 and at most 1, got %s." % movement.loose_dirt_share)
 		return null
 	if movement.still_held < 0.0:
 		push_error("Movement: still_held_deg must not be negative, got %s." % float(movement_tuning["still_held_deg"]))
@@ -202,6 +208,9 @@ func leave(ant: Ant) -> void:
 # event and a pile of spoil.
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	ant.digging = false  # Until _dig finds soil to dig this tick.
+	_feel_dirt(ant, terrain)
+	if ant.crossing or ant.hole_distance > 0.0:
+		ant.is_in_dirt = false  # The dirt from its own bite is no hindrance: it rakes that back.
 	# How far it can go this tick at full drag.
 	var distance := _full_speed(ant) * dt
 	var was_crossing := ant.crossing
@@ -266,6 +275,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share := 1.0) -> bool:
 	ant.digging = false
 	ant.hole_distance = 0.0  # If it has just dug, the field knows how to go on from there.
+	_feel_dirt(ant, terrain)
 	var distance := _full_speed(ant) * share * dt
 	if ant.crossing:
 		distance = _cross(ant, terrain, distance)
@@ -295,6 +305,7 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 func flee(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> void:
 	ant.digging = false
 	ant.hole_distance = 0.0
+	_feel_dirt(ant, terrain)
 	var distance := _full_speed(ant) * dt
 	if ant.crossing:
 		_cross(ant, terrain, distance)
@@ -337,6 +348,7 @@ func is_going_out(ant: Ant, terrain: Terrain) -> bool:
 # outline ends, at the rim of an opening, it turns round.
 func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 	ant.digging = false
+	_feel_dirt(ant, terrain)
 	if ant.crossing:
 		# It was on its way over a gap when it stopped being in a hurry.
 		_cross(ant, terrain, _full_speed(ant) * dt)
@@ -406,7 +418,13 @@ func step_cost() -> float:
 
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
 func _full_speed(ant: Ant) -> float:
-	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0)
+	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
+		* (loose_dirt_share if ant.is_in_dirt else 1.0)
+
+
+# Whether loose dirt fills the way where the ant is now.
+func _feel_dirt(ant: Ant, terrain: Terrain) -> void:
+	ant.is_in_dirt = ant.is_on_surface() and OutlineGraph.is_loose(terrain, ant.square, ant.segment_index)
 
 
 func _turn_rate(ant: Ant) -> float:
@@ -467,6 +485,8 @@ func _turn(ant: Ant, dt: float) -> bool:
 # `field` is what it is following, if it is. It goes no further than the first
 # piece from which that leads another way, even mid-tick: running on past the
 # place to step across, it would only turn round and run past it again.
+#
+# Where loose dirt begins only the player's ant goes on, and one that digs (DESIGN.md §4.3).
 func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO, field: DistanceField = null) -> void:
 	var forward := ant.facing_sign > 0
 	for i in range(MAX_PIECES_PER_TICK):
@@ -480,6 +500,8 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO, f
 		ant.position = end
 		var next := Surface.next_segment(terrain, ant.square, segment, forward)
 		if next.is_empty():
+			return
+		if not ant.is_steered and ant.state != Ant.State.DIGGING and not ant.is_in_dirt and OutlineGraph.is_loose(terrain, next["square"], next["index"]):
 			return
 		ant.square = next["square"]
 		ant.segment_index = next["index"]

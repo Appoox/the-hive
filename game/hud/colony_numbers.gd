@@ -40,6 +40,7 @@ const NOBODY := -2  # Touch indices count up from 0, and the mouse is TouchContr
 var driver: WorldDriver
 var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
+var soil_colour := Color.WHITE
 
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, and whether the queen is dead.
@@ -144,6 +145,8 @@ func _draw() -> void:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, crumb_colour)
 	elif _said[3] == Ant.Carried.LARVA:
 		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
+	elif _said[3] == Ant.Carried.SPOIL:
+		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
 
 
 func _draw_number(middle: Vector2, number: int, is_what_it_lacks: bool) -> void:

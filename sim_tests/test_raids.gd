@@ -126,7 +126,7 @@ func test_it_follows_a_trail_to_the_entrance_that_the_trail_leads_to():
 	# A second entrance 20 tiles to the right of the first, and a trail that comes from above
 	# and ends there. The worm comes from the left, over the first one's side of it.
 	for i in range(30):
-		world.nest.terrain.apply_bite(Vector2(50.0, -0.4 + 0.1 * i), 0.65, 1e6)
+		world.nest.terrain.hollow_out(Vector2(50.0, -0.4 + 0.1 * i), 0.65)
 	_tick(0.3)
 	var entrances := world.surface.entrances
 	assert_eq(entrances.size(), 2)

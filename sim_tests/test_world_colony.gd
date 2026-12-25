@@ -14,7 +14,7 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-		"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0},
+		"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 100, "egg_interval": 1000.0,
@@ -33,7 +33,7 @@ const TUNING := {
 	"queen": {"stroll_speed": 0.0, "hurry_speed": 1.0, "rest_time": 10.0, "sees_worm_from": 5.0, "sees_crumb_from": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
-		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "plug_radius": 0.85},
+		"chamber_spacing": 4.4, "close_time": 1.0, "tunnel_width_max": 1.45, "tunnel_width_most": 3.0, "scrape_rate": 1.0, "dirt_reach": 4.0, "player_load": 0.5, "plug_radius": 0.85},
 	"foraging": {"idle_walk": 1.0, "idle_rest": 1.0, "idle_speed_mult": 0.5, "scout_chance": 1.0, "join_scent": 10.0,
 		"discouraged_time": 0.0, "stride": 1.0, "sniff_angle_deg": 45.0, "trail_turn_deg": 25.0, "scent_floor": 0.2,
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
@@ -296,7 +296,7 @@ func test_digging_rebuilds_one_way_a_tick_and_each_only_once():
 	assert_eq(nest.ways_built, 1, "nothing dug")
 	var opened := 0
 	for x in range(3, 13):
-		opened += nest.terrain.apply_bite(Vector2(x, 4.3), 0.4, 1000.0).size()
+		opened += nest.terrain.hollow_out(Vector2(x, 4.3), 0.4)
 	assert_gt(opened, 20)
 	# There is one entrance, the granary, and turns for spoil and for the next bite, of
 	# which there are none here.
@@ -322,7 +322,7 @@ func test_ants_take_a_way_that_was_just_dug():
 	_run(world, 10.0)
 	assert_eq(world.surface.ants.size(), 0, "there is no way out")
 	for x in range(6, 11):
-		world.nest.terrain.apply_bite(Vector2(x, 3.6), 0.7, 1000.0)
+		world.nest.terrain.hollow_out(Vector2(x, 3.6), 0.7)
 	_run(world, 9.0)
 	assert_eq(world.surface.ants.size(), 1, "10 tiles and the shaft at 2 tiles a second")
 
@@ -335,7 +335,7 @@ func test_ways_keep_up_with_somebody_who_digs_all_the_time():
 	var last := {}
 	var longest := 0
 	for i in range(60):
-		nest.terrain.apply_bite(Vector2(3.0 + i * 0.15, 4.3), 0.4, 1000.0)
+		nest.terrain.hollow_out(Vector2(3.0 + i * 0.15, 4.3), 0.4)
 		world.tick(TickInput.away())
 		for way in [nest.entrances[0].way, nest.way_in]:
 			var which := 0 if way == nest.entrances[0].way else 1

@@ -361,6 +361,8 @@ func take_over(ant: Ant) -> void:
 		ant.state = Ant.State.RETURNING
 	elif ant.carried == Ant.Carried.LARVA:
 		ant.state = Ant.State.CARRYING_BROOD
+	elif ant.carried == Ant.Carried.SPOIL:
+		ant.state = Ant.State.HAULING_SPOIL
 	else:
 		ant.state = Ant.State.FORAGING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
 

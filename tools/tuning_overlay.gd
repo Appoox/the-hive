@@ -48,6 +48,13 @@ const SLIDERS := {
 			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
 			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 		],
+		"dirt": [
+			["movement", "loose_dirt_speed", 0.05, 1.0, 0.05, "x"],
+			["nestwork", "player_load", 0.1, 2.0, 0.1, " tiles²"],
+			["nestwork", "tunnel_width_most", 1.5, 5.0, 0.1, " tiles"],
+			["nestwork", "dirt_reach", 0.0, 10.0, 0.5, " tiles"],
+			["nestwork", "scrape_rate", 0.1, 5.0, 0.1, " tiles²/s"],
+		],
 		"view": [
 			["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
 			["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],

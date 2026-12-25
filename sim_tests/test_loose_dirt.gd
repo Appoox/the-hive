@@ -1,0 +1,185 @@
+extends GutTest
+# Loose dirt (DESIGN.md §4.3): it blocks the way for everybody but the player's ant, workers
+# carry it out from the outside in, the player can carry it too, and a wide tunnel is closed
+# with what lies close by.
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+# In the hand-made nest: on the floor of the top chamber, and where a tunnel down from there goes.
+const TOP_FLOOR := Vector2(34.0, 5.3)
+const TUNNEL := Vector2(34.0, 5.9)
+
+var tuning: Dictionary
+var world: World
+var nest: NestSim
+var ant: Ant
+
+
+func before_each():
+	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["worm"]["first_arrival"] = 1e9
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["nestwork"]["haul_chance"] = 0.0
+	tuning["colony"]["starting_food"] = 1e4
+	_build()
+
+
+func _build() -> void:
+	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+	nest = world.nest
+	ant = world.find_ant(world.possessed_id)
+
+
+# Digs a tunnel down from the top chamber, as an ant would: with loose dirt in it.
+func _dig_down(bites: int) -> void:
+	for i in range(bites):
+		var centre := TUNNEL + Vector2(0.0, i * 0.8)
+		nest._dug(ant, centre, nest.terrain.apply_bite(centre, 0.65, 1e6), [] as Array[SimEvent])
+
+
+func _tick(seconds: float, input: TickInput = null) -> void:
+	for i in range(roundi(seconds * 20)):
+		world.tick(input if input != null else TickInput.new())
+
+
+# How far it is from one place to another for anybody but the player's ant.
+func _way(from: Vector2, to: Vector2) -> float:
+	var here := Surface.nearest(nest.terrain, from)
+	return nest.way_to(to, world.movement()).distance_from(here["square"], here["index"])
+
+
+func test_nobody_gets_into_a_fresh_tunnel_but_out_of_it():
+	var room := world.room()
+	_dig_down(3)
+	_tick(0.5)
+	var end := TUNNEL + Vector2(0.0, 2.1)
+	assert_eq(_way(TOP_FLOOR + Vector2(-2.0, 0.0), end), INF, "in there is no way")
+	assert_lt(_way(end, nest.granary), INF, "but out of it there is")
+	assert_eq(world.room(), room, "and it is no room for anybody")
+
+
+func test_workers_clear_it_from_the_outside_in():
+	tuning["nestwork"]["haul_chance"] = 1.0
+	_build()
+	var room := world.room()
+	_dig_down(3)
+	var end := TUNNEL + Vector2(0.0, 2.1)
+	var left_at := 0.0
+	for i in range(20 * 240):
+		world.tick(TickInput.away())
+		if nest.spoil.is_empty():
+			break
+		if left_at == 0.0 and nest.dirt_area() < 1.5:
+			var cells := 0
+			for pile in nest.spoil:
+				for cell in pile.cells:
+					left_at += nest.terrain.cell_centre(cell).y
+					cells += 1
+			left_at /= cells
+	assert_eq(nest.spoil.size(), 0, "all of it is out")
+	assert_gt(left_at, TUNNEL.y + 0.95, "what lay furthest in was last")
+	assert_lt(_way(TOP_FLOOR + Vector2(-2.0, 0.0), end), INF)
+	assert_gt(world.room(), room)
+
+
+func test_the_players_ant_wades_through_it_slowly():
+	_dig_down(3)
+	_tick(0.2)
+	world._movement.place(ant, nest.terrain, TUNNEL + Vector2(-0.6, 0.6))
+	_tick(0.05)
+	assert_true(ant.is_in_dirt)
+	var from := ant.position
+	_tick(0.2, TickInput.new(Vector2.DOWN))
+	assert_almost_eq(ant.position.distance_to(from), float(tuning["movement"]["crawl_speed"]) * 0.35 * 0.2, 0.12)
+
+
+func test_the_player_can_carry_it_away_and_put_it_in_somebodys_way():
+	_dig_down(1)
+	_tick(0.2)
+	world._movement.place(ant, nest.terrain, TOP_FLOOR + Vector2(-0.3, 0.0))
+	assert_eq(world.deed(), Handling.Deed.TAKE_DIRT)
+	var dirt := nest.dirt_area()
+	var press := TickInput.new()
+	press.act = true
+	world.tick(press)
+	_tick(0.1)
+	assert_eq(ant.carried, Ant.Carried.SPOIL)
+	assert_almost_eq(nest.dirt_area(), dirt - float(tuning["nestwork"]["player_load"]), 0.02)
+	# In the shaft between the store and the brood three loads close the way.
+	for i in range(3):
+		ant.carried = Ant.Carried.SPOIL
+		ant.load_cells = world.hauling().cells_per_load(nest.terrain, true)
+		world._movement.place(ant, nest.terrain, Vector2(30.1, 11.0 + i * 0.3))
+		assert_eq(world.deed(), Handling.Deed.PUT_DOWN_DIRT)
+		world.tick(press)
+		_tick(0.1)
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	assert_eq(_way(nest.granary, nest.nursery), INF, "nobody gets down to the brood")
+
+
+func test_the_worm_does_not_get_through_either():
+	nest.put_dirt(Vector2(30.7, 11.0), 140)
+	_tick(0.5)
+	var send := TickInput.away()
+	send.send_worm = true
+	world.tick(send)
+	var worm := world.raids().worm
+	worm.head.position = world.surface.entrances[0].place + Vector2(2.0, 0.0)
+	for i in range(20 * 60):
+		world.tick(TickInput.away())
+		if worm.state == Worm.State.LEAVING:
+			break
+		assert_true(worm.head.scene_id == SceneSim.SceneId.SURFACE or worm.mouth().y < 11.5)
+
+
+# --- Wide tunnels -------------------------------------------------------------------------------
+
+# A nest with a shaft that is 2.4 tiles wide, and the player's ant on its left wall, facing up.
+func _build_wide() -> void:
+	var map := {"width_tiles": 34, "height_tiles": 26, "ant_start": [20.0, 21.6], "entrance": [13.0, 0.0], "granary": [17.0, 21.6], "nursery": [21.0, 21.6],
+		"queen": [24.5, 21.6], "chambers": [{"centre_x": 19.5, "floor_y": 22.0, "width": 14.0, "height": 1.6}],
+		"tunnels": [{"width": 2.4, "points": [[13.0, -2.0], [13.0, 1.0], [13.0, 12.0], [13.0, 21.0]]}]}
+	world = World.from_dict(map, tuning)
+	nest = world.nest
+	ant = world.find_ant(world.possessed_id)
+	world._movement.place(ant, nest.terrain, Vector2(11.9, 9.0))
+	ant.facing_sign = 1 if Vector2(-ant.normal.y, ant.normal.x).y < 0.0 else -1
+	ant.heading = 0.0 if ant.facing_sign > 0 else PI
+
+
+# How long the button has to be held until the tunnel is closed, in seconds, or -1.
+func _closes_after() -> float:
+	var press := TickInput.new()
+	press.act = true
+	for i in range(20 * 8):
+		world.tick(press)
+		if not nest.plugs.is_empty():
+			return (i + 1) / 20.0
+	return -1.0
+
+
+func test_a_wide_tunnel_takes_longer_to_close():
+	_build_wide()
+	var plug := world.closing().plug_behind(ant, world)
+	assert_not_null(plug)
+	if plug == null:
+		return
+	assert_almost_eq(plug.width, 2.4, 0.1)
+	assert_between(world.closing().time_for(plug, world), 2.0, 3.5)
+	assert_between(_closes_after(), 2.0, 3.5)
+	assert_eq(_way(Vector2(11.9, 5.0), nest.granary), INF, "right across")
+
+
+func test_with_loose_dirt_close_by_it_does_not_and_uses_that_up():
+	_build_wide()
+	nest.put_dirt(Vector2(13.0, 13.0), 250)
+	var dirt := nest.dirt_area()
+	var plug := world.closing().plug_behind(ant, world)
+	assert_almost_eq(world.closing().time_for(plug, world), 1.0, 0.01)
+	world.closing().close(plug, world)
+	assert_lt(nest.dirt_area(), dirt - 1.0)
+
+
+func test_nobody_walls_up_a_chamber():
+	world._movement.place(ant, nest.terrain, TOP_FLOOR)
+	assert_null(world.closing().plug_behind(ant, world))

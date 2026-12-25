@@ -73,7 +73,7 @@ func _raise_at(place: Vector2) -> void:
 # A second entrance, dug from the end of the top chamber.
 func _dig_second_entrance() -> void:
 	for i in range(40):
-		world.nest.terrain.apply_bite(Vector2(37.0, 4.6).lerp(Vector2(44.0, -0.5), i / 39.0), 0.65, 1e6)
+		world.nest.terrain.hollow_out(Vector2(37.0, 4.6).lerp(Vector2(44.0, -0.5), i / 39.0), 0.65)
 	_tick(1.0)
 	assert_eq(world.nest.entrances.size(), 2)
 

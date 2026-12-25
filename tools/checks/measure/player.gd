@@ -51,10 +51,10 @@ func _init() -> void:
 		if second > 0 and tick == second * 1200:
 			# As a player digs: from the end of the top chamber up to the surface, 14 tiles off to the right.
 			var from := Vector2(37.0, 4.6); var to := Vector2(44.0, -0.5)
-			for i in range(40): world.nest.terrain.apply_bite(from.lerp(to, i / 39.0), 0.65, 1e6)
+			for i in range(40): world.nest.terrain.hollow_out(from.lerp(to, i / 39.0), 0.65)
 		if dig > 0 and world.nest.is_crowded and tick % (1200 / dig) == 0:
 			# As much as a player digs who spends some of the time on it: a bite of 0.65 somewhere in the soil.
-			world.nest.terrain.apply_bite(Vector2(4.0 + 1.4 * ((tick / 60) % 12), 27.0 - 1.4 * ((tick / 60 / 12) % 5)), 0.65, 1e6)
+			world.nest.terrain.hollow_out(Vector2(4.0 + 1.4 * ((tick / 60) % 12), 27.0 - 1.4 * ((tick / 60 / 12) % 5)), 0.65)
 		crowded += 1 if world.nest.is_crowded else 0
 		world.tick(_with_buttons(_steer(trips)) if player else TickInput.away())
 		if world.colony.is_dead: line += "  DEAD at %.0f min" % (tick / 1200.0); break

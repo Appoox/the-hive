@@ -27,7 +27,7 @@ func _init() -> void:
 		for i in range(int(o["settle"]) * 20): world.colony.intake = 0.5; world.tick(TickInput.away())
 		if o["second"] > 0:
 			var from := Vector2(37.0, 4.6); var to := Vector2(44.0, -0.5)
-			for i in range(40): world.nest.terrain.apply_bite(from.lerp(to, i / 39.0), 0.65, 1e6)
+			for i in range(40): world.nest.terrain.hollow_out(from.lerp(to, i / 39.0), 0.65)
 			for i in range(40): world.tick(TickInput.away())
 		me = world.find_ant(world.possessed_id)
 		if me.scene_id == 0: world.go_out(me)

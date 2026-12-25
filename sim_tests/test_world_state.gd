@@ -81,7 +81,7 @@ func test_scent_gets_into_ground_that_is_dug_open_afterwards():
 	var below := Vector2(33.5, 15.5)
 	again.nest.alarm_scent.lay(below, 50.0)
 	assert_eq(again.nest.alarm_scent.at(below), 0.0, "there is only soil")
-	again.nest.terrain.apply_bite(below, 1.0, 1e6)
+	again.nest.terrain.hollow_out(below, 1.0)
 	again.nest.alarm_scent.lay(below, 50.0)
 	assert_gt(again.nest.alarm_scent.at(below), 0.0)
 

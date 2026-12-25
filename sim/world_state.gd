@@ -52,7 +52,7 @@ static func _classes() -> Dictionary:
 		"Worm": [Worm, [0, 1.0, 0.0]],
 		"Defence": [Defence, []],
 		"Closing": [Closing, []],
-		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0]],
+		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0, 0.0]],
 		"Rng": [Rng, [0]],
 		"Chronicle": [Chronicle, []],
 	}

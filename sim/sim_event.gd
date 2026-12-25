@@ -23,6 +23,7 @@ enum Type {
 	WORM_LEFT,
 	QUEEN_DIED,
 	QUEEN_FED,
+	DIRT_PUT_DOWN,
 }
 
 var type: Type
