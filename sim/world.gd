@@ -20,6 +20,8 @@ const NOT_KEPT: Array[String] = ["_events"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
+# How long an ant stands at the heap to lay its crumb down, in seconds, before it goes off again.
+const LAYS_DOWN_FOR := 0.4
 # How much of their lives the first ants have behind them, the youngest and the oldest, as shares.
 const FIRST_AGES := Vector2(0.05, 0.25)
 
@@ -67,6 +69,7 @@ var _messenger: Messenger
 var _nursing: Nursing
 var _thieves: Thieves
 var _swarming: Swarming
+var _eating: Eating
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -128,7 +131,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		return null
 	world.daytime = Daytime.from_dict(tuning.get("day", {}))
 	world._thieves = Thieves.from_dict(tuning.get("thieves", {}))
-	if world.daytime == null or world._thieves == null:
+	world._eating = Eating.from_dict(tuning.get("eating", {}))
+	if world.daytime == null or world._thieves == null or world._eating == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -150,6 +154,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	for find: Dictionary in nest_map.get("seeds", []):
 		world.nest.buried.append(Remains.new(Remains.Of.SEEDS, world.nest.buried.size(), Vector2(float(find["place"][0]), float(find["place"][1])),
 			int(find["crumbs"]), INF))
+	world._tell_how_to_eat()
+	world.nest.queen.reserve = world.nest.queen.lasts
 	world.nest.build_ways(world._movement)
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
@@ -201,6 +207,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 # than they would have without the break, because all the ways are fresh.
 func take_up_again() -> void:
 	surface.entrances = nest.entrances
+	if _eating == null:
+		_eating = Eating.new()  # A colony that was kept before ants ate for themselves.
 	for field: PheromoneField in [nest.forage_scent, nest.alarm_scent, nest.worm_scent]:
 		field.spread_in(nest.terrain.open_tiles)
 	nest.build_ways(_movement)
@@ -261,6 +269,7 @@ func tick(input: TickInput) -> void:
 	_brood.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
 	_swarming.update(self, tick_seconds)
+	_eating.update(self, tick_seconds)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -317,7 +326,7 @@ func retune(tuning: Dictionary) -> bool:
 	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
 	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -341,8 +350,10 @@ func retune(tuning: Dictionary) -> bool:
 	_messenger.retune(tuning["combat"])
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
+	_eating.retune(tuning.get("eating", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
+	_tell_how_to_eat()
 	surface.retune(tuning["surface"])
 	for scene in scenes:
 		scene.forage_scent.retune(tuning["pheromone"])
@@ -439,6 +450,15 @@ func defence() -> Defence:
 	return _defence
 
 
+func eating() -> Eating:
+	return _eating
+
+
+# From how close ants take food that lies outside, in tiles.
+func food_reach() -> float:
+	return _foraging.food_reach
+
+
 func thieves() -> Thieves:
 	return _thieves
 
@@ -490,6 +510,7 @@ func _apply_input(input: TickInput) -> void:
 		return
 	if not ant.is_steered:
 		ant.is_steered = true
+		_eating.take_in_hand(ant)
 		# Whatever it was doing, somebody else may do now.
 		ant.state = Ant.State.IDLE
 		if ant.carried != Ant.Carried.LARVA:
@@ -546,8 +567,12 @@ func _arrive(ant: Ant) -> void:
 		ant.entrance_id = entrance.id
 		go_out(ant)
 	elif ant.carried == Ant.Carried.FOOD:
+		if Nursing.goes_on_to_queen(ant, nest):
+			return
 		ant.carried = Ant.Carried.NOTHING
 		store_crumb(ant)
+		if _eating.is_on:
+			ant.busy_left = LAYS_DOWN_FOR
 		ant.state = Ant.State.FORAGING
 		if nest.outings < 1.0 and _rng.next_float() >= nest.outings:
 			ant.state = Ant.State.IDLE  # It is getting dark.
@@ -595,13 +620,14 @@ func _update_colony() -> void:
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
 	nest.is_nursery_full = colony.larvae.size() >= Brood.room_in(nest)
-	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and not nest.is_nursery_full and nest.queen.can_lay())
+	var has_room := not nest.is_crowded and not nest.is_nursery_full
+	var laid := _lay_for_food(ants, has_room) if _eating.is_on else colony.lay(tick_seconds, ants.size(), has_room and nest.queen.can_lay())
 	if laid != null:
 		nest.queen.lay(laid.id)
 		laid.is_royal = _is_queen_due(ants)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
-	colony.feed(ants, tick_seconds)
+	colony.feed(ants, tick_seconds, _eating.is_on)
 	nest.share_out(colony.food)
 	for larva in colony.take_grown():
 		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
@@ -618,6 +644,38 @@ func _update_colony() -> void:
 		var is_too_old := ant.life > 0.0 and ant.age >= ant.life and not ant.is_steered and ant.carried != Ant.Carried.LARVA
 		if ant.reserve <= 0.0 or is_too_old:
 			_die(ant)
+
+
+# The queen lays for what she has eaten, and gets hungry. She is due a crumb when so much food comes
+# in that it can feed more ants, and there is room for them, and in any case long before she
+# starves. Returns the larva that she lays, or null.
+func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
+	var queen := nest.queen
+	colony.reckon_eggs(tick_seconds, ants.size(), queen.eggs_per_crumb)
+	nest.is_queen_due = false
+	nest.is_queen_hungry = false
+	if colony.is_queen_dead:
+		return null
+	queen.reserve -= tick_seconds
+	if queen.reserve <= 0.0:
+		colony.lose_queen()
+		report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
+		return null
+	nest.is_queen_hungry = queen.crumbs == 0 and queen.hunger() >= _eating.queen_due_from
+	nest.is_queen_due = nest.is_queen_hungry \
+		or (queen.crumbs == 0 and queen.eggs == 0 and has_room and colony.next_larva >= queen.eggs_per_crumb)
+	if queen.eggs == 0 or not has_room or not queen.can_lay():
+		return null
+	queen.eggs -= 1
+	return colony.add_larva()
+
+
+# What the nest and the queen have to know of how ants eat.
+func _tell_how_to_eat() -> void:
+	nest.crumb_size = colony.food_per_crumb() if _eating.is_on else 0.0
+	nest.queen.eggs_per_crumb = _eating.eggs_per_crumb if _eating.is_on else 0
+	if _eating.is_on:
+		nest.queen.lasts = _eating.queen_starve_time
 
 
 # Whether the next egg is one for a queen: the colony is large enough, and there are not as many

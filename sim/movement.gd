@@ -390,7 +390,7 @@ func step_cost() -> float:
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
 func _full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
-		* (loose_dirt_share if ant.is_in_dirt else 1.0)
+		* (loose_dirt_share if ant.is_in_dirt else 1.0) * ant.vigour
 
 
 # Whether loose dirt fills the way where the ant is now.

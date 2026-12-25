@@ -14,8 +14,8 @@ enum Carried { NOTHING, FOOD, SPOIL, LARVA }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last six does not go about its
-# own business: Brood, Defence, Messenger, Nursing and Swarming say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last seven does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming and Eating say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -29,6 +29,7 @@ enum State {
 	CALLING,         # Running to the player's ant because there is alarm at home, and back with it.
 	NURSING,         # Fetching a crumb for the larvae, or giving it to them.
 	SWARMING,        # On her way out of the nest to fly off, and in the air.
+	EATING,          # Hungry, and on its way to a store.
 }
 
 var id: int
@@ -175,6 +176,20 @@ var drop_distance := 0.0
 # has eaten its fill. Each ant has its own full_reserve for life (Colony.new_ant).
 var reserve := 0.0
 var full_reserve := 0.0
+# How much food it has in its crop, for others or for later (Eating).
+var crop := 0.0
+# How much longer it stands still because it is eating, giving or taking food, or putting something
+# down. How much longer it has a crumb between its jaws that it eats, and how much longer it is
+# mouth to mouth with another: that one's id, and whether it is the one that gives. In seconds.
+var busy_left := 0.0
+var meal_left := 0.0
+var share_left := 0.0
+var shares_with := -1
+var is_giving := false
+# How fast it is, as a share of what it can do: less than 1 when it is faint with hunger.
+var vigour := 1.0
+# Whether it is the queen that it is going to feed (Nursing).
+var serves_queen := false
 # How old it is, and how old it gets if nothing happens to it, both in seconds. 0 if it does not
 # die of age.
 var age := 0.0

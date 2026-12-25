@@ -69,19 +69,25 @@ func test_eggs_and_pupae_need_no_food_and_larvae_do():
 	assert_almost_eq(larva.hunger, 0.0, 0.2, "it gets over that")
 
 
-func test_a_nurse_brings_a_crumb_and_what_is_left_goes_back():
+func test_a_nurse_brings_a_crumb_and_keeps_what_is_left_for_others():
 	var larva := _only(100.0)
 	var food := colony.food
 	var fed := -1.0
+	var nurse: Ant = null
 	for i in range(20 * 60):
 		world.tick(TickInput.away())
-		if world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_FED):
+		for event in world.drain_events():
+			if event.type == SimEvent.Type.LARVA_FED:
+				# She stands right there.
+				nurse = SpatialIndex.nearest_of(nest.ants, event.position, 1.0, func(ant: Ant) -> bool: return ant.crop > 0.0)
+		if nurse != null:
 			fed = i / 20.0
 			break
 	assert_between(fed, 1.0, 40.0)
 	assert_almost_eq(larva.fed_for, 45.0, 0.1)
-	# It eats 5 in the 120 seconds that it is a larva, and besides there is what the ants ate.
-	assert_almost_eq(food - colony.food, 45.0 * 5.0 / 120.0 + fed * 8 * 0.02, 0.4)
+	# It eats 5 in the 120 seconds that it is a larva, and the nurse what she has used up herself.
+	assert_eq(food - colony.food, 10.0)
+	assert_almost_eq(nurse.crop, 10.0 - 45.0 * 5.0 / 120.0 - fed * 0.02, 0.1)
 	_tick(60.0)
 	assert_lt(larva.hunger, 5.0, "and it is fed again")
 

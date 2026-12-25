@@ -20,7 +20,7 @@ extends CanvasLayer
 # the surface is and what lies about on it, and when the first worm comes.
 const SLIDERS := {
 	"ant": {
-		"movement": [
+		"move": [
 			["movement", "crawl_speed", 1.0, 10.0, 0.2, " tiles/s"],
 			["movement", "turn_rate", 2.0, 30.0, 0.5, " rad/s"],
 			["movement", "perpendicular_deadzone_deg", 0.0, 60.0, 1.0, "°"],
@@ -54,6 +54,13 @@ const SLIDERS := {
 			["presentation", "scent_wisp_opacity", 0.0, 1.0, 0.05, ""],
 			["presentation", "scent_heatmap_opacity", 0.0, 1.0, 0.05, ""],
 			["presentation", "food_smell_opacity", 0.0, 1.0, 0.05, ""],
+		],
+		"eat": [
+			["eating", "yours_lasts", 30.0, 1800.0, 10.0, " s"],
+			["eating", "faint_from", 0.0, 0.95, 0.05, ""],
+			["eating", "faint_speed", 0.1, 1.0, 0.05, "x"],
+			["eating", "meal_time", 0.2, 10.0, 0.2, " s"],
+			["eating", "share_time", 0.2, 10.0, 0.2, " s"],
 		],
 	},
 	"trails": {
@@ -128,6 +135,13 @@ const SLIDERS := {
 			["colony", "ant_starve_time_min", 30.0, 600.0, 30.0, " s"],
 			["colony", "ant_starve_time_max", 30.0, 1200.0, 30.0, " s"],
 			["combat", "soldier_heal_time", 5.0, 600.0, 5.0, " s"],
+		],
+		"eating": [
+			["eating", "eats_from", 0.05, 0.95, 0.05, ""],
+			["eating", "begs_from", 0.05, 0.95, 0.05, ""],
+			["eating", "queen_starve_time", 30.0, 1800.0, 30.0, " s"],
+			["eating", "queen_due_from", 0.05, 0.95, 0.05, ""],
+			["eating", "eggs_per_crumb", 1, 8, 1, ""],
 		],
 	},
 	"worm": {

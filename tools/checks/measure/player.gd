@@ -13,6 +13,7 @@ var alarm := 0   # whether it raises the alarm when it sees the worm, or red at 
 var is_running := false
 var run_home := 0  # for how many ticks more it runs to the brood, to tell everybody
 var who := {}; var deaths := {}
+var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
@@ -64,9 +65,10 @@ func _init() -> void:
 		if tick % 20 == 0:
 			outside += world.surface.ants.size(); n += 1
 			for ant in world.nest.ants: if ant.state == Ant.State.IDLE and ant.caste == Ant.Caste.WORKER: idle += 1
+			for ant in world.living_ants(): hungers[0] += ant.hunger(); hungers[1] += 1 if ant.hunger() > 0.7 else 0; hungers[2] += 1
 			for ant in world.living_ants(): if ant.caste == Ant.Caste.WORKER and ant.id != world.possessed_id: spent[ant.state] = spent.get(ant.state, 0) + 1
 		if tick % 4 == 0:
-			for a in world.living_ants(): who[a.id] = ["you" if a.id == world.possessed_id else ("S" if a.caste == 1 else "w"), "out" if a.scene_id == 1 else "in", Ant.State.keys()[a.state].to_lower()]
+			for a in world.living_ants(): who[a.id] = ["you" if a.id == world.possessed_id else ("S" if a.caste == 1 else "w"), "out" if a.scene_id == 1 else "in", Ant.State.keys()[a.state].to_lower(), "hungry" if a.hunger() > 0.98 else ("old" if a.life > 0.0 and a.age > a.life - 1.0 else "hurt")]
 		if tick % 40 == 0:
 			for e in world.drain_events():
 				if e.type == SimEvent.Type.FOOD_DEPOSITED:
@@ -75,7 +77,11 @@ func _init() -> void:
 					if first < 0: first = tick / 20
 				elif e.type == SimEvent.Type.ANT_DIED:
 					died += 1
-					var a: Array = who.get(e.subject_id, ["?", "?", "?"]); var how := "%s %s %s" % a; deaths[how] = deaths.get(how, 0) + 1
+					var a: Array = who.get(e.subject_id, ["?", "?", "?", "?"]); var how := "%s %s %s %s" % a; deaths[how] = deaths.get(how, 0) + 1; died_of[a[3]] = died_of.get(a[3], 0) + 1
+				elif e.type == SimEvent.Type.QUEEN_FED: queen_fed += 1
+				elif e.type == SimEvent.Type.LARVA_LAID: laid += 1
+				elif e.type == SimEvent.Type.FOOD_TAKEN: taken += 1
+				elif e.type == SimEvent.Type.QUEEN_DIED: queen_died = tick / 1200.0
 				elif e.type == SimEvent.Type.WORM_SPAWNED: came += 1
 				elif e.type == SimEvent.Type.WORM_DIED: killed += 1
 				elif e.type == SimEvent.Type.LARVA_DIED: eaten += 1
@@ -86,7 +92,8 @@ func _init() -> void:
 	for k in spent: all += spent[k]
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
-	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, starved %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
+	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
+	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
 	quit()
 # It takes and stores crumbs by the button, and raises the alarm by the other one when a worm is on its screen.
 func _with_buttons(input: TickInput) -> TickInput:

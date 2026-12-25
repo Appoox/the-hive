@@ -249,8 +249,8 @@ func blow(dt: float, rng: Rng) -> void:
 func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, rng: Rng, events: Array[SimEvent]) -> Array[Ant]:
 	var home: Array[Ant] = []
 	for ant in ants:
-		if not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD:
-			continue  # Those are up to Brood and Defence.
+		if not ant.is_steered and (ant.state >= Ant.State.CARRYING_BROOD or ant.busy_left > 0.0):
+			continue  # Those are up to Brood and Defence, or are eating.
 		var before := ant.position
 		if ant.is_steered:
 			var strength := minf(ant.move_intent.length(), 1.0)

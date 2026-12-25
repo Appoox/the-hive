@@ -7,7 +7,7 @@ extends SceneSim
 
 # What WorldState leaves out: all the ways, which build_ways() and whoever needs one work out
 # again.
-const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
+const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).
@@ -18,6 +18,9 @@ const MOST_ERRANDS := 6
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
+# How wide a crumb is on the heap, and how far from the edge of that ants stand, in tiles.
+const CRUMB_WIDTH := 0.21
+const STANDS_BESIDE := 0.45
 # Buried seeds count as dug up when the ground is open anywhere on a circle of this radius round
 # them, in tiles. It is looked at in so many places.
 const FIND_REACH := 0.45
@@ -42,6 +45,11 @@ class Errand:
 class Store:
 	var place: Vector2
 	var food := 0.0
+	# Where the floor under it is, and how far that goes on to both sides of it, in tiles. And what
+	# that was worked out for: Terrain.changes().
+	var foot := Vector2.ZERO
+	var room := 0.0
+	var known_for := -1
 
 	func _init(at: Vector2) -> void:
 		place = at
@@ -82,6 +90,26 @@ var is_crowded := false
 # And whether there will still be when all the loose dirt has been carried out. Only then does
 # more digging help.
 var needs_room := false
+# An ant that is hungrier than this, as a share, has other things to do than to dig or to haul. And
+# whether there is not a single crumb left in any store (Eating).
+var hungry_from := 0.0
+var is_out_of_food := false
+# How many crumbs there are for the ants and the larvae. The last one is for the queen if she is
+# hungry: without her there is no colony.
+var crumbs_to_spare := 0
+# The way to the nearest store that has a crumb in it, for whoever wants one: `way_in`, as long as
+# there are crumbs in all of them. What it was worked out from, that way and those stores, and how
+# many ticks ago.
+var way_to_food: DistanceField
+var _food_way_from := []
+var _food_way_age := 0
+# How much food there is in a crumb, where ants stop at the edge of the heap (heap_edge). Else 0.
+var crumb_size := 0.0
+# Whether somebody should bring the queen a crumb, whether that is because she is hungry and not only
+# because she is to lay, and who is on her way to her: her id, or -1.
+var is_queen_due := false
+var is_queen_hungry := false
+var queen_nurse_id := -1
 # How many ants go out now, as a share of what they do by day (Daytime).
 var outings := 1.0
 # The larvae that somebody should feed, the hungriest first (Nursing).
@@ -134,6 +162,8 @@ func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	way_in = way_to_store(movement)
+	way_to_food = way_in  # Until somebody has looked where there is any (look_for_food).
+	_food_way_from = []
 	way_to_brood = way_to(nursery, movement)
 	way_to_spoil = _way_to_dirt(movement)
 	way_to_bite = _way_to_next_bite(movement)
@@ -150,6 +180,29 @@ func way_to_store(movement: Movement) -> DistanceField:
 	return DistanceField.to_any(terrain, places, movement.step_across_reach, movement.step_cost())
 
 
+# Notes down in which stores there is a crumb, on every tick, and works out the way there again when
+# that has changed, though not more often than once in so many ticks.
+func look_for_food(movement: Movement) -> void:
+	var there: Array = [way_in]
+	crumbs_to_spare = -1 if is_queen_hungry else 0
+	for i in range(stores.size()):
+		crumbs_to_spare += floori(stores[i].food / crumb_size)
+		if stores[i].food >= crumb_size:
+			there.append(i)
+	is_out_of_food = there.size() == 1
+	_food_way_age += 1
+	if is_out_of_food or there.size() == stores.size() + 1:
+		way_to_food = way_in
+		_food_way_from = there
+	elif there != _food_way_from and (_food_way_age >= ERRAND_TICKS or way_to_food == null):
+		var places := PackedVector2Array()
+		for i: int in there.slice(1):
+			places.append(stores[i].place)
+		way_to_food = DistanceField.to_any(terrain, places, movement.step_across_reach, movement.step_cost())
+		_food_way_from = there
+		_food_way_age = 0
+
+
 # The store that is nearest to a place as the crow flies.
 func store_near(place: Vector2) -> Store:
 	var nearest := stores[0]
@@ -157,6 +210,38 @@ func store_near(place: Vector2) -> Store:
 		if store.place.distance_to(place) < nearest.place.distance_to(place):
 			nearest = store
 	return nearest
+
+
+# How far the heap in a store reaches from its middle, in tiles. It cannot be any wider than the
+# floor that it lies on.
+func heap_edge(store: Store) -> float:
+	return minf(CRUMB_WIDTH * sqrt(store.food / crumb_size), _foot_of(store).room) if crumb_size > 0.0 else 0.0
+
+
+# The same store, with what is under it as the ground is now.
+func _foot_of(store: Store) -> Store:
+	if store.known_for != terrain.changes():
+		store.known_for = terrain.changes()
+		store.foot = floor_below(store.place)
+		store.room = floor_beside(store.foot)
+	return store
+
+
+# Whether an ant has got to the edge of a heap, on the floor beside it. With `for_food` it wants a
+# crumb, so that there has to be one.
+func is_at_heap(ant: Ant, for_food := false) -> bool:
+	if crumb_size <= 0.0 or ant.normal.y > -0.7:
+		return false
+	var store := store_near(ant.position)
+	if for_food and store.food < crumb_size:
+		return false
+	var foot := _foot_of(store).foot
+	return absf(ant.position.y - foot.y) <= HEADROOM and absf(ant.position.x - foot.x) <= heap_edge(store) + STANDS_BESIDE
+
+
+# Whether an ant stands on the same floor as this place is on.
+func is_on_floor_of(ant: Ant, place: Vector2) -> bool:
+	return ant.normal.y < -0.7 and absf(ant.position.y - place.y) <= HEADROOM * 2.0
 
 
 # The food of the colony is one pool. What ants eat comes out of all stores alike.
@@ -511,6 +596,9 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 		if not ant.is_steered:
 			if ant.state >= Ant.State.CARRYING_BROOD:
 				continue  # Those are up to Brood and Defence.
+			if ant.busy_left > 0.0:
+				movement.amble(ant, terrain, 0.0, dt)
+				continue
 			if ant.state == Ant.State.HAULING_SPOIL:
 				if _haul(ant, movement, foraging, hauling, dt, events):
 					arrived.append(ant)
@@ -531,7 +619,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				ant.stride_left = 0.0
 				continue
 			var before := ant.position
-			if movement.follow(ant, terrain, way, dt):
+			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and ant.carried == Ant.Carried.FOOD and is_at_heap(ant)):
 				arrived.append(ant)
 			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 			continue
@@ -580,7 +668,7 @@ func _clear(ant: Ant, movement: Movement, foraging: Foraging, dt: float) -> void
 # One tick in the life of an ant that makes room: on its way to where the next bite goes,
 # or digging there.
 func _dig(ant: Ant, movement: Movement, foraging: Foraging, digging: Digging, dt: float, events: Array[SimEvent]) -> void:
-	if bites.is_empty() or (ant.hunger() > 0.0 and bites[0].plug == null):
+	if bites.is_empty() or (ant.hunger() > hungry_from and bites[0].plug == null):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = foraging.stride
 	elif way_to_bite == null:

@@ -297,11 +297,13 @@ func test_it_lays_a_stronger_trail_than_the_others_but_only_while_it_is_steered(
 func test_a_crumb_brought_by_the_player_brings_out_more_of_the_colony_than_one_brought_by_another():
 	# DESIGN.md §5.2, on the shipped nest and numbers. One ant brings home a single
 	# crumb from 30 tiles away, laying a trail as strong as the player's or as strong as
-	# any other's. Nobody scouts, and nobody is hungry. How many follow within a minute?
+	# any other's. Nobody scouts, and nobody is hungry. How many follow within a minute? There is
+	# as much in the store as in a usual game: a heap as wide as its chamber would shorten the
+	# trail, because crumbs are put down at its edge.
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	tuning["foraging"]["scout_chance"] = 0.0
-	tuning["colony"]["starting_food"] = 1e5
+	tuning["colony"]["starting_food"] = 300.0
 	var followers := {"player_trail_strength": 0, "ai_trail_strength": 0}
 	for strength: String in followers:
 		for seed_number in range(1, 5):

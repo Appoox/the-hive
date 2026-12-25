@@ -210,6 +210,26 @@ func lose_queen() -> void:
 	gifts = 0
 
 
+# How much food an ant uses up in a second, and how much there is in a crumb.
+func upkeep() -> float:
+	return _food_upkeep_per_ant
+
+
+func food_per_crumb() -> float:
+	return _food_per_crumb
+
+
+# How many eggs the queen is due to lay, where she only lays by what she is fed (Eating): it adds up
+# as the time to the next one does in lay(), but no further than what one crumb is good for. What she
+# eats for an egg is part of what an ant costs.
+func reckon_eggs(dt: float, ant_count: int, eggs_per_crumb: int) -> void:
+	intake *= exp(-dt / _intake_time)
+	alert *= exp(-dt / _alert_time)
+	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant
+	var cost := _food_per_larva + _food_per_crumb / eggs_per_crumb
+	next_larva = minf(next_larva + clampf(left_over / cost, 0.0, 1.0 / _egg_interval) * dt, eggs_per_crumb)
+
+
 func store_crumb() -> void:
 	food += _food_per_crumb
 	intake += _food_per_crumb / _intake_time
@@ -287,15 +307,24 @@ func is_due(larva: Larva, share: float) -> bool:
 	return needs_nurses() and larva.is_at_home() and stage_of(larva) == Stage.LARVA and larva.fed_for <= _fed_lasts * share
 
 
-# Gives a crumb to these larvae, as much to each as it can take. What is left of it goes back into
-# the store.
-func feed_crumb(eaters: Array[Larva]) -> void:
-	var left := _food_per_crumb
+# Gives a crumb to these larvae, as much to each as it can take. Returns what is left of it.
+func feed_crumb(eaters: Array[Larva]) -> float:
+	return feed_brood(eaters, _food_per_crumb)
+
+
+# The same with any amount of food.
+func feed_brood(eaters: Array[Larva], amount: float) -> float:
+	var left := amount
 	for larva in eaters:
 		var bite := minf((_fed_lasts - larva.fed_for) * _ration(larva), left)
 		larva.fed_for += bite / _ration(larva)
 		left -= bite
-	food += left
+	return left
+
+
+# How much food fills a larva that has nothing left.
+func meal_of(larva: Larva) -> float:
+	return _fed_lasts * _ration(larva)
 
 
 # How much a larva eats in a second.
@@ -355,10 +384,14 @@ func lay(dt: float, ant_count: int, is_ready := true) -> Larva:
 # who are always there, would get to every crumb first, and in a shortage the
 # workers would starve and leave a colony of soldiers. The larvae get what the
 # ants leave.
-func feed(ants: Array[Ant], dt: float) -> void:
+#
+# That is how it goes where nobody says how ants eat. Otherwise each has to come by its food itself
+# (`by_mouth`, Eating), and here they only get hungrier.
+func feed(ants: Array[Ant], dt: float, by_mouth := false) -> void:
 	for ant in ants:
 		ant.reserve -= dt
-	_feed_ants(ants)
+	if not by_mouth:
+		_feed_ants(ants)
 	_feed_larvae(dt)
 
 
@@ -452,6 +485,10 @@ func adopt(larva: Larva) -> void:
 	larva.id = _next_larva_id
 	_next_larva_id += 1
 	larvae.append(larva)
+
+
+func add_larva() -> Larva:
+	return _add_larva()
 
 
 func _add_larva() -> Larva:

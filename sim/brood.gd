@@ -297,7 +297,10 @@ func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 #
 # In the nursery it goes along the floor, as if the thumb pointed that way. To get to it, it
 # follows the way there. Anywhere else a larva has a way of its own.
-func go_to(ant: Ant, place: Vector2, world: World, dt: float) -> bool:
+#
+# To work out a way takes long. So if a place moves, as the queen does, `by` is one close to it that
+# stays where it is, and until the ant is on the same floor it goes there.
+func go_to(ant: Ant, place: Vector2, world: World, dt: float, by := Vector2.INF) -> bool:
 	var nest := world.nest
 	var to := place - ant.position
 	if to.length() <= GRASP or (absf(to.x) <= GRASP * 0.5 and absf(to.y) <= ON_THE_FLOOR):
@@ -307,9 +310,10 @@ func go_to(ant: Ant, place: Vector2, world: World, dt: float) -> bool:
 		world.movement().step(ant, nest.terrain, dt)
 		ant.move_intent = Vector2.ZERO
 		return false
-	var is_there := is_in_nursery(place, nest)
-	var way := nest.way_to_brood if is_there else nest.way_to_place(place, world.movement())
-	return world.movement().follow(ant, nest.terrain, way, dt) and not is_there
+	var goal := place if by == Vector2.INF else by
+	var is_there := is_in_nursery(goal, nest)
+	var way := nest.way_to_brood if is_there else nest.way_to_place(goal, world.movement())
+	return world.movement().follow(ant, nest.terrain, way, dt) and not is_there and goal == place
 
 
 # A larva that is carried is where its ant is.

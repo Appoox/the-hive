@@ -69,7 +69,7 @@ func _walk(way: int) -> TickInput:
 # --- Queens ---------------------------------------------------------------------------------------
 
 func test_a_strong_colony_raises_young_queens_and_they_fly_off():
-	world.colony.gifts = 4
+	world.nest.queen.eggs = 4
 	_tick(20.0)
 	var royal := world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_royal)
 	assert_eq(royal.size(), 2, "as many as there are to be")
@@ -84,7 +84,7 @@ func test_a_strong_colony_raises_young_queens_and_they_fly_off():
 func test_a_small_colony_raises_none():
 	tuning["kin"]["queens_from"] = 30
 	_build()
-	world.colony.gifts = 4
+	world.nest.queen.eggs = 4
 	_tick(20.0)
 	assert_false(world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.is_royal))
 
@@ -109,13 +109,10 @@ func test_a_royal_larva_eats_three_times_as_much():
 	larva.fed_for = 0.0
 	var plain := Colony.Larva.new(900)
 	plain.growth = 100.0
-	var food := world.colony.food
-	world.colony.feed_crumb([plain])
-	var eaten := food + 10.0 - world.colony.food
+	var eaten := 10.0 - world.colony.feed_crumb([plain])
+	assert_gt(eaten, 0.5)
 	larva.is_royal = true
-	food = world.colony.food
-	world.colony.feed_crumb([larva])
-	assert_almost_eq(food + 10.0 - world.colony.food, eaten * 3.0, 0.01)
+	assert_almost_eq(10.0 - world.colony.feed_crumb([larva]), eaten * 3.0, 0.01)
 
 
 # --- The second nest ---------------------------------------------------------------------------------

@@ -186,7 +186,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.FEED_QUEEN:
 			ant.carried = Ant.Carried.NOTHING
 			world.nest.queen.take_crumb()
-			world.colony.feed_queen()
+			if not world.eating().is_on:
+				world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
 
 

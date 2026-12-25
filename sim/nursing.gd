@@ -20,6 +20,12 @@ const FEEDS_WITHIN := 1.8
 const PATIENCE := 45.0
 # Whoever has lived through this share of its life is an older one.
 const YOUNG_UNTIL := 0.45
+# She gives the queen the crumb from so close to her mouth, and stands so far in front of it, in
+# tiles.
+const HANDS_OVER_WITHIN := 0.95
+const STANDS_BEFORE := 0.5
+# How long a nurse stands there while she hands something over, in seconds.
+const HANDS_OVER_FOR := 0.7
 
 var _until_look := 0.0
 
@@ -35,11 +41,16 @@ func update(world: World, dt: float) -> void:
 			_nurse(ant, world, dt)
 
 
-# Finds the larvae that are due and that nobody is on her way to, the hungriest first.
+# Finds the larvae that are due and that nobody is on her way to, the hungriest first. And whether
+# somebody is on her way to the queen.
 func _look(world: World) -> void:
 	var colony := world.colony
 	var wards: Array[Colony.Larva] = []
 	world.nest.wards = wards
+	if world.nest.queen_nurse_id >= 0:
+		var hers := world.nest.find_ant(world.nest.queen_nurse_id)
+		if hers == null or hers.state != Ant.State.NURSING or not hers.serves_queen:
+			world.nest.queen_nurse_id = -1
 	if not colony.needs_nurses() or world.defence().is_unsafe(world):
 		return
 	for larva in colony.larvae:
@@ -54,12 +65,19 @@ func _look(world: World) -> void:
 		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
 
 
-# Whether an idle worker goes to feed a larva. The others close to that one are hers too.
+# Whether an idle worker goes to feed the queen, or a larva. The others close to that one are hers
+# too.
 static func takes_up(ant: Ant, nest: NestSim) -> bool:
+	if nest.is_queen_due and nest.queen_nurse_id < 0 and ant.caste == Ant.Caste.WORKER and ant.carried == Ant.Carried.NOTHING \
+			and ant.is_on_surface() and not nest.is_out_of_food:
+		_goes_to_queen(ant, nest)
+		return true
 	if nest.wards.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
 	if ant.age_share() > YOUNG_UNTIL and nest.wards[0].fed_for > 0.0:
 		return false
+	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST:
+		return false  # She has nothing to give them, and had better look for food.
 	var first := nest.wards[0]
 	var hers := 0
 	for larva: Colony.Larva in nest.wards.duplicate():
@@ -68,6 +86,7 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 			nest.wards.erase(larva)
 			hers += 1
 	ant.ward = first
+	ant.serves_queen = false
 	ant.state = Ant.State.NURSING
 	ant.work_left = PATIENCE
 	return true
@@ -78,17 +97,30 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
 	var ward := ant.ward
 	ant.work_left -= dt
+	if ant.serves_queen:
+		_serve_queen(ant, world, dt)
+		return
 	if ward == null or not ward.is_at_home() or not ward in world.colony.larvae or ant.work_left <= 0.0 or world.defence().is_unsafe(world):
 		_stop(ant)
 		return
-	if ant.carried == Ant.Carried.FOOD:
+	# With enough in her crop she need not fetch anything.
+	if ant.carried == Ant.Carried.FOOD or (world.eating().is_on and ant.crop >= world.colony.meal_of(ward)):
 		if world.brood().go_to(ant, ward.place, world, dt):
 			feed(ant, ward.place, world)
+			ant.busy_left = HANDS_OVER_FOR
 			_stop(ant)
 		return
-	if not world.colony.has_crumb() or (ant.is_on_surface() and nest.way_in.distance_from(ant.square, ant.segment_index) == INF):
+	_fetch_crumb(ant, world, dt)
+
+
+# One tick on her way to the nearest store. There she takes a crumb, or gives up if there is none.
+func _fetch_crumb(ant: Ant, world: World, dt: float) -> void:
+	var nest := world.nest
+	var way := nest.way_to_food if world.eating().is_on else nest.way_in
+	var is_hers_alone := world.eating().is_on and not ant.serves_queen and nest.crumbs_to_spare <= 0
+	if is_hers_alone or not world.colony.has_crumb() or (ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF):
 		_stop(ant)
-	elif world.movement().follow(ant, nest.terrain, nest.way_in, dt):
+	elif world.movement().follow(ant, nest.terrain, way, dt) or nest.is_at_heap(ant, true):
 		var store := nest.store_near(ant.position)
 		if world.colony.is_a_crumb(store.food):
 			world.colony.take_crumb(store)
@@ -98,8 +130,31 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 			_stop(ant)
 
 
+# One tick in the life of a nurse that brings the queen a crumb. She goes to where the queen has her
+# mouth, or will have it when she has turned round (Queen).
+func _serve_queen(ant: Ant, world: World, dt: float) -> void:
+	var queen := world.nest.queen
+	if world.colony.is_queen_dead or ant.work_left <= 0.0 or world.defence().is_unsafe(world):
+		_stop(ant)
+		return
+	if ant.carried != Ant.Carried.FOOD:
+		_fetch_crumb(ant, world, dt)
+		return
+	if ant.position.distance_to(queen.mouth()) <= HANDS_OVER_WITHIN:
+		ant.carried = Ant.Carried.NOTHING
+		queen.take_crumb()
+		world.colony.next_larva = maxf(world.colony.next_larva - world.eating().eggs_per_crumb, 0.0)
+		world.report(SimEvent.Type.QUEEN_FED, world.nest.id, NestSim.nose_of(ant), ant.id)
+		ant.busy_left = HANDS_OVER_FOR
+		_stop(ant)
+		return
+	var side := signf(ant.position.x - queen.place.x) if world.nest.is_on_floor_of(ant, queen.place) else queen.side
+	world.brood().go_to(ant, queen.place + Vector2(side * (Queen.MOUTH_AHEAD + STANDS_BEFORE), 0.0), world, dt, queen.home)
+
+
 # She has done what she could. A crumb that she still has goes back to the store.
 func _stop(ant: Ant) -> void:
+	ant.serves_queen = false
 	if ant.ward != null and ant.ward.nurse_id == ant.id:
 		ant.ward.nurse_id = -1
 	ant.ward = null
@@ -107,8 +162,25 @@ func _stop(ant: Ant) -> void:
 	ant.stride_left = 0.0
 
 
-# An ant gives its crumb to the larvae around a place, the hungriest first. What they do not need
-# goes back into the store. Returns how many have got something.
+static func _goes_to_queen(ant: Ant, nest: NestSim) -> void:
+	nest.queen_nurse_id = ant.id
+	ant.serves_queen = true
+	ant.ward = null
+	ant.state = Ant.State.NURSING
+	ant.work_left = PATIENCE
+
+
+# A worker that comes home with a crumb takes it straight on to the queen if she is hungry and
+# nobody else is on her way to her. Returns whether it does.
+static func goes_on_to_queen(ant: Ant, nest: NestSim) -> bool:
+	if not nest.is_queen_hungry or nest.queen_nurse_id >= 0 or ant.caste != Ant.Caste.WORKER:
+		return false
+	_goes_to_queen(ant, nest)
+	return true
+
+
+# An ant gives its crumb and what it has in its crop to the larvae around a place, the hungriest
+# first. What they do not need it keeps. Returns how many have got something.
 func feed(ant: Ant, place: Vector2, world: World) -> int:
 	var around: Array[Colony.Larva] = []
 	for larva in world.colony.larvae:
@@ -116,9 +188,18 @@ func feed(ant: Ant, place: Vector2, world: World) -> int:
 			around.append(larva)
 	around.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
 		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
-	world.colony.feed_crumb(around.slice(0, PER_CRUMB))
+	var crumb := world.colony.food_per_crumb() if ant.carried == Ant.Carried.FOOD else 0.0
+	var eaters := around.slice(0, PER_CRUMB)
+	if world.eating().is_on:
+		var left := world.colony.feed_brood(eaters, crumb + ant.crop)
+		if crumb == 0.0:
+			world.eating().give_from_crop(ant)
+		ant.crop = 0.0
+		world.eating().swallow(ant, left, world.colony)
+	else:
+		world.colony.food += world.colony.feed_brood(eaters, crumb)
 	ant.carried = Ant.Carried.NOTHING
-	for larva: Colony.Larva in around.slice(0, PER_CRUMB):
+	for larva: Colony.Larva in eaters:
 		larva.nurse_id = -1
 		world.report(SimEvent.Type.LARVA_FED, larva.scene_id, larva.place, larva.id)
 	return mini(around.size(), PER_CRUMB)

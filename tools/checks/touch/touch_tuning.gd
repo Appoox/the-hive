@@ -116,9 +116,9 @@ func _touches():
 	_driver.world._movement.place(_driver.world.find_ant(0), _driver.world.nest.terrain, Vector2(39.0, 5.3)); await _frames(6)
 	var slower: float = await _speed_of(0)
 	_ok("the ant goes on at that speed, still steered", absf(slower - (_crawl - 2.0)) < 0.15 * _crawl and _driver.input.move.is_equal_approx(Vector2(-1, 0)), "%.2f" % slower)
-	_ok("tab, corner button, copy and reset show it", _overlay._tabs["movement"].is_marked and not _overlay._tabs["thumb"].is_marked and _overlay._corner_button.is_marked and _overlay._copy_button.is_enabled and _overlay._reset_button.is_enabled)
+	_ok("tab, corner button, copy and reset show it", _overlay._tabs["move"].is_marked and not _overlay._tabs["thumb"].is_marked and _overlay._corner_button.is_marked and _overlay._copy_button.is_enabled and _overlay._reset_button.is_enabled)
 	await _tap(_overlay._tabs["thumb"], 1)
-	_ok("the other thumb changes tabs", _overlay._pages["thumb"].visible and not _overlay._pages["movement"].visible and _driver.input.move.is_equal_approx(Vector2(-1, 0)))
+	_ok("the other thumb changes tabs", _overlay._pages["thumb"].visible and not _overlay._pages["move"].visible and _driver.input.move.is_equal_approx(Vector2(-1, 0)))
 	_touch(0, false, c); await _frames(1)
 	# thumb on a slider first, then steering
 	var hold = _slider("stroke_length")
@@ -309,6 +309,8 @@ func _values():
 	}
 	for name in ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_growth", "health_most", "move_speed", "meal", "bite_time", "bite_reach", "nest_speed_mult", "snap_rest", "crumbs_per_bite", "crumbs_fill", "ant_fill", "damage_per_second", "retreat_health_pct", "patience"]:
 		users[name] = func(): return _driver.world.raids()._tuning[name]
+	for name in ["yours_lasts", "faint_from", "faint_speed", "meal_time", "share_time", "eats_from", "begs_from", "queen_starve_time", "queen_due_from", "eggs_per_crumb"]:
+		users[name] = func(): return _driver.world.eating().get(name)
 	for name in ["close_time", "tunnel_width_max", "plug_radius"]:
 		users[name] = func(): return _driver.world.closing().get(name)
 	for name in ["food_reach", "player_trail_strength", "ai_trail_strength", "join_scent", "scout_chance", "discouraged_time", "search_time", "scent_floor", "trail_loyalty", "bend_share", "homeward_pull", "stride", "wander_noise", "idle_walk", "idle_rest"]:

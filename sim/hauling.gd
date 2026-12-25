@@ -78,7 +78,7 @@ func loads_in(nest: NestSim) -> int:
 # spoil than ants on their way to it, and only while it has eaten its fill. A hungry
 # colony has more urgent things to do.
 func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
-	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or nest.spoil.is_empty():
+	if ant.caste != Ant.Caste.WORKER or ant.hunger() > nest.hungry_from or nest.spoil.is_empty():
 		return false
 	if rng.next_float() >= haul_chance:
 		return false
@@ -160,6 +160,6 @@ func heap_up(entrance: Entrance, loads: int) -> void:
 # What an ant does next that has come back in without a load: it goes for another, if
 # there is one and it has eaten its fill. Otherwise it is idle.
 func go_on(ant: Ant, nest: NestSim, stride: float) -> void:
-	if nest.spoil.is_empty() or ant.hunger() > 0.0:
+	if nest.spoil.is_empty() or ant.hunger() > nest.hungry_from:
 		ant.state = Ant.State.IDLE
 		ant.stride_left = stride

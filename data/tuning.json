@@ -198,6 +198,19 @@
       "first_arrival": 900.0
     }
   },
+  "eating": {
+    "_comment": "How ants eat (DESIGN.md §8.6). An ant goes to a store and eats a crumb there from hunger eats_from on, as a share of what it can go without. From begs_from on it takes food from others that it meets, mouth to mouth. A crumb takes meal_time seconds, and sharing share_time. The queen lives queen_starve_time seconds without food. From hunger queen_due_from on somebody brings her a crumb, whether she is to lay or not, and she lays eggs_per_crumb eggs for each. The player's ant lives yours_lasts seconds without food: from hunger faint_from on it gets fainter, and slower, down to faint_speed times its speed. How long the others last is in colony (ant_starve_time_min and _max), and how much they eat as well (food_upkeep_per_ant).",
+    "eats_from": 0.45,
+    "begs_from": 0.3,
+    "meal_time": 1.6,
+    "share_time": 1.4,
+    "queen_starve_time": 600.0,
+    "queen_due_from": 0.4,
+    "eggs_per_crumb": 2,
+    "yours_lasts": 500.0,
+    "faint_from": 0.6,
+    "faint_speed": 0.5
+  },
   "foraging": {
     "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
     "idle_walk": 8.0,

@@ -40,6 +40,8 @@ const LAID_BEHIND := 0.95
 const TURNS_IN := 1.2
 const LAYS_FOR := 2.5
 const EATS_FOR := 1.3
+# She cannot have more eggs than this in her, however much she gets to eat.
+const MOST_EGGS := 8
 # She stands for between so much and so much of rest_time, as shares.
 const REST_VARIES := Vector2(0.4, 1.6)
 # When she strolls she goes to the brood, to her own place, or anywhere, so often each.
@@ -81,6 +83,12 @@ var left: float
 var right: float
 # The crumbs in front of her that she has been given and has not eaten yet.
 var crumbs := 0
+# How many eggs she can lay for what she has eaten, and how much longer she lives without eating
+# again, in seconds (Eating). Where she lives off the store neither of them matters.
+var eggs := 0
+var reserve := 600.0
+var lasts := 600.0
+var eggs_per_crumb := 0
 # The larva that she has laid last: its id.
 var larva_id := -1
 
@@ -141,6 +149,15 @@ func distance_to(other: Vector2) -> float:
 	return nearest.distance_to(other)
 
 
+func is_starved() -> bool:
+	return eggs_per_crumb > 0 and reserve <= 0.0
+
+
+# How hungry she is: 0 when she has just eaten, 1 when she starves.
+func hunger() -> float:
+	return clampf(1.0 - reserve / lasts, 0.0, 1.0) if eggs_per_crumb > 0 else 0.0
+
+
 # Whether she could lay now. She stands still for it, and nobody lays while they eat or run.
 func can_lay() -> bool:
 	return doing <= Doing.COMING and facing == side and crumbs == 0
@@ -171,6 +188,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		return
 	if doing == Doing.EATING:
 		crumbs = maxi(crumbs - 1, 0)
+		eggs = mini(eggs + eggs_per_crumb, MOST_EGGS)
+		reserve = lasts
 		_rest(rng)
 	var danger := _danger(world)
 	if danger != Vector2.INF:
@@ -245,7 +264,7 @@ func _turn(dt: float) -> bool:
 	return facing == side
 
 
-# To the player's ant, until her mouth is in front of it.
+# To the ant that has a crumb for her, until her mouth is in front of it.
 func _come_to(ant: Ant, dt: float) -> void:
 	var gap := ant.position.x - place.x
 	if absf(ant.position.x - mouth().x) <= FACE_TO_FACE:
@@ -288,10 +307,14 @@ func _is_with_her(there: Vector2) -> bool:
 	return absf(there.y - place.y) <= SAME_CHAMBER and there.x >= left - LENGTH / 2.0 - BESIDE and there.x <= right + LENGTH / 2.0 + BESIDE
 
 
-# The player's ant, if it is close enough and has a crumb. She leaves it alone at the store, or
-# nobody could store anything with her around. While the player is away it lives as the others
-# do, and they bring their crumbs to the store.
+# The nurse that brings her a crumb, if she is close enough, or the player's ant if it has one. She
+# leaves that alone at the store, or nobody could store anything with her around. While the player
+# is away it lives as the others do, and they bring their crumbs to the store.
 func _giver(world: World) -> Ant:
+	var nurse := world.nest.find_ant(world.nest.queen_nurse_id) if world.nest.queen_nurse_id >= 0 else null
+	if nurse != null and nurse.serves_queen and nurse.carried == Ant.Carried.FOOD and _is_with_her(nurse.position) \
+			and nurse.position.distance_to(mouth()) <= sees_crumb_from:
+		return nurse
 	var ant := world.nest.find_ant(world.possessed_id)
 	if ant == null or not ant.is_steered or ant.carried != Ant.Carried.FOOD or not _is_with_her(ant.position) \
 			or ant.position.distance_to(mouth()) > sees_crumb_from or world.deed() == Handling.Deed.STORE_FOOD:
