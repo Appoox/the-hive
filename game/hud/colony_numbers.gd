@@ -6,8 +6,14 @@
 # A number changes colour if that is what holds the colony back: food when there is
 # none left, ants when the nest has no room for another (§8.3), and larvae when the queen is
 # dead.
+#
+# A finger that rests on it for some seconds shows the tools or hides them (§12). Nothing on the
+# screen says so. It only watches the finger: a drag that begins here steers the ant, as one
+# does anywhere else.
 class_name ColonyNumbers
 extends Control
+
+signal held_long
 
 # In design pixels: the strip that all of it is on, its margins, and how large a sign is
 # and how far from its number and from the next one.
@@ -24,6 +30,11 @@ const DIGITS := 3
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
 const CARRIED_LARVA_SCALE := 0.8
+# How long a finger has to rest on it for the tools, in seconds, and how far it may slip
+# meanwhile.
+const HOLDS_FOR := 3.0
+const SLIPS := 40.0
+const NOBODY := -2  # Touch indices count up from 0, and the mouse is TouchControl.MOUSE.
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -34,6 +45,10 @@ var larva_colour := Color.WHITE
 # goes hungry, whether it is crowded, and whether the queen is dead.
 var _said: Array = []
 var _signs := Signs.new()
+# Which finger rests on it, where it came down, and for how long it has been there, in seconds.
+var _finger := NOBODY
+var _came_down_at := Vector2.ZERO
+var _held_for := 0.0
 
 
 func _init() -> void:
@@ -47,6 +62,49 @@ func _ready() -> void:
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * 3.0 + SIGN_SIZE, HEIGHT)
 	driver.ticked.connect(_read)
 	_read()
+
+
+func _input(event: InputEvent) -> void:
+	# Godot sends every touch a second time as a mouse event, marked as emulated.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		_notice(event.index, event.position, event.pressed)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_notice(TouchControl.MOUSE, event.position, event.pressed)
+	elif event is InputEventScreenDrag:
+		_let_slip(event.index, event.position)
+	elif event is InputEventMouseMotion:
+		_let_slip(TouchControl.MOUSE, event.position)
+
+
+func _notification(what: int) -> void:
+	# If the app loses focus with a finger down, the lift may never be reported.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_finger = NOBODY
+
+
+func _notice(pointer: int, at: Vector2, is_down: bool) -> void:
+	if is_down and is_visible_in_tree() and get_global_rect().has_point(at):
+		_finger = pointer
+		_came_down_at = at
+		_held_for = 0.0
+	elif pointer == _finger:
+		_finger = NOBODY
+
+
+func _let_slip(pointer: int, to: Vector2) -> void:
+	if pointer == _finger and to.distance_to(_came_down_at) > SLIPS:
+		_finger = NOBODY
+
+
+func _process(delta: float) -> void:
+	if _finger == NOBODY:
+		return
+	_held_for += delta
+	if _held_for >= HOLDS_FOR:
+		_finger = NOBODY  # Once is enough until it comes down again.
+		held_long.emit()
 
 
 # Read after every tick, and drawn again only if it says something else.

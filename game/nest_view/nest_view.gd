@@ -18,6 +18,8 @@ extends Node2D
 # The hand-made nest, for the checks: a game has one of its own (NestPlan).
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
+# This file is there if the tools are to be seen on this device (_toggle_tools).
+const TOOLS_PATH := "user://tools_shown"
 # How much sky is shown over the whole nest, in tiles: enough for the entrance's mound.
 const SKY_OVER_NEST := 1.5
 # A picture of the nest takes up so much of the screen from the top, as a share, and there is so
@@ -110,7 +112,8 @@ const KEEPS_EVERY := 60.0
 @export_range(0.0, 2.0) var fade_time := 0.35
 @export var fade_colour := Color(0.06, 0.04, 0.03)
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
-# on tuning.json alone.
+# on tuning.json alone. On, they are still hidden until the numbers at the top have been
+# held for a while (ColonyNumbers).
 @export var debug_tools := true
 # Goes straight into a new colony, always the same one, without the start picture and without
 # keeping anything. For the checks (tools/checks/).
@@ -154,6 +157,8 @@ var _camera: CameraController
 var _fade: ColorRect
 var _colony_overlay: ColonyOverlay
 var _tuning_overlay: TuningOverlay
+# Whether they are to be seen in the game.
+var _has_tools := false
 var _hud: CanvasLayer
 # What the game begins with, for as long as that is on the screen. And whether there is a
 # picture of the whole nest on the screen now, behind that or at the end of a colony.
@@ -172,6 +177,7 @@ func _ready() -> void:
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-fit on every resize.
 	get_viewport().size_changed.connect(_fit_view)
+	_has_tools = begins_at_once or FileAccess.file_exists(TOOLS_PATH)
 	if begins_at_once:
 		_start(_load_json(TUNING_PATH), _load_json(MAP_PATH))
 	else:
@@ -345,9 +351,24 @@ func _keep() -> void:
 
 func _show_tools(are_shown: bool) -> void:
 	if _colony_overlay != null:
-		_colony_overlay.visible = are_shown
+		_colony_overlay.visible = are_shown and _has_tools
 	if _tuning_overlay != null:
-		_tuning_overlay.visible = are_shown
+		_tuning_overlay.visible = are_shown and _has_tools
+
+
+# The numbers at the top have been held for a while: the tools come, or go again. This device
+# remembers it, so that the same app has them on one phone and not on another.
+func _toggle_tools() -> void:
+	_has_tools = not _has_tools
+	if _has_tools:
+		var file := FileAccess.open(TOOLS_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string("The tools are shown on this device.")
+	else:
+		DirAccess.remove_absolute(TOOLS_PATH)
+		if _is_watching:
+			_watch(false)  # The way back to the ant is one of the tools.
+	_show_tools(true)
 
 
 # Starts another colony in place of this one, from the next seed, so that it is not the
@@ -418,6 +439,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: World = null) -> voi
 		_tuning_overlay.file_tuning = tuning
 		_tuning_overlay.apply = _change_tuning
 		add_child(_tuning_overlay)
+	_show_tools(true)
 
 
 func _build_tools() -> void:
@@ -492,6 +514,7 @@ func _build_hud() -> void:
 	_colony_numbers.driver = _driver
 	_colony_numbers.crumb_colour = crumb_colour
 	_colony_numbers.larva_colour = larva_colour
+	_colony_numbers.held_long.connect(_toggle_tools)
 	hud.add_child(_colony_numbers)
 	_deed_button = DeedButton.new()
 	_deed_button.driver = _driver

@@ -20,7 +20,7 @@ func floor_of(i: int) -> Vector2: var chamber: Digging.Chamber = view._driver.wo
 func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
-	await process_frame; ColonyFile.erase()
+	await process_frame; ColonyFile.erase(); DirAccess.remove_absolute("user://tools_shown")
 	if FileAccess.file_exists("user://tuning_overlay.json"): DirAccess.remove_absolute("user://tuning_overlay.json")
 	print("--- the first time")
 	await launch(); await shot("start_first")
@@ -36,6 +36,15 @@ func run() -> void:
 	ok(world.chronicle.first_ground == shown, "in the nest that was behind the signs")
 	ok(FileAccess.file_exists(ColonyFile.PATH), "which is kept at once")
 	ok(view._hud.visible and view._driver.speed == 1 and view._thumb_input.is_steering, "and the game is on")
+	print("--- the tools")
+	var numbers := func() -> Vector2: return view._colony_numbers.global_position + view._colony_numbers.size / 2.0
+	var tools := func() -> bool: return view._tuning_overlay.visible and view._colony_overlay.visible
+	ok(not tools.call(), "nobody sees the tools at first")
+	await hold(numbers.call(), 60); await frames(10); ok(not tools.call(), "a finger on the numbers for a second changes nothing")
+	await hold(numbers.call(), 170); ok(not tools.call(), "nor for not quite three")
+	await hold(numbers.call(), 200); ok(tools.call(), "after three seconds they are there")
+	view._watch(true); await hold(numbers.call(), 200); ok(not tools.call() and not view._is_watching, "another three, and they are gone, and the view is back at the ant")
+	await hold(numbers.call(), 200); ok(tools.call(), "and again they are there")
 	print("--- leaving, and coming back")
 	await frames(180); view._driver.speed = 0; await frames(3)
 	var ant := world.find_ant(world.possessed_id); world._movement.place(ant, world.nest.terrain, floor_of(0)); world.colony.food = 123.0; var stood := ant.position
@@ -45,6 +54,7 @@ func run() -> void:
 	ok(world.tick_count == t and world.world_seed == seed_before and world.colony.food == 123.0, "the start picture shows the same colony, just as it was", [world.tick_count, t, world.colony.food])
 	await hold(at(StartSign.Kind.GO_ON), 5); await frames(30); world = view._driver.world; ant = world.find_ant(world.possessed_id)
 	ok(view._start_picture == null and world.tick_count > t and ant.position.distance_to(stood) < 0.3, "go on: it goes on from there", world.tick_count)
+	ok(tools.call(), "this device remembers that the tools are to be seen")
 	view._driver.speed = 60; await frames(120); view._driver.speed = 1; ok(world.living_ants().size() >= 3, "and lives", world.living_ants().size())
 	print("--- another colony")
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await launch(); world = view._driver.world
