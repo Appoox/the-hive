@@ -29,10 +29,8 @@ const PORTRAIT_MARGIN := Vector2(6.0, 1.2)
 # How far buttons keep from the edge of the screen, and from each other, in design pixels.
 const SCREEN_MARGIN := 30.0
 const BUTTON_GAP := 16.0
-# How far the buttons for the free thumb keep from the corner that they are in, and from each
-# other.
+# How far the buttons for the free thumb keep from the corner that they are in.
 const THUMB_MARGIN := 56.0
-const THUMB_GAP := 56.0
 # What lies over what on the screen: the dark that the view fades in from, the game's
 # own buttons, and the debug tools.
 const FADE_LAYER := 1
@@ -70,6 +68,10 @@ const KEEPS_EVERY := 60.0
 # 0.75 is the 12 px ant on a 16 px tile that §2.4 and §11.3 describe.
 @export_range(0.1, 3.0) var ant_length_tiles := 0.75
 @export var ant_colour := Color(0.07, 0.05, 0.04)
+# How far the alarm button is from the one below it, in design pixels, of which there are about 15
+# in a millimetre on the OnePlus 12. It is as much as a thumb is wide, so that one that only slides
+# up a little from the lower button does not raise the alarm.
+@export var alarm_button_gap := 150.0
 # What marks the player's ant (§7.4). Nothing else in the game may have this colour.
 @export var possessed_colour := Color(0.35, 0.93, 1.0)
 # The surface, seen from above.
@@ -594,7 +596,7 @@ func _place_thumb_buttons() -> void:
 	var area := TouchControl.safe_area(get_viewport())
 	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
 	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
-	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - THUMB_GAP)
+	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - alarm_button_gap)
 
 
 func _show_scent_plainly(is_plain: bool) -> void:

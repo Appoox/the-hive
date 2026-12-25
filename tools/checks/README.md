@@ -54,6 +54,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped | 5 |
+| `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
