@@ -3,7 +3,7 @@ extends SceneTree
 func _initialize() -> void: run()
 func run() -> void:
 	await process_frame
-	var view = load("res://game/nest_view/nest_view.tscn").instantiate()
+	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true
 	root.add_child(view)
 	await process_frame
 	var world: World = view._driver.world

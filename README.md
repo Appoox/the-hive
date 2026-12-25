@@ -52,8 +52,13 @@ Godot does not see that folder.
 
 ## Playing, and watching the colony
 
-Run the project (F5), or deploy it to the phone. You are the ant with the cyan
-outline, one of the colony's workers.
+Run the project (F5), or deploy it to the phone. It begins with your nest as you left
+it, and three signs: go on, a new colony with a large nest, or one with a small nest.
+A new colony takes the place of the old one, so as long as that lives you have to hold
+the sign until its ring is full. Your colony is kept once a minute and whenever you
+leave the app, and stands still until you are back.
+
+You are the ant with the cyan outline, one of the colony's workers.
 
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
   wherever you drag. Walk onto the dark hole to go back in. While it is off
@@ -61,6 +66,8 @@ outline, one of the colony's workers.
 - **Golden strands** are the smell of food. The wind carries it off, and turns every
   few minutes. Go against the wind along them, and you get to the food. The further from the
   first entrance, the more there is.
+- **Violet strands** are the smell of the worm. On the wind they mean that there is one
+  where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** are in the way. Push against one, leaning to a side, and
   your ant goes round it on that side.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
@@ -69,11 +76,12 @@ outline, one of the colony's workers.
   behind you, for which you hold it for a second. The upper one raises the alarm.
 - Take a crumb of **food** to the heap in the second chamber. On the way you lay
   a trail that is five times as strong as the others'. The ones that come across
-  it follow it. Or bring it to the **queen**, and she lays at once.
+  it follow it. Or bring it to the **queen**, and she lays at once. She comes to meet you.
 - After four and a half minutes the first **worm** comes. It follows your trails to
   the nest and goes for the larvae. Raise the alarm and run home through the
-  nest: soldiers come and fight, and workers carry the larvae away. Each worm
-  is bigger than the last. A red glow at the entrance is alarm in the nest.
+  nest: soldiers come and fight, and workers carry the larvae away. Where there is
+  only a little red, soldiers do not dare to bite. Each worm is bigger than the last. A
+  red glow at the entrance is alarm in the nest.
 - **At the top** you see how many crumbs, ants and larvae the colony has, and what
   your ant carries. Crumbs turn amber when there are none left, and ants when the
   nest has no room for another.

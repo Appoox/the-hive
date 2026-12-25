@@ -81,7 +81,17 @@ var _is_held := false
 # rate is a project setting (DESIGN.md §2.6); game/ checks it here because the
 # sim knows nothing of the engine.
 func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
-	world = World.from_dict(nest_map, tuning)
+	return _run(World.from_dict(nest_map, tuning))
+
+
+# Goes on with a World that was kept (ColonyFile), with the numbers of today's tuning.json.
+func take_up(kept: World, tuning: Dictionary) -> bool:
+	kept.retune(tuning)
+	return _run(kept)
+
+
+func _run(new_world: World) -> bool:
+	world = new_world
 	if world == null:
 		return false
 	ticking = Engine.physics_ticks_per_second == world.tick_hz

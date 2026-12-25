@@ -6,7 +6,7 @@ func _initialize() -> void:
 	run()
 func run() -> void:
 	await process_frame
-	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await process_frame
+	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await process_frame
 	var world: World = view._driver.world
 	world.raids().next_in = 1e9  # No worms: it is about a colony that has grown.
 	while world.tick_count < int(opts["minute"]) * 1200: world.tick(TickInput.away())

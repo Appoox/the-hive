@@ -54,7 +54,7 @@ func _pull(slider, by: float, index := 4):
 func _start():
 	if _view != null:
 		_view.free()
-	_view = load("res://game/nest_view/nest_view.tscn").instantiate()
+	_view = load("res://game/nest_view/nest_view.tscn").instantiate(); _view.begins_at_once = true
 	root.add_child(_view)
 	await _frames(3)
 	_driver = _view._driver
@@ -345,7 +345,7 @@ func _values():
 	print("--- the debug flag")
 	_write(JSON.stringify({"movement": {"turn_rate": {"value": 12.0, "file_value": _turn}}}))
 	_view.free()
-	_view = load("res://game/nest_view/nest_view.tscn").instantiate()
+	_view = load("res://game/nest_view/nest_view.tscn").instantiate(); _view.begins_at_once = true
 	_ok("the tools are on by default", _view.debug_tools)
 	_view.debug_tools = false
 	root.add_child(_view); await _frames(3)

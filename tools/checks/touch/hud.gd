@@ -35,7 +35,7 @@ func glide(ant: Ant, n: int) -> Array:
 	return [longest, total]
 func run() -> void:
 	await process_frame
-	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(10)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10)
 	k = root.get_visible_rect().size.y / float(root.size.y)
 	var driver: WorldDriver = view._driver; var world: World = driver.world; var numbers: ColonyNumbers = view._colony_numbers
 	var ant := driver.possessed_ant(); var overlay: ColonyOverlay = view._colony_overlay; var button: PauseButton = view._pause_button

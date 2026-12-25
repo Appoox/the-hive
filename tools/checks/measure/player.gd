@@ -29,6 +29,11 @@ func _init() -> void:
 			"second": second = int(v)
 			"dig": dig = int(v)
 			"alarm": alarm = int(v)
+			"small":  # a new colony with a small nest
+				if int(v) > 0:
+					map = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/small_nest.json"))
+					for section: String in tuning["small_start"]:
+						if tuning["small_start"][section] is Dictionary: tuning[section].merge(tuning["small_start"][section], true)
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77

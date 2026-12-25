@@ -1,0 +1,131 @@
+# game/start/start_sign.gd
+# One of the signs on the start picture (DESIGN.md §15.5): go on, or begin a new colony with a
+# large or a small nest. A picture and no words (NOT_IN_V1 #25).
+#
+# If there is something to lose, a tap is not enough: a finger has to stay on it until the ring
+# around it is full. A quick tap makes the ring jump, to show that.
+class_name StartSign
+extends TouchControl
+
+signal chosen
+
+enum Kind { GO_ON, LARGE_NEST, SMALL_NEST }
+
+# In design pixels: how large it is, how thick the ring around it is, and how large the picture
+# in it is, as a share.
+const SIZE := 250.0
+const RING_WIDTH := 9.0
+const PICTURE := 0.62
+# How long a finger has to stay on it, in seconds, and how far a tap makes the ring jump.
+const HOLD_TIME := 1.2
+const JUMPS_TO := 0.3
+const FALLS_BACK := 1.6
+# The triangle that means go on, on a circle whose radius is 1.
+const TRIANGLE: Array[Vector2] = [Vector2(-0.42, -0.72), Vector2(0.84, 0.0), Vector2(-0.42, 0.72)]
+# The nests as cross-sections, on a square from -1 to 1: where the ground begins, the shaft, and
+# the chambers as [middle x, floor y, half width]. How thick the shaft is and how high a chamber.
+const GROUND := -0.62
+const SHAFTS := {
+	Kind.LARGE_NEST: [Vector2(-0.1, -0.7), Vector2(-0.22, -0.25), Vector2(-0.05, 0.2), Vector2(-0.18, 0.72)],
+	Kind.SMALL_NEST: [Vector2(-0.1, -0.7), Vector2(-0.22, -0.3), Vector2(-0.12, 0.05)],
+}
+const CHAMBERS := {
+	Kind.LARGE_NEST: [Vector3(0.24, -0.2, 0.46), Vector3(-0.42, 0.28, 0.42), Vector3(0.22, 0.8, 0.5)],
+	Kind.SMALL_NEST: [Vector3(0.1, 0.12, 0.5)],
+}
+const SHAFT_WIDTH := 0.17
+const CHAMBER_HEIGHT := 0.27
+
+var kind := Kind.GO_ON
+# Whether a tap is not enough.
+var has_to_be_held := false
+# Whether it can be chosen at all.
+var is_there := true
+var soil_colour := Color.BLACK
+var air_colour := Color.WHITE
+var sky_colour := Color.WHITE
+
+# How full the ring is.
+var _share := 0.0
+
+
+func _init() -> void:
+	super()
+	size = Vector2(SIZE, SIZE)
+
+
+func _has_point(point: Vector2) -> bool:
+	return point.distance_to(size / 2.0) <= SIZE / 2.0
+
+
+func _process(delta: float) -> void:
+	var before := _share
+	if _is_held and has_to_be_held and is_there:
+		_share += delta / HOLD_TIME
+		if _share >= 1.0:
+			_is_held = false
+			_share = 0.0
+			chosen.emit()
+	else:
+		_share = maxf(_share - FALLS_BACK * delta, 0.0)
+	if _share != before:
+		queue_redraw()
+
+
+func _landed(_at: Vector2) -> void:
+	queue_redraw()
+
+
+func _lifted(at: Vector2, canceled: bool) -> void:
+	queue_redraw()
+	if canceled or not is_there or not _has_point(at):
+		return
+	if has_to_be_held:
+		_share = maxf(_share, JUMPS_TO)
+	else:
+		chosen.emit()
+
+
+func _draw() -> void:
+	var middle := size / 2.0
+	var brightness := 1.0 if is_there else 0.28
+	draw_circle(middle, SIZE / 2.0, Color(DARK_FILL_COLOUR, 0.72), true, -1.0, true)
+	if _is_held and is_there:
+		draw_circle(middle, SIZE / 2.0, LIT_FILL_COLOUR, true, -1.0, true)
+	draw_arc(middle, SIZE / 2.0 - RING_WIDTH / 2.0, 0.0, TAU, 72, Color(TEXT_COLOUR, 0.3 * brightness), RING_WIDTH * 0.5, true)
+	if _share > 0.0:
+		draw_arc(middle, SIZE / 2.0 - RING_WIDTH / 2.0, -PI / 2.0, -PI / 2.0 + TAU * minf(_share, 1.0), 72, TEXT_COLOUR, RING_WIDTH, true)
+	var scale_to := SIZE / 2.0 * PICTURE
+	if kind == Kind.GO_ON:
+		var triangle := PackedVector2Array()
+		for corner in TRIANGLE:
+			triangle.append(middle + corner * scale_to)
+		draw_colored_polygon(triangle, Color(TEXT_COLOUR, brightness))
+		triangle.append(triangle[0])
+		draw_polyline(triangle, Color(TEXT_COLOUR, brightness), 3.0, true)
+	else:
+		_draw_nest(middle, scale_to, brightness)
+
+
+func _draw_nest(middle: Vector2, scale_to: float, brightness: float) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(sky_colour, brightness)
+	box.set_corner_radius_all(roundi(scale_to * 0.16))
+	draw_style_box(box, Rect2(middle - Vector2.ONE * scale_to, Vector2.ONE * scale_to * 2.0))
+	box.bg_color = Color(soil_colour, brightness)
+	box.corner_radius_top_left = 0
+	box.corner_radius_top_right = 0
+	draw_style_box(box, Rect2(middle + Vector2(-1.0, GROUND) * scale_to, Vector2(2.0, 1.0 - GROUND) * scale_to))
+	var shaft := PackedVector2Array()
+	for point: Vector2 in SHAFTS[kind]:
+		shaft.append(middle + point * scale_to)
+	draw_polyline(shaft, Color(air_colour, brightness), SHAFT_WIDTH * scale_to, true)
+	for point in shaft.slice(1):
+		draw_circle(point, SHAFT_WIDTH * scale_to / 2.0, Color(air_colour, brightness), true, -1.0, true)
+	for chamber: Vector3 in CHAMBERS[kind]:
+		var round_box := StyleBoxFlat.new()
+		round_box.bg_color = Color(air_colour, brightness)
+		round_box.set_corner_radius_all(roundi(CHAMBER_HEIGHT * scale_to * 0.45))
+		round_box.corner_radius_bottom_left = roundi(CHAMBER_HEIGHT * scale_to * 0.2)
+		round_box.corner_radius_bottom_right = round_box.corner_radius_bottom_left
+		draw_style_box(round_box, Rect2(middle + Vector2(chamber.x - chamber.z, chamber.y - CHAMBER_HEIGHT) * scale_to, Vector2(chamber.z * 2.0, CHAMBER_HEIGHT) * scale_to))

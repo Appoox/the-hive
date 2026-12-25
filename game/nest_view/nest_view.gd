@@ -16,9 +16,14 @@
 extends Node2D
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
+const SMALL_MAP_PATH := "res://data/maps/small_nest.json"
 const TUNING_PATH := "res://data/tuning.json"
 # How much sky is shown over the whole nest, in tiles: enough for the entrance's mound.
 const SKY_OVER_NEST := 1.5
+# A picture of the nest takes up so much of the screen from the top, as a share, and there is so
+# much ground around it, in tiles. Below it there is room for signs.
+const PORTRAIT_HEIGHT := 0.68
+const PORTRAIT_MARGIN := Vector2(6.0, 1.2)
 # How far buttons keep from the edge of the screen, and from each other, in design pixels.
 const SCREEN_MARGIN := 30.0
 const BUTTON_GAP := 16.0
@@ -31,6 +36,9 @@ const THUMB_GAP := 56.0
 const FADE_LAYER := 1
 const HUD_LAYER := 2
 const TOOLS_LAYER := 3
+const START_LAYER := 4
+# The colony is written to its file after every so many seconds, and whenever the app is left.
+const KEEPS_EVERY := 60.0
 
 # Placeholder colours (DESIGN.md §11.3: coloured shapes, no final art), for the
 # cross-section look. Exported so they can be changed in the Inspector on this
@@ -104,6 +112,9 @@ const TOOLS_LAYER := 3
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
 # on tuning.json alone.
 @export var debug_tools := true
+# Goes straight into a new colony, always the same one, without the start picture and without
+# keeping anything. For the checks (tools/checks/).
+@export var begins_at_once := false
 
 var terrain: Terrain
 # Whether all of a scene is shown instead of the player's ant.
@@ -140,40 +151,166 @@ var _thumb_input: ThumbInput
 var _camera: CameraController
 var _fade: ColorRect
 var _colony_overlay: ColonyOverlay
+var _tuning_overlay: TuningOverlay
+var _hud: CanvasLayer
+# What the game begins with, for as long as that is on the screen. And whether there is a
+# picture of the whole nest on the screen now, behind that or at the end of a colony.
+var _start_picture: StartPicture
+var _is_portrait := false
+# Seconds until the colony is written to its file again.
+var _until_keep := KEEPS_EVERY
 
 
 func _ready() -> void:
 	# With the "expand" stretch aspect the visible width changes with the
 	# screen (wider on the phone than on desktop), so re-fit on every resize.
 	get_viewport().size_changed.connect(_fit_view)
-	_start(_load_json(TUNING_PATH))
+	if begins_at_once:
+		_start(_load_json(TUNING_PATH))
+	else:
+		_open()
+
+
+# When the app is left there may be no other chance to write the colony down.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT \
+			or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_keep()
+
+
+# --- Beginning, and keeping a colony ----------------------------------------------------------
+
+# The start picture (DESIGN.md §15.5): signs, over the colony that was kept, or if there is none
+# over the one that would be next.
+func _open() -> void:
+	_keep()  # If this one is dead, it is gone from the file now.
+	var tuning := _load_json(TUNING_PATH)
+	var kept := ColonyFile.read()
+	_clear()
+	if kept == null:
+		tuning["sim"]["default_seed"] = _new_seed()
+	_start(tuning, MAP_PATH, kept)
+	_start_picture = StartPicture.new()
+	_start_picture.layer = START_LAYER
+	_start_picture.has_colony = kept != null
+	_start_picture.soil_colour = soil_colour
+	_start_picture.air_colour = open_colour
+	_start_picture.sky_colour = sky_colour
+	_start_picture.goes_on.connect(_go_on)
+	# Deferred, because the sign that was chosen is one of the things to go.
+	_start_picture.begins_anew.connect(_begin_anew, CONNECT_DEFERRED)
+	add_child(_start_picture)
+	_driver.speed = 0
+	_show_portrait()
+
+
+func _go_on() -> void:
+	_start_picture.queue_free()
+	_start_picture = null
+	_is_portrait = false
+	_camera.is_free = false
+	_driver.speed = 1
+	_hud.visible = true
+	_show_tools(true)
+	_watch(false)
+	_fade.color.a = 1.0
+
+
+# A picture of the whole nest, without any buttons, and with room below it.
+func _show_portrait() -> void:
+	_is_portrait = true
+	_thumb_input.is_steering = false
+	_camera.is_following = false
+	_camera.is_free = true
+	_hud.visible = false
+	_show_tools(false)
+	_show_scene(SceneSim.SceneId.NEST)
+
+
+# What a picture of the nest has to show, in tiles: from the sky down to the lowest chamber, and
+# from the one that goes furthest to the left to the one that goes furthest to the right.
+func _nest_extent() -> Rect2:
+	var layout := _driver.world.nest.layout
+	var extent := Rect2(layout.shaft[0].x, -SKY_OVER_NEST, 0.0, 0.0)
+	for point in layout.shaft:
+		extent = extent.expand(point)
+	for chamber in layout.chambers:
+		extent = extent.expand(Vector2(chamber.far_end, chamber.floor_y))
+	return Rect2(extent.position.x - PORTRAIT_MARGIN.x, -SKY_OVER_NEST, extent.size.x + PORTRAIT_MARGIN.x * 2.0, extent.end.y + SKY_OVER_NEST + PORTRAIT_MARGIN.y)
+
+
+# Begins another colony in place of the old one.
+func _begin_anew(is_small: bool) -> void:
+	var tuning := _load_json(TUNING_PATH)
+	tuning["sim"]["default_seed"] = _new_seed()
+	if is_small:
+		for section: String in tuning["small_start"]:
+			if tuning["small_start"][section] is Dictionary:
+				tuning[section].merge(tuning["small_start"][section], true)
+	_clear()
+	_start(tuning, SMALL_MAP_PATH if is_small else MAP_PATH)
+	_fade.color.a = 1.0
+	_keep()
+
+
+# Every colony is another one. The Colony panel says which seed it has.
+func _new_seed() -> int:
+	return int(Time.get_unix_time_from_system()) % 1_000_000
+
+
+# Writes the colony to its file, unless it is only the picture behind the signs. A dead one is
+# not kept: there is nothing left to go on with.
+func _keep() -> void:
+	_until_keep = KEEPS_EVERY
+	if begins_at_once or _start_picture != null or not is_instance_valid(_driver) or _driver.world == null:
+		return
+	if _driver.world.colony.is_dead:
+		ColonyFile.erase()
+	else:
+		ColonyFile.write(_driver.world)
+
+
+func _show_tools(are_shown: bool) -> void:
+	if _colony_overlay != null:
+		_colony_overlay.visible = are_shown
+	if _tuning_overlay != null:
+		_tuning_overlay.visible = are_shown
 
 
 # Starts another colony in place of this one, from the next seed, so that it is not the
-# same again.
+# same again. For the debug tools.
 func _restart() -> void:
 	var tuning := _load_json(TUNING_PATH)
 	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
+	_clear()
+	_start(tuning)
+
+
+# Takes away everything there is.
+func _clear() -> void:
 	_layers.clear()
 	_scent_overlays.clear()
 	_alarm_overlays.clear()
 	_worm_scent_overlays.clear()
+	_worm_renderers.clear()
+	_start_picture = null
+	_is_portrait = false
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
-	_start(tuning)
 
 
-# Builds everything there is to see, and starts the World.
-func _start(tuning: Dictionary) -> void:
-	var map := _load_json(MAP_PATH)
+# Builds everything there is to see, and starts the World: a new one, or one that was kept.
+func _start(tuning: Dictionary, map_path := MAP_PATH, kept: World = null) -> void:
+	if kept != null:
+		tuning["sim"]["default_seed"] = kept.world_seed
 
 	# sim/ reads no files, so this side parses them. The sim's sections are passed
 	# through to the World unread; "presentation" and "input" are the only sections
 	# game/ uses itself.
 	_driver = WorldDriver.new()
 	add_child(_driver)
-	if not _driver.start(map, tuning):
+	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(_load_json(map_path), tuning)):
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
@@ -200,11 +337,11 @@ func _start(tuning: Dictionary) -> void:
 	# Last, because it may change the tuning as soon as it is there: it
 	# remembers what its sliders were set to before.
 	if debug_tools:
-		var overlay := TuningOverlay.new()
-		overlay.layer = TOOLS_LAYER
-		overlay.file_tuning = tuning
-		overlay.apply = _change_tuning
-		add_child(overlay)
+		_tuning_overlay = TuningOverlay.new()
+		_tuning_overlay.layer = TOOLS_LAYER
+		_tuning_overlay.file_tuning = tuning
+		_tuning_overlay.apply = _change_tuning
+		add_child(_tuning_overlay)
 
 
 func _build_tools() -> void:
@@ -244,6 +381,9 @@ func _go_along() -> void:
 
 
 func _process(delta: float) -> void:
+	_until_keep -= delta
+	if _until_keep <= 0.0:
+		_keep()
 	if is_instance_valid(_fade) and _fade.color.a > 0.0:
 		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
 
@@ -259,9 +399,10 @@ func _build_hud() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The thumb goes on steering through it.
 	fade_layer.add_child(_fade)
-	var hud := CanvasLayer.new()
-	hud.layer = HUD_LAYER
-	add_child(hud)
+	_hud = CanvasLayer.new()
+	_hud.layer = HUD_LAYER
+	add_child(_hud)
+	var hud := _hud
 	_scent_button = ScentButton.new()
 	_scent_button.toggled.connect(_show_scent_plainly)
 	hud.add_child(_scent_button)
@@ -290,7 +431,7 @@ func _build_hud() -> void:
 	_thumb_buttons.add_child(_alarm_button)
 	_again_button = AgainButton.new()
 	# Deferred, because the button that was tapped is one of the things to go.
-	_again_button.tapped.connect(_restart, CONNECT_DEFERRED)
+	_again_button.tapped.connect(_restart if begins_at_once else _open, CONNECT_DEFERRED)
 	hud.add_child(_again_button)
 
 
@@ -525,6 +666,9 @@ func _show_scene(scene_id: SceneSim.SceneId) -> void:
 	_fit_view()
 	# If there is no ant to go to, the middle will do.
 	_camera.position = _map_size() / 2.0
+	if _is_portrait:
+		var extent := _nest_extent()
+		_camera.position = Vector2(extent.get_center().x * _tile_size, extent.position.y * _tile_size + _camera.view_size().y / 2.0)
 	_camera.jump()
 
 
@@ -613,6 +757,10 @@ func _fit_view() -> void:
 # How close the view is: to the player's ant as tuning.json has it, or so far away that
 # all of the scene is on screen, whatever the screen's shape.
 func _zoom() -> Vector2:
+	if _is_portrait:
+		var extent := _nest_extent().size * _tile_size
+		var room := get_viewport_rect().size
+		return Vector2.ONE * minf(room.x / extent.x, room.y * PORTRAIT_HEIGHT / extent.y)
 	if not _is_watching:
 		return Vector2.ONE * _follow_zoom
 	var all := _map_size()

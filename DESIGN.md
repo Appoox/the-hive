@@ -145,11 +145,14 @@ res://
     sim_event.gd            #   Event data types
     tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
+    world_state.gd          #   A whole World as bytes, and a World of them again
     tuning_check.gd         #   Finds missing and impossible numbers in tuning.json
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11
     surface_view/           #   The ground, food, stones, twigs and wind, seen from above
+    start/                  #   The start picture and its signs (§15.5)
+    colony_file.gd          #   Keeps the colony in a file on the device
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -986,7 +989,7 @@ So it matters most while the colony is small. A large one with enough soldiers l
 
 ### 15.5 v0.6 — the build for your friend
 
-Decided on 25 December 2026, not begun yet:
+Decided on 25 December 2026:
 
 - **Every nest is different,** and so are the plans: one shaft or two, forks and loops, besides the depth, the sides, the widths and the stones.
 - **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants: then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
@@ -1000,6 +1003,14 @@ Decided on 25 December 2026, not begun yet:
 - **Tune and Colony stay in the build** for now.
 - **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`.
 
+**In this order:**
+
+1. **A colony is kept** (`sim/world_state.gd`, `game/colony_file.gd`): once a minute, and whenever the app is left. `WorldState` has no list of what has to be kept. It goes from the World to everything that it has, and notes every variable by its name, so that what is added one day is kept too. What can be worked out again is left out, such as the ways through the nest. That makes 11 KB for 50 ants, and takes 5 ms on the development machine. A colony that is taken up again goes by today's `tuning.json`.
+2. **The start picture** (`game/start/`): the whole nest as it was left, and three signs below it: go on, a new colony with a large nest, and one with a small nest. As long as a colony lives, the signs for a new one have to be held until their ring is full. The small nest (`data/maps/small_nest.json`) has a single chamber for the queen, the brood and the store. It starts with the queen, 3 workers, 1 larva and 4 crumbs, and its first worm comes after nine minutes instead of four and a half (`small_start` in `data/tuning.json`).
+3. A colony without its queen, and how its end is shown.
+4. Hands that show the strokes.
+5. A nest of its own for every game.
+6. The icon and the splash screen.
 
 ---
 
@@ -1011,6 +1022,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that it takes larvae out of the jaws of ants, that soldiers wait inside the entrance and hold it back, that only an uproar is passed on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added.
 - **How the worm's scent works in detail** (§9) — the decisions were that the wind carries it, that it stays on the ground for about a minute, that ants which come across it raise the alarm, and that soldiers do not bite while alarm is weak. That each ant minds each worm's scent only once in either scene, that a forager runs home only from what the wind carries, and that a soldier which has begun to bite goes on are defaults I added. Without the first the nest would alarm itself again and again for a minute after every raid.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
+- **How a game begins in detail** (§15.5) — the decisions were a start picture with a sign to go on and signs for a new colony that are always there, two ways to begin, and that a new colony ends the old one. That such a sign has to be held as long as a colony lives, that the nest is to be seen behind the signs, and with what the small nest starts are defaults I added.
 - **How the queen walks in detail** (§7.2) — the decision was that she strolls and lays anywhere, gets away from the worm, and comes to your crumb. How often she strolls, that she goes to the brood more often than elsewhere, that alarm makes her run too, that she waits for the button instead of taking the crumb, and that she lets you store it at the store are defaults I added.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, that it takes two or three to open a hole, and that strokes do nothing for a moment after breaking through are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.

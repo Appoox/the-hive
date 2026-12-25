@@ -26,7 +26,7 @@ func steer(world: World, ant: Ant, entrance: Entrance, food: Vector2) -> TickInp
 	return TickInput.new(way)
 func run() -> void:
 	await process_frame
-	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await process_frame
+	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await process_frame
 	var world: World = view._driver.world; view._driver.speed = 0; var nest := world.nest; var what: String = opts["what"]
 	world.raids().next_in = 1e9  # Left alone for so long, a colony may not live through the worms.
 	while world.tick_count < int(opts["minute"]) * 1200: world.tick(TickInput.away())

@@ -184,8 +184,19 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 14 — the numbers again: the second worm costs a colony of 11 ants 2.1 larvae if you are far out, and 0.3 if you come home and raise the alarm. With a player it has about 36 ants after 40 minutes. Left alone three of four die after 12 minutes, because any worm can kill the queen now (`DESIGN.md` §15.4)
 - [ ] Item 15 — play it on the phone
 
-After it comes **v0.6**: a nest of its own for every game, how a game begins, ends
-and is kept, and the build for your friend.
+### v0.6 — begun
+
+The build for your friend: a nest of its own for every game, and how a game
+begins, ends and is kept. Begun while the second round of v0.5 was still to be
+played (`DESIGN.md` §15.5):
+
+- [x] Item 1 — a colony that is kept when you leave the app (`sim/world_state.gd`, `game/colony_file.gd`)
+- [x] Item 2 — the start picture, and a new colony with a large or a small nest (`game/start/`)
+- [ ] Item 3 — a colony that lives on without its queen, and how its end is shown
+- [ ] Item 4 — hands that show the strokes
+- [ ] Item 5 — a nest of its own for every game
+- [ ] Item 6 — the icon and the splash screen
+- [ ] Item 7 — play it, and then your friend
 
 ### v0.4 — done
 

@@ -22,7 +22,7 @@ func run() -> void:
 	var out := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame
-	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await process_frame
+	var view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await process_frame
 	var world: World = view._driver.world; var ant := world.find_ant(world.possessed_id)
 	view._driver.events_drained.connect(func(events): for e in events: if e.type == SimEvent.Type.TILE_DUG: bites += 1)
 	world._movement.place(ant, world.nest.terrain, Vector2(34.0, 6.2)); await frames(10)

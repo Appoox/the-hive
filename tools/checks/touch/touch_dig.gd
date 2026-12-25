@@ -56,7 +56,7 @@ func _shot(name: String) -> void:
 
 func _run():
 	await process_frame
-	_view = load("res://game/nest_view/nest_view.tscn").instantiate()
+	_view = load("res://game/nest_view/nest_view.tscn").instantiate(); _view.begins_at_once = true
 	root.add_child(_view)
 	for i in range(3): await process_frame
 	_driver = _view._driver

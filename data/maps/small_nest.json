@@ -1,0 +1,17 @@
+{
+  "_comment": "The nest of a colony that has only just begun (DESIGN.md §15.5): one shaft, and one chamber for everything. The store is on the side of the shaft, the brood in the middle, and the queen at the far end. For what the entries mean see handmade_colony.json.",
+  "width_tiles": 60,
+  "height_tiles": 32,
+  "ant_start": [32.0, 5.0],
+  "entrance": [29.8, 0.0],
+  "granary": [30.6, 5.0],
+  "nursery": [33.6, 5.0], "queen": [36.9, 5.0],
+  "chambers": [
+    {"centre_x": 33.5, "floor_y": 5.4, "width": 11.0, "height": 1.6}
+  ],
+  "tunnels": [
+    {"width": 1.25, "points": [[30.0, -2.4], [29.7, 0.4], [28.9, 2.6], [29.2, 4.6]]}
+  ],
+  "pillars": [],
+  "rocks": [{"centre": [13.5, 12.6], "radius": [1.9, 1.5]}, {"centre": [48.2, 18.4], "radius": [2.3, 1.6]}, {"centre": [52.4, 6.6], "radius": [1.1, 0.9]}, {"centre": [5.6, 21.6], "radius": [1.4, 1.1]}, {"centre": [42.6, 11.4], "radius": [0.9, 0.8]}]
+}

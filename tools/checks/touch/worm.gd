@@ -26,7 +26,7 @@ func _initialize() -> void:
 	run()
 func run() -> void:
 	await process_frame
-	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(10)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10)
 	k = root.get_visible_rect().size.y / float(root.size.y)
 	var driver: WorldDriver = view._driver; var world: World = driver.world; var screen := root.get_visible_rect()
 	var deed: DeedButton = view._deed_button; var alarm: AlarmButton = view._alarm_button; var ant := driver.possessed_ant()

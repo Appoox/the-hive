@@ -1,0 +1,61 @@
+# The start picture, and that a colony is kept, tried as a thumb would. args: out=<dir> for pictures
+extends SceneTree
+var checks := 0; var failed := 0; var out := ""; var view
+func ok(yes: bool, what: String, seen = "") -> void:
+	checks += 1; failed += 0 if yes else 1
+	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
+func frames(n: int) -> void: for i in range(n): await process_frame
+func touch(pressed: bool, pos: Vector2) -> void:
+	var k := root.get_visible_rect().size.y / float(root.size.y)
+	var e := InputEventScreenTouch.new(); e.index = 0; e.pressed = pressed; e.position = pos / k; Input.parse_input_event(e)
+func hold(pos: Vector2, n: int) -> void: touch(true, pos); await frames(n); touch(false, pos); await frames(4)
+func shot(name: String) -> void: if out != "": await frames(3); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+# Starts the app, as if it had been closed before.
+func launch() -> void:
+	if view != null: root.remove_child(view); view.queue_free(); await frames(2)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(40)
+func at(kind: StartSign.Kind) -> Vector2: return view._start_picture._signs[kind].position + Vector2.ONE * StartSign.SIZE / 2.0
+func _initialize() -> void: run()
+func run() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
+	await process_frame; ColonyFile.erase()
+	if FileAccess.file_exists("user://tuning_overlay.json"): DirAccess.remove_absolute("user://tuning_overlay.json")
+	print("--- the first time")
+	await launch(); await shot("start_first")
+	var world: World = view._driver.world; var t := world.tick_count
+	ok(view._start_picture != null, "the start picture is there")
+	await frames(60); ok(world.tick_count == t, "and the world behind it stands still", world.tick_count)
+	ok(not view._hud.visible and not view._tuning_overlay.visible and not view._colony_overlay.visible, "without buttons and numbers")
+	await hold(at(StartSign.Kind.GO_ON), 5); ok(view._start_picture != null, "there is nothing to go on with")
+	await hold(Vector2(300, 900), 5); ok(view._driver.input.move == Vector2.ZERO and view._start_picture != null, "a touch beside the signs does nothing")
+	await hold(at(StartSign.Kind.LARGE_NEST), 5); await frames(10); world = view._driver.world
+	ok(view._start_picture == null and world.living_ants().size() == 8 and world.nest.layout.chambers.size() == 3, "a tap on the large nest begins a colony with 8 ants and 3 chambers", world.living_ants().size())
+	ok(FileAccess.file_exists(ColonyFile.PATH), "which is kept at once")
+	ok(view._hud.visible and view._driver.speed == 1 and view._thumb_input.is_steering, "and the game is on")
+	print("--- leaving, and coming back")
+	await frames(180); view._driver.speed = 0; await frames(3)
+	var ant := world.find_ant(world.possessed_id); world._movement.place(ant, world.nest.terrain, Vector2(35.0, 5.3)); world.colony.food = 123.0
+	var seed_before := world.world_seed; t = world.tick_count
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED); await frames(2)
+	await launch(); await shot("start_again"); world = view._driver.world
+	ok(world.tick_count == t and world.world_seed == seed_before and world.colony.food == 123.0, "the start picture shows the same colony, just as it was", [world.tick_count, t, world.colony.food])
+	await hold(at(StartSign.Kind.GO_ON), 5); await frames(30); world = view._driver.world; ant = world.find_ant(world.possessed_id)
+	ok(view._start_picture == null and world.tick_count > t and ant.position.distance_to(Vector2(35.0, 5.4)) < 0.3, "go on: it goes on from there", world.tick_count)
+	view._driver.speed = 60; await frames(120); view._driver.speed = 1; ok(world.living_ants().size() >= 3, "and lives", world.living_ants().size())
+	print("--- another colony")
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await launch(); world = view._driver.world
+	await hold(at(StartSign.Kind.SMALL_NEST), 6); ok(view._start_picture != null and view._driver.world == world and view._start_picture._signs[2]._share > 0.05, "a tap is not enough to give up a colony that lives")
+	await frames(40); touch(true, at(StartSign.Kind.SMALL_NEST)); await frames(40); await shot("start_held"); await frames(50); touch(false, Vector2(1200, 500)); await frames(10); world = view._driver.world
+	ok(view._start_picture == null and world.living_ants().size() == 3 and world.colony.larvae.size() == 1 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 3 ants, 1 larva and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
+	ok(world.living_ants().all(func(a): return a.caste == Ant.Caste.WORKER), "all of them workers")
+	view._fade.color.a = 0.0; await frames(3); await shot("start_small_nest")
+	print("--- when there is nothing left")
+	for a in world.living_ants(): world._die(a)
+	view._driver.speed = 1; await frames(20)
+	ok(world.colony.is_dead and view._again_button.visible, "a dead colony has the sign for another one")
+	await hold(view._again_button.position + view._again_button.size / 2.0, 5); await frames(10)
+	ok(view._start_picture != null and not view._start_picture.has_colony, "that leads to the start picture, with nothing to go on with")
+	view._start_picture.queue_free()
+	var file := FileAccess.open(ColonyFile.PATH, FileAccess.WRITE); file.store_string("this is no colony"); file.close()
+	await launch(); ok(view._start_picture != null and not view._start_picture.has_colony, "a broken file counts as none")
+	ColonyFile.erase(); print("%d checks, %d failed" % [checks, failed]); quit(failed)

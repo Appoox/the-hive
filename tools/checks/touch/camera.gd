@@ -38,7 +38,7 @@ func _shown() -> Rect2:
 func _run():
 	RenderingServer.render_loop_enabled = false
 	await process_frame
-	_view = load("res://game/nest_view/nest_view.tscn").instantiate()
+	_view = load("res://game/nest_view/nest_view.tscn").instantiate(); _view.begins_at_once = true
 	root.add_child(_view)
 	_driver = _view._driver
 	_ant = _driver.world.find_ant(_driver.world.possessed_id)

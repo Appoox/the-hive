@@ -8,6 +8,9 @@ They are no part of the game, and `tools/check.sh` does not run them. The empty 
 `.gdignore` hides this folder from Godot, its editor included. So none of these scripts
 goes into the Android build, and they need no `.uid` files.
 
+A script that opens `nest_view.tscn` sets `begins_at_once` on it before it enters the tree.
+Otherwise it gets the start picture, and writes a colony to `user://`.
+
 Most of the balance numbers in `DESIGN.md` §15.2 to §15.4 were measured with these, so later
 ones can only be compared if they come from here too. When a change to the game breaks one
 of the scripts, mend it along with the change: some fail without saying so.
@@ -40,6 +43,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh hud` | the numbers and the pause | 18 |
 | `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
+| `touch.sh start` (`out=<dir>`) | the start picture, and that a colony is kept when the app is left | 17 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |

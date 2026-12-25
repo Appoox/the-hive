@@ -23,6 +23,9 @@ var smoothing: float = 0.0
 var map_size := Vector2.ZERO
 # Whether there is sky above the map, as there is in the nest.
 var has_sky := true
+# Whether it may show what is beyond the map's edges, for a picture of the nest with room for
+# something else beside it (NestView._show_portrait).
+var is_free := false
 
 
 func _ready() -> void:
@@ -64,6 +67,8 @@ func _target() -> Vector2:
 # is centred in it, or, under a sky, stands on the bottom edge, with whatever height
 # is left over showing as sky.
 func _held_to_map(middle: Vector2) -> Vector2:
+	if is_free:
+		return middle
 	var half_view := view_size() * 0.5
 	var lowest := map_size.y - half_view.y
 	var held := middle

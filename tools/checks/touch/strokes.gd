@@ -30,7 +30,7 @@ func _initialize() -> void:
 	run()
 func run() -> void:
 	await process_frame
-	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(10)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10)
 	world = view._driver.world; ant = view._driver.possessed_ant(); world.raids().next_in = 1e9
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	await put(Vector2(37.0, 5.4))
