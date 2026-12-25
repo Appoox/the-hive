@@ -9,8 +9,8 @@ const TUNING_PATH := "res://data/tuning.json"
 const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
 	"health_first": 60.0, "health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
 	"move_speed": 2.5, "nest_speed_mult": 1.0, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
-	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "smell_reach": 0.0, "scent_strength": 0.0}
-const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "dares_from": 0.0, "roused_time": 4.0}
+	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "smell_reach": 0.0, "scent_strength": 0.0, "digs_from": 99, "digs_chance": 0.0, "dig_speed": 0.6, "through_time": 20.0, "crumbs_most": 0}
+const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "dares_from": 0.0, "roused_time": 4.0, "worm_felt": 5.0, "messenger_speed": 1.3, "messenger_rest": 45.0}
 
 var tuning: Dictionary
 var world: World
@@ -271,17 +271,17 @@ func _stands_still_for(worm: Worm, seconds: float) -> float:
 	return longest
 
 
-func test_it_goes_for_the_store_when_the_way_to_the_larvae_is_closed():
+func test_when_the_way_to_the_larvae_is_closed_it_digs_through_and_that_takes_a_while():
 	_build_defenceless()
 	var worm := _send()
 	_bring_close(worm)
 	assert_true(_tick_until(func() -> bool: return worm.prey == Worm.Prey.LARVA))
 	var larvae := world.colony.larvae.size()
-	var food := world.colony.food
 	_close_below_the_store()
-	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 60.0))
-	assert_eq(world.colony.larvae.size(), larvae, "the larvae are safe")
-	assert_lt(world.colony.food, food - 200.0, "but not the store")
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.DIGGING, 30.0))
+	assert_false(_tick_until(func() -> bool: return worm.state != Worm.State.DIGGING, 15.0), "it is held up")
+	assert_eq(world.colony.larvae.size(), larvae, "and the larvae are safe so long")
+	assert_true(_tick_until(func() -> bool: return world.colony.larvae.size() < larvae, 30.0))
 
 
 func test_and_when_the_way_to_the_queen_is_closed():
@@ -307,9 +307,11 @@ func test_and_when_all_the_larvae_are_carried_on_the_other_side():
 	assert_eq(carrier.carried, Ant.Carried.LARVA)
 
 
-func test_with_nothing_in_reach_it_searches_for_a_while_and_leaves():
+func test_with_nothing_to_eat_it_searches_for_a_while_and_leaves():
 	_build_defenceless()
 	world.colony.food = 0.0
+	world.colony.larvae.clear()
+	world.colony.lose_queen()
 	var worm := _send()
 	_bring_close(worm)
 	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))

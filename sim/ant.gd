@@ -13,17 +13,19 @@ extends RefCounted
 enum Carried { NOTHING, FOOD, SPOIL, LARVA }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 enum Caste { WORKER, SOLDIER }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last three does not go about its
-# own business: Brood and Defence say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last four does not go about its
+# own business: Brood, Defence and Messenger say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
 	RETURNING,  # On its way home and to the granary, with food or without.
 	DIGGING,        # Making room in the nest, or on its way there.
 	HAULING_SPOIL,  # Fetching spoil, carrying it out, or on its way back for more.
+	CLEARING,       # On its way to something that has died in the nest, to bring it to the store.
 	CARRYING_BROOD,  # Fetching a larva, or taking it somewhere.
 	FLEEING,         # Getting away from the worm.
 	ATTACKING,       # On its way to the alarm, or biting the worm. Only soldiers do.
+	CALLING,         # Running to the player's ant because there is alarm at home, and back with it.
 }
 
 var id: int

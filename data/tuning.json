@@ -95,7 +95,9 @@
     "soldier_ratio_most": 0.5,
     "alert_alarm": 200.0,
     "alert_time": 600.0,
-    "food_per_crumb": 10
+    "food_per_crumb": 10,
+    "crumbs_per_dead_ant": 1,
+    "remains_last": 240.0
   },
 
   "nest_plan": {
@@ -198,7 +200,12 @@
     "snap_rest": 5.0,
     "patience": 15.0,
     "smell_reach": 14.0,
-    "scent_strength": 10.0
+    "scent_strength": 10.0,
+    "digs_from": 4,
+    "digs_chance": 0.5,
+    "dig_speed": 0.6,
+    "through_time": 20.0,
+    "crumbs_most": 30
   },
 
   "combat": {
@@ -210,7 +217,10 @@
     "soldier_heal_time": 90.0,
     "worm_sight": 3.0,
     "dares_from": 3.0,
-    "roused_time": 4.0
+    "roused_time": 4.0,
+    "worm_felt": 5.0,
+    "messenger_speed": 1.3,
+    "messenger_rest": 45.0
   },
 
   "input": {

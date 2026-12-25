@@ -72,7 +72,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_DIRT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
-	if world.scenes[ant.scene_id].loose_crumb_near(ant.position, take_reach) >= 0:
+	var scene := world.scenes[ant.scene_id]
+	if scene.loose_crumb_near(ant.position, take_reach) >= 0 or scene.remains_near(ant.position, food_reach) != null:
 		return Deed.TAKE_FOOD
 	if not is_in_nest:
 		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
@@ -81,7 +82,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_FOOD
 	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
 	# While there is danger, closing the tunnel is what matters.
-	if is_at_dirt and not world.nest.is_alarmed and world.raids().worm == null:
+	if is_at_dirt and not world.nest.is_alarmed and not world.raids().is_about():
 		return Deed.TAKE_DIRT
 	if world.closing().plug_behind(ant, world) != null:
 		return Deed.CLOSE_TUNNEL
@@ -174,8 +175,11 @@ func _can_found_store(ant: Ant, nest: NestSim) -> bool:
 func _take_crumb(ant: Ant, world: World) -> void:
 	var scene := world.scenes[ant.scene_id]
 	var loose := scene.loose_crumb_near(ant.position, take_reach)
+	var body := scene.remains_near(ant.position, food_reach)
 	if loose >= 0:
 		scene.loose_crumbs.remove_at(loose)
+	elif body != null:
+		body.crumbs -= 1
 	elif scene == world.surface:
 		world.surface.food_near(ant.position, food_reach).crumbs -= 1
 	else:

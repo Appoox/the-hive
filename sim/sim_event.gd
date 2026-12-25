@@ -24,6 +24,8 @@ enum Type {
 	QUEEN_DIED,
 	QUEEN_FED,
 	DIRT_PUT_DOWN,
+	WORM_DUG,
+	POSSESSED_ANT_CALLED,
 }
 
 var type: Type

@@ -73,6 +73,20 @@ const NOTCH_HALF_WIDTH := 0.115
 # It is for when that entrance is out of sight. It fades in while that goes this far off
 # the screen, in tiles.
 const NOTCH_FADE := 1.0
+# CALLING. The ant that comes to fetch the player's has waves round its head, as the sign on the
+# alarm button has: so many, how far out they go, in body lengths, how wide they are open, in
+# radians, and how many there are in a second.
+const CALLS := 2
+const CALL_FROM := 0.5
+const CALL_TO := 1.25
+const CALL_OPEN := 0.75
+const CALLS_PER_SECOND := 1.6
+const CALL_WIDTH := 0.075
+# THE DEAD. They are paler than the living, lie on their backs in the nest, so high in body
+# lengths, and fade away in their last seconds.
+const DEAD_PALER := 0.38
+const LIES_HIGH := 0.56
+const DEAD_FADE_FOR := 6.0
 # Ants this far off the screen are not even looked at, in tiles. It is more than any of them
 # goes in one tick, or the view in one frame.
 const OUT_OF_VIEW := 2.0
@@ -89,6 +103,7 @@ var crumb_colour := Color.WHITE
 var spoil_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
+var alarm_colour := Color.RED
 # How often the front feet of an ant go round that goes on digging, in rounds a second.
 # Another export.
 var rakes_per_second: float = 0.0
@@ -149,6 +164,7 @@ class DrawnAnt:
 	var is_raking := false
 	var raked := 0.0
 	var side := 1.0
+	var is_calling := false  # the player's ant (Messenger)
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -190,6 +206,7 @@ func _process(delta: float) -> void:
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
+		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		if drawn.is_marked:
 			marked = drawn
 		else:
@@ -277,11 +294,15 @@ func _draw() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or _drawn.is_empty():
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty()):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
 	_shape.begin_frame()
+	_draw_the_dead(zoom, length_px)
+	if _drawn.is_empty():
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	var edge_px := maxf(MARK_WIDTH * length_px, MIN_MARK_PX)
 	var last := _drawn[_drawn.size() - 1]
 	if last.is_marked:
@@ -304,9 +325,35 @@ func _draw() -> void:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
 			_draw_load(drawn, length_px, edge_px)
+		if drawn.is_calling:
+			_draw_calls(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer
+# draws.
+func _draw_the_dead(zoom: float, length_px: float) -> void:
+	var view := _view().grow(body_length)
+	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
+	for body in scene_sim.remains:
+		if body.of == Remains.Of.WORM or not view.has_point(body.position):
+			continue
+		var place := body.position - (Vector2.ZERO if is_from_above else Vector2(0.0, LIES_HIGH * body_length))
+		draw_set_transform(place * tile_render_size, body.bearing if is_from_above else 0.0, Vector2.ONE / zoom)
+		var look := AntShape.look(is_from_above, body.of == Remains.Of.SOLDIER, AntShape.Pose.REST, 0, 0.0 if body.facing_sign > 0 else PI, 0.0 if is_from_above else PI)
+		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, Color(colour.lerp(spoil_colour, DEAD_PALER), clampf(body.left_for / DEAD_FADE_FOR, 0.0, 1.0)))
+
+
+# The waves of alarm round the head of an ant that calls the player's.
+func _draw_calls(drawn: DrawnAnt, length_px: float) -> void:
+	var head := _shape.held_at(drawn.look)
+	var way := head.angle() if drawn.pose.scene_id == SceneSim.SceneId.SURFACE else (0.0 if head.x > 0.0 else PI)
+	for i in range(CALLS):
+		var share := fposmod(_seconds * CALLS_PER_SECOND / CALLS + i / float(CALLS), 1.0)
+		draw_arc(Vector2.ZERO, lerpf(CALL_FROM, CALL_TO, share) * length_px, way - CALL_OPEN, way + CALL_OPEN, 16,
+			Color(alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
 
 
 # What is on the screen, in tiles.

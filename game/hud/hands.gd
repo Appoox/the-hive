@@ -146,7 +146,7 @@ func _is_useful(lesson: Lesson) -> bool:
 	if ant == null:
 		return false
 	var worm := world.raids().worm
-	var is_worm_about := worm != null and worm.is_alive() and worm.state < Worm.State.LEAVING
+	var is_worm_about := world.raids().is_about() and not worm.is_in_ground() and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING
 	var deed := world.deed()
 	match lesson:
 		Lesson.WALK:

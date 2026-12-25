@@ -189,7 +189,7 @@ func test_an_ant_with_food_waits_until_the_way_is_open_and_then_goes_on():
 	fail_test("the crumb is still on its way after 90 seconds")
 
 
-func test_the_worm_does_not_get_past_either_and_leaves():
+func test_the_worm_is_held_up_by_it():
 	_put(UPPER_SHAFT, false)
 	_hold(1.1)
 	world.nest.alarm_scent.lay(Vector2(29.0, 3.0), 200.0)  # Nobody opens it meanwhile.
@@ -199,8 +199,7 @@ func test_the_worm_does_not_get_past_either_and_leaves():
 	input.send_worm = true
 	world.tick(input)
 	world.raids().worm.head.position = world.surface.entrances[0].place + Vector2(3, 0)
-	var larvae := world.colony.larvae.size()
-	var deepest := 0.0
+	var held_for := 0.0
 	for i in range(20 * 90):
 		if i % 100 == 0:
 			world.nest.alarm_scent.lay(Vector2(29.0, 3.0), 50.0)
@@ -208,11 +207,12 @@ func test_the_worm_does_not_get_past_either_and_leaves():
 		var worm := world.raids().worm
 		if worm == null:
 			break
-		if worm.head.scene_id == SceneSim.SceneId.NEST:
-			deepest = maxf(deepest, worm.mouth().y)
-	assert_null(world.raids().worm, "it has gone")
-	assert_lt(deepest, 7.5)
-	assert_gte(world.colony.larvae.size(), larvae - 1)
+		if worm.state == Worm.State.DIGGING:
+			held_for += 0.05
+		if worm.head.scene_id == SceneSim.SceneId.NEST and worm.mouth().y > 9.0:
+			break
+	assert_almost_eq(held_for, float(tuning["worm"]["through_time"]), 3.0)
+	assert_true(world.nest.plugs.is_empty(), "and then the way is open again")
 
 
 func test_no_plug_where_the_worm_is():

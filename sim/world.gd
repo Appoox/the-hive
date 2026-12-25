@@ -53,6 +53,7 @@ var _handling: Handling
 var _alarm: Alarm
 var _raids: Raids
 var _defence: Defence
+var _messenger: Messenger
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -103,8 +104,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._alarm = Alarm.from_dict(pheromone_tuning)
 	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
+	world._messenger = Messenger.from_dict(tuning.get("combat", {})) if world._defence != null else null
 	world._closing = Closing.from_dict(tuning["nestwork"])
-	if world._alarm == null or world._defence == null or world._closing == null:
+	if world._alarm == null or world._messenger == null or world._closing == null:
 		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
@@ -228,7 +230,10 @@ func tick(input: TickInput) -> void:
 	# 6. Update ants, in id order within each scene, and what they feed on. Those that
 	#    alarm or the worm concerns come first, then those that carry larvae.
 	_defence.update(self, tick_seconds)
+	_messenger.update(self, tick_seconds)
 	_brood.update(self, tick_seconds)
+	for scene in scenes:
+		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
 		_arrive(ant)
 	surface.regrow(tick_seconds, _rng)
@@ -280,8 +285,9 @@ func retune(tuning: Dictionary) -> bool:
 	var handling := Handling.from_dict(tuning.get("foraging", {})) if foraging != null else null
 	var alarm := Alarm.from_dict(tuning.get("pheromone", {})) if handling != null else null
 	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
+	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
-	if defence == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+	if messenger == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -302,6 +308,7 @@ func retune(tuning: Dictionary) -> bool:
 	_defence.heal_time = defence.heal_time
 	_defence.dares_from = defence.dares_from
 	_raids.retune(tuning["worm"], tuning["combat"])
+	_messenger.retune(tuning["combat"])
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	surface.retune(tuning["surface"])
@@ -400,6 +407,10 @@ func defence() -> Defence:
 	return _defence
 
 
+func messenger() -> Messenger:
+	return _messenger
+
+
 func closing() -> Closing:
 	return _closing
 
@@ -409,10 +420,12 @@ func hauling() -> Hauling:
 
 
 # The worm has killed this ant. Whoever is near smells it.
-func kill(ant: Ant) -> void:
+#
+# Nothing is left of one that it has swallowed.
+func kill(ant: Ant, is_eaten := false) -> void:
 	var scene := scenes[ant.scene_id]
 	_alarm.burst(self, scene, scene.nose_place(ant))
-	_die(ant)
+	_die(ant, is_eaten)
 
 
 # An ant has brought a crumb to the store.
@@ -559,10 +572,19 @@ func _update_colony() -> void:
 
 
 # Takes an ant that has died out of the world. A crumb or a load of spoil is lost with it. A
-# larva lies where it was.
-func _die(ant: Ant) -> void:
+# larva lies where it was. What is left of the ant itself is food (Remains).
+func _die(ant: Ant, is_eaten := false) -> void:
 	_brood.let_go(ant)
 	scenes[ant.scene_id].ants.erase(ant)
+	if colony.crumbs_per_dead_ant > 0 and not is_eaten:
+		var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
+		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id,
+			nest.floor_below(ant.position + ant.normal * 0.2) if is_in_nest else ant.position, colony.crumbs_per_dead_ant, colony.remains_last)
+		body.bearing = ant.bearing
+		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1
+		scenes[ant.scene_id].remains.append(body)
+		if is_in_nest:
+			nest.way_to_remains = null
 	report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
 	if ant.id == possessed_id:
 		report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)

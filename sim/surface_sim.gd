@@ -180,7 +180,12 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 # This is no pheromone. No ant lays it, and it neither spreads nor fades: it is there
 # for as long as the food is.
 func smell_of(source: FoodSource, place: Vector2) -> float:
-	return smell_from(source.position, place, food_smell_reach, food_smell_near)
+	return food_smell_at(source.position, place)
+
+
+# The same for anything that smells as food does, wherever it lies.
+func food_smell_at(origin: Vector2, place: Vector2) -> float:
+	return smell_from(origin, place, food_smell_reach, food_smell_near)
 
 
 # How strongly something smells at a place, from 0 to 1. The wind carries its smell off in a
@@ -205,6 +210,19 @@ func food_smelled(place: Vector2) -> FoodSource:
 		if source.crumbs > 0 and smell_of(source, place) > strongest:
 			strongest = smell_of(source, place)
 			found = source
+	return found
+
+
+# Where the food lies that smells strongest at a place: a source, or something that has died.
+# Vector2.INF if there is nothing to smell.
+func smelliest_near(place: Vector2) -> Vector2:
+	var source := food_smelled(place)
+	var found := source.position if source != null else Vector2.INF
+	var strongest := smell_of(source, place) if source != null else 0.0
+	for body in remains:
+		if body.crumbs > 0 and food_smell_at(body.position, place) > strongest:
+			strongest = food_smell_at(body.position, place)
+			found = body.position
 	return found
 
 

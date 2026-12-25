@@ -15,7 +15,7 @@ class_name WorldState
 extends RefCounted
 
 # Goes up whenever what was kept before can no longer be made sense of.
-const VERSION := 1
+const VERSION := 2
 # How a value is noted that is more than a number, a vector or a packed array: as an array with
 # one of these in front.
 enum Noted { OBJECT, ARRAY, DICTIONARY, CHANCE }
@@ -53,6 +53,8 @@ static func _classes() -> Dictionary:
 		"Raids": [Raids, []],
 		"Worm": [Worm, [0, 1.0, 0.0]],
 		"Defence": [Defence, []],
+		"Messenger": [Messenger, []],
+		"Remains": [Remains, [Remains.Of.WORKER, 0, Vector2.ZERO, 1, 1.0]],
 		"Closing": [Closing, []],
 		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0, 0.0]],
 		"Rng": [Rng, [0]],

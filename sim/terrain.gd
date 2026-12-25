@@ -375,6 +375,11 @@ static func _area_of(cells: Array[Vector2i]) -> Rect2i:
 	return area
 
 
+# How large the map is, in tiles.
+func size_in_tiles() -> Vector2:
+	return Vector2(width_tiles(), height_tiles())
+
+
 # Opens the ground around `centre` at once and leaves no loose dirt in it, as nobody can who
 # digs. For tests and measurements. Returns how many cells that has opened.
 func hollow_out(centre: Vector2, radius: float) -> int:

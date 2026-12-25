@@ -29,6 +29,8 @@ var worm_scent: PheromoneField
 # Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
 # that lies in sources and in the granary is not among them.
 var loose_crumbs := PackedVector2Array()
+# What has died here and has neither been carried off nor withered, the oldest first.
+var remains: Array[Remains] = []
 
 
 func _init(scene_id: SceneId) -> void:
@@ -59,6 +61,26 @@ func loose_crumb_near(place: Vector2, reach: float) -> int:
 			reach = loose_crumbs[i].distance_to(place)
 			found = i
 	return found
+
+
+# The nearest of what has died here, within `reach` tiles, or null.
+func remains_near(place: Vector2, reach: float) -> Remains:
+	var nearest: Remains = null
+	for body in remains:
+		if body.crumbs > 0 and body.distance_to(place) <= reach:
+			reach = body.distance_to(place)
+			nearest = body
+	return nearest
+
+
+# Lets what lies here grow old, for `dt` seconds. What is used up or withered is gone.
+func wither(dt: float) -> void:
+	var is_any_gone := false
+	for body in remains:
+		body.left_for -= dt
+		is_any_gone = is_any_gone or body.crumbs <= 0 or body.left_for <= 0.0
+	if is_any_gone:
+		remains = remains.filter(func(body: Remains) -> bool: return body.crumbs > 0 and body.left_for > 0.0)
 
 
 # Where the jaws of an ant are, in tiles: that is where it puts things down, and where it

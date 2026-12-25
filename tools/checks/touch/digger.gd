@@ -1,0 +1,40 @@
+# A worm that comes through the ground, one that digs through a closed tunnel, what is left of the dead, and the ant that comes to fetch you. args: out=<dir> for pictures
+extends SceneTree
+var checks := 0; var failed := 0; var out := ""; var view; var world: World
+func ok(yes: bool, what: String, seen = "") -> void:
+	checks += 1; failed += 0 if yes else 1
+	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
+func frames(n: int) -> void: for i in range(n): await process_frame
+func shot(name: String) -> void: if out != "": await frames(2); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.terrain, at)
+func run_until(is_so: Callable, seconds: float) -> bool:
+	for i in range(roundi(seconds * 20)):
+		if is_so.call(): return true
+		world.tick(view._driver.input)
+		if i % 20 == 0: await process_frame
+	return is_so.call()
+func _initialize() -> void: run()
+func run() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
+	await process_frame
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(30)
+	world = view._driver.world; var nest := world.nest; world.raids().next_in = 1e9; world.colony.food = 900.0; var ant := world.find_ant(world.possessed_id)
+	world.raids()._tuning["digs_from"] = 1; world.raids()._tuning["digs_chance"] = 1.0
+	print("--- through the ground"); world.raids().visits = 6; var send := TickInput.new(); send.send_worm = true; world.tick(send); await frames(8); var worm := world.raids().worm
+	ok(worm != null and worm.is_in_ground(), "it comes from the side of the map", worm.mouth() if worm != null else ""); if worm == null: quit(1); return
+	await run_until(func() -> bool: return absf(worm.mouth().x - nest.nursery.x) < 10.0, 90.0)
+	put(ant, worm.mouth() + (Vector2(6, 0) if worm.mouth().x < nest.nursery.x else Vector2(-6, 0))); view._camera.jump(); await frames(30); await shot("digging_1"); await frames(20); await shot("digging_2")
+	ok(await run_until(func() -> bool: return worm.state != Worm.State.DIGGING, 60.0), "it comes out in the nest"); await frames(20); await shot("through")
+	print("--- the dead"); worm.health = 0.0; await frames(200); ok(worm.state == Worm.State.DEAD and nest.remains.size() >= 1, "killed, it stays and is food", nest.remains.map(func(b): return b.crumbs))
+	put(ant, worm.head.position + Vector2(0, 0)); view._camera.jump(); var dead: Ant = nest.ants[4] if nest.ants[4].id != world.possessed_id else nest.ants[5]; put(dead, nest.floor_below(ant.position + Vector2(-2.5, 0.3))); world.kill(dead); await frames(30); await shot("dead")
+	ok(world.deed() == Handling.Deed.TAKE_FOOD, "your ant can take some of it", world.deed())
+	worm.remains.crumbs = ceili(worm.remains.full * 0.3); await frames(10); await shot("dead_half_eaten"); worm.remains.crumbs = 0; await frames(260); ok(world.raids().worm == null, "and it is gone when all of it has been taken")
+	print("--- the ant that fetches you"); ant.carried = Ant.Carried.NOTHING; ant.is_steered = true; ant.entrance_id = 0; world.go_out(ant); ant.position = world.surface.entrances[0].place + Vector2(16, 4); view._camera.jump(); await frames(10)
+	var caller: Ant = nest.ants[1]; var met := false
+	for i in range(1500):
+		if i % 30 == 0: world.alarm().raise(caller, world)
+		await process_frame
+		var messenger := world.find_ant(world.messenger().ant_id)
+		if messenger != null and world.messenger().has_met: met = true; await frames(6); await shot("called"); break
+	ok(met, "an ant comes running")
+	print("%d checks, %d failed" % [checks, failed]); quit(failed)

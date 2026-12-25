@@ -114,7 +114,7 @@ static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array
 # those that the queen lays. She stays where she is.
 func _look_deeper(world: World) -> void:
 	var nest := world.nest
-	if nest.layout == null or nest.is_alarmed or world.raids().worm != null or not nest.plugs.is_empty():
+	if nest.layout == null or nest.is_alarmed or world.raids().is_about() or not nest.plugs.is_empty():
 		return
 	var best: Digging.Chamber = null
 	for chamber in nest.layout.chambers:

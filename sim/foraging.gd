@@ -147,14 +147,37 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging
 # An idle worker that comes across a crumb that somebody has put down takes it to the store.
 # Returns whether it does.
 func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
-	if scene.loose_crumbs.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
+	if ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
 		return false
-	var crumb := scene.loose_crumb_near(ant.position, food_reach)
+	var crumb := scene.loose_crumb_near(ant.position, food_reach) if not scene.loose_crumbs.is_empty() else -1
 	if crumb < 0:
-		return false
+		return takes_from_remains(ant, scene)
 	scene.loose_crumbs.remove_at(crumb)
 	ant.carried = Ant.Carried.FOOD
 	ant.state = Ant.State.RETURNING
+	return true
+
+
+# The same with what an ant or a worm has left that died here (DESIGN.md §7.5).
+func takes_from_remains(ant: Ant, scene: SceneSim) -> bool:
+	if scene.remains.is_empty():
+		return false
+	var body := scene.remains_near(ant.position, food_reach)
+	if body == null:
+		return false
+	body.crumbs -= 1
+	ant.carried = Ant.Carried.FOOD
+	ant.state = Ant.State.RETURNING
+	return true
+
+
+# Whether an idle worker goes to bring in what has died in the nest. If it cannot get there it
+# does not.
+func _goes_to_remains(ant: Ant, nest: NestSim) -> bool:
+	if nest.remains.is_empty() or nest.way_to_remains == null or ant.caste != Ant.Caste.WORKER or not ant.is_on_surface() \
+			or nest.way_to_remains.distance_from(ant.square, ant.segment_index) == INF:
+		return false
+	ant.state = Ant.State.CLEARING
 	return true
 
 
@@ -163,6 +186,8 @@ func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
 func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: Rng, closing: Closing) -> void:
 	ant.stride_left = stride
 	if not nest.plugs.is_empty() and digging.takes_up(ant, nest, rng, closing):
+		return
+	if _goes_to_remains(ant, nest):
 		return
 	if rng.next_float() < _chance_to_scout(ant):
 		ant.state = Ant.State.FORAGING
@@ -269,9 +294,9 @@ func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	ant.stride_left = stride
 	# Food that it smells comes before any trail, and for scouts too. The closer it is, the
 	# likelier the ant turns that way (DESIGN.md §6.3).
-	var food := surface.food_smelled(ant.position)
-	if food != null and rng.next_float() < surface.smell_of(food, ant.position):
-		ant.wanted_bearing = (food.position - ant.position).angle()
+	var food := surface.smelliest_near(ant.position)
+	if food != Vector2.INF and rng.next_float() < surface.food_smell_at(food, ant.position):
+		ant.wanted_bearing = (food - ant.position).angle()
 		return
 	ant.wanted_bearing = _away_from_edge(ant, surface, ant.bearing + _turn_by_scent(ant, surface, rng) \
 		+ _turn_across_wind(ant, surface) + rng.float_between(-wander_noise, wander_noise))

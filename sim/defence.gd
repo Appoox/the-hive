@@ -110,6 +110,11 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 	if _comes_across_scent(ant, nest, world):
 		world.alarm().raise(ant, world)
 		smells = true  # Its own alarm, if there is no other.
+	if world.raids().is_felt_from(ant.position):
+		# The ground trembles: a worm is digging its way here. There is nothing to run from or to bite
+		# yet, but soldiers come, and the brood is brought away.
+		world.alarm().raise(ant, world)
+		smells = true
 	if sees:
 		world.alarm().raise(ant, world)
 	if sees or smells:
@@ -330,7 +335,7 @@ func _look_for_refuge(world: World) -> void:
 		way_to_refuge = null
 		return
 	var nursery := Surface.nearest(nest.terrain, nest.floor_below(nest.nursery))
-	var worms := _entrance_of_worm(world)
+	var worms := _entrance_of_worm(world)  # Null if it has come through the ground.
 	# Out by another entrance than the worm's: the nearest that there is a way to.
 	refuge_entrance = null
 	var shortest := INF
@@ -353,7 +358,10 @@ func _look_for_refuge(world: World) -> void:
 			if _is_in_chamber(nest.nursery, from, chamber) or nest.stores.any(func(store: NestSim.Store) -> bool: return _is_in_chamber(store.place, from, chamber)):
 				continue
 			var there := Surface.nearest(nest.terrain, place)
-			var way := worms.way.distance_from(there["square"], there["index"])
+			var from_it := worms.way if worms != null else nest.way_to_worm
+			if from_it == null:
+				break
+			var way := from_it.distance_from(there["square"], there["index"])
 			if way < INF and way > furthest:
 				furthest = way
 				best = place
@@ -368,8 +376,10 @@ func _look_for_refuge(world: World) -> void:
 func _entrance_of_worm(world: World) -> Entrance:
 	var nest := world.nest
 	var worm := world.raids().worm
-	if worm != null and worm.entrance_id >= 0:
+	if world.raids().is_about() and worm.entrance_id >= 0:
 		return nest.entrances[worm.entrance_id]
+	if world.raids().is_about() and worm.hole != Vector2.INF:
+		return null
 	var nearest := nest.entrances[0]
 	for entrance in nest.entrances:
 		if absf(entrance.x - nest.alarm_place.x) < absf(nearest.x - nest.alarm_place.x):
@@ -398,7 +408,7 @@ static func _is_in_chamber(place: Vector2, from: float, chamber: Digging.Chamber
 
 # Whether the larvae should be anywhere but in the nursery now.
 func is_unsafe(world: World) -> bool:
-	return world.nest.is_alarmed or (world.raids().worm != null and world.raids().worm.is_alive() \
+	return world.nest.is_alarmed or (world.raids().is_about() and not world.raids().worm.is_in_ground() \
 		and world.raids().worm.head.scene_id == SceneSim.SceneId.NEST)
 
 

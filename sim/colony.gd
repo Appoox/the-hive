@@ -12,8 +12,9 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "intake_trusted", "food_per_larva",
 	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max",
 	"alert_alarm", "alert_time"]
-const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "food_per_crumb"]
-const WHOLE: Array[String] = ["starting_ants", "starting_larvae"]
+const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "food_per_crumb",
+	"crumbs_per_dead_ant", "remains_last"]
+const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_dead_ant"]
 
 
 # One larva. It lies where somebody has put it, and does nothing but eat and grow.
@@ -55,6 +56,10 @@ var gifts := 0
 # The share of new ants that become soldiers as long as all is quiet, and the most it can
 # rise to when there has been a lot of alarm (soldier_share).
 var soldier_ratio := 0.0
+# How much food there is on an ant that has died, in crumbs, and how long what is left of the dead
+# lies there before it has withered, in seconds (Remains).
+var crumbs_per_dead_ant := 0
+var remains_last := 0.0
 var soldier_ratio_most := 0.0
 # How much alarm there has been lately. It is forgotten little by little.
 var alert := 0.0
@@ -126,6 +131,8 @@ func retune(colony_tuning: Dictionary) -> bool:
 	_ant_starve_time_min = float(colony_tuning["ant_starve_time_min"])
 	_ant_starve_time_max = float(colony_tuning["ant_starve_time_max"])
 	_food_per_crumb = float(colony_tuning["food_per_crumb"])
+	crumbs_per_dead_ant = int(colony_tuning["crumbs_per_dead_ant"])
+	remains_last = float(colony_tuning["remains_last"])
 	soldier_ratio = float(colony_tuning["soldier_ratio_default"])
 	soldier_ratio_most = float(colony_tuning["soldier_ratio_most"])
 	_alert_alarm = float(colony_tuning["alert_alarm"])

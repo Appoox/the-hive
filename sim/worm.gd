@@ -14,12 +14,14 @@ enum State {
 	LEAVING,  # Out of the nest, and off to the edge of the map.
 	SINKING,  # Into the ground there.
 	DEAD,
+	DIGGING,  # Through the ground, or through a tunnel that has been closed.
 }
 # What it is after.
 #
 # Larvae that lie in the nest come first. CARRIED is for when workers have all of them in their
-# jaws: then it follows them to where they are taken.
-enum Prey { NONE, LARVA, CARRIED, STORE, QUEEN }
+# jaws: then it follows them to where they are taken. CLOSED is a tunnel that somebody has closed:
+# there is something behind it.
+enum Prey { NONE, LARVA, CARRIED, STORE, QUEEN, CLOSED }
 
 # How long it is and how thick, from its middle to its side, when it is as small and when it
 # is as large as they come, in tiles. A tunnel is 1.25 tiles wide.
@@ -64,9 +66,23 @@ var is_on_trail := false
 var is_fighting := false
 var biters := 0
 var holds_against := 1
-# How much of it has gone into the ground, in tiles, and how long it has been dead.
+# How much of it has gone into the ground, in tiles, and how long it has been dead. What is left
+# of it then, and for how long that has been fading away, in seconds.
 var sunk := 0.0
 var dead_for := 0.0
+var remains: Remains
+var faded_for := 0.0
+# Where its tunnel begins, if it has come through the ground: at the side of the nest's map, in
+# tiles. Else Vector2.INF.
+var hole := Vector2.INF
+# While it digs: where to, where its last bite was, both in tiles, and on which side it goes past a
+# rock, 1 or -1. And the closed tunnel that it digs through, or null if it is out in the ground.
+var goal := Vector2.ZERO
+var dug_at := Vector2.INF
+var detour := 1
+var closed: Closing.Plug
+# How fast it gets through that, in tiles a second.
+var pace := 0.0
 
 # Where its head has been, the latest last, in tiles, and in which scene that was.
 var path := PackedVector2Array()
@@ -84,12 +100,17 @@ func _init(worm_id: int, strength: float, share: float) -> void:
 
 # Where the middle of its head is, in tiles.
 func mouth() -> Vector2:
-	return head.position + (head.display_normal * radius if head.scene_id == SceneSim.SceneId.NEST else Vector2.ZERO)
+	return head.position + (head.display_normal * radius if head.scene_id == SceneSim.SceneId.NEST and state != State.DIGGING else Vector2.ZERO)
 
 
 # Whether it is there to be afraid of.
 func is_alive() -> bool:
 	return state != State.DEAD
+
+
+# Whether it is out in the ground, where nobody can see it or get at it.
+func is_in_ground() -> bool:
+	return state == State.DIGGING and closed == null
 
 
 # Notes down where the head has got to, and forgets what is further back than its tail.

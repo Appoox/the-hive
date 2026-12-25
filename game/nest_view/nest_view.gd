@@ -759,6 +759,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.spoil_colour = spoil_load_colour
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
+	renderer.alarm_colour = alarm_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
 
@@ -827,7 +828,7 @@ func _change_tuning(tuning: Dictionary) -> bool:
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
-				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
+				or event.type == SimEvent.Type.DIRT_PUT_DOWN or event.type == SimEvent.Type.WORM_DUG:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())

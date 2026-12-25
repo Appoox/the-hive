@@ -9,7 +9,7 @@ const DT := 0.05  # one tick at 20 Hz
 const TUNING := {
 	"starting_ants": 4, "starting_larvae": 0, "starting_food": 0, "egg_interval": 8.0, "intake_time": 20.0,
 	"intake_trusted": 1.0, "food_per_larva": 5, "larva_maturation_time": 10.0, "larva_starve_time": 20.0, "food_upkeep_per_ant": 0.1,
-	"ant_starve_time_min": 50.0, "ant_starve_time_max": 150.0, "soldier_ratio_default": 0.25, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0, "food_per_crumb": 10,
+	"ant_starve_time_min": 50.0, "ant_starve_time_max": 150.0, "soldier_ratio_default": 0.25, "soldier_ratio_most": 0.0, "alert_alarm": 100.0, "alert_time": 100.0, "food_per_crumb": 10, "crumbs_per_dead_ant": 0, "remains_last": 240.0,
 }
 
 var rng: Rng

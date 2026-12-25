@@ -7,7 +7,7 @@ extends SceneSim
 
 # What WorldState leaves out: all the ways, which build_ways() and whoever needs one work out
 # again.
-const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "_errands"]
+const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).
@@ -88,6 +88,9 @@ var beds_for := Vector3.INF
 var layout: Digging.Layout
 var bites: Array[Digging.Bite] = []
 var way_to_bite: DistanceField
+# The way to whatever has died in the nest and is still to be brought to a store. Null if there is
+# nothing, or if it has not been worked out yet.
+var way_to_remains: DistanceField
 # The tunnel that the player has dug last, for as long as nobody has gone on with it. Or null.
 var begun: Digging.Begun
 # Where tunnels have been closed and not opened again yet, the first first (Closing).
@@ -317,11 +320,17 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 			for entrance in opened:
 				entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 		_ways_outdated = entrances.size() + OTHER_WAYS
+		way_to_remains = null
 	# First those that somebody is waiting for.
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
 	elif way_to_spoil == null and not spoil.is_empty():
 		way_to_spoil = _way_to_dirt(movement)
+	elif way_to_remains == null and not remains.is_empty():
+		var places := PackedVector2Array()
+		for body in remains:
+			places.append_array(body.parts)
+		way_to_remains = DistanceField.to_any(terrain, places, movement.step_across_reach, movement.step_cost())
 	elif _ways_outdated > 0:
 		_build_next_way(movement)
 	return opened
@@ -474,6 +483,9 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 			if ant.state == Ant.State.DIGGING:
 				_dig(ant, movement, foraging, digging, dt, events)
 				continue
+			if ant.state == Ant.State.CLEARING:
+				_clear(ant, movement, foraging, dt)
+				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
 				foraging.idle(ant, self, movement, hauling, digging, dt, rng, closing)
 				continue
@@ -515,6 +527,19 @@ func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, d
 		if not cleared.is_empty():
 			events.append(SimEvent.new(SimEvent.Type.SPOIL_TAKEN, id, cleared["place"], ant.id))
 	return false
+
+
+# One tick in the life of an ant that fetches food from something that has died in the nest.
+func _clear(ant: Ant, movement: Movement, foraging: Foraging, dt: float) -> void:
+	if remains.is_empty() or (ant.is_on_surface() and way_to_remains != null and way_to_remains.distance_from(ant.square, ant.segment_index) == INF):
+		ant.state = Ant.State.IDLE
+		ant.stride_left = foraging.stride
+	elif way_to_remains == null:
+		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
+	elif movement.follow(ant, terrain, way_to_remains, dt) and not foraging.takes_from_remains(ant, self):
+		way_to_remains = null  # They are gone. What is left lies somewhere else.
+		ant.state = Ant.State.IDLE
+		ant.stride_left = foraging.stride
 
 
 # One tick in the life of an ant that makes room: on its way to where the next bite goes,

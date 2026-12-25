@@ -307,7 +307,7 @@ func _danger(world: World) -> Vector2:
 	var nest := world.nest
 	var worm := world.raids().worm
 	var is_running := doing == Doing.FLEEING
-	if worm != null and worm.is_alive() and worm.head.scene_id == nest.id \
+	if world.raids().is_about() and not worm.is_in_ground() and worm.head.scene_id == nest.id \
 			and (is_running or worm.distance_to(place, nest.id) <= sees_worm_from):
 		return worm.mouth()
 	if nest.is_alarmed and (is_running or nest.alarm_scent.at(place - Vector2(0.0, BODY_HEIGHT)) >= world.alarm().threshold):

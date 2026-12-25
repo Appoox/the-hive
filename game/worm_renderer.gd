@@ -79,10 +79,21 @@ const DARTS := 0.5
 const NECK := 6
 # An ant that it snaps is gone in the mouth after so many seconds.
 const SNAP_TIME := 0.45
-# How long a dead one takes to wither away at the end, and for how long it still twitches, in
-# seconds.
-const FADES_FOR := 3.0
+# For how long a dead one still twitches, in seconds. As it is carried off crumb by crumb it gets
+# thinner, down to this share.
 const TWITCHES_FOR := 2.5
+const LEFT_THIN := 0.4
+# DIGGING. The ground cracks open ahead of it: so many cracks, so long and spread so far to both
+# sides, in tiles and radians. And so many lumps come loose and fall, each for so many seconds and
+# from so far around its snout, in tiles.
+const CRACKS := 6
+const CRACK_LENGTH := Vector2(0.45, 1.15)
+const CRACKS_SPREAD := 1.25
+const CRACK_WIDTH := 0.05
+const LOOSE_LUMPS := 11
+const LUMP_FALLS_FOR := 0.65
+const LUMPS_FROM := 0.75
+const LUMP_SIZE := Vector2(0.05, 0.12)
 # How often its middle line is evened out.
 const SMOOTHINGS := 10
 const EDGE_WIDTH := 0.035
@@ -414,7 +425,10 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 	_radii.clear()
 	_away.clear()
 	var spacing := worm.length / (PLACES - 1)
-	var withered := clampf((Raids.LIES_FOR - worm.dead_for) / FADES_FOR, 0.0, 1.0) if worm.state == Worm.State.DEAD else 1.0
+	var withered := 1.0
+	if worm.state == Worm.State.DEAD:
+		var left := worm.remains.crumbs / float(maxi(worm.remains.full, 1)) if worm.remains != null else 1.0
+		withered = lerpf(LEFT_THIN, 1.0, left) * clampf(1.0 - worm.faded_for / Raids.FADES_FOR, 0.0, 1.0)
 	var line := PackedVector2Array()
 	for i in range(places.size() - 1):
 		var a := places[maxi(i - 1, 0)]
@@ -537,8 +551,10 @@ func _draw_front() -> void:
 	if _middles.is_empty() or worm == null:
 		return
 	_draw_bites(worm)
-	if not _has_head or (worm.state == Worm.State.DEAD and worm.dead_for > Raids.LIES_FOR - FADES_FOR):
+	if not _has_head or (worm.state == Worm.State.DEAD and worm.faded_for > 0.0):
 		return
+	if worm.state == Worm.State.DIGGING:
+		_draw_moving_earth(worm)
 	# After the points of the snout comes the place that the sim has for its head.
 	var place := _middles[6]
 	var ahead := (_middles[0] - _middles[7]).normalized()
@@ -552,6 +568,39 @@ func _draw_front() -> void:
 		var aside := ahead.orthogonal() * side
 		_front.draw_circle((place + aside * worm.radius * 0.36 + ahead * worm.radius * 0.02) * tile_render_size, worm.radius * 0.085 * tile_render_size, edge_colour, true, -1.0, true)
 		_front.draw_circle((place + aside * worm.radius * 0.17 + ahead * worm.radius * 0.4) * tile_render_size, worm.radius * 0.03 * tile_render_size, edge_colour, true, -1.0, true)
+
+
+# The ground gives way ahead of its snout: it cracks, and lumps come loose and fall.
+func _draw_moving_earth(worm: Worm) -> void:
+	var ahead := (_middles[0] - _middles[7]).normalized()
+	var snout := _middles[0]
+	# The cracks are others after every bite, and open wider until the next.
+	var bite := floori(_come / Raids.BITE_EVERY)
+	var open := lerpf(0.35, 1.0, fposmod(_come / Raids.BITE_EVERY, 1.0))
+	for i in range(CRACKS):
+		var chance := _by_chance(bite * 31 + i * 7)
+		var way := ahead.rotated(lerpf(-CRACKS_SPREAD, CRACKS_SPREAD, (i + chance) / CRACKS))
+		var bend := way.rotated((_by_chance(bite * 17 + i * 5) - 0.5) * 1.1)
+		var reach := lerpf(CRACK_LENGTH.x, CRACK_LENGTH.y, _by_chance(bite * 13 + i * 3)) * open
+		var from := snout + way * worm.radius * 0.35
+		var middle := from + way * reach * 0.5
+		_front.draw_polyline(PackedVector2Array([from * tile_render_size, middle * tile_render_size, (middle + bend * reach * 0.5) * tile_render_size]),
+			Color(hole_colour, 0.75 * open), CRACK_WIDTH * tile_render_size * lerpf(0.6, 1.0, chance), true)
+	for i in range(LOOSE_LUMPS):
+		var time := _seconds / LUMP_FALLS_FOR + i / float(LOOSE_LUMPS)
+		var share := fposmod(time, 1.0)
+		var which := floori(time) * 19 + i * 11
+		var from := snout + ahead.rotated((_by_chance(which) - 0.5) * PI) * worm.radius * lerpf(0.7, 1.0 + LUMPS_FROM, _by_chance(which + 1))
+		var place := from + Vector2((_by_chance(which + 2) - 0.5) * 0.5 * share, share * share * 0.55)
+		var shade := lerpf(0.35, 0.0, _by_chance(which + 3))
+		_front.draw_circle(place * tile_render_size, lerpf(LUMP_SIZE.x, LUMP_SIZE.y, _by_chance(which + 4)) * tile_render_size,
+			Color(soil_colour.darkened(shade), 1.0 - share * share), true, -1.0, true)
+
+
+# A number from 0 to 1 that is always the same for the same `which`, and quite another for the
+# next.
+static func _by_chance(which: int) -> float:
+	return fposmod(sin(which * 12.9898) * 43758.5453, 1.0)
 
 
 func _draw_bites(worm: Worm) -> void:
