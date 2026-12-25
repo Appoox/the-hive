@@ -127,7 +127,8 @@ func test_one_of_them_founds_a_nest_a_while_later():
 	_tick(2.0)
 	assert_eq(kin.worlds.size(), 2)
 	var other := kin.worlds[1]
-	assert_eq(other.living_ants().size(), 3, "as small as any new one")
+	assert_eq(other.living_ants().size(), int(tuning["daughter_start"]["colony"]["starting_ants"]))
+	assert_eq(other.nest.layout.chambers.size(), 1)
 	assert_false(other.colony.is_queen_dead)
 	assert_ne(other.world_seed, world.world_seed)
 	assert_almost_eq(other.daytime.hour, world.daytime.hour, 1e-6)

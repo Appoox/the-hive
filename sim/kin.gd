@@ -111,13 +111,14 @@ func _wait_for_daughter() -> void:
 		_found()
 
 
-# She has raised her first workers. The nest is as small as any that begins with one queen.
+# She has raised her first workers. The nest has a single chamber, as any that begins with one queen.
 func _found() -> void:
 	var mother := worlds[0]
 	var tuning := _tuning.duplicate(true)
-	for section: String in tuning.get("small_start", {}):
-		if tuning["small_start"][section] is Dictionary:
-			tuning[section].merge(tuning["small_start"][section], true)
+	for start: String in ["small_start", "daughter_start"]:
+		for section: String in tuning.get(start, {}):
+			if tuning[start][section] is Dictionary:
+				tuning[section].merge(tuning[start][section], true)
 	tuning["sim"]["default_seed"] = mother.world_seed + NEXT_SEED
 	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning)
 	if daughter == null:

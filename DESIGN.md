@@ -678,7 +678,7 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens is what a colony is for, and most new colonies [begin with one that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html).
 
 - **A strong colony raises young queens:** from `queens_from`, 30 ants, on, two of the eggs become larvae that eat three times as much, and then young queens with wings. On a quiet day they walk out of the nest and fly off.
-- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first workers. It is as small as any that begins with a single chamber, with three workers.
+- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony lives, but hardly grows: in four that were played for 40 minutes it had between 13 and 18 ants at the end. With three workers, as in the small nest that you can begin with, the first worm killed the queen every time.
 - **Its ground joins ours.** A second notch beside your ant, golden, points to the edge where one goes over. Walk on over the edge there, and you come out on the other side, with what you carry. So you can bring the young colony crumbs, and even larvae.
 - **Both live on all the time,** each with its own food, worms and thief ants, whether you are there or not. That is the bet: whoever looks after the one leaves the other alone.
 - **If one of them dies, you go on in the other.** It is over when both are dead.
