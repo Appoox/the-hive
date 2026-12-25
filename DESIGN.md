@@ -118,6 +118,8 @@ res://
     queen.gd                #   Where the queen is in her chamber, and what she is doing
     colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
     brood.gd                #   Where the larvae lie, and who carries them
+    nursing.gd              #   Workers that feed the larvae (§8.2)
+    remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
     handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
     hauling.gd              #   How they carry spoil out
@@ -125,7 +127,10 @@ res://
     closing.gd              #   Closing a tunnel, and opening it again
     alarm.gd                #   Who raises the alarm, and how it gets about
     defence.gd              #   What ants do when there is a worm, or alarm
+    messenger.gd            #   The ant that fetches you (§7.6)
     raids.gd                #   When a worm comes, and what it does
+    thieves.gd              #   Thief ants and their gallery (§9.1)
+    swarming.gd             #   Young queens with wings, until they have flown off (§8.7)
     ant.gd                  #   Ant data + per-tick behaviour
     worm.gd                 #   Worm data: where its body is, how strong it is
     terrain.gd              #   Tile grid, dig_progress, solidity queries
@@ -142,7 +147,9 @@ res://
     surface_sim.gd          #   The surface: open ground with food on it
     obstacle.gd             #   A stone or a twig that lies there
     entrance.gd             #   One opening between the two
+    daytime.gd              #   Day and night (§10.4)
     world.gd                #   Owns both scene_sims, the tick loop
+    kin.gd                  #   All the colonies of one family, each a World (§8.7)
     sim_event.gd            #   Event data types
     tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
@@ -163,7 +170,8 @@ res://
     ant_shape.gd            #   What an ant looks like, from every side: legs, feelers, jaws
     ant_pose.gd             #   How an ant is drawn, blended between ticks
     colony_renderer.gd      #   Draws the food in the granary
-    brood_renderer.gd       #   Draws the larvae, and crumbs that lie about
+    brood_renderer.gd       #   Draws eggs, larvae and pupae, seeds, and crumbs that lie about
+    thief_renderer.gd       #   Draws thief ants and their gallery
     worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
     worm.gdshader
     worm_head.gd            #   Its head from the side, and how it eats
@@ -568,6 +576,8 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 Minimal set for v1:
 
 `IDLE` · `FORAGING` · `RETURNING` · `DIGGING` · `HAULING_SPOIL` · `CARRYING_BROOD` · `FLEEING` · `ATTACKING`
+
+And since 25 December 2026 `CLEARING` (§7.5), `CALLING` (§7.6), `NURSING` (§8.2) and `SWARMING` (§8.7).
 
 Idle ants wander the nest and drift toward the strongest scent, resting in between. This is not filler — it is what makes the colony look alive and what makes trail formation visible.
 
