@@ -53,7 +53,8 @@ list, say so instead of building it.
     normals. Decided on 24 December 2026: in v0.5 the legs really step, and
     digging looks more realistic (`DESIGN.md` §11.3).
 24. **No commissioned or final art.** Coloured shapes.
-25. **No text anywhere.** Numbers only.
+25. **No text anywhere.** Numbers only. The game's name on the splash screen is the
+    one exception, decided on 25 December 2026.
 26. **No minimap.**
 27. **No messenger ants.** Entrance glow is the only off-screen signal.
 

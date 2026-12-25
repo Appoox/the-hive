@@ -1,20 +1,29 @@
 # tools/draw_art.gd
-# Draws the game's icon and its splash screen (DESIGN.md §15.5) and writes them to art/: an ant
-# with a crumb in a chamber, in the game's own ground and colours. Run it again when those have
-# changed, and then let the editor import the pictures.
+# Draws the game's icon and its splash screen (DESIGN.md §15.5) and writes them to art/. The
+# icon is an ant with a crumb in a chamber. The splash screen is the game's name, dug into the
+# ground, with a colony living in it. Both are in the game's own ground and colours. Run it
+# again when those have changed, and then let the editor import the pictures.
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd
 #
-# It needs a screen, because the same shader draws the ground as in the game. Nothing in the
-# game uses it.
+# It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
+# uses it.
 extends SceneTree
 
 const VIEW := "res://game/nest_view/nest_view.tscn"
 const TUNING_PATH := "res://data/tuning.json"
 const OUT := "res://art/"
 # How wide the splash is for its height: as the widest phones are. What a screen is too narrow
-# for is cut off at the sides, so what matters is in the middle.
+# for is cut off at the sides, so the name keeps to the middle. All places in it are in tiles:
+# how many there are across, how much of that is sky, where the name begins, and how wide its
+# strokes are, which is as wide as a tunnel.
 const SPLASH_SIZE := Vector2i(2400, 1080)
+const SPLASH_WIDTH := 57.0
+const SKY := 2.6
+const NAME_AT := Vector2(10.5, 7.5)
+const STROKE := 1.375
+# Ants are longer in it than in the game, or nobody would see them.
+const SPLASH_ANT := 1.15
 # The icon's layers, as Android wants them, and how much of that is certain to be seen: a
 # circle in the middle. And the one picture that everything else uses, which shows this share
 # of a layer.
@@ -29,16 +38,10 @@ const ANT_SPAN := 1.2
 const ANT_MIDDLE := 0.085
 # How many tiles of ground such an ant is long. That sets how coarse the ground looks.
 const ANT_TILES := 3.4
-# How far down a picture the ground begins, and where the ant stands in it, as shares of the
-# height: for the icon and for the splash.
-const ICON_LEVELS := Vector2(0.235, 0.625)
-const SPLASH_LEVELS := Vector2(0.125, 0.7)
-# How long the ant is in the splash, as a share of its height.
-const SPLASH_ANT := 0.52
-# How thick the edge around the ant is, in lengths of its body: thick in the icon, which is
-# small on a screen.
-const ICON_EDGE := 0.036
-const SPLASH_EDGE := 0.015
+# How far down the layer the ground begins, and where the ant stands in it, as shares of it.
+const LEVELS := Vector2(0.235, 0.625)
+# How thick the edge around the ant is, in lengths of its body: thick, because an icon is small.
+const EDGE := 0.036
 # Everything is drawn larger than it is needed, and made smaller then: that is smoother.
 const FINER := 3
 
@@ -61,31 +64,77 @@ func _draw_all() -> void:
 
 # --- The splash screen ----------------------------------------------------------------------------
 
-# The ant is at home: a store of crumbs behind it, and larvae ahead of it.
+# The strokes of each letter, from its upper left corner, and how far it is to the next letter,
+# in tiles. Capitals are 8 tiles high and the others 5.
+func _letters() -> Array[Array]:
+	var e := [[Vector2(0.25, 5.5), Vector2(3.125, 5.5)],
+		[Vector2(3.125, 5.5), Vector2(2.75, 3.95), Vector2(1.55, 3.15), Vector2(0.35, 3.95), Vector2(0.0, 5.55), Vector2(0.4, 7.2), Vector2(1.7, 8.0), Vector2(3.0, 7.45)]]
+	return [
+		[[[Vector2(0.0, 0.0), Vector2(4.5, 0.0)], [Vector2(2.25, 0.0), Vector2(2.25, 8.0)]], 6.75],
+		[[[Vector2(0.0, 0.0), Vector2(0.0, 8.0)], [Vector2(0.0, 5.0), Vector2(0.9, 3.55), Vector2(2.1, 3.3), Vector2(3.0, 4.75)], [Vector2(3.0, 4.75), Vector2(3.0, 8.0)]], 5.375],
+		[e, 6.75],
+		[[[Vector2(0.0, 0.0), Vector2(0.0, 8.0)], [Vector2(4.25, 0.0), Vector2(4.25, 8.0)], [Vector2(0.0, 4.25), Vector2(4.25, 4.25)]], 6.75],
+		[[[Vector2(0.0, 3.25), Vector2(0.0, 8.0)], [Vector2(-0.125, 0.5), Vector2(0.125, 0.5)]], 2.375],
+		[[[Vector2(0.0, 3.25), Vector2(1.75, 7.875)], [Vector2(1.75, 7.875), Vector2(3.5, 3.25)]], 5.125],
+		[e, 0.0],
+	]
+
+
+# The letters are a nest, and a colony lives in them: the real thing, only that nothing moves.
 func _draw_splash() -> void:
-	var ant_length := SPLASH_SIZE.y * SPLASH_ANT
-	var tile := ant_length / ANT_TILES
-	var middle := SPLASH_SIZE.x / tile / 2.0
-	var floor_y := SPLASH_SIZE.y * (SPLASH_LEVELS.y - SPLASH_LEVELS.x) / tile
+	var tunnels: Array[Dictionary] = []
+	var corners: Array[Vector2] = []
+	var at := NAME_AT
+	for letter in _letters():
+		corners.append(at)
+		for stroke: Array in letter[0]:
+			tunnels.append({"width": STROKE, "points": stroke.map(func(point: Vector2) -> Array: return [at.x + point.x, at.y + point.y])})
+		at.x += letter[1]
+	# The right stem of the H goes on up to the surface.
+	var top := corners[3] + Vector2(4.25, 0.0)
+	tunnels.append({"width": STROKE, "points": [[top.x + 0.7, -2.4], [top.x + 0.5, 0.4], [top.x - 0.25, top.y / 2.0], [top.x, top.y]]})
+	var queen := corners[3] + Vector2(2.125, 4.6)
+	var bowl := corners[6] + Vector2(1.7, 7.9)
+	var map := {"width_tiles": SPLASH_WIDTH, "height_tiles": 26, "ant_start": [queen.x, queen.y], "entrance": [top.x + 0.5, 0.0],
+		"granary": [corners[0].x + 1.0, NAME_AT.y + 0.3], "nursery": [bowl.x, bowl.y], "queen": [queen.x, queen.y], "tunnels": tunnels,
+		"rocks": [{"centre": [4.4, 10.2], "radius": [1.7, 1.4]}, {"centre": [7.6, 19.6], "radius": [1.0, 0.8]}, {"centre": [21.5, 20.2], "radius": [2.1, 1.6]},
+			{"centre": [51.6, 17.6], "radius": [1.9, 1.5]}, {"centre": [38.4, 19.4], "radius": [0.8, 0.65]}, {"centre": [50.4, 4.9], "radius": [0.9, 0.75]},
+			{"centre": [17.5, 3.6], "radius": [0.85, 0.7]}]}
+	# Where each ant is: at which letter, where in it, which way along the ground it goes, and what
+	# it carries. The first is the player's.
+	var places: Array[Array] = [
+		[0, Vector2(3.8, 0.6), 1.0, Ant.Carried.FOOD], [1, Vector2(0.6, 1.6), -1.0, Ant.Carried.NOTHING], [1, Vector2(3.6, 6.4), 1.0, Ant.Carried.NOTHING],
+		[2, Vector2(1.9, 6.0), 1.0, Ant.Carried.NOTHING], [3, Vector2(-0.6, 6.4), -1.0, Ant.Carried.NOTHING], [3, Vector2(4.8, 7.0), 1.0, Ant.Carried.NOTHING],
+		[4, Vector2(0.6, 5.4), 1.0, Ant.Carried.NOTHING], [5, Vector2(3.4, 5.3), 1.0, Ant.Carried.FOOD], [6, Vector2(1.6, 5.0), -1.0, Ant.Carried.NOTHING]]
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["colony"].merge({"starting_ants": places.size(), "starting_larvae": 3}, true)
+	# Twice as fine as in the game, so that the letters are round.
+	tuning["terrain"]["cells_per_tile"] *= 2
 	var viewport := _viewport(SPLASH_SIZE, false)
-	var opens_at := middle - 1.75
-	var ground := _ground({"width_tiles": ceili(middle * 2.0), "height_tiles": 8,
-		"chambers": [{"centre_x": middle + 0.15, "floor_y": floor_y, "width": 10.8, "height": 2.35}],
-		"tunnels": [{"width": 1.35, "points": [[opens_at + 0.2, -2.0], [opens_at, 0.2], [opens_at - 0.3, floor_y - 1.6]]}],
-		"rocks": [{"centre": [middle + 5.35, 0.95], "radius": [0.5, 0.38]}, {"centre": [middle - 5.3, 4.3], "radius": [0.75, 0.5]},
-			{"centre": [middle + 3.2, 4.55], "radius": [0.42, 0.3]}]}, tile * FINER, SPLASH_LEVELS.x * SPLASH_SIZE.y * FINER)
-	var entrance := Entrance.new(0, opens_at)
-	entrance.heap_reach = 1.9
-	ground.entrances = [entrance]
-	viewport.add_child(ground)
-	ground.rebuild()
-	var things := Things.new()
-	things.crumb_colour = _look.crumb_colour
-	things.larva_colour = _look.larva_colour
-	things.tile = tile * FINER
-	things.position = Vector2(SPLASH_SIZE.x * 0.5, SPLASH_SIZE.y * SPLASH_LEVELS.y) * FINER
-	viewport.add_child(things)
-	viewport.add_child(_ant(ant_length, Vector2(SPLASH_SIZE.x * 0.5, SPLASH_SIZE.y * SPLASH_LEVELS.y), SPLASH_EDGE))
+	var view: Node2D = load(VIEW).instantiate()
+	view.begins_at_once = true
+	view.debug_tools = false
+	view.ant_length_tiles = SPLASH_ANT
+	viewport.add_child(view)
+	view._clear()
+	view._start(tuning, map)
+	view._show_portrait()
+	view._driver.speed = 0
+	var world: World = view._driver.world
+	for i in range(places.size()):
+		var ant := world.nest.ants[i]
+		ant.caste = Ant.Caste.WORKER
+		world._movement.place(ant, world.nest.terrain, corners[places[i][0]] + places[i][1])
+		ant.heading = places[i][2]
+		ant.carried = places[i][3]
+	for i in range(world.colony.larvae.size()):
+		world.colony.larvae[i].place = world.nest.floor_below(bowl + Vector2(-0.75 + i * 0.8, -0.2)) - Vector2(0.0, 0.1)
+	await _wait(20)
+	# Only now, because the view fits its camera to the whole nest first.
+	view._fade.color.a = 0.0
+	var zoom: float = SPLASH_SIZE.x * FINER / (SPLASH_WIDTH * view._tile_size)
+	view._camera.zoom = Vector2.ONE * zoom
+	view._camera.position = Vector2(SPLASH_WIDTH / 2.0, SPLASH_WIDTH * SPLASH_SIZE.y / SPLASH_SIZE.x / 2.0 - SKY) * view._tile_size
 	await _wait(6)
 	var picture := _picture(viewport, SPLASH_SIZE)
 	picture.convert(Image.FORMAT_RGB8)
@@ -98,20 +147,20 @@ func _draw_splash() -> void:
 func _draw_icon() -> void:
 	var ant_length := SURE * ANT_SHARE / ANT_SPAN
 	var tile := ant_length / ANT_TILES
-	var stands_at := Vector2(0.5, ICON_LEVELS.y) * LAYER
+	var stands_at := Vector2(0.5, LEVELS.y) * LAYER
 	# The layer behind the ant: a chamber, with a shaft to the sky.
 	var middle := LAYER / tile / 2.0
-	var floor_y := LAYER * (ICON_LEVELS.y - ICON_LEVELS.x) / tile
+	var floor_y := LAYER * (LEVELS.y - LEVELS.x) / tile
 	var behind := _viewport(Vector2i(LAYER, LAYER), false)
 	var ground := _ground({"width_tiles": ceili(middle * 2.0), "height_tiles": 8,
 		"chambers": [{"centre_x": middle, "floor_y": floor_y, "width": 6.3, "height": 2.15}],
 		"tunnels": [{"width": 1.25, "points": [[middle - 0.75, -2.0], [middle - 0.7, 0.2], [middle - 0.95, 1.5]]}]},
-		tile * FINER, ICON_LEVELS.x * LAYER * FINER)
+		tile * FINER, LEVELS.x * LAYER * FINER)
 	behind.add_child(ground)
 	ground.rebuild()
 	# The ant, alone, and once more in plain white, for phones that colour all icons alike.
 	var front := _viewport(Vector2i(LAYER, LAYER), true)
-	front.add_child(_ant(ant_length, stands_at, ICON_EDGE))
+	front.add_child(_ant(ant_length, stands_at, EDGE))
 	var plain := _viewport(Vector2i(LAYER, LAYER), true)
 	plain.add_child(_ant(ant_length, stands_at, 0.0))
 	await _wait(6)
@@ -161,69 +210,6 @@ func _ant(length: float, place: Vector2, edge: float) -> LargeAnt:
 	ant.length_px = length * FINER
 	ant.position = (place - Vector2(length * ANT_MIDDLE, 0.0)) * FINER
 	return ant
-
-
-# What lies in the chamber in the splash: a heap of crumbs and three larvae, drawn finer than in
-# the game. Places are in tiles, from the middle of the floor.
-class Things:
-	extends Node2D
-
-	const CRUMB := 0.3
-	const CRUMBS: Array[Vector2] = [Vector2(-4.35, 0), Vector2(-3.78, 0), Vector2(-3.2, 0), Vector2(-4.06, 1), Vector2(-3.5, 1), Vector2(-3.77, 2)]
-	# Where the middle of each larva is, how large it is, and how far it is turned.
-	const LARVAE: Array[Array] = [[Vector2(4.04, -0.81), 0.78, 0.1], [Vector2(3.42, -0.42), 1.0, 0.0], [Vector2(4.62, -0.31), 0.9, 3.2]]
-	# A larva is a soft grub, bent like a bow: how strongly and how far round it goes, in tiles and
-	# in angles to both sides, and how thick it is at its tail, in the middle and at its head.
-	const BOW := 0.62
-	const ROUND := 0.72
-	const THICK := Vector3(0.2, 0.27, 0.13)
-	const DABS := 60
-	const RINGS := 8
-
-	var crumb_colour: Color
-	var larva_colour: Color
-	var tile: float
-
-	func _draw() -> void:
-		for i in range(CRUMBS.size()):
-			var middle := Vector2(CRUMBS[i].x, -CRUMB - CRUMBS[i].y * CRUMB * 1.68) * tile
-			var colour := crumb_colour.darkened([0.12, 0.03, 0.15, 0.06, 0.0, 0.02][i])
-			draw_circle(middle, CRUMB * tile, colour.darkened(0.42))
-			draw_circle(middle, CRUMB * tile * 0.94, colour)
-			for k in range(8):
-				draw_circle(middle + Vector2(-0.3, -0.34) * CRUMB * tile, CRUMB * tile * (0.52 - k * 0.06), Color(colour.lightened(0.55), 0.13))
-		for larva in LARVAE:
-			_draw_larva(larva[0], larva[1], larva[2])
-
-	# Out of round dabs, each a little further along its back.
-	func _draw_larva(place: Vector2, size: float, turned: float) -> void:
-		draw_set_transform(place * tile, turned, Vector2.ONE * size * tile)
-		for i in range(DABS + 1):
-			draw_circle(_back(i / float(DABS)), _thick(i / float(DABS)) + 0.018, larva_colour.darkened(0.5))
-		# From its sides to its back it gets lighter.
-		for light in range(6):
-			for i in range(DABS + 1):
-				var along := i / float(DABS)
-				draw_circle(_back(along) + Vector2(0.0, -0.05 * light).rotated(-turned) * _thick(along) * 1.6, _thick(along) * (1.0 - light * 0.13),
-					larva_colour.darkened(0.1 - 0.02 * light))
-		for ring in range(1, RINGS + 1):
-			var along := lerpf(0.02, 0.93, ring / (RINGS + 1.0))
-			var out := (_back(along) - Vector2(0.0, BOW)).normalized()
-			var line := PackedVector2Array()
-			for i in range(13):
-				var across := (i / 6.0 - 1.0) * 0.94
-				line.append(_back(along) + out * across * _thick(along) + out.orthogonal() * (across * across - 1.0) * 0.045)
-			draw_polyline(line, Color(larva_colour.darkened(0.36), 0.7), 0.014, true)
-		draw_circle(_back(1.03), _thick(1.0) * 0.52, Color(0.78, 0.61, 0.4))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
-
-	# Along the middle of it, from its tail at 0 to its head at 1.
-	func _back(along: float) -> Vector2:
-		var angle := lerpf(-ROUND, ROUND, along)
-		return Vector2(sin(angle), 1.0 - cos(angle)) * BOW
-
-	func _thick(along: float) -> float:
-		return lerpf(THICK.x, THICK.y, sin(minf(along / 0.45, 1.0) * PI / 2.0)) if along < 0.45 else lerpf(THICK.y, THICK.z, smoothstep(0.45, 1.0, along))
 
 
 # An ant from the side like those in the game, but drawn finer, because here it is as large as a
