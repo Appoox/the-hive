@@ -22,6 +22,8 @@ var facing_sign := 1
 var parts := PackedVector2Array()
 # What an insect looked like that has been dragged into the nest whole. Else null.
 var insect: Insect
+# How fast it is falling, in tiles a second, on its way down into the nest (Foods).
+var falls := 0.0
 # How much there was, and how much is left.
 var full: int
 var crumbs: int

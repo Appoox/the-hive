@@ -248,6 +248,24 @@ func test_through_a_wide_entrance_it_goes_in_whole():
 	assert_eq(_stored(), 12)
 
 
+func test_what_is_dropped_in_tumbles_down_to_a_floor():
+	var insect := _insect(_home() + Vector2(2.0, 0.0), 12, 0.0)
+	_send_out(4, insect.position)
+	_until(func() -> bool: return not nest.remains.is_empty(), 20.0)
+	var body := nest.remains[0]
+	assert_lt(body.position.y, 1.0)
+	_until(func() -> bool: return body.falls == 0.0, 6.0)
+	assert_gt(body.position.y, 3.0)
+	assert_eq(body.parts[0], body.position, "and there they find it")
+	var there := body.position
+	assert_false(nest.terrain.is_solid(nest.terrain.cell_at(there)))
+	for side: float in [-0.25, 0.0, 0.25]:
+		assert_true(nest.terrain.is_solid(nest.terrain.cell_at(there + Vector2(side, 0.3))), "a floor, and no slope")
+	nest.terrain.hollow_out(there + Vector2(0.0, 0.8), 1.2)
+	_tick(1.0)
+	assert_gt(body.position.y, there.y + 0.8, "when that is dug away it falls again")
+
+
 func test_with_enough_meat_they_leave_insects_alone():
 	_give_meat(int(tuning["foods"]["enough_meat"]))
 	var insect := _insect(_home() + FAR, 24)

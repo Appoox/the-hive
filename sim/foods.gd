@@ -44,6 +44,8 @@ const FROM_WALL := 0.9
 const SAME_NURSERY := Vector2(9.0, 1.5)
 # An ant that has got nothing else to eat takes meat, from this hunger on, as a share.
 const EATS_MEAT_FROM := 0.7
+# What is dropped into the nest falls so much faster every second, in tiles a second.
+const FALLS := 26.0
 # How long an ant bows when she lays a piece down, in seconds.
 const LAYS_DOWN_FOR := 0.45
 
@@ -148,6 +150,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			ant.state = Ant.State.CLEARING
 		if ant.state == Ant.State.BRINGING_MEAT:
 			_bring(ant, world, dt)
+	for body in world.nest.remains:
+		if body.of == Remains.Of.INSECT:
+			_tumble(body, world.nest, dt)
 	_clear_old_larders(world.nest)
 
 
@@ -376,10 +381,9 @@ func _look_if_home(insect: Insect, home: Entrance, holders: Array[Ant], world: W
 		world.report(SimEvent.Type.INSECT_HOME, SceneSim.SceneId.SURFACE, insect.position, insect.id)
 		return
 	var nest := world.nest
-	var body := Remains.new(Remains.Of.INSECT, insect.id, nest.floor_below(Vector2(home.x, 0.4)), insect.pieces, INF)
+	var body := Remains.new(Remains.Of.INSECT, insect.id, Vector2(home.x, 0.4), insect.pieces, INF)
 	body.insect = insect
 	nest.remains.append(body)
-	nest.way_to_remains = null
 	insect.pieces = 0
 	for ant in holders:
 		_let_go(ant)
@@ -389,6 +393,46 @@ func _look_if_home(insect: Insect, home: Entrance, holders: Array[Ant], world: W
 
 
 # --- In the nest ------------------------------------------------------------------------------
+
+# One tick of an insect that has been dropped in. It falls, slides on down wherever it is steep, and
+# comes to lie on a floor, as deep as the shaft takes it. It falls again if that is dug away.
+func _tumble(body: Remains, nest: NestSim, dt: float) -> void:
+	body.falls += FALLS * dt
+	var left := body.falls * dt
+	while left > 0.0:
+		var to := _next_down(body, nest.terrain)
+		if to == body.position:
+			if body.parts[0] != to:
+				body.parts = [to]
+				nest.way_to_remains = null  # There is a way to it from now on.
+			body.falls = 0.0
+			return
+		left -= body.position.distance_to(to)
+		body.position = to
+
+
+# Where it gets to in a small step, or where it is if it can fall no further.
+static func _next_down(body: Remains, terrain: Terrain) -> Vector2:
+	var cell := 1.0 / terrain.cells_per_tile
+	var place := body.position
+	var is_open := func(at: Vector2) -> bool: return not terrain.is_solid(terrain.cell_at(at))
+	if is_open.call(place + Vector2(0.0, cell * 0.5)):
+		# It keeps away from the walls on its way.
+		var room := Vector2.ZERO
+		for side: float in [-1.0, 1.0]:
+			var far := cell
+			while far < 1.0 and is_open.call(place + Vector2(side * far, 0.0)):
+				far += cell
+			room += Vector2(side, 0.0) * far
+		var aside := clampf(room.x * 0.5, -cell * 0.5, cell * 0.5)
+		if not is_open.call(place + Vector2(aside, cell * 0.5)):
+			aside = 0.0
+		return place + Vector2(aside, cell * 0.5)
+	for side: float in [1.0, -1.0]:
+		if is_open.call(place + Vector2(side * cell, 0.0)) and is_open.call(place + Vector2(side * cell, cell)):
+			return place + Vector2(side * cell, cell * 0.5)
+	return place
+
 
 # Where meat is stored now: beside the brood, at one end of the nursery's floor.
 func larder_of(nest: NestSim) -> NestSim.Store:
