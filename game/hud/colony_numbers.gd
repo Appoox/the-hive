@@ -4,7 +4,8 @@
 # jaws. In signs and numbers, without a word (NOT_IN_V1 #25).
 #
 # A number changes colour if that is what holds the colony back: food when there is
-# none left, and ants when the nest has no room for another (§8.3).
+# none left, ants when the nest has no room for another (§8.3), and larvae when the queen is
+# dead.
 class_name ColonyNumbers
 extends Control
 
@@ -13,23 +14,12 @@ extends Control
 const HEIGHT := 72.0
 const PADDING := 24.0
 const CORNER_RADIUS := 18
-const SIGN_SIZE := 48.0
+const SIGN_SIZE := Signs.SIZE
 const SIGN_GAP := 12.0
 const NEXT_GAP := 42.0
 const FONT_SIZE := 40
 # Room for so many digits, so that nothing moves about while the numbers change.
 const DIGITS := 3
-# The signs. An ant from above, a larva as it lies in the nursery, and crumbs heaped up as
-# they are in the granary: where each lies, from the middle, and how large they are.
-const ANT_LENGTH := 48.0
-# With its antennae an ant reaches further ahead of its middle than behind it, by so much
-# of its length on average.
-const ANT_AHEAD := 0.1
-const LARVA_RADII := Vector2(23.0, 12.65)
-const CRUMBS: Array[Vector2] = [Vector2(-11.5, 9.0), Vector2(11.5, 9.0), Vector2(0.0, -10.5)]
-const CRUMB_RADIUS := 11.5
-# How much darker one is than the next.
-const CRUMB_SHADE := 0.1
 # The place for what the ant carries: a frame, and the crumb in it.
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
@@ -41,10 +31,9 @@ var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
-# goes hungry and whether it is crowded.
+# goes hungry, whether it is crowded, and whether the queen is dead.
 var _said: Array = []
-var _ant_sign: ArrayMesh
-var _larva_sign: ArrayMesh
+var _signs := Signs.new()
 
 
 func _init() -> void:
@@ -53,10 +42,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_ant_sign = AntShape.sign_from_above(ANT_LENGTH)
-	var larva := Silhouette.new()
-	larva.add_shape(AntShape.ellipse(Vector2.ZERO, LARVA_RADII), Vector2.ZERO)
-	_larva_sign = larva.to_mesh()
+	_signs.crumb_colour = crumb_colour
+	_signs.larva_colour = larva_colour
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * 3.0 + SIGN_SIZE, HEIGHT)
 	driver.ticked.connect(_read)
 	_read()
@@ -67,7 +54,7 @@ func _read() -> void:
 	var world := driver.world
 	var ant := driver.possessed_ant()
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
-		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded]
+		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded, world.colony.is_queen_dead]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -80,16 +67,14 @@ func _draw() -> void:
 	draw_style_box(strip, Rect2(Vector2.ZERO, size))
 	var step := SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP
 	var middle := Vector2(PADDING + SIGN_SIZE / 2.0, HEIGHT / 2.0)
-	for i in range(CRUMBS.size()):
-		_draw_crumb(middle + CRUMBS[i], CRUMB_RADIUS, crumb_colour.darkened(CRUMB_SHADE * i))
+	_signs.draw_crumbs(self, middle)
 	_draw_number(middle, _said[0], _said[4])
 	middle.x += step
-	var ahead := Vector2.from_angle(-PI / 4.0)
-	draw_mesh(_ant_sign, null, Transform2D(ahead.angle(), middle - ahead * ANT_LENGTH * ANT_AHEAD), TouchControl.TEXT_COLOUR)
+	_signs.draw_ant(self, middle)
 	_draw_number(middle, _said[1], _said[5])
 	middle.x += step
-	draw_mesh(_larva_sign, null, Transform2D(-PI / 8.0, middle), larva_colour)
-	_draw_number(middle, _said[2], false)
+	_signs.draw_larva(self, middle)
+	_draw_number(middle, _said[2], _said[6])
 	middle.x += step
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
@@ -98,21 +83,13 @@ func _draw() -> void:
 	frame.border_color = TouchControl.DIM_COLOUR
 	draw_style_box(frame, Rect2(middle - Vector2.ONE * SIGN_SIZE / 2.0, Vector2.ONE * SIGN_SIZE))
 	if _said[3] == Ant.Carried.FOOD:
-		_draw_crumb(middle, CARRIED_RADIUS, crumb_colour)
+		_signs.draw_crumb(self, middle, CARRIED_RADIUS, crumb_colour)
 	elif _said[3] == Ant.Carried.LARVA:
-		draw_mesh(_larva_sign, null, Transform2D(-PI / 8.0, Vector2.ONE * CARRIED_LARVA_SCALE, 0.0, middle), larva_colour)
+		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
 
 
-# To the right of the sign around `middle`.
 func _draw_number(middle: Vector2, number: int, is_what_it_lacks: bool) -> void:
-	var font := ThemeDB.fallback_font
-	var baseline := middle.y + (font.get_ascent(FONT_SIZE) - font.get_descent(FONT_SIZE)) * 0.5
-	draw_string(font, Vector2(middle.x + SIGN_SIZE / 2.0 + SIGN_GAP, baseline), str(number), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
-		TouchControl.CHANGED_COLOUR if is_what_it_lacks else TouchControl.TEXT_COLOUR)
-
-
-func _draw_crumb(middle: Vector2, radius: float, colour: Color) -> void:
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle, radius), false, colour)
+	Signs.draw_number(self, middle, str(number), FONT_SIZE, TouchControl.CHANGED_COLOUR if is_what_it_lacks else TouchControl.TEXT_COLOUR)
 
 
 func _number_width() -> float:

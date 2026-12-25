@@ -93,10 +93,13 @@ func rebuild_around(centre: Vector2, radius: float) -> void:
 	var reach := Vector2(radius, radius)
 	var low := terrain.cell_at(centre - reach)
 	var high := terrain.cell_at(centre + reach)
-	# One cell further out than the change itself, because each cell's texel is
-	# a count over the 3x3 block around it.
-	var cells := Rect2i(low, high - low + Vector2i.ONE).grow(1)
-	cells = cells.intersection(Rect2i(0, 0, terrain.width, terrain.height))
+	rebuild_cells(Rect2i(low, high - low + Vector2i.ONE))
+
+
+# The same after cells in this rectangle have changed. It goes one cell further out than the
+# change itself, because each cell's texel is a count over the 3x3 block around it.
+func rebuild_cells(changed: Rect2i) -> void:
+	var cells := changed.grow(1).intersection(Rect2i(0, 0, terrain.width, terrain.height))
 	if not cells.has_area():
 		return
 	_image.blit_rect(_smoothed(cells), Rect2i(Vector2i.ZERO, cells.size), cells.position)

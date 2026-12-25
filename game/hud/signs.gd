@@ -1,0 +1,93 @@
+# game/hud/signs.gd
+# The signs that stand before numbers instead of words (NOT_IN_V1 #25, DESIGN.md §11.2,
+# §15.5): each looks like the thing in the game that is counted. Whoever draws with them has a
+# Signs of its own and keeps it, because what is drawn needs the meshes for as long as it is on
+# the screen.
+class_name Signs
+extends RefCounted
+
+# All of them are about this large, in design pixels.
+const SIZE := 48.0
+const LARVA_RADII := Vector2(23.0, 12.65)
+const CRUMBS: Array[Vector2] = [Vector2(-11.5, 9.0), Vector2(11.5, 9.0), Vector2(0.0, -10.5)]
+const CRUMB_RADIUS := 11.5
+# How much darker one crumb is than the next.
+const CRUMB_SHADE := 0.1
+# An ant's feelers reach further ahead of its middle than its legs do behind it, by so much of
+# its length on average.
+const ANT_AHEAD := 0.1
+# The worm, as a line that winds: how long, how far to each side and how thick.
+const WORM_LENGTH := 46.0
+const WORM_WINDS := 8.0
+const WORM_WIDTH := 10.0
+const WORM_POINTS := 16
+
+var larva_colour := Color.WHITE
+var crumb_colour := Color.WHITE
+var worm_colour := Color.WHITE
+var queen_colour := Color.WHITE
+
+var _ant := AntShape.sign_from_above(SIZE)
+var _larva: ArrayMesh
+
+
+func _init() -> void:
+	var shape := Silhouette.new()
+	shape.add_shape(AntShape.ellipse(Vector2.ZERO, LARVA_RADII), Vector2.ZERO)
+	_larva = shape.to_mesh()
+
+
+func draw_ant(canvas: CanvasItem, middle: Vector2, colour := TouchControl.TEXT_COLOUR) -> void:
+	var ahead := Vector2.from_angle(-PI / 4.0)
+	canvas.draw_mesh(_ant, null, Transform2D(ahead.angle(), middle - ahead * SIZE * ANT_AHEAD), colour)
+
+
+func draw_larva(canvas: CanvasItem, middle: Vector2, share := 1.0) -> void:
+	canvas.draw_mesh(_larva, null, Transform2D(-PI / 8.0, Vector2.ONE * share, 0.0, middle), larva_colour)
+
+
+# The canvas needs mipmaps for them (TEXTURE_FILTER_LINEAR_WITH_MIPMAPS).
+func draw_crumbs(canvas: CanvasItem, middle: Vector2) -> void:
+	for i in range(CRUMBS.size()):
+		draw_crumb(canvas, middle + CRUMBS[i], CRUMB_RADIUS, crumb_colour.darkened(CRUMB_SHADE * i))
+
+
+func draw_crumb(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:
+	canvas.draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle, radius), false, colour)
+
+
+# For how long: a clock.
+func draw_clock(canvas: CanvasItem, middle: Vector2) -> void:
+	canvas.draw_arc(middle, SIZE * 0.42, 0.0, TAU, 40, TouchControl.TEXT_COLOUR, 4.5, true)
+	canvas.draw_polyline(PackedVector2Array([middle + Vector2(0.0, -SIZE * 0.28), middle, middle + Vector2(SIZE * 0.19, SIZE * 0.1)]), TouchControl.TEXT_COLOUR, 4.5, true)
+
+
+# A worm, crossed out if it has been killed.
+func draw_worm(canvas: CanvasItem, middle: Vector2, is_killed: bool) -> void:
+	var line := PackedVector2Array()
+	for i in range(WORM_POINTS + 1):
+		var along := i / float(WORM_POINTS) - 0.5
+		line.append(middle + Vector2(along * WORM_LENGTH, sin(along * TAU * 1.25) * WORM_WINDS))
+	canvas.draw_polyline(line, worm_colour, WORM_WIDTH, true)
+	for end: Vector2 in [line[0], line[-1]]:
+		canvas.draw_circle(end, WORM_WIDTH / 2.0, worm_colour, true, -1.0, true)
+	if is_killed:
+		draw_cross(canvas, middle)
+
+
+func draw_queen(canvas: CanvasItem, middle: Vector2) -> void:
+	for part: Array in [[Vector2(-9.0, 0.0), Vector2(15.0, 9.5)], [Vector2(10.0, 0.0), Vector2(8.0, 5.5)], [Vector2(21.0, 0.0), Vector2(5.0, 4.5)]]:
+		canvas.draw_colored_polygon(AntShape.ellipse(middle + part[0], part[1]), queen_colour)
+
+
+func draw_cross(canvas: CanvasItem, middle: Vector2) -> void:
+	for side: float in [1.0, -1.0]:
+		var half := Vector2(SIZE * 0.32, SIZE * 0.32 * side)
+		canvas.draw_line(middle - half, middle + half, TouchControl.TEXT_COLOUR, 4.0, true)
+
+
+# A number to the right of a sign around `middle`, as high as the sign.
+static func draw_number(canvas: CanvasItem, middle: Vector2, text: String, font_size: int, colour := TouchControl.TEXT_COLOUR) -> void:
+	var font := ThemeDB.fallback_font
+	var baseline := middle.y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+	canvas.draw_string(font, Vector2(middle.x + SIZE / 2.0 + 12.0, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)

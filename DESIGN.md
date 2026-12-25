@@ -146,12 +146,14 @@ res://
     tick_input.gd           #   What the player tells the possessed ant on one tick
     rng.gd                  #   The single seeded RNG
     world_state.gd          #   A whole World as bytes, and a World of them again
+    chronicle.gd            #   What is remembered of a colony's life, for its end
     tuning_check.gd         #   Finds missing and impossible numbers in tuning.json
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11
     surface_view/           #   The ground, food, stones, twigs and wind, seen from above
     start/                  #   The start picture and its signs (§15.5)
+    end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
@@ -173,10 +175,11 @@ res://
       touch_control.gd      #   What every button and slider is built on
     hud/
       colony_numbers.gd     #   Food, ants, larvae and what your ant carries (§11.2)
+      signs.gd              #   What stands before a number instead of a word
       pause_button.gd
       deed_button.gd        #   The button for taking up, putting down and closing (§11.1)
       alarm_button.gd
-      again_button.gd       #   Begins another colony when this one is dead
+      again_button.gd       #   For another colony, once the queen or the last ant is dead
       scent_button.gd       #   Shows scent plainly (§5.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
@@ -622,8 +625,8 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 
 ### 8.5 Fail conditions
 
-- Queen dies, or
-- Zero ants remain
+- Zero ants remain. Then its life is shown once more (§15.5).
+- When the queen dies nobody takes her place, and there will be no more larvae. Until v0.6 that was the end. Now the colony lives on until its last ant is gone, and as soon as she is dead a button in the top right corner leads to the start picture. The number of larvae turns amber.
 
 ### 8.6 Hunger
 
@@ -997,7 +1000,7 @@ Decided on 25 December 2026:
 - **Small hands show what the thumb does,** such as a swipe into the ground, each only until it has been done once. There are still no words.
 - **When the queen is dead the colony lives on,** without new larvae, until its last ant is gone. That is closest to nature: in one kind of ant [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/).
 - **Nobody replaces her.** Colonies of many kinds do raise new queens when theirs is gone. But those hardly ever take her place, because they [mate on their flight and do not come back](https://archive.org/download/biostor-174824/biostor-174824.pdf). In Argentine ants they [mate in the nest and begin to lay at once](https://groups.csail.mit.edu/mac/projects/psyche/95/95-059.html); that was offered, and not taken.
-- **The end is shown:** the view goes out to the whole nest, it gets dark, and there are numbers: how many minutes it lived, how many ants it had at most, how many larvae it raised. More elaborate than that; how is still to be worked out.
+- **The end is shown:** the view goes out to the whole nest, it gets dark, and there are numbers: how many minutes it lived, how many ants it had at most, how many larvae it raised. More elaborate than that.
 - **Nobody wins.** A strong colony goes on until it is lost.
 - **A colony is kept** when you leave the app, and stands still while it is closed.
 - **Tune and Colony stay in the build** for now.
@@ -1006,8 +1009,8 @@ Decided on 25 December 2026:
 **In this order:**
 
 1. **A colony is kept** (`sim/world_state.gd`, `game/colony_file.gd`): once a minute, and whenever the app is left. `WorldState` has no list of what has to be kept. It goes from the World to everything that it has, and notes every variable by its name, so that what is added one day is kept too. What can be worked out again is left out, such as the ways through the nest. That makes 11 KB for 50 ants, and takes 5 ms on the development machine. A colony that is taken up again goes by today's `tuning.json`.
-2. **The start picture** (`game/start/`): the whole nest as it was left, and three signs below it: go on, a new colony with a large nest, and one with a small nest. As long as a colony lives, the signs for a new one have to be held until their ring is full. The small nest (`data/maps/small_nest.json`) has a single chamber for the queen, the brood and the store. It starts with the queen, 3 workers, 1 larva and 4 crumbs, and its first worm comes after nine minutes instead of four and a half (`small_start` in `data/tuning.json`).
-3. A colony without its queen, and how its end is shown.
+2. **The start picture** (`game/start/`): the whole nest as it was left, and three signs below it: go on, a new colony with a large nest, and one with a small nest. As long as a colony lives, the signs for a new one have to be held until their ring is full. The small nest (`data/maps/small_nest.json`) has a single chamber for the queen, the brood and the store. It starts with the queen, 3 workers, 1 larva and 4 crumbs, and its first worm comes after nine minutes instead of four and a half (`small_start` in `data/tuning.json`). It is harder: with the scripted player it had 18 ants on average after half an hour, instead of 32, and one of six died. Left alone five of six died with the first worm.
+3. **A colony without its queen** lives on (§8.5). **When its last ant is gone** the view goes out to the whole nest (`game/end/end_picture.gd`), and its life goes by once more in five to eleven seconds: the nest grows as it was dug, bite by bite, and below it a curve shows how many ants there were. Every worm has its mark there, crossed out if it was killed, and so has the queen's death. Then there are five numbers: minutes lived, ants at most, larvae raised, crumbs brought home, and worms killed of those that came. A touch goes straight to these. What it needs is noted from the first tick on in `sim/chronicle.gd`.
 4. Hands that show the strokes.
 5. A nest of its own for every game.
 6. The icon and the splash screen.
@@ -1023,6 +1026,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How the worm's scent works in detail** (§9) — the decisions were that the wind carries it, that it stays on the ground for about a minute, that ants which come across it raise the alarm, and that soldiers do not bite while alarm is weak. That each ant minds each worm's scent only once in either scene, that a forager runs home only from what the wind carries, and that a soldier which has begun to bite goes on are defaults I added. Without the first the nest would alarm itself again and again for a minute after every raid.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How a game begins in detail** (§15.5) — the decisions were a start picture with a sign to go on and signs for a new colony that are always there, two ways to begin, and that a new colony ends the old one. That such a sign has to be held as long as a colony lives, that the nest is to be seen behind the signs, and with what the small nest starts are defaults I added.
+- **How the end is shown** (§15.5) — the decisions were the view of the whole nest, the dark, and three numbers, and that it is more elaborate than that. The nest that grows again, the curve with its marks, and the last two numbers are what I made of that. So is the button that is there as soon as the queen is dead: nobody has to wait for the last ant.
 - **How the queen walks in detail** (§7.2) — the decision was that she strolls and lays anywhere, gets away from the worm, and comes to your crumb. How often she strolls, that she goes to the brood more often than elsewhere, that alarm makes her run too, that she waits for the button instead of taking the crumb, and that she lets you store it at the store are defaults I added.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, that it takes two or three to open a hole, and that strokes do nothing for a moment after breaking through are defaults I added.
 - **Where larvae lie** (§8.2) — in beds beside the middle of the nursery. And that a larva grows neither in anybody's jaws nor outside.

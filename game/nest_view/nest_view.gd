@@ -157,6 +157,11 @@ var _hud: CanvasLayer
 # picture of the whole nest on the screen now, behind that or at the end of a colony.
 var _start_picture: StartPicture
 var _is_portrait := false
+# What is shown when a colony has come to its end, and for that its nest as it was once, and how
+# many of the bites that were dug since are to be seen in it.
+var _end_picture: EndPicture
+var _past: Terrain
+var _past_bites := 0
 # Seconds until the colony is written to its file again.
 var _until_keep := KEEPS_EVERY
 
@@ -216,6 +221,62 @@ func _go_on() -> void:
 	_fade.color.a = 1.0
 
 
+# Without a queen there is a button for another colony. And when the last ant is gone there is
+# nothing left to do but to look back.
+func _look_after_colony() -> void:
+	_again_button.visible = _driver.world.colony.is_queen_dead
+	if _driver.world.colony.is_dead and _end_picture == null:
+		_end()
+
+
+# Where another colony is chosen. For the checks it begins at once.
+func _begin_again() -> void:
+	if begins_at_once:
+		_restart()
+	else:
+		_open()
+
+
+# The life of a colony that is no more (EndPicture).
+func _end() -> void:
+	_keep()
+	var nest := _driver.world.nest
+	_past = nest.terrain.as_it_was(_driver.world.chronicle.first_ground)
+	_past_bites = 0
+	_terrain_renderer.terrain = _past
+	_terrain_renderer.rebuild()
+	for shown in _layers[SceneSim.SceneId.NEST].get_children():
+		shown.visible = shown == _terrain_renderer
+	_end_picture = EndPicture.new()
+	_end_picture.layer = START_LAYER
+	_end_picture.chronicle = _driver.world.chronicle
+	_end_picture.show_nest_at = _show_past
+	_end_picture.signs.larva_colour = larva_colour
+	_end_picture.signs.crumb_colour = crumb_colour
+	_end_picture.signs.worm_colour = worm_colour
+	_end_picture.signs.queen_colour = queen_colour.lightened(0.45)
+	_end_picture.begins_anew.connect(_begin_again, CONNECT_DEFERRED)
+	add_child(_end_picture)
+	_show_portrait()
+	_fade.color.a = 1.0
+
+
+# Digs the nest again, up to what it was after so many seconds.
+func _show_past(seconds: float) -> void:
+	var chronicle := _driver.world.chronicle
+	var until := chronicle.bites_by(seconds)
+	if until == _past_bites:
+		return
+	var first := chronicle.bites_until[_past_bites - 1] if _past_bites > 0 else 0
+	var opened := chronicle.cells.slice(first, chronicle.bites_until[until - 1])
+	_past_bites = until
+	_past.show_open(opened)
+	var area := Rect2i(opened[0] % _past.width, floori(float(opened[0]) / _past.width), 1, 1)
+	for cell in opened:
+		area = area.merge(Rect2i(cell % _past.width, floori(float(cell) / _past.width), 1, 1))
+	_terrain_renderer.rebuild_cells(area)
+
+
 # A picture of the whole nest, without any buttons, and with room below it.
 func _show_portrait() -> void:
 	_is_portrait = true
@@ -227,15 +288,14 @@ func _show_portrait() -> void:
 	_show_scene(SceneSim.SceneId.NEST)
 
 
-# What a picture of the nest has to show, in tiles: from the sky down to the lowest chamber, and
-# from the one that goes furthest to the left to the one that goes furthest to the right.
+# What a picture of the nest has to show, in tiles: from the sky down to the lowest place that is
+# open, and from the leftmost to the rightmost.
 func _nest_extent() -> Rect2:
-	var layout := _driver.world.nest.layout
-	var extent := Rect2(layout.shaft[0].x, -SKY_OVER_NEST, 0.0, 0.0)
-	for point in layout.shaft:
-		extent = extent.expand(point)
-	for chamber in layout.chambers:
-		extent = extent.expand(Vector2(chamber.far_end, chamber.floor_y))
+	var ground := _driver.world.nest.terrain
+	var extent := Rect2(_driver.world.nest.entrances[0].x, 0.0, 0.0, 0.0)
+	for i in range(ground.open_tiles.size()):
+		if ground.open_tiles[i] == 1:
+			extent = extent.merge(Rect2(i % ground.width_tiles(), floori(float(i) / ground.width_tiles()), 1.0, 1.0))
 	return Rect2(extent.position.x - PORTRAIT_MARGIN.x, -SKY_OVER_NEST, extent.size.x + PORTRAIT_MARGIN.x * 2.0, extent.end.y + SKY_OVER_NEST + PORTRAIT_MARGIN.y)
 
 
@@ -294,6 +354,7 @@ func _clear() -> void:
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
 	_start_picture = null
+	_end_picture = null
 	_is_portrait = false
 	for child in get_children():
 		remove_child(child)
@@ -319,7 +380,7 @@ func _start(tuning: Dictionary, map_path := MAP_PATH, kept: World = null) -> voi
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
 	_driver.ticked.connect(_go_along)
-	_driver.ticked.connect(func() -> void: _again_button.visible = _driver.world.colony.is_dead)
+	_driver.ticked.connect(_look_after_colony)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
@@ -430,8 +491,9 @@ func _build_hud() -> void:
 	_alarm_button.colour = alarm_colour
 	_thumb_buttons.add_child(_alarm_button)
 	_again_button = AgainButton.new()
+	_again_button.visible = false
 	# Deferred, because the button that was tapped is one of the things to go.
-	_again_button.tapped.connect(_restart if begins_at_once else _open, CONNECT_DEFERRED)
+	_again_button.tapped.connect(_begin_again, CONNECT_DEFERRED)
 	hud.add_child(_again_button)
 
 
@@ -449,7 +511,6 @@ func _place_thumb_buttons() -> void:
 	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
 	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
 	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - THUMB_GAP)
-	_again_button.position = area.get_center() - AgainButton.SIZE / 2.0
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
@@ -749,6 +810,7 @@ func _fit_view() -> void:
 		var area := TouchControl.safe_area(get_viewport())
 		_scent_button.position = Vector2(area.end.x - SCREEN_MARGIN - ScentButton.SIZE.x, SCREEN_MARGIN)
 		_pause_button.position = _scent_button.position - Vector2(PauseButton.SIZE.x + BUTTON_GAP, 0.0)
+		_again_button.position = _pause_button.position - Vector2(AgainButton.SMALL.x + BUTTON_GAP, 0.0)
 		_colony_numbers.position = Vector2(area.get_center().x - _colony_numbers.size.x / 2.0,
 			SCREEN_MARGIN + (ScentButton.SIZE.y - _colony_numbers.size.y) / 2.0)
 		_place_thumb_buttons()

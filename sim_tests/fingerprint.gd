@@ -41,6 +41,9 @@ static func of(world: World) -> PackedByteArray:
 	var queen := world.nest.queen
 	state.append([queen.place, queen.side, queen.facing, queen.doing, queen.time_left, queen.left, queen.right, queen.crumbs, queen.larva_id,
 		queen._goal, queen._meets_in])
+	var chronicle := world.chronicle
+	state.append([chronicle.seconds, chronicle.ants, chronicle.most_ants, chronicle.larvae_raised, chronicle.crumbs_brought, chronicle.worms_at,
+		chronicle.worms_ended, chronicle.queen_died_at, chronicle.bites_at, chronicle.bites_until, chronicle.cells])
 	state.append([world.nest.is_alarmed, world.nest.alarm_place, world.raids().next_in, world.raids().visits, world.alarm()._raised, world.alarm()._noted_ago,
 		world.closing()._last.middle if world.closing()._last != null else Vector2.ZERO])
 	for plug in world.nest.plugs:

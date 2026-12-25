@@ -192,7 +192,7 @@ played (`DESIGN.md` §15.5):
 
 - [x] Item 1 — a colony that is kept when you leave the app (`sim/world_state.gd`, `game/colony_file.gd`)
 - [x] Item 2 — the start picture, and a new colony with a large or a small nest (`game/start/`)
-- [ ] Item 3 — a colony that lives on without its queen, and how its end is shown
+- [x] Item 3 — a colony that lives on without its queen (`DESIGN.md` §8.5), and how its end is shown (`sim/chronicle.gd`, `game/end/`)
 - [ ] Item 4 — hands that show the strokes
 - [ ] Item 5 — a nest of its own for every game
 - [ ] Item 6 — the icon and the splash screen

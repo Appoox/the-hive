@@ -58,7 +58,8 @@ var soldier_ratio := 0.0
 var soldier_ratio_most := 0.0
 # How much alarm there has been lately. It is forgotten little by little.
 var alert := 0.0
-# Set once no ant is left or the queen is dead, and for good (DESIGN.md §8.5).
+# Set once no ant is left, and for good (DESIGN.md §8.5). Without its queen a colony lives on
+# until then, but there will be no more larvae.
 var is_dead := false
 var is_queen_dead := false
 
@@ -161,10 +162,11 @@ func hear_alarm(amount: float) -> void:
 	alert += amount
 
 
-# The queen has been killed. That is the end of the colony.
+# The queen has been killed. Nobody will take her place. In a few kinds of ant that can happen,
+# but in most a new queen flies off to mate and does not come back (DESIGN.md §15.5).
 func lose_queen() -> void:
 	is_queen_dead = true
-	is_dead = true
+	gifts = 0
 
 
 func store_crumb() -> void:
@@ -232,6 +234,8 @@ func hunger_share(larva: Larva) -> float:
 func lay(dt: float, ant_count: int, is_ready := true) -> Larva:
 	intake *= exp(-dt / _intake_time)
 	alert *= exp(-dt / _alert_time)
+	if is_queen_dead:
+		return null
 	# Each larva counts as the ant it will be. Without that the queen would only
 	# notice them once they have grown up, and by then have laid too many.
 	var left_over := intake * _intake_trusted - (ant_count + larvae.size()) * _food_upkeep_per_ant

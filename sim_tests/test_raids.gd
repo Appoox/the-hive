@@ -249,14 +249,15 @@ func test_without_brood_it_goes_for_the_store():
 	assert_false(world.colony.is_dead)
 
 
-func test_with_nothing_else_to_eat_it_kills_the_queen_and_that_is_the_end():
+func test_with_nothing_else_to_eat_it_kills_the_queen_and_the_colony_lives_on_without_her():
 	_build_defenceless()
 	world.colony.larvae.clear()
 	world.colony.food = 0.0
 	var worm := _send()
 	_bring_close(worm)
 	assert_true(_tick_until(func() -> bool: return world.colony.is_queen_dead, 60.0))
-	assert_true(world.colony.is_dead)
+	assert_false(world.colony.is_dead)
+	assert_eq(world.chronicle.queen_died_at, roundi(world.chronicle.seconds), "it is written down")
 	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_DIED).size(), 1)
 
 

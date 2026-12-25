@@ -90,6 +90,6 @@ func run() -> void:
 	# The end.
 	world.colony.lose_queen(); await frames(8); await shot("worm_end")
 	ok(view._again_button.visible, "without a queen there is a button to begin again")
-	await tap(view._again_button); await frames(10)
+	await tap(view._again_button); await frames(14)
 	ok(view._driver.world != world and not view._driver.world.colony.is_dead and not view._again_button.visible, "and it does: seed %d" % view._driver.world.world_seed)
 	print("%d checks, %d failed" % [checks, failed]); quit()

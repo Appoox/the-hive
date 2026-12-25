@@ -54,7 +54,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.PUT_DOWN_FOOD
 		# If both are in reach it is the nearer one.
 		var to_store := ant.position.distance_to(world.nest.granary)
-		var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_dead else INF
+		var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
 		if minf(to_store, to_queen) > granary_reach:
 			return Deed.PUT_DOWN_FOOD
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD

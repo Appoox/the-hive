@@ -72,6 +72,8 @@ var _last_way := 0
 # terrain.cells_opened_at_top as it was when entrances were last looked for.
 var _top_cells_opened := 0
 var _errands: Array[Errand] = []
+# Where it is written down what has been dug, for the end. Null if nobody lives here.
+var chronicle: Chronicle
 
 
 func _init(nest_terrain: Terrain) -> void:
@@ -270,6 +272,8 @@ func _build_next_way(movement: Movement) -> void:
 func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEvent]) -> void:
 	events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, centre, ant.id))
 	spoil.append(Hauling.Pile.new(centre, cells))
+	if chronicle != null:
+		chronicle.note_bite(cells, terrain.width)
 
 
 # DESIGN.md §3.3 step 6: moves every ant in id order, and reports each dig

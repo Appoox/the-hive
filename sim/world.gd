@@ -41,6 +41,8 @@ var surface: SurfaceSim
 var possessed_id := -1
 # The colony: its food, its brood and what the queen does.
 var colony: Colony
+# What will be told about it when it is over.
+var chronicle := Chronicle.new()
 
 var _movement: Movement
 var _foraging: Foraging
@@ -124,6 +126,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null:
 		return null
+	world.chronicle.first_ground = terrain.materials_snapshot()
+	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance.
 	world._hauling.heap_up(world.nest.entrances[0], floori(terrain.open_area() / world._hauling.spoil_load))
 	world.scenes = [world.nest, world.surface]
@@ -194,6 +198,7 @@ static func _is_sim_tuning_valid(sim_tuning: Dictionary) -> bool:
 # §3.3. Changing the order changes behaviour, so the steps not built yet are
 # listed where they will go.
 func tick(input: TickInput) -> void:
+	var told_before := _events.size()
 	_apply_input(input)
 	# 1. Decay and diffuse the pheromone fields, in both scenes.
 	for scene in scenes:
@@ -227,11 +232,17 @@ func tick(input: TickInput) -> void:
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
-		nest.queen.update(self, tick_seconds, _rng)
+		if not colony.is_queen_dead:
+			nest.queen.update(self, tick_seconds, _rng)
 		_update_colony()
-	# 8. Check fail conditions. The queen's death is one, and Raids sees to that.
-	if living_ants().is_empty():
-		colony.is_dead = true
+	# 8. Check fail conditions. Without its queen a colony lives on for a while, but there will
+	#    be no more larvae. It is over when the last ant is gone.
+	if not colony.is_dead:
+		for i in range(told_before, _events.size()):
+			chronicle.hear(_events[i])
+		var ant_count := living_ants().size()
+		chronicle.live(tick_seconds, ant_count)
+		colony.is_dead = ant_count == 0
 	# 9. Emit events. Nothing to do: every step appends to _events as it goes,
 	#    and game/ drains them between ticks with drain_events().
 	tick_count += 1

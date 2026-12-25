@@ -359,6 +359,24 @@ func dig_progress_snapshot() -> PackedFloat64Array:
 	return _dig_progress.duplicate()
 
 
+# A terrain of the same size, made of these materials: this one as it was when they were noted
+# (Chronicle). It is only for showing.
+func as_it_was(materials: PackedByteArray) -> Terrain:
+	var past := Terrain.new()
+	past.cells_per_tile = cells_per_tile
+	past.width = width
+	past.height = height
+	past._materials = materials.duplicate()
+	past._dig_progress.resize(width * height)
+	return past
+
+
+# Opens cells in such a terrain, given by their places in the grid.
+func show_open(places: PackedInt32Array) -> void:
+	for place in places:
+		_materials[place] = TileMaterial.OPEN
+
+
 # Digs a SOIL cell for `seconds`, up to a progress of 1.0. Returns whether it
 # is fully dug. It stays SOIL; opening it is the caller's decision.
 func _add_progress(cell: Vector2i, seconds: float) -> bool:
