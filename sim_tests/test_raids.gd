@@ -249,6 +249,89 @@ func test_without_brood_it_goes_for_the_store():
 	assert_false(world.colony.is_dead)
 
 
+# --- When the player has closed the way there --------------------------------------------------
+
+# Closes the shaft of the hand-made nest between the store and the brood.
+func _close_below_the_store() -> void:
+	world.closing().close(Closing.Plug.new(Vector2(30.7, 11.0), Vector2.DOWN, float(tuning["nestwork"]["plug_radius"])), world)
+
+
+# The longest time that the worm's head stays where it is while it hunts, in these seconds.
+func _stands_still_for(worm: Worm, seconds: float) -> float:
+	var longest := 0.0
+	var still := 0.0
+	var from := worm.head.position
+	for i in range(roundi(seconds * 20)):
+		_tick(0.05)
+		if worm.state != Worm.State.HUNTING or worm.head.position.distance_to(from) > 0.2:
+			from = worm.head.position
+			still = 0.0
+		still += 0.05
+		longest = maxf(longest, still)
+	return longest
+
+
+func test_it_goes_for_the_store_when_the_way_to_the_larvae_is_closed():
+	_build_defenceless()
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.prey == Worm.Prey.LARVA))
+	var larvae := world.colony.larvae.size()
+	var food := world.colony.food
+	_close_below_the_store()
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 60.0))
+	assert_eq(world.colony.larvae.size(), larvae, "the larvae are safe")
+	assert_lt(world.colony.food, food - 200.0, "but not the store")
+
+
+func test_and_when_the_way_to_the_queen_is_closed():
+	_build_defenceless()
+	world.colony.larvae.clear()
+	world.colony.food = 0.0
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.prey == Worm.Prey.QUEEN))
+	_close_below_the_store()
+	world.colony.food = 500.0
+	assert_true(_tick_until(func() -> bool: return worm.prey == Worm.Prey.STORE, 5.0))
+
+
+func test_and_when_all_the_larvae_are_carried_on_the_other_side():
+	var carrier := _send_after_a_carrier()
+	var worm := world.raids().worm
+	_tick(0.1)
+	assert_eq(worm.prey, Worm.Prey.CARRIED)
+	world.colony.food = 500.0
+	_close_below_the_store()
+	assert_true(_tick_until(func() -> bool: return worm.prey == Worm.Prey.STORE, 5.0))
+	assert_eq(carrier.carried, Ant.Carried.LARVA)
+
+
+func test_with_nothing_in_reach_it_searches_for_a_while_and_leaves():
+	_build_defenceless()
+	world.colony.food = 0.0
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST))
+	_close_below_the_store()
+	assert_lt(_stands_still_for(worm, 12.0), 1.0)
+	assert_eq(worm.prey, Worm.Prey.NONE)
+	assert_true(_tick_until(func() -> bool: return worm.state == Worm.State.LEAVING, 10.0))
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.SURFACE, 30.0))
+
+
+func test_shut_in_it_does_not_stand_still_either():
+	_build_defenceless()
+	world.colony.food = 0.0
+	var worm := _send()
+	_bring_close(worm)
+	assert_true(_tick_until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.NEST and worm.mouth().y > 8.0))
+	_close_below_the_store()
+	world.closing().close(Closing.Plug.new(Vector2(28.9, 2.9), Vector2.DOWN, float(tuning["nestwork"]["plug_radius"])), world)
+	assert_lt(_stands_still_for(worm, 40.0), 1.5)
+	assert_eq(worm.head.scene_id, SceneSim.SceneId.NEST)
+
+
 func test_with_nothing_else_to_eat_it_kills_the_queen_and_the_colony_lives_on_without_her():
 	_build_defenceless()
 	world.colony.larvae.clear()

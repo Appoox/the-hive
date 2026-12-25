@@ -35,6 +35,8 @@ const AROUND_ENTRANCE := 1.5
 # It snaps at workers that come this close to it, as a share of how far it reaches for what it
 # is after.
 const SNAPS_WITHIN := 0.75
+# Where there is nothing that it can get at it noses about along the walls, this much slower.
+const SEARCHES_AT := 0.6
 # It takes so many bites to kill the queen.
 const QUEEN_BITES := 6
 # The way to it, for ants, is worked out again after so many ticks.
@@ -310,8 +312,10 @@ func _hunt(world: World, dt: float) -> void:
 	if not _is_prey_there(world):
 		_choose_prey(world)
 	if worm.prey == Worm.Prey.NONE:
-		# Nothing that it can get at, because there is nothing or the way is closed.
+		# Nothing that it can get at, because there is nothing or the way is closed. It looks for a
+		# way through for a while before it gives up.
 		worm.patience -= dt
+		world.movement().amble(worm.head, nest.terrain, _share(world) * SEARCHES_AT, dt)
 		if worm.patience <= 0.0:
 			worm.state = Worm.State.LEAVING
 		return
@@ -396,18 +400,20 @@ func _carried_larva_in_reach(world: World) -> Colony.Larva:
 	return found
 
 
-# What it is after may have been carried away, or eaten up, since it chose it.
+# What it is after may have been carried away, or eaten up, since it chose it. Or the player has
+# closed the way there: then it goes for something else.
 func _is_prey_there(world: World) -> bool:
 	match worm.prey:
 		Worm.Prey.LARVA:
-			return worm.larva in world.colony.larvae and (worm.larva.is_at_home() or worm.larva.carrier_id == Worm.IN_ITS_MOUTH)
+			return worm.larva in world.colony.larvae and (worm.larva.carrier_id == Worm.IN_ITS_MOUTH \
+				or (worm.larva.is_at_home() and _way_there(world, worm.larva.place) < INF))
 		Worm.Prey.CARRIED:
 			return _nearest_larva(world) == null and _can_follow_brood(world)
 		Worm.Prey.STORE:
 			# Brood comes first, if any has been brought back.
-			return world.colony.has_crumb() and _nearest_larva(world) == null
+			return _is_store_in_reach(world) and _nearest_larva(world) == null
 		Worm.Prey.QUEEN:
-			return not world.colony.is_queen_dead and _nearest_larva(world) == null
+			return _is_queen_in_reach(world) and _nearest_larva(world) == null
 	return false
 
 
@@ -417,18 +423,27 @@ func _choose_prey(world: World) -> void:
 		worm.prey = Worm.Prey.LARVA
 	elif _can_follow_brood(world):
 		worm.prey = Worm.Prey.CARRIED
-	elif world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF:
+	elif _is_store_in_reach(world):
 		worm.prey = Worm.Prey.STORE
-	elif not world.colony.is_queen_dead and _way_there(world, world.nest.queen.place) < INF:
+	elif _is_queen_in_reach(world):
 		worm.prey = Worm.Prey.QUEEN
 	else:
 		worm.prey = Worm.Prey.NONE
 
 
-# Whether workers have larvae in their jaws somewhere in the nest, and it has not looked there
-# yet. What the player does with one it does not know.
+func _is_store_in_reach(world: World) -> bool:
+	return world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF
+
+
+func _is_queen_in_reach(world: World) -> bool:
+	return not world.colony.is_queen_dead and _way_there(world, world.nest.queen.place) < INF
+
+
+# Whether workers have larvae in their jaws somewhere in the nest where it can get to, and it
+# has not looked there yet. What the player does with one it does not know.
 func _can_follow_brood(world: World) -> bool:
-	return not worm.has_lost_them and world.nest.ants.any(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.LARVA and not ant.is_steered)
+	return not worm.has_lost_them and world.nest.ants.any(func(ant: Ant) -> bool:
+		return ant.carried == Ant.Carried.LARVA and not ant.is_steered and _way_there(world, ant.position) < INF)
 
 
 # The larva lying in the nest that it has the shortest way to, or null.
