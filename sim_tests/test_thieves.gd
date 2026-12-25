@@ -60,7 +60,8 @@ func test_they_carry_larvae_off_and_leave_when_they_have_enough():
 		stolen += world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_STOLEN).size()
 		if thieves.gallery.is_empty():
 			break
-	assert_between(stolen, 3, 4, "one more can be under way when they have enough")
+	var enough := int(tuning["thieves"]["takes_most"])
+	assert_between(stolen, enough, enough + 1, "one more can be under way when they have enough")
 	assert_true(thieves.thieves.is_empty())
 	assert_almost_eq(thieves.next_in, float(tuning["thieves"]["interval"]), 1.0)
 
