@@ -89,6 +89,14 @@ is a use for a stroke, a small hand shows it.
 - **What has died is food,** a worm above all. The others carry it home, and you can too.
 - **An egg** becomes a **larva** and then a **pupa.** Only larvae eat: the others bring them
   crumbs, and so can you, with the button. One that wriggles a lot is begging.
+- **Beside a soldier,** when there is nothing else to do, the button makes you go on as it.
+  Hold the button to bite the worm. The redder your edge, the more you are hurt. Beside a
+  worker the button makes you a worker again.
+- **At night** you see only a few tiles, but the scents shine. Few of the others go out,
+  and the worm is more likely to come. The sun or the moon at the top says how late it is.
+- **Thief ants** come after a quarter of an hour: tiny, golden, through a narrow gallery to
+  the larvae. Run at them and they drop what they carry. The button closes their hole.
+- **Seeds** in the ground are food for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.
 - **At the top** you see how many crumbs, ants and larvae the colony has, and what

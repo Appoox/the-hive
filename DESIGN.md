@@ -355,6 +355,8 @@ Dirt contains `ROCK` formations and natural air pockets. Nothing else in v1 — 
 
 Note: air pockets create open regions disconnected from the nest. The distance field must treat unreachable open tiles as having no gradient rather than infinite distance.
 
+**Seeds in the ground** (since 25 December 2026): two to five handfuls in every new nest, away from its chambers. You see them in the soil, and the deeper they lie, the more there are, from about 6 to 20 crumbs. Whoever digs as far as one has found food, for everybody. So it can be worth digging where nobody needs room.
+
 ### 4.8 The shape of the hand-made nest
 
 `data/maps/handmade_colony.json` is the model for the nests that new colonies get (§4.7), and the tests and most measurements still use it. It is shaped like real nests, as casts and digs of them show:
@@ -594,6 +596,13 @@ Soldiers are idle as long as there is no alarm.
 
 ---
 
+**As a soldier** (since 25 December 2026). When your ant has nothing in its jaws and nothing else to do, and stands beside a soldier, the button makes you go on as that one. Beside a worker it makes you a worker again. The ant that you leave lives on by itself.
+
+- A soldier bites the worm, wherever its body is within reach, for as long as the button is held. It never shies away, as the others do.
+- The worm hurts the one that is nearest to its head. So it pays to bite its tail. There is no bar for a soldier's health either: the edge that marks your ant gets redder the more it is hurt.
+- A soldier carries nothing, closes no tunnels and does not dig.
+- When your soldier dies you go on as the nearest worker, as ever. Only if there are none left is it another soldier.
+
 ### 7.5 The dead
 
 Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store. A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
@@ -691,6 +700,16 @@ One enemy type in v1. One.
   - **On the ground:** it leaves its scent wherever it is, which fades in about a minute. Outside that is a narrow track. In the nest it spreads a few tiles through the tunnels. An ant that comes across it raises the alarm, once for each worm, and goes on with what it was doing.
   - **Soldiers shy away from it.** They do not dare to bite while there is only weak alarm where they are (`dares_from`), but stand around the worm and give way to it. Once they dare they go on. Real blind snakes give off [something that keeps ants away, so that they get around in ant colonies unharmed](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/). Ants that see the worm raise alarm too, so sooner or later the soldiers dare without you. But that takes a while, and the worm eats meanwhile. If you raise the alarm in time they bite at once.
 
+### 9.1 Thief ants
+
+A second danger, since 25 December 2026 (`sim/thieves.gd`), and a quiet one. They are modelled on *Solenopsis molesta*, whose tiny workers rob the brood of larger ants through [galleries that are too small for the others](https://biokids.umich.edu/critters/Solenopsis_molesta/).
+
+- **They dig their own gallery** from the side of the map to the wall of the nursery, where you can see it coming. Nobody else fits in. The first comes after a quarter of an hour, and later ones `interval`, seven minutes, after they have left.
+- **They come two at a time** (`party`, `party_every`), and each carries a larva, an egg or a pupa off. After `takes_most`, three, or two and a half minutes they leave.
+- **They do not fight,** but [run from others](https://animaldiversity.org/accounts/Solenopsis_molesta). A soldier that gets at one kills it. Your ant only has to run at one, and it drops what it has and goes home. So whoever stands between their hole and the brood guards it.
+- **The button closes the hole** where the gallery comes out. Then they are gone until the next time.
+- **Nobody raises the alarm.** Real thief ants give off [something that keeps workers from tending and guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/). So it is worth having a look at the larvae now and then. They stay away while there is alarm.
+
 ---
 
 ## 10. Scenes
@@ -734,6 +753,15 @@ While on the surface the player cannot see the nest. The signal is **entrance gl
 Built in v0.5 (`game/surface_view/glow_renderer.gd`).
 
 That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A messenger ant that physically runs out to find you is the planned v2 upgrade.
+
+### 10.4 Day and night
+
+Since 25 December 2026 (`sim/daytime.gd`). A day lasts `length`, ten minutes, three of them dark (`night_share`), and a new colony begins in the morning.
+
+- **At night few ants go out,** a quarter as many as by day (`outings_at_night`), unless they are hungry. Those that come home with food stay in.
+- **It is more dangerous.** Real blind snakes come [up to the surface at night, and by day only when it is cool or rainy](https://animaldiversity.org/accounts/Leptotyphlops_dulcis). So the next worm is twice as likely to come then (`worms_at_night`), though not more often over a whole day. The very first keeps to its time. And ants notice it only from 0.6 times as far (`sight_at_night`).
+- **Outside you see only a few tiles around your ant.** But scent is not seen: trails, the smell of food, alarm and the worm's scent shine through the dark. So at night you find your way by them.
+- The sky over the nest gets dark too, and the sun or the moon among the numbers at the top says how late it is.
 
 ---
 
@@ -1067,6 +1095,7 @@ Decided on the same day: *does it stay alive when you know it?* Most of what §1
 
 - **Danger:** worms that dig (§9), the dead as food (§7.5), and an ant that fetches you (§7.6).
 - **Life in the colony:** eggs, nurses and pupae (§8.2), and ants that grow old (§7.7).
+- **The world:** day and night (§10.4), your ant as a soldier (§7.4), seeds in the ground (§4.7) and thief ants (§9.1).
 
 ---
 

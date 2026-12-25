@@ -251,6 +251,13 @@ const SLIDERS := {
 			["day", "sight_at_night", 0.1, 1.0, 0.05, "x"],
 			["day", "worms_at_night", 0.5, 6.0, 0.1, "x"],
 		],
+		"thieves": [
+			["thieves", "interval", 30.0, 1800.0, 30.0, " s"],
+			["thieves", "gallery_speed", 0.1, 3.0, 0.1, " tiles/s"],
+			["thieves", "party", 0, 8, 1, ""],
+			["thieves", "party_every", 5.0, 120.0, 5.0, " s"],
+			["thieves", "takes_most", 0, 12, 1, " larvae"],
+		],
 	},
 }
 

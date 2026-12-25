@@ -59,6 +59,7 @@ var _raids: Raids
 var _defence: Defence
 var _messenger: Messenger
 var _nursing: Nursing
+var _thieves: Thieves
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -118,7 +119,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world.colony == null:
 		return null
 	world.daytime = Daytime.from_dict(tuning.get("day", {}))
-	if world.daytime == null:
+	world._thieves = Thieves.from_dict(tuning.get("thieves", {}))
+	if world.daytime == null or world._thieves == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -243,6 +245,7 @@ func tick(input: TickInput) -> void:
 	if input.send_worm:
 		_raids.send(self, _rng)
 	_raids.update(self, tick_seconds, _rng)
+	_thieves.update(self, tick_seconds, _rng)
 	# 6. Update ants, in id order within each scene, and what they feed on. Those that
 	#    alarm or the worm concerns come first, then those that carry larvae.
 	_defence.update(self, tick_seconds)
@@ -304,7 +307,8 @@ func retune(tuning: Dictionary) -> bool:
 	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
 	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
-	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -327,6 +331,7 @@ func retune(tuning: Dictionary) -> bool:
 	_raids.retune(tuning["worm"], tuning["combat"])
 	_messenger.retune(tuning["combat"])
 	daytime.retune(tuning.get("day", {}))
+	_thieves.retune(tuning.get("thieves", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	surface.retune(tuning["surface"])
@@ -423,6 +428,10 @@ func raids() -> Raids:
 
 func defence() -> Defence:
 	return _defence
+
+
+func thieves() -> Thieves:
+	return _thieves
 
 
 func nursing() -> Nursing:

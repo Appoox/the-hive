@@ -237,7 +237,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 func _go_on(world: World, dt: float, rng: Rng) -> void:
 	if worm == null:
-		next_in -= dt * world.daytime.pace_of_worms()
+		# The first one comes when it is due, by day or by night.
+		next_in -= dt * (world.daytime.pace_of_worms() if visits > 0 else 1.0)
 		if next_in <= 0.0:
 			send(world, rng)
 		return

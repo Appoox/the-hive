@@ -23,6 +23,7 @@ enum Deed {
 	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
 	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
+	CLOSE_GALLERY,   # Closing the hole that thief ants come through.
 	BITE,            # A soldier bites the worm, for as long as the button is held.
 	GO_ON_AS_SOLDIER,  # The player goes on as the soldier beside its ant, or as a worker again.
 	GO_ON_AS_WORKER,
@@ -68,6 +69,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
 		return Deed.GO_ON_AS_WORKER if _other_beside(ant, Ant.Caste.WORKER, world) != null else Deed.NONE
+	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
+		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
 		return Deed.PUT_DOWN_LARVA
 	if ant.carried == Ant.Carried.FOOD:
@@ -159,6 +162,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
+		Deed.CLOSE_GALLERY:
+			world.thieves().close(world)
 		Deed.GO_ON_AS_SOLDIER:
 			world.go_on_as(_other_beside(ant, Ant.Caste.SOLDIER, world))
 		Deed.GO_ON_AS_WORKER:

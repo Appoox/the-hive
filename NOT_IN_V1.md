@@ -13,11 +13,13 @@ list, say so instead of building it.
 1. **No continuous zoom between nest and surface.** Discrete transition by
    walking into an entrance.
 2. **No day/night cycle, weather, or seasons.** Wind is the exception: decided on
-   24 December 2026, it comes in v0.5 and carries the smell of food.
+   24 December 2026, it comes in v0.5 and carries the smell of food. And since
+   25 December 2026 there is day and night (`DESIGN.md` §10.4).
 3. **No rival ant colonies.**
 4. **No permanent surface map change** — worn paths, cleared obstacles.
 5. **No roots, clay layers, or buried food** in the dirt. Soil, rock and air
-   pockets only.
+   pockets only. Decided on 25 December 2026: there are seeds to dig up now
+   (`DESIGN.md` §4.7).
 6. **No hard bedrock layer.** Depth-scaled dig time instead.
 
 ## Colony
@@ -36,7 +38,9 @@ list, say so instead of building it.
 ## Player and control
 
 14. **No soldier possession.** Workers only.
-15. **No voluntary ant switching.** Auto-swap on death only.
+    Decided on 25 December 2026: your ant can be a soldier (`DESIGN.md` §7.4).
+15. **No voluntary ant switching.** Auto-swap on death only. The one exception is
+    from a worker to a soldier beside it and back (#14).
 16. **No follower squad.**
 17. **No designation-based digging.** The other v2 headline feature.
 18. **No fast-forward in the shipped build.** Pause only; 0.25x and 4x stay in
@@ -45,6 +49,7 @@ list, say so instead of building it.
 ## Enemies
 
 19. **No second enemy type.** One worm.
+    Decided on 25 December 2026: there are thief ants too (`DESIGN.md` §9.1).
 20. **No enemy tunnelling.** Worms use existing tunnels and entrances. Asked for
     again on 24 December 2026, and left for v2 (`DESIGN.md` §17).
     Decided on 25 December 2026: big worms dig now, and any of them digs through a tunnel

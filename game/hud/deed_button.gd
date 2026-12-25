@@ -29,6 +29,7 @@ var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
 var mark_colour := Color.WHITE
+var thief_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # How far the ant has got with closing a tunnel, from 0 to 1.
@@ -36,6 +37,7 @@ var _progress := 0.0
 var _queen_sign: ArrayMesh
 var _worker_sign: ArrayMesh
 var _soldier_sign: ArrayMesh
+var _thief_sign: ArrayMesh
 
 
 func _init() -> void:
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
 	_worker_sign = AntShape.sign_from_above(ANT_LENGTH)
 	_soldier_sign = AntShape.sign_from_above(ANT_LENGTH, true)
+	_thief_sign = AntShape.sign_from_above(ANT_LENGTH * 0.5)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -115,6 +118,9 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_LARVA:
 			_draw_larva(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
+		Handling.Deed.CLOSE_GALLERY:
+			_draw_plug(middle)
+			_draw_thief(middle)
 		Handling.Deed.BITE:
 			_draw_jaws(middle)
 		Handling.Deed.GO_ON_AS_SOLDIER, Handling.Deed.GO_ON_AS_WORKER:
@@ -154,6 +160,11 @@ func _draw_larva(at: Vector2) -> void:
 func _draw_arrow(at: Vector2, way: float) -> void:
 	draw_colored_polygon(PackedVector2Array([at + Vector2(-ARROW.x, -ARROW.y * way) / 2.0, at + Vector2(ARROW.x, -ARROW.y * way) / 2.0,
 		at + Vector2(0.0, ARROW.y * way) / 2.0]), TEXT_COLOUR)
+
+
+# A thief ant, small as it is, on the plug that keeps it out.
+func _draw_thief(at: Vector2) -> void:
+	draw_mesh(_thief_sign, null, Transform2D(-PI / 2.0, at), thief_colour)
 
 
 # A pair of jaws from above, open. While a soldier bites they open and close.

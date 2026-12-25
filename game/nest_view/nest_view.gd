@@ -98,6 +98,7 @@ const KEEPS_EVERY := 60.0
 @export var alarm_colour := Color(1.0, 0.27, 0.16)
 # What an ant that has just come out of its pupa is coloured with. It gets darker with age.
 @export var young_colour := Color(0.78, 0.5, 0.25)
+@export var thief_colour := Color(0.72, 0.42, 0.1)
 # Seeds that lie buried in the ground.
 @export var seed_colour := Color(0.86, 0.66, 0.34)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
@@ -537,6 +538,7 @@ func _build_hud() -> void:
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
 	_deed_button.mark_colour = possessed_colour
+	_deed_button.thief_colour = thief_colour.lightened(0.35)
 	_thumb_buttons = Control.new()
 	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_thumb_buttons)
@@ -624,6 +626,16 @@ func _build_nest() -> void:
 	queen_renderer.crumb_colour = crumb_colour
 	queen_renderer.wound_colour = worm_bite_colour.darkened(0.75)
 	layer.add_child(queen_renderer)
+	var thief_renderer := ThiefRenderer.new()
+	thief_renderer.driver = _driver
+	thief_renderer.tile_render_size = _tile_size
+	thief_renderer.ant_length = ant_length_tiles
+	thief_renderer.colour = thief_colour
+	thief_renderer.gallery_colour = open_deep_colour
+	thief_renderer.edge_colour = rim_colour
+	thief_renderer.soil_colour = spoil_colour
+	thief_renderer.larva_colour = larva_colour
+	layer.add_child(thief_renderer)
 	_add_worm(layer, nest)
 	_add_ants(layer, nest)
 

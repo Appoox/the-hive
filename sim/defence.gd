@@ -28,6 +28,10 @@ const WAITS_FROM := Vector2(3.0, 6.0)
 const SNIFFS := 12
 const SNIFF_DISTANCE := 2.0
 const SNIFF_EVERY := 0.7
+# A soldier sees a thief ant from so much further away than the worm would have to be. While it runs
+# after one it is not idle, for a little longer than a tick, in seconds.
+const SEES_THIEVES := 1.6
+const CHASE_TICK := 0.1
 # How far from the end of an entrance they wait for a worm that is still outside, in tiles.
 const GUARDS_FROM := Vector2(0.8, 2.6)
 # A soldier that does not dare to bite keeps this far away from the worm, in tiles: it gives way
@@ -130,7 +134,7 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 			ant.state = Ant.State.ATTACKING
 		if ant.state == Ant.State.ATTACKING:
 			_attack_in_nest(ant, sees, world, dt)
-		else:
+		elif not _chases_thief(ant, world, dt):
 			_heal(ant, world, dt)
 		return
 	if ant.state == Ant.State.CARRYING_BROOD:
@@ -142,6 +146,18 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		return
 	if smells:
 		_stay_in(ant)
+
+
+# A soldier that sees a thief on the same floor goes for it. Returns whether it does.
+func _chases_thief(ant: Ant, world: World, dt: float) -> bool:
+	if world.thieves().thieves.is_empty() or ant.normal.y > -0.7:
+		return false
+	var thief := world.thieves().nearest(ant.position, world.raids().sight * SEES_THIEVES)
+	if thief == null or absf(thief.body.position.y - ant.position.y) > 0.4:
+		return false
+	ant.rest_left = CHASE_TICK  # It does nothing else meanwhile.
+	world.brood().go_to(ant, thief.body.position, world, dt)
+	return true
 
 
 func _heal(ant: Ant, world: World, dt: float) -> void:
