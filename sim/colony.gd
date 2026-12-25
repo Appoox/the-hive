@@ -176,18 +176,26 @@ func store_crumb() -> void:
 
 # Whether there is a whole crumb in the store.
 func has_crumb() -> bool:
-	return _food_per_crumb > 0.0 and food >= _food_per_crumb
+	return is_a_crumb(food)
 
 
-# Takes a crumb out of the store again, if there is a whole one.
-func take_crumb() -> void:
-	if has_crumb():
+# Whether so much food is a whole crumb.
+func is_a_crumb(amount: float) -> bool:
+	return _food_per_crumb > 0.0 and amount >= _food_per_crumb
+
+
+# Takes a crumb out of a store again, if there is a whole one in there.
+func take_crumb(store: NestSim.Store) -> void:
+	if is_a_crumb(store.food):
+		store.food -= _food_per_crumb
 		food -= _food_per_crumb
 
 
-# The worm eats this many crumbs of the store, or as many as there are.
-func lose_crumbs(count: float) -> void:
-	food = maxf(food - count * _food_per_crumb, 0.0)
+# The worm eats this many crumbs of a store, or as many as there are.
+func lose_crumbs(count: float, store: NestSim.Store) -> void:
+	var lost := minf(count * _food_per_crumb, store.food)
+	store.food -= lost
+	food = maxf(food - lost, 0.0)
 
 
 # Gives the queen a crumb, straight from the jaws. She lays for it at once, whatever comes
@@ -199,7 +207,11 @@ func feed_queen() -> void:
 # How many crumbs the store amounts to, the last of them perhaps only in part: once
 # there, food is one pool and not eaten by the crumb. For showing it (game/).
 func crumbs_stored() -> int:
-	return ceili(food / _food_per_crumb) if _food_per_crumb > 0.0 else 0
+	return crumbs_in(food)
+
+
+func crumbs_in(amount: float) -> int:
+	return ceili(amount / _food_per_crumb) if _food_per_crumb > 0.0 else 0
 
 
 # How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.

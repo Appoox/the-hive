@@ -12,17 +12,28 @@ extends RefCounted
 # tiles, and only when the floor is full on top of each other, this much higher.
 const BED_SPACING := 0.8
 const BED_ROW_HEIGHT := 0.35
+# So many rows of them count as room for the brood: with one, how wide the nursery is decides how
+# many larvae there can be. And so much of the floor is left free at its ends and around a store,
+# in tiles.
+const ROWS := 1
+const AT_THE_ENDS := 0.4
+const STORE_ROOM := 1.0
+# A chamber that is at least so much deeper is a better nursery, in tiles, if it has at least so
+# many beds, and one for every larva there is. It is looked for once in so many seconds.
+const DEEPER := 2.0
+const BEDS_TO_MOVE := 6
+const LOOKS_DEEPER_EVERY := 5.0
 # How much of the floor is left free at the queen's own place, from the middle of it, in tiles.
 const QUEEN_ROOM := 1.35
 # From how close an ant gets hold of a larva, in tiles.
 const GRASP := 0.45
 # What lies this close to the middle of the nursery, to the side and in height, lies in the
 # nursery. In tiles.
-const ALONG_THE_FLOOR := 6.0
+const ALONG_THE_FLOOR := 12.0
 const ON_THE_FLOOR := 1.1
 # An ant goes along the floor to a place that is no further off than this. It is a little
 # more than what the nursery measures, so that it gets anywhere from the nursery's middle.
-const FLOOR_WALK := 6.5
+const FLOOR_WALK := 12.5
 # From how far a worker outside notices a larva that lies there, in tiles.
 const NOTICED_FROM := 1.2
 # Who goes to fetch a larva must have it in this time, in seconds, or it gives up.
@@ -31,6 +42,7 @@ const PATIENCE := 25.0
 const LOOK_INTERVAL := 0.5
 
 var _until_look := 0.0
+var _until_deeper := LOOKS_DEEPER_EVERY
 
 
 # Puts the first brood to bed.
@@ -54,13 +66,73 @@ func put_to_bed(larva: Colony.Larva, colony: Colony, nest: NestSim) -> void:
 # Where a bed is, in tiles. The middle itself is left free, because that is where ants come
 # in and out.
 static func bed_place(nest: NestSim, bed: int) -> Vector2:
-	var floor_place := nest.floor_below(nest.nursery)
-	var beside := minf(nest.floor_beside(floor_place), absf(nest.queen.home.x - nest.nursery.x) - QUEEN_ROOM)
-	var in_a_row := maxi(2 * floori(beside / BED_SPACING), 2)
-	var away := floori((bed % in_a_row) / 2.0) + 1
-	var row := floori(float(bed) / in_a_row)
-	var place := nest.floor_below(nest.nursery + Vector2((away if bed % 2 == 1 else -away) * BED_SPACING, 0.0))
-	return place - Vector2(0.0, row * BED_ROW_HEIGHT)
+	var beds := _beds_in(nest, nest.nursery)
+	return beds[bed % beds.size()] - Vector2(0.0, floori(float(bed) / beds.size()) * BED_ROW_HEIGHT)
+
+
+# How many larvae the nursery has room for. A wider floor has room for more.
+static func room_in(nest: NestSim) -> int:
+	return _beds_in(nest, nest.nursery).size() * ROWS
+
+
+# The beds in a row, from the middle of the nursery outward, to its left and right by turns: as
+# far as its floor goes, but not at the queen's own place, nor at a store, nor in loose dirt.
+static func _beds_in(nest: NestSim, middle: Vector2) -> PackedVector2Array:
+	var key := Vector3(middle.x, middle.y, nest.terrain.changes() + nest.stores.size() * 1e7)
+	if nest.beds_for == key:
+		return nest.beds
+	var beds := _look_for_beds(nest, middle)
+	if beds.is_empty():
+		# There is always some place.
+		beds = [nest.floor_below(middle - Vector2(BED_SPACING, 0.0)), nest.floor_below(middle + Vector2(BED_SPACING, 0.0))]
+	nest.beds = beds
+	nest.beds_for = key
+	return beds
+
+
+static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
+	var beds := PackedVector2Array()
+	var on_floor := nest.floor_below(middle)
+	var ends := nest.floor_ends(on_floor)
+	for i in range(2, 2 * ceili(NestSim.LONGEST_FLOOR / BED_SPACING)):
+		var x := on_floor.x + floori(i / 2.0) * BED_SPACING * (-1.0 if i % 2 == 0 else 1.0)
+		if x < ends.x + AT_THE_ENDS or x > ends.y - AT_THE_ENDS:
+			continue
+		var place := nest.floor_below(Vector2(x, middle.y))
+		if place.distance_to(nest.queen.home) < QUEEN_ROOM and not nest.queen.home == Vector2.ZERO:
+			continue
+		if nest.stores.any(func(store: NestSim.Store) -> bool: return nest.floor_below(store.place).distance_to(place) < STORE_ROOM):
+			continue
+		if nest.terrain.material_at(nest.terrain.cell_at(place - Vector2(0.0, 0.2))) == Terrain.TileMaterial.SPOIL_PILE:
+			continue
+		beds.append(place)
+	return beds
+
+
+# Real brood lies deep: once there is a chamber further down with enough beds, that one is the
+# nursery (DESIGN.md §8.2). The workers carry the larvae there, one by one, and later on also
+# those that the queen lays. She stays where she is.
+func _look_deeper(world: World) -> void:
+	var nest := world.nest
+	if nest.layout == null or nest.is_alarmed or world.raids().worm != null or not nest.plugs.is_empty():
+		return
+	var best: Digging.Chamber = null
+	for chamber in nest.layout.chambers:
+		if chamber.floor_y < maxf(nest.nursery.y + DEEPER, best.floor_y if best != null else 0.0):
+			continue
+		var middle := chamber.middle()
+		var there := Surface.nearest(nest.terrain, middle)
+		if nest.terrain.is_solid(nest.terrain.cell_at(middle)) or nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
+			continue  # It has only been planned, or is full of loose dirt.
+		if _look_for_beds(nest, middle).size() >= maxi(BEDS_TO_MOVE, world.colony.larvae.size()):
+			best = chamber
+	if best == null:
+		return
+	nest.nursery = best.middle()
+	nest.way_to_brood = nest.way_to(nest.nursery, world.movement())
+	for larva in world.colony.larvae:
+		if larva.scene_id == nest.id and not larva.is_carried:
+			larva.bed = -1
 
 
 # Whether a place is in the nursery.
@@ -109,6 +181,10 @@ func nearest(colony: Colony, scene_id: SceneSim.SceneId, place: Vector2, reach: 
 # in the nest, and then those outside. Afterwards every larva that is carried is where its
 # ant has got to.
 func update(world: World, dt: float) -> void:
+	_until_deeper -= dt
+	if _until_deeper <= 0.0:
+		_until_deeper = LOOKS_DEEPER_EVERY
+		_look_deeper(world)
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = LOOK_INTERVAL

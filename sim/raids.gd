@@ -432,7 +432,20 @@ func _choose_prey(world: World) -> void:
 
 
 func _is_store_in_reach(world: World) -> bool:
-	return world.colony.has_crumb() and _way_there(world, world.nest.granary) < INF
+	return _nearest_store(world) != null
+
+
+# The store with a crumb in it that it has the shortest way to, or null.
+func _nearest_store(world: World) -> NestSim.Store:
+	var found: NestSim.Store = null
+	var shortest := INF
+	for store in world.nest.stores:
+		if world.colony.is_a_crumb(store.food):
+			var way := _way_there(world, store.place)
+			if way < shortest:
+				shortest = way
+				found = store
+	return found
 
 
 func _is_queen_in_reach(world: World) -> bool:
@@ -472,7 +485,8 @@ func _prey_place(world: World) -> Vector2:
 		Worm.Prey.LARVA:
 			return worm.larva.place
 		Worm.Prey.STORE:
-			return world.nest.floor_below(world.nest.granary)
+			var store := _nearest_store(world)
+			return world.nest.floor_below(store.place if store != null else world.nest.granary)
 	return world.nest.queen.place
 
 
@@ -489,7 +503,7 @@ func _swallow(world: World) -> void:
 			worm.prey = Worm.Prey.NONE
 			worm.eaten += 1.0
 		Worm.Prey.STORE:
-			world.colony.lose_crumbs(float(_tuning["crumbs_per_bite"]))
+			world.colony.lose_crumbs(float(_tuning["crumbs_per_bite"]), world.nest.store_near(worm.mouth()))
 			worm.eaten += float(_tuning["crumbs_fill"])
 		Worm.Prey.QUEEN:
 			worm.queen_bites += 1

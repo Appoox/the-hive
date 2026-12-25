@@ -69,8 +69,7 @@ is a use for a stroke, a small hand shows it.
   first entrance, the more there is.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
-- **Stones and twigs** are in the way. Push against one, leaning to a side, and
-  your ant goes round it on that side.
+- **Stones and twigs** slow you down: you climb over them.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take up a crumb or a larva, put it down, or close the tunnel
@@ -92,7 +91,13 @@ is a use for a stroke, a small hand shows it.
   through into a chamber or a tunnel, pause for a moment before you dig on.
 - The others carry the spoil out when they have nothing better to do. When the
   nest is crowded the queen waits, and one of them digs, ten times as slowly as
-  you. Whatever you dig is room too.
+  you. Whatever you dig is room too, once the loose dirt has been carried out: until
+  then nobody gets in there but you, slowly. The button takes up some of it, and puts
+  it down wherever you like, in a worm's way too.
+- **Where you dig matters.** Workers make a chamber at the end of your last tunnel. Larvae
+  are carried into a deeper chamber as soon as there is one. A wider nursery has room for
+  more of them: their number turns amber when it is full. And the first crumb you put down
+  on the floor of a chamber makes it a store.
 - **Dig up** through the top of the ground, and you have made another entrance. It
   comes out on the surface as far left or right of the first as it is in the nest.
   The others use it once you have carried food in through it.

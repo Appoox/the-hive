@@ -7,7 +7,7 @@ extends GutTest
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35},
+		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.5,
 		"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0, "stroke_dig_time": 0.4},
 	"colony": {"starting_ants": 5, "starting_larvae": 3, "starting_food": 1e5, "egg_interval": 1e6,
@@ -243,7 +243,7 @@ func test_she_does_not_come_to_a_crumb_that_is_too_far_away_or_in_another_chambe
 
 func test_she_leaves_an_ant_at_the_store_alone():
 	_clear_her_chamber()
-	world.nest.granary = Vector2(18.0, 8.8)
+	world.nest.stores[0].place = Vector2(18.0, 8.8)
 	_put(ant, Vector2(18.0, 8.9))
 	ant.carried = Ant.Carried.FOOD
 	_wait(3.0)
@@ -252,7 +252,7 @@ func test_she_leaves_an_ant_at_the_store_alone():
 	# If both are in reach the button is for the nearer one.
 	queen.place.x = 18.9
 	assert_eq(world.deed(), Handling.Deed.STORE_FOOD)
-	world.nest.granary = Vector2(18.9, 8.8)
+	world.nest.stores[0].place = Vector2(18.9, 8.8)
 	assert_eq(world.deed(), Handling.Deed.FEED_QUEEN)
 
 

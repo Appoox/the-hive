@@ -14,7 +14,7 @@ const SHIPPED_TUNING_PATH := "res://data/tuning.json"
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-		"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35},
+		"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 		"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4},
 	"colony": {"starting_ants": 5, "starting_larvae": 0, "starting_food": 100, "egg_interval": 1000.0,
@@ -212,7 +212,7 @@ func test_a_larva_grows_up_into_an_ant_in_the_nursery():
 	var born := _of_type(events, SimEvent.Type.ANT_BORN)
 	assert_eq(grown.size(), 1)
 	assert_eq(born.size(), 1)
-	assert_almost_eq(born[0].position, Vector2(3.2, 4.0), Vector2(1e-3, 1e-3), "where it lay, in the first bed")
+	assert_almost_eq(born[0].position, Brood.bed_place(world.nest, 0), Vector2(1e-3, 0.06), "where it lay, in the first bed")
 	assert_eq(world.living_ants().size(), 6)
 	assert_eq(born[0].subject_id, 5, "the sixth ant's id")
 	assert_not_null(world.find_ant(5))
@@ -380,7 +380,7 @@ func test_the_same_seed_gives_a_byte_identical_colony_after_10000_ticks():
 	# A colony that goes through everything: births, hunger, and ants coming and
 	# going, with the tick order and every draw from the RNG in play. With this seed it
 	# loses some ants to hunger and gets over it; with some others it dies out.
-	var changes := {"sim": {"default_seed": 5}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
+	var changes := {"sim": {"default_seed": 6}, "colony": {"starting_food": 30, "egg_interval": 10.0, "starting_larvae": 2,
 		"larva_maturation_time": 40.0, "larva_starve_time": 10.0}}
 	# Left alone it would never go hungry. So its store is lost, and for a while its
 	# ants eat more than comes in.

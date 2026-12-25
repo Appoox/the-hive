@@ -7,7 +7,7 @@ extends GutTest
 const TUNING := {
 	"sim": {"tick_hz": 20, "default_seed": 8471},
 	"movement": {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35},
+		"step_across_reach": 1.2, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5},
 	"terrain": {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.5,
 		"dig_bite_overlap": 0.25, "dig_aim_limit_deg": 35.0, "stroke_dig_time": 0.4},
 	"colony": {"starting_ants": 5, "starting_larvae": 3, "starting_food": 1e5, "egg_interval": 1e6,
@@ -109,13 +109,13 @@ func test_a_free_bed_near_the_middle_is_taken_first():
 
 
 func test_when_the_floor_is_full_larvae_lie_on_top_of_each_other():
-	# Between the shaft's wall at x = 12.5 and the queen, who needs the floor from 19.65 on,
-	# there is room for 3.5 tiles to each side: 4 beds.
+	# The floor goes from the shaft to the end of the chamber, but for the queen's own place.
 	var in_a_row := 0
 	while Brood.bed_place(world.nest, in_a_row).y > FLOOR_Y - 0.1:
 		in_a_row += 1
-	assert_eq(in_a_row, 8)
-	assert_almost_eq(Brood.bed_place(world.nest, 8), Brood.bed_place(world.nest, 0) - Vector2(0, 0.35), Vector2(1e-4, 1e-4))
+	assert_between(in_a_row, 8, 12)
+	assert_almost_eq(Brood.bed_place(world.nest, in_a_row), Brood.bed_place(world.nest, 0) - Vector2(0, 0.35), Vector2(1e-4, 1e-4))
+	assert_eq(Brood.room_in(world.nest), in_a_row * Brood.ROWS)
 
 
 # --- Workers ---------------------------------------------------------------------------

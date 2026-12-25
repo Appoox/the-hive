@@ -1,11 +1,11 @@
 extends GutTest
-# Tests of stones and twigs on the surface (DESIGN.md §10.1): where they lie, that no ant
-# ever walks over one, and that every ant gets round them.
+# Tests of stones and twigs on the surface (DESIGN.md §10.1): where they lie, and that ants
+# climb over them, more slowly than they walk beside them.
 
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers: 4 tiles per second, so 0.2 in a tick, and the same with a crumb.
 const MOVEMENT_TUNING := {"crawl_speed": 4.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-	"step_across_reach": 1.0, "carry_speed_mult": 1.0, "carry_turn_penalty": 0.0, "still_held_deg": 45.0, "loose_dirt_speed": 0.35}
+	"step_across_reach": 1.0, "carry_speed_mult": 1.0, "carry_turn_penalty": 0.0, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 const TUNING := {"width_tiles": 120, "height_tiles": 80, "food_source_count": 6, "food_per_source": 1000,
@@ -20,8 +20,6 @@ const PHEROMONE_TUNING := {"diffusion_rate": 0.1, "forage_half_life": 90.0, "ala
 	"player_trail_strength": 5.0, "gradient_sample_radius": 2.0}
 const NESTWORK_TUNING := {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1}
 const HOME := Vector2(60, 40)
-# The least that an ant keeps from an edge, less what rounding may cost.
-const CLOSEST := Obstacle.ANT_HALF_WIDTH - 1e-3
 
 var rng: Rng
 var movement: Movement
@@ -76,15 +74,6 @@ func _ant_at(surface: SurfaceSim, place: Vector2, state: Ant.State, bearing := 0
 
 func _tick(surface: SurfaceSim) -> Array[Ant]:
 	return surface.update_ants(movement, foraging, hauling, DT, rng, [])
-
-
-# The least distance of any ant from any edge.
-func _closest(surface: SurfaceSim) -> float:
-	var closest := INF
-	for ant in surface.ants:
-		for obstacle in surface.obstacles:
-			closest = minf(closest, obstacle.distance_to(ant.position))
-	return closest
 
 
 # --- Their shape --------------------------------------------------------------------
@@ -170,30 +159,35 @@ func test_no_food_lies_under_one():
 				assert_gte(obstacle.distance_to(source.position), SurfaceSim.FOOD_TO_OBSTACLE - 1e-3)
 
 
-# --- Getting round them -------------------------------------------------------------
+# --- Climbing over them -------------------------------------------------------------
 
-func test_nobody_ever_walks_over_one():
-	# Some search, some are on their way home, and one is steered by somebody who does not
-	# care about stones.
-	var surface := _surface()
-	for i in range(60):
-		_ant_at(surface, HOME, Ant.State.FORAGING, TAU * i / 60.0)
-	var steered := surface.ants[0]
-	steered.is_steered = true
-	var closest := INF
-	for i in range(1200):
-		if i % 37 == 0:
-			steered.move_intent = Vector2.from_angle(rng.float_between(-PI, PI))
-		if i == 700:
-			for ant in surface.ants.slice(20):
-				ant.state = Ant.State.RETURNING
-		_tick(surface)
-		closest = minf(closest, _closest(surface))
-	assert_gt(closest, CLOSEST)
-	assert_lt(closest, Obstacle.ANT_HALF_WIDTH + 0.02, "but right up to them")
+func test_an_ant_climbs_over_a_stone_at_half_its_speed():
+	for is_steered: bool in [true, false]:
+		var surface := _bare_surface([_stone(Vector2(70, 40), 3.0)])
+		var ant := _ant_at(surface, Vector2(66, 40), Ant.State.RETURNING, 0.0)
+		ant.is_steered = is_steered
+		ant.move_intent = Vector2.RIGHT
+		if not is_steered:
+			ant.position = Vector2(74, 40)  # Home is to the left.
+			ant.bearing = PI
+		var on_it := 0
+		var beside := 0
+		for i in range(roundi(6.0 / DT)):
+			var from := ant.position
+			_tick(surface)
+			var gone := ant.position.distance_to(from)
+			if ant.is_climbing:
+				on_it += 1
+				assert_almost_eq(gone, 2.0 * DT, 0.02)
+			else:
+				beside += 1
+			if absf(ant.position.x - 70.0) > 4.0 and on_it > 0:
+				break
+		assert_almost_eq(on_it * DT, 3.0, 0.2, "six tiles at half of 4 tiles a second")
+		assert_gt(beside, 0)
 
 
-func test_everybody_gets_home_from_everywhere():
+func test_everybody_gets_home_from_everywhere_straight():
 	for layout in range(4):
 		var surface := _surface()
 		var ways := {}
@@ -208,74 +202,11 @@ func test_everybody_gets_home_from_everywhere():
 				longest = maxf(longest, i * DT * 4.0 / ways[ant.id])
 				surface.ants.erase(ant)
 		assert_eq(surface.ants.size(), 0, "nobody is left out there after 50 seconds, enough for 200 tiles")
-		assert_lt(longest, 2.0, "at worst it took so many times as long as straight")
+		assert_lt(longest, 2.0, "at worst it took so many times as long as on bare ground")
 
 
-func test_a_twig_right_across_the_way_home_is_no_trap():
-	# Home lies straight behind it, and it reaches 9 tiles to either side. An ant that went
-	# whichever way brings it closer would run to and fro here.
-	var surface := _bare_surface([_twig(Vector2(70, 31), Vector2(70, 49))])
-	for y in [39.0, 40.0, 41.0]:
-		_ant_at(surface, Vector2(75, y), Ant.State.RETURNING, PI)
-	var home := 0
-	for i in range(roundi(12.0 / DT)):
-		for ant in _tick(surface):
-			surface.ants.erase(ant)
-			home += 1
-	assert_eq(home, 3)
-
-
-func test_an_ant_keeps_to_the_side_it_has_chosen():
-	var surface := _bare_surface([_twig(Vector2(70, 31), Vector2(70, 49))])
-	var ant := _ant_at(surface, Vector2(75, 40.5), Ant.State.RETURNING, PI)
-	var sides := {}
-	for i in range(roundi(8.0 / DT)):
-		_tick(surface)
-		sides[ant.round_side] = true
-		if ant.position.x < 69.0:
-			break
-	assert_lt(ant.position.x, 69.0, "past it")
-	assert_eq(sides.size(), 2, "none, and one of the two")
-	_tick(surface)
-	for i in range(20):
-		_tick(surface)
-	assert_eq(ant.round_side, 0, "and none again once it is past")
-
-
-func test_the_players_ant_goes_round_the_side_the_thumb_leans_to():
-	for lean in [-0.6, 0.6]:
-		var surface := _bare_surface([_stone(Vector2(70, 40), 3.0)])
-		var ant := _ant_at(surface, Vector2(63, 40), Ant.State.IDLE)
-		ant.is_steered = true
-		ant.move_intent = Vector2(1.0, lean).normalized()
-		var side := 0
-		for i in range(60):
-			_tick(surface)
-			side = ant.round_side if ant.round_side != 0 else side
-		assert_eq(side, 1 if lean > 0.0 else -1, "the stone is on its left if it goes round it downward")
-		assert_gt((ant.position.y - 40.0) * signf(lean), 3.0, "past it on that side")
-
-
-func test_the_players_ant_stops_in_front_of_what_the_thumb_points_straight_at():
-	var surface := _bare_surface([_twig(Vector2(70, 31), Vector2(70, 49))])
-	var ant := _ant_at(surface, Vector2(64, 40), Ant.State.IDLE)
-	ant.is_steered = true
-	ant.move_intent = Vector2(1.0, 0.1).normalized()
-	for i in range(60):
-		_tick(surface)
-	assert_almost_eq(ant.position.x, 70.0 - 0.35 - Obstacle.ANT_HALF_WIDTH, 0.01)
-	var stood_at := ant.position
-	for i in range(40):
-		_tick(surface)
-	assert_lt(ant.position.distance_to(stood_at), 1.0, "it hardly slides along")
-	ant.move_intent = Vector2(0.3, 1.0).normalized()
-	for i in range(100):
-		_tick(surface)
-	assert_gt(ant.position.x, 70.0, "and a thumb that leans takes it round the end")
-
-
-func test_a_trail_that_goes_round_a_twig_still_leads_to_the_food():
-	# The food lies behind it. Ants with crumbs walk home round one of its ends, and those
+func test_a_trail_over_a_twig_leads_to_the_food_as_well_as_any():
+	# The food lies behind it. Ants with crumbs climb over it on their way home, and those
 	# that follow what they have laid get to the food just as they do on open ground.
 	var found := []
 	for with_twig in [false, true]:

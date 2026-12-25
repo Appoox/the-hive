@@ -199,6 +199,14 @@ played (`DESIGN.md` §15.5):
 - [x] Item 7 — ready for your friend: Tune and Colony hidden until the numbers at the top have been held for three seconds, and an ID of its own for the app
 - [ ] Item 8 — play it, and then your friend
 
+### v0.7 — begun
+
+Further digging. Its question: *does it matter where you dig?* (`DESIGN.md` §15.6)
+
+- [x] Item 1 — loose dirt that blocks the way and can be carried, and wide tunnels that can be closed (`sim/hauling.gd`, `sim/outline_graph.gd`, `sim/closing.gd`, `DESIGN.md` §4.3, §4.6)
+- [x] Item 2 — larvae in a deeper chamber, a nursery that holds more the wider it is, workers that go on where you began, stores that you found (`sim/brood.gd`, `sim/digging.gd`, `sim/handling.gd`, `DESIGN.md` §4.4, §8.1, §8.2), and climbing over stones and twigs (§10.1)
+- [ ] Item 3 — play it
+
 ### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,

@@ -75,9 +75,8 @@ var drag_in := Vector2.ZERO
 # faces and the way it is turning to, in radians clockwise from the right.
 var bearing := 0.0
 var wanted_bearing := 0.0
-# Which way round a stone or a twig it is going: 1 with it on its left, -1 with it on its
-# right, and 0 while there is none in its way. Set by Movement.
-var round_side := 0
+# Whether it is on top of a stone or a twig. Set by Movement.
+var is_climbing := false
 # How much longer it looks for food, in seconds, and whether it does so by itself or
 # goes by the trails of others (Foraging).
 var search_left := 0.0

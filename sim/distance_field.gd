@@ -54,6 +54,17 @@ static func to(terrain: Terrain, place: Vector2, reach: float, step_cost: float,
 	return _leading_to(terrain, places, reach, step_cost, goes_through_dirt)
 
 
+# The way to whichever of these places is nearest. Null if the terrain has no outline at all.
+static func to_any(terrain: Terrain, places: PackedVector2Array, reach: float, step_cost: float) -> DistanceField:
+	var found: Array[Dictionary] = []
+	for place in places:
+		var nearest := Surface.nearest(terrain, place)
+		if nearest.is_empty():
+			return null
+		found.append(nearest)
+	return _leading_to(terrain, found, reach, step_cost)
+
+
 # The way to whichever of these places is nearer, from either side of something that lies
 # between them. Null if the terrain has no outline at all.
 static func to_either(terrain: Terrain, places: PackedVector2Array, reach: float, step_cost: float) -> DistanceField:

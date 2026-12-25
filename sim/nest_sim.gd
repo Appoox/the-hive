@@ -7,7 +7,7 @@ extends SceneSim
 
 # What WorldState leaves out: all the ways, which build_ways() and whoever needs one work out
 # again.
-const NOT_KEPT: Array[String] = ["way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "_errands"]
+const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).
@@ -18,6 +18,11 @@ const MOST_ERRANDS := 6
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
+# A floor is followed in steps of this, so far at most, and it goes on where there is so much
+# room above it and no higher step than that. All in tiles.
+const FLOOR_STEP := 0.1
+const LONGEST_FLOOR := 14.0
+const HEADROOM := 0.3
 
 
 # The way to a single place that somebody has to get to.
@@ -27,11 +32,25 @@ class Errand:
 	var changes: int  # Terrain.changes() as it was when the way was worked out
 	var ticks_ago := 0
 
+
+# A place where food is heaped up, on the floor, in tiles, and how much of the colony's food lies
+# there.
+class Store:
+	var place: Vector2
+	var food := 0.0
+
+	func _init(at: Vector2) -> void:
+		place = at
+
 var terrain: Terrain
 
 # Where a colony living here stores its food and has its brood, in tiles, and its queen.
 # The entrances are openings in the top of the ground.
+#
+# There can be more stores than that (§4.5): where the player has put a crumb down in a chamber
+# of its own. The first of `stores` is the granary.
 var granary := Vector2.ZERO
+var stores: Array[Store] = []
 var nursery := Vector2.ZERO
 var queen: Queen
 # The way to the granary from everywhere an ant can stand (DESIGN.md §6.3). Every
@@ -59,11 +78,18 @@ var is_crowded := false
 # And whether there will still be when all the loose dirt has been carried out. Only then does
 # more digging help.
 var needs_room := false
+# Whether all the beds are taken (Brood.room_in). And where they are, from the middle outward,
+# with what that was worked out for.
+var is_nursery_full := false
+var beds := PackedVector2Array()
+var beds_for := Vector3.INF
 # The nest's plan, as digging goes by it, and what is being dug at the moment: the bites
 # that are left of it, the next first, and the way to that one.
 var layout: Digging.Layout
 var bites: Array[Digging.Bite] = []
 var way_to_bite: DistanceField
+# The tunnel that the player has dug last, for as long as nobody has gone on with it. Or null.
+var begun: Digging.Begun
 # Where tunnels have been closed and not opened again yet, the first first (Closing).
 var plugs: Array[Closing.Plug] = []
 # Hollows in the ground that nobody has dug into yet (§4.7). x and y are the middle of each, in
@@ -94,13 +120,58 @@ func _init(nest_terrain: Terrain) -> void:
 func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
-	way_in = way_to(granary, movement)
+	way_in = way_to_store(movement)
 	way_to_brood = way_to(nursery, movement)
 	way_to_spoil = _way_to_dirt(movement)
 	way_to_bite = _way_to_next_bite(movement)
 	ways_built += 1
 	_ways_changes = terrain.changes()
 	_ways_outdated = 0
+
+
+# The way to the nearest store.
+func way_to_store(movement: Movement) -> DistanceField:
+	var places := PackedVector2Array()
+	for store in stores:
+		places.append(store.place)
+	return DistanceField.to_any(terrain, places, movement.step_across_reach, movement.step_cost())
+
+
+# The store that is nearest to a place as the crow flies.
+func store_near(place: Vector2) -> Store:
+	var nearest := stores[0]
+	for store in stores:
+		if store.place.distance_to(place) < nearest.place.distance_to(place):
+			nearest = store
+	return nearest
+
+
+# The food of the colony is one pool. What ants eat comes out of all stores alike.
+func share_out(food: float) -> void:
+	var heaped := 0.0
+	for store in stores:
+		heaped += store.food
+	for store in stores:
+		store.food = store.food * food / heaped if heaped > 0.0 else food / stores.size()
+
+
+# How far the floor goes on to the left (x) and to the right (y) of a place on it, in tiles from
+# the left of the map: up to a wall, a hole or a step.
+func floor_ends(place: Vector2) -> Vector2:
+	return Vector2(_end_of_floor(place, -1.0), _end_of_floor(place, 1.0))
+
+
+func _end_of_floor(place: Vector2, way: float) -> float:
+	var at := place
+	while absf(at.x - place.x) < LONGEST_FLOOR:
+		var next := at + Vector2(way * FLOOR_STEP, -HEADROOM)
+		if terrain.is_solid(terrain.cell_at(next)):
+			break
+		var ground := floor_below(next)
+		if absf(ground.y - at.y) > HEADROOM:
+			break
+		at = ground
+	return at.x
 
 
 func way_to(place: Vector2, movement: Movement) -> DistanceField:
@@ -356,7 +427,7 @@ func _build_next_way(movement: Movement) -> void:
 		var entrance := entrances[_last_way]
 		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
 	elif _last_way == entrances.size():
-		way_in = way_to(granary, movement)
+		way_in = way_to_store(movement)
 		_look_for_pockets()
 	elif _last_way == entrances.size() + 2:
 		way_to_brood = way_to(nursery, movement)
@@ -373,6 +444,8 @@ func _build_next_way(movement: Movement) -> void:
 # in there is spoil from now on.
 func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEvent]) -> void:
 	events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, centre, ant.id))
+	if ant.is_steered:
+		Digging.note_begun(self, centre, ant.is_through)
 	spoil.append(Hauling.Pile.new(centre, cells))
 	if chronicle != null:
 		chronicle.note_bite(cells, terrain.width)

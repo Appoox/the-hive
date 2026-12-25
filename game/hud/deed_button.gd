@@ -87,11 +87,13 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_FOOD:
 			_draw_crumb(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
-		Handling.Deed.STORE_FOOD:
+		Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE:
 			_draw_crumb(middle - Vector2(0.0, 40.0))
 			_draw_arrow(middle, 1.0)
+			# Where there is no store yet the heap is still to come.
+			var opacity := 1.0 if _deed == Handling.Deed.STORE_FOOD else 0.28
 			for crumb in HEAP:
-				draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle + crumb, HEAP_CRUMB_RADIUS), false, crumb_colour.darkened(0.12))
+				draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle + crumb, HEAP_CRUMB_RADIUS), false, Color(crumb_colour.darkened(0.12), opacity))
 		Handling.Deed.TAKE_LARVA:
 			_draw_larva(middle + Vector2(0.0, 22.0))
 			_draw_arrow(middle - Vector2(0.0, 32.0), -1.0)

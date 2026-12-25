@@ -26,7 +26,7 @@ extends RefCounted
 
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
-	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed"]
+	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed", "climb_speed"]
 const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg", "stroke_dig_time"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
@@ -50,9 +50,6 @@ const LOOK_AHEAD_CELLS := 2.0
 const LOOK_AHEAD_STEP := 0.5
 # How many strokes of the thumb wait at most until the ant can dig again (Ant.strokes_due).
 const MOST_STROKES_DUE := 2
-# An ant begins to turn aside this far before it would touch a stone or a twig, in tiles.
-# At the speeds ants have it needs about that much to swing round.
-const TURN_ASIDE_FROM := 0.5
 
 # Tiles per second at full drag.
 var crawl_speed: float
@@ -73,8 +70,10 @@ var carry_turn_share: float
 # How far the thumb may turn after taking an ant into the nest, in radians, and still
 # mean "go on in" (World._held_on).
 var still_held: float
-# How much of its crawling speed an ant has left in loose dirt, as a share of 1.
+# How much of its crawling speed an ant has left in loose dirt, and on a stone or a twig, as
+# shares of 1.
 var loose_dirt_share: float
+var climb_share: float
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
 # How much of a bite's width lies behind the ant's feet, over the hole it came
@@ -109,6 +108,7 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	movement.carry_turn_share = 1.0 - turn_penalty
 	movement.still_held = deg_to_rad(float(movement_tuning["still_held_deg"]))
 	movement.loose_dirt_share = float(movement_tuning["loose_dirt_speed"])
+	movement.climb_share = float(movement_tuning["climb_speed"])
 	var deadzone := float(movement_tuning["perpendicular_deadzone_deg"])
 	movement.dig_bite_radius = float(terrain_tuning["dig_bite_radius"])
 	movement.dig_bite_overlap = float(terrain_tuning["dig_bite_overlap"])
@@ -138,6 +138,9 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 		return null
 	if movement.loose_dirt_share <= 0.0 or movement.loose_dirt_share > 1.0:
 		push_error("Movement: loose_dirt_speed must be above 0 and at most 1, got %s." % movement.loose_dirt_share)
+		return null
+	if movement.climb_share <= 0.0 or movement.climb_share > 1.0:
+		push_error("Movement: climb_speed must be above 0 and at most 1, got %s." % movement.climb_share)
 		return null
 	if movement.still_held < 0.0:
 		push_error("Movement: still_held_deg must not be negative, got %s." % float(movement_tuning["still_held_deg"]))
@@ -366,47 +369,15 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 
 # Takes an ant one tick of `dt` seconds across open ground: it swings round to its
 # wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
-# speed. So it goes round in a curve rather than turning on the spot. If it is close to
-# an obstacle it goes round that, never over it.
+# speed. So it goes round in a curve rather than turning on the spot. Over a stone or a twig it
+# climbs, which takes longer.
 func walk(ant: Ant, share: float, dt: float, obstacle: Obstacle = null) -> void:
-	var wanted := ant.wanted_bearing if obstacle == null else _way_round(ant, obstacle)
-	if obstacle == null:
-		ant.round_side = 0
-	ant.bearing = wrapf(rotate_toward(ant.bearing, wanted, _turn_rate(ant) * dt), -PI, PI)
-	var distance := _full_speed(ant) * share * dt
+	ant.is_in_dirt = false
+	ant.is_climbing = obstacle != null and obstacle.distance_to(ant.position) <= 0.0
+	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
+	var distance := _full_speed(ant) * share * dt * (climb_share if ant.is_climbing else 1.0)
 	ant.position += Vector2.from_angle(ant.bearing) * distance
-	if obstacle != null:
-		ant.position = obstacle.beside(ant.position, Obstacle.ANT_HALF_WIDTH)
 	ant.stride_left -= distance
-
-
-# Which way an ant goes that has an obstacle near it: where it wants to, or, if the
-# obstacle is in the way, along its edge.
-#
-# It turns to the side that it leans to anyway, and then keeps to that side until the way
-# is clear. Without that, one that wants to get to the far side of a long twig would run
-# to and fro in front of it: whichever way it goes, its goal soon lies the other way.
-func _way_round(ant: Ant, obstacle: Obstacle) -> float:
-	var gap := obstacle.distance_to(ant.position) - Obstacle.ANT_HALF_WIDTH
-	var away := obstacle.away_from(ant.position)
-	var way := Vector2.from_angle(ant.wanted_bearing)
-	# Obstacles have no hollows. So where the way leads away from the edge it does not
-	# lead back into it further on.
-	if gap > TURN_ASIDE_FROM or way.dot(away) >= 0.0:
-		ant.round_side = 0
-		return ant.wanted_bearing
-	var along := away.orthogonal()
-	var lean := along.dot(way)
-	if ant.is_steered:
-		# The thumb decides anew all the time. If it points almost straight at the edge the
-		# ant stops there, as it does in the nest.
-		ant.round_side = 0 if absf(lean) <= keep_going_below else (1 if lean > 0.0 else -1)
-		if ant.round_side == 0:
-			return ant.wanted_bearing
-	elif ant.round_side == 0:
-		ant.round_side = 1 if lean >= 0.0 else -1
-	# A little toward the edge too, by as much as there is room, so that it keeps close.
-	return (along * ant.round_side - away * gap).angle()
 
 
 # How far an ant could crawl in the time it takes to face a gap, in tiles: what

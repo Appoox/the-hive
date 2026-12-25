@@ -1,5 +1,5 @@
 # game/colony_renderer.gd
-# Draws the food in the granary (DESIGN.md §8.1), heaped up in crumbs. The brood is drawn
+# Draws the food in every store (DESIGN.md §8.1), heaped up in crumbs. The brood is drawn
 # by BroodRenderer and the queen by QueenRenderer.
 #
 # The sim knows how much there is, not where each crumb lies. That is made up here, so it
@@ -25,8 +25,8 @@ var tile_render_size: float = 0.0
 # The owning view's export.
 var crumb_colour := Color.WHITE
 
-# How many crumbs are drawn now.
-var _crumbs := 0
+# How many crumbs are drawn now in each store.
+var _crumbs := PackedInt32Array()
 
 
 func _ready() -> void:
@@ -36,27 +36,30 @@ func _ready() -> void:
 # Drawn again only when it would look different. The heap is a few hundred shapes,
 # and it stays the same for seconds at a time.
 func _process(_delta: float) -> void:
-	var crumbs := world.colony.crumbs_stored()
+	var crumbs := PackedInt32Array()
+	for store in scene_sim.stores:
+		crumbs.append(world.colony.crumbs_in(store.food))
 	if crumbs != _crumbs:
 		_crumbs = crumbs
 		queue_redraw()
 
 
 func _draw() -> void:
-	_draw_store(scene_sim.floor_below(scene_sim.granary))
+	for i in range(_crumbs.size()):
+		_draw_store(scene_sim.floor_below(scene_sim.stores[i].place), _crumbs[i])
 
 
-func _draw_store(middle: Vector2) -> void:
+func _draw_store(middle: Vector2, crumbs: int) -> void:
 	var most_rows := maxi(floori((_height_above(middle) - 2.0 * CRUMB_RADIUS) / CRUMB_ROW_HEIGHT) + 1, 1)
 	var most_in_row := maxi(floori(2.0 * scene_sim.floor_beside(middle) / CRUMB_SPACING), 1)
 	# The longest row of a full heap of so many crumbs, n + (n - 2) + ... being about
 	# n * n / 4, or of one that is cut off at the highest row there is room for.
-	var in_row := ceili(sqrt(2.0 * CRUMBS_FEWER_PER_ROW * _crumbs))
-	in_row = maxi(in_row, ceili(float(_crumbs) / most_rows + CRUMBS_FEWER_PER_ROW * (most_rows - 1) / 2.0))
+	var in_row := ceili(sqrt(2.0 * CRUMBS_FEWER_PER_ROW * crumbs))
+	in_row = maxi(in_row, ceili(float(crumbs) / most_rows + CRUMBS_FEWER_PER_ROW * (most_rows - 1) / 2.0))
 	# Once there is no room for a longer row the heap stops growing, however much
 	# more the colony has.
 	in_row = mini(in_row, most_in_row)
-	var left := _crumbs
+	var left := crumbs
 	for row in range(most_rows):
 		in_row = mini(in_row, left)
 		for i in range(in_row):

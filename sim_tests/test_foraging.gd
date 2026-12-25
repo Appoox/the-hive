@@ -6,7 +6,7 @@ extends GutTest
 const DT := 0.05  # one tick at 20 Hz
 # Round numbers: 2 tiles per second, half of that when carrying.
 const MOVEMENT_TUNING := {"crawl_speed": 2.0, "turn_rate": 10.0, "corner_ease": 0.1, "perpendicular_deadzone_deg": 20.0,
-	"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35}
+	"step_across_reach": 1.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 # One source, far from the entrance in the middle, at (50, 30).

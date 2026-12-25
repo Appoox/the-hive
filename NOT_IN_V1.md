@@ -64,6 +64,9 @@ list, say so instead of building it.
     exception: decided on 25 December 2026, it stays on the ground for about a
     minute where the worm has been.
 29. **No spoil as a player-facing economy.** Workers haul it in the background.
+    Decided on 25 December 2026: loose dirt blocks the way, and the player can carry
+    it and close wide tunnels with it (`DESIGN.md` §4.3, §4.6). It is still counted
+    nowhere.
 30. **No A\* pathfinding.** Gradient following plus the nest-distance field.
 31. **No per-ant inspector UI, visible names, or stats screen.** The data
     exists; the interface does not.

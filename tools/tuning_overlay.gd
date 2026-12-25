@@ -217,6 +217,9 @@ const SLIDERS := {
 			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
 			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
 		],
+		"new": [
+			["movement", "climb_speed", 0.1, 1.0, 0.05, "x"],
+		],
 	},
 }
 

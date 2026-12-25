@@ -349,8 +349,8 @@ func _look_for_refuge(world: World) -> void:
 	if nest.layout != null:
 		for chamber in nest.layout.chambers:
 			var place := Vector2(chamber.far_end - chamber.side, chamber.floor_y - 0.2)
-			var from := nest.layout.shaft_x(chamber.floor_y)
-			if _is_in_chamber(nest.nursery, from, chamber) or _is_in_chamber(nest.granary, from, chamber):
+			var from := chamber.from_x
+			if _is_in_chamber(nest.nursery, from, chamber) or nest.stores.any(func(store: NestSim.Store) -> bool: return _is_in_chamber(store.place, from, chamber)):
 				continue
 			var there := Surface.nearest(nest.terrain, place)
 			var way := worms.way.distance_from(there["square"], there["index"])

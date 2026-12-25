@@ -4,8 +4,8 @@
 # jaws. In signs and numbers, without a word (NOT_IN_V1 #25).
 #
 # A number changes colour if that is what holds the colony back: food when there is
-# none left, ants when the nest has no room for another (§8.3), and larvae when the queen is
-# dead.
+# none left, ants when the nest has no room for another (§8.3), and larvae when all the beds are
+# taken or the queen is dead.
 #
 # A finger that rests on it for some seconds shows the tools or hides them (§12). Nothing on the
 # screen says so. It only watches the finger: a drag that begins here steers the ant, as one
@@ -43,7 +43,7 @@ var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
 
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
-# goes hungry, whether it is crowded, and whether the queen is dead.
+# goes hungry, whether it is crowded, and whether there can be no more larvae.
 var _said: Array = []
 var _signs := Signs.new()
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
@@ -113,7 +113,8 @@ func _read() -> void:
 	var world := driver.world
 	var ant := driver.possessed_ant()
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
-		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded, world.colony.is_queen_dead]
+		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
+		world.colony.is_queen_dead or world.nest.is_nursery_full]
 	if says != _said:
 		_said = says
 		queue_redraw()

@@ -112,6 +112,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 
 	world.nest = NestSim.new(terrain)
 	world.nest.granary = _place(nest_map, "granary")
+	world.nest.stores.append(NestSim.Store.new(world.nest.granary))
 	world.nest.nursery = _place(nest_map, "nursery")
 	world.nest.queen = Queen.from_dict(tuning.get("queen", {}), _place(nest_map, "queen"), world.nest)
 	if world.nest.queen == null:
@@ -149,6 +150,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
 		return null
 
+	world.nest.share_out(world.colony.food)
 	world.colony.spread_ages()
 	world._brood.settle(world.colony, world.nest)
 
@@ -415,7 +417,10 @@ func kill(ant: Ant) -> void:
 
 # An ant has brought a crumb to the store.
 func store_crumb(ant: Ant) -> void:
+	nest.share_out(colony.food)
+	var before := colony.food
 	colony.store_crumb()
+	nest.store_near(ant.position).food += colony.food - before
 	report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
 
 
@@ -533,12 +538,14 @@ func _update_colony() -> void:
 	var ants := living_ants()
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
-	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and nest.queen.can_lay())
+	nest.is_nursery_full = colony.larvae.size() >= Brood.room_in(nest)
+	var laid := colony.lay(tick_seconds, ants.size(), not nest.is_crowded and not nest.is_nursery_full and nest.queen.can_lay())
 	if laid != null:
 		nest.queen.lay(laid.id)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
 	colony.feed(ants, tick_seconds)
+	nest.share_out(colony.food)
 	for larva in colony.take_grown():
 		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
 		var ant := _add_colony_ant(colony.next_caste(_rng), larva.place)

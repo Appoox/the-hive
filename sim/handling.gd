@@ -21,10 +21,18 @@ enum Deed {
 	CLOSE_TUNNEL,
 	TAKE_DIRT,       # Loose dirt, which is in everybody's way.
 	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
+	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach"]
+
+# A new store needs so much floor, in tiles, and keeps so far away from any other and from the
+# middle of the nursery.
+const STORE_FLOOR := 3.0
+const STORES_APART := 6.0
+const FROM_BROOD := 4.0
+const MOST_STORES := 4
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
 # how close it gets at the store and at the queen's mouth. And from how close it takes up a
@@ -55,10 +63,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if not is_in_nest:
 			return Deed.PUT_DOWN_FOOD
 		# If both are in reach it is the nearer one.
-		var to_store := ant.position.distance_to(world.nest.granary)
+		var to_store := ant.position.distance_to(world.nest.store_near(ant.position).place)
 		var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
 		if minf(to_store, to_queen) > granary_reach:
-			return Deed.PUT_DOWN_FOOD
+			return Deed.FOUND_STORE if _can_found_store(ant, world.nest) else Deed.PUT_DOWN_FOOD
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
 	if ant.carried == Ant.Carried.SPOIL:
 		return Deed.PUT_DOWN_DIRT
@@ -68,7 +76,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_FOOD
 	if not is_in_nest:
 		return Deed.TAKE_FOOD if world.surface.food_near(ant.position, food_reach) != null else Deed.NONE
-	if ant.position.distance_to(world.nest.granary) <= granary_reach and world.colony.has_crumb():
+	var store := world.nest.store_near(ant.position)
+	if ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food):
 		return Deed.TAKE_FOOD
 	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
 	# While there is danger, closing the tunnel is what matters.
@@ -131,6 +140,15 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface, world.nest.terrain)
+		Deed.FOUND_STORE:
+			ant.carried = Ant.Carried.NOTHING
+			var ends := world.nest.floor_ends(ant.position)
+			# Not right at a wall, so that there is room for a heap.
+			var middle := Vector2(clampf(ant.position.x, ends.x + STORE_FLOOR / 3.0, ends.y - STORE_FLOOR / 3.0), ant.position.y - 0.4)
+			world.nest.share_out(world.colony.food)
+			world.nest.stores.append(NestSim.Store.new(middle))
+			world.nest.way_in = world.nest.way_to_store(world.movement())
+			world.store_crumb(ant)
 		Deed.STORE_FOOD:
 			ant.carried = Ant.Carried.NOTHING
 			world.store_crumb(ant)
@@ -139,6 +157,16 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.nest.queen.take_crumb()
 			world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
+
+
+# Whether a crumb that the ant puts down here is the first of a new store.
+func _can_found_store(ant: Ant, nest: NestSim) -> bool:
+	if nest.stores.size() >= MOST_STORES or ant.is_in_dirt or ant.normal.y > -0.7:
+		return false
+	if nest.store_near(ant.position).place.distance_to(ant.position) < STORES_APART or nest.nursery.distance_to(ant.position) < FROM_BROOD:
+		return false
+	var ends := nest.floor_ends(ant.position)
+	return ends.y - ends.x >= STORE_FLOOR
 
 
 # Takes the crumb away from wherever the ant has found it: deed_for() has made sure that
@@ -151,4 +179,4 @@ func _take_crumb(ant: Ant, world: World) -> void:
 	elif scene == world.surface:
 		world.surface.food_near(ant.position, food_reach).crumbs -= 1
 	else:
-		world.colony.take_crumb()
+		world.colony.take_crumb(world.nest.store_near(ant.position))

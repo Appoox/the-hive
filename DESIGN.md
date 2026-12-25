@@ -307,9 +307,9 @@ This is the bedrock mechanism. There is no hard floor — digging simply becomes
 
 Every dug tile produces spoil. Spoil must physically leave the nest.
 
-**The player never hauls spoil.** Workers do, autonomously, in the background. The player digs; a spoil pile appears; workers carry it to the surface over time. This gives the full visual — dirt piles by the entrance, ants carrying grains — with none of the labour, and it gives idle workers something visibly useful to do.
+**Workers haul the spoil,** autonomously, in the background. Until v0.7 the player never did; now they can (below). The player digs; a spoil pile appears; workers carry it to the surface over time. This gives the full visual — dirt piles by the entrance, ants carrying grains — with none of the labour, and it gives idle workers something visibly useful to do.
 
-Spoil piles do not block movement. They are a work queue with a visual.
+**Loose dirt blocks the way** (v0.7, decided on 25 December 2026; until then it was a work queue with a visual). Nobody gets into a fresh tunnel until the dirt in it has been carried out, neither ants nor the worm, and until then it is no room for anybody. Whoever is in there gets out. Only two go into it: the ant that digs there, and the player's, which wades through at `loose_dirt_speed` times its speed. Workers clear it from the outside in, so that the way gets free. The player can carry it too, `player_load` square tiles at a time: out onto the heap, or into somebody's way.
 
 **Built in v0.4** (`sim/hauling.gd`). Each bite leaves its spoil where it was dug, seen as loose, lighter soil. An idle worker that has rested takes it up with a chance of `haul_chance`, unless there are ants enough on their way to it, or it is hungry: food comes first. It gathers a load for a moment, carries it out by the nearest entrance at a carrying ant's pace, drops it on the heap there and goes back for more until there is none, the oldest spoil first. Around every entrance the heap grows with each load, on the surface as in the nest. The first has all that was dug before the game begins. In real nests spoil goes up [in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/). Here one ant carries it all the way.
 
@@ -318,7 +318,7 @@ Spoil piles do not block movement. They are a work queue with a visual.
 - **The player pioneers.** Possessed workers dig wherever they stand.
 - **Workers dig when it gets crowded** (v0.4, `sim/digging.gd`): when the nest has no room for another ant (§8.3), an idle worker takes it up after a rest, with a chance of `dig_chance`, unless it is hungry. One at a time: more do not fit at the end of a tunnel, and in real ants too [few do most of the digging](https://qbios.gatech.edu/node/351). It digs `worker_dig_speed` times as fast as the player's ant, a tenth, so the player's own digging counts for a lot: see §15.3 for how much.
 - **What they dig keeps the shape of a real nest** (§4.8). They widen a chamber, or dig a new one across the shaft from another, or take the shaft further down for the next. Which of all that the ground has room for is left to chance, so no two nests grow alike. They leave walls standing, keep clear of rock, and only the shaft may cross what the player has dug.
-- Widening and maintaining the passages that the player has opened is not built.
+- **They go on where the player has begun** (v0.7). When it is crowded, and the player has dug a tunnel of at least three bites that leads nowhere yet, workers make a chamber at its end before they dig anything else, to the side that the tunnel was going. So the player plans the nest and they finish it. Carpenter ants [dig here and there at first, and then together at one spot](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9894586/).
 
 This is self-regulating and needs no marking UI. The nest shape ends up recording the colony's growth history, which is free storytelling.
 
@@ -326,7 +326,7 @@ There is **no designation system in v1.** Tap-to-mark digging is deferred to v2 
 
 ### 4.5 Chambers
 
-(Not built yet, because nothing needs it: the nest has a plan of its chambers, which workers dig by, and what the player digs is simply room.) A chamber is an open region of at least `chamber_min_tiles` contiguous open tiles. Chambers are detected, not authored — the sim tags open regions by size each time terrain changes.
+(As written here it is not built. The nest has a plan of its chambers, which workers dig by. But since v0.7 the brood and the food can move into other chambers than those they began in: the brood by itself, §8.2, and the food when the player founds a store, §8.1.) A chamber is an open region of at least `chamber_min_tiles` contiguous open tiles. Chambers are detected, not authored — the sim tags open regions by size each time terrain changes.
 
 Chamber types are assigned by contents and proximity, not by player designation:
 - **Nursery** — contains larvae
@@ -339,7 +339,7 @@ The player may deliberately collapse a tunnel. This is the worker's only defensi
 
 Collapse is player-triggered only in v1. No environmental or spontaneous collapse.
 
-**Built in v0.5** (`sim/closing.gd`). Where there is a tunnel behind the player's ant, anything no wider than `tunnel_width_max`, the button closes it: hold it for `close_time`, a second, and the earth comes down behind the ant, wherever it has got to by then. If it has run out of the tunnel meanwhile, the end of the tunnel comes down. The second is the confirmation. Nothing gets past any more, neither the worm nor an ant, and whoever is on the wrong side waits there. When the alarm has faded a worker digs it open again, from either side, a tenth as fast as the player could. It cannot be done close to the top, so an entrance itself never closes, nor at the end of a chamber or where the worm is. Some real ants [plug their nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html), and shut some of their own out.
+**Built in v0.5** (`sim/closing.gd`). Where there is a tunnel behind the player's ant, anything no wider than `tunnel_width_max`, the button closes it: hold it for `close_time`, a second, and the earth comes down behind the ant, wherever it has got to by then. If it has run out of the tunnel meanwhile, the end of the tunnel comes down. The second is the confirmation. Nothing gets past any more, neither the worm nor an ant, and whoever is on the wrong side waits there. When the alarm has faded a worker digs it open again, from either side, a tenth as fast as the player could. It cannot be done close to the top, so an entrance itself never closes, nor at the end of a chamber or where the worm is. **A wider tunnel,** of up to `tunnel_width_most`, three tiles, can be closed since v0.7, but not a chamber. That takes more earth. Loose dirt from up to `dirt_reach` tiles away goes in first, and what is lacking the ant scrapes off the walls, which takes longer: up to about three seconds more. Some real ants [carry and kick sand and soil into the hole](https://phys.org/news/2008-09-puzzle-ants-suicide-mission.html) to close their nest. Some real ants [plug their nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html), and shut some of their own out.
 
 ### 4.7 Generation
 
@@ -600,6 +600,7 @@ Soldiers are idle as long as there is no alarm.
 
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
+- **There can be up to four stores** (v0.7). A crumb that the player puts down on the floor of a chamber with room for a heap, away from any other store and from the brood, is the first of a new one. The others bring their food to whichever store is nearest, so one close to an entrance gets it in faster. The colony's food is still one pool: what ants eat comes out of all stores alike, but the worm eats from the one that it is at.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
 - On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
 - **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 20, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays.
@@ -611,6 +612,8 @@ Soldiers are idle as long as there is no alarm.
 - Larvae are immobile, fragile, and the entire point of the colony.
 - Larvae draw from the food pool, but only while in a chamber connected to the nest. Nurse ants physically feeding larvae is deferred.
 - Maturation: `larva_maturation_time` = 5 minutes since v0.5. It was 90 seconds, so there were never more than three larvae at once and often none, and a worm would have found nothing to eat (§15.4). The first three are of different ages, so the first of them is an ant after 75 seconds.
+- **There are only so many beds** (v0.7), one for every 0.8 tiles of the nursery's floor that is free. When all are taken the queen waits, the number of larvae turns amber, and workers widen the nursery. So the wider it is, the faster a colony can grow.
+- **The nursery moves down** (v0.7). When there is a chamber at least two tiles deeper with enough beds, that one is the nursery, and workers carry the larvae there. The queen stays where she is. In the nests of harvester ants [the brood is mostly in the bottom third](https://pmc.ncbi.nlm.nih.gov/articles/PMC528881/). For the worm it is a longer way.
 - **They lie in beds** on the nursery's floor (v0.5, `sim/brood.gd`). The queen lays behind herself, and an idle worker takes the young one to a bed. One that lies anywhere else is fetched too. A larva that is carried, or lies outside, does not eat or grow.
 - Starvation: larvae die after roughly 2× maturation time without food.
 
@@ -683,9 +686,9 @@ Two scenes with separate coordinate spaces:
 
 - **Nest** — side-view cross-section. Tile grid, digging, chambers, brood, queen, granary.
 - **Surface** — top-down. Foraging, food sources, worm arrival. An ant walks in any direction there and swings round in a curve, rather than turning on the spot. In v0.3 it was open ground with nothing on it but food and the entrance, in its middle.
-  - **Stones and twigs lie in the way** (v0.4, `sim/obstacle.gd`), which ants have to walk round (§6.3). There are 26 stones, from the size of an ant to nine tiles across, with many small ones for every large one, and 12 twigs, 8 to 20 tiles long. They lie anew in every colony, and stay where they are as long as it lives. On an average way to food there is about one.
+  - **Stones and twigs lie in the way** (v0.4, `sim/obstacle.gd`). Since v0.7 everybody climbs over them, the worm too, at `climb_speed` times their speed; until then they had to walk round (§6.3). There are 26 stones, from the size of an ant to nine tiles across, with many small ones for every large one, and 12 twigs, 8 to 20 tiles long. They lie anew in every colony, and stay where they are as long as it lives. On an average way to food there is about one.
   - They keep clear of the entrance and of the line on which others may open (§10.3), of the map's edge, and of each other, so that there is always a way through. No food lies underneath.
-  - They do not stop scent from spreading, and the player's ant goes round them too: to the side that the thumb leans to, and if that points straight at the edge it stops there, as it does at a wall in the nest.
+  - They do not stop scent from spreading.
 
 Both are simulated every tick regardless of which is displayed.
 
@@ -1033,6 +1036,16 @@ Decided on 25 December 2026:
 6. **The icon and the splash screen** (`art/`). The icon is the player's ant with a crumb in its jaws, at home in a chamber. The splash screen is the game's name, dug into the ground: every letter is a tunnel, the queen is in the H, and ants walk about in the others. `tools/draw_art.gd` draws both with the game's own ground and colours, and can draw them again when those change. The icon comes in three layers for the phone: the chamber behind, the ant in front, and the ant all in white, for phones that colour all icons alike. An Android phone shows the icon by itself for a moment when the app starts, and then comes the splash screen.
 7. **Ready for your friend:** the tools are hidden, and the app has an ID of its own.
 
+### 15.6 v0.7 — further digging, and what comes after
+
+Decided on 25 December 2026, after the first playing of v0.6: *does it matter where you dig?*
+
+- **Loose dirt has an effect on movement:** it blocks the way until it has been carried out, and the player can do that too (§4.3).
+- **Wide tunnels can be closed,** with dirt from nearby (§4.6).
+- **Digging is good for more than room:** larvae in a deeper chamber (§8.2), workers that go on where you began (§4.4), a nursery that holds more the wider it is (§8.2), and a store that your first crumb founds (§8.1). Buried finds were left for v2.
+- **Everybody climbs over stones and twigs,** only more slowly (§10.1).
+- **A worm that finds its way closed** goes for something else (§9). It used to stand still.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1044,6 +1057,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How the worm's scent works in detail** (§9) — the decisions were that the wind carries it, that it stays on the ground for about a minute, that ants which come across it raise the alarm, and that soldiers do not bite while alarm is weak. That each ant minds each worm's scent only once in either scene, that a forager runs home only from what the wind carries, and that a soldier which has begun to bite goes on are defaults I added. Without the first the nest would alarm itself again and again for a minute after every raid.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How a game begins in detail** (§15.5) — the decisions were a start picture with a sign to go on and signs for a new colony that are always there, two ways to begin, and that a new colony ends the old one. That such a sign has to be held as long as a colony lives, that the nest is to be seen behind the signs, and with what the small nest starts are defaults I added.
+- **How loose dirt blocks in detail** (§4.3) — the decision was that nobody gets through a fresh tunnel until it has been carried out, and that the player can do that. That whoever is in it gets out, that the player's ant and one that digs may wade in, and that dirt is no room are defaults I added. Without them ants would be shut in by their own digging.
+- **When a nursery is full, and when it moves** (§8.2) — the decisions were that a wider one holds more, and that larvae are carried into a deeper chamber. One row of beds, and at least two tiles deeper with room for all of them, are what I made of that.
 - **How the tools come out of hiding** (§12) — the decision was to hold the numbers at the top for three seconds, and that they stay on that phone. That another three seconds hide them again is a default I added.
 - **Which hands there are, and when** (§15.5) — the decision was small hands that show the strokes, each until it has been done once. Which six, and when each has a use, are defaults I added.
 - **How the end is shown** (§15.5) — the decisions were the view of the whole nest, the dark, and three numbers, and that it is more elaborate than that. The nest that grows again, the curve with its marks, and the last two numbers are what I made of that. So is the button that is there as soon as the queen is dead: nobody has to wait for the last ant.

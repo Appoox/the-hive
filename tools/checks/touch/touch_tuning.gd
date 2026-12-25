@@ -223,6 +223,7 @@ func _values():
 		"carry_speed_mult": func(): return movement.call().carry_speed_share,
 		"carry_turn_penalty": func(): return 1.0 - movement.call().carry_turn_share,
 		"loose_dirt_speed": func(): return movement.call().loose_dirt_share,
+		"climb_speed": func(): return movement.call().climb_share,
 		"player_load": func(): return _driver.world.hauling().player_load,
 		"tunnel_width_most": func(): return _driver.world.closing().tunnel_width_most,
 		"dirt_reach": func(): return _driver.world.closing().dirt_reach,

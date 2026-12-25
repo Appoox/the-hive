@@ -51,6 +51,10 @@ const DEEPENING := 2.0
 # When it looks whether ground is still whole it looks at places this far apart, in
 # tiles. Nothing that ants dig is narrower.
 const LOOK_STEP := 0.25
+# A tunnel of the player's is one to go on with from so many bites on. Each of them begins no
+# further than this from the last, in tiles.
+const A_TUNNEL := 3
+const NEXT_BITE := 1.6
 
 
 # A chamber off the shaft.
@@ -58,11 +62,27 @@ class Chamber:
 	var side: int       # 1 for one that lies to the right of the shaft, -1 to the left
 	var far_end: float  # where it ends on that side, in tiles from the left of the map
 	var floor_y: float
+	var from_x: float   # where it begins: at the shaft, or at the end of a tunnel that the player has dug
 
-	func _init(chamber_side: int, end: float, floor_height: float) -> void:
+	func _init(chamber_side: int, end: float, floor_height: float, start: float) -> void:
 		side = chamber_side
 		far_end = end
 		floor_y = floor_height
+		from_x = start
+
+	# In the middle of it, just above its floor.
+	func middle() -> Vector2:
+		return Vector2((from_x + far_end) / 2.0, floor_y - 0.4)
+
+
+# The tunnel that the player has dug last, up to where it ends now.
+class Begun:
+	var end: Vector2
+	var way := Vector2.ZERO
+	var bites := 1
+
+	func _init(centre: Vector2) -> void:
+		end = centre
 
 
 # The shaft and the chambers off it, as far as digging goes by them.
@@ -150,7 +170,7 @@ static func layout_of(nest_map: Dictionary) -> Layout:
 		var middle := float(chamber["centre_x"])
 		var floor_y := float(chamber["floor_y"])
 		var side := 1 if middle > layout.shaft_x(floor_y) else -1
-		layout.chambers.append(Chamber.new(side, middle + side * float(chamber["width"]) / 2.0, floor_y))
+		layout.chambers.append(Chamber.new(side, middle + side * float(chamber["width"]) / 2.0, floor_y, layout.shaft_x(floor_y)))
 	return layout
 
 
@@ -179,7 +199,7 @@ func room_to_come(nest: NestSim) -> int:
 func takes_up(ant: Ant, nest: NestSim, rng: Rng, closing: Closing = null) -> bool:
 	if ant.caste == Ant.Caste.WORKER and closing != null and not nest.plugs.is_empty() and not nest.is_alarmed:
 		return _opens_plug(ant, nest, closing)
-	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.needs_room or not nest.bites.is_empty()):
+	if ant.caste != Ant.Caste.WORKER or ant.hunger() > 0.0 or not (nest.needs_room or nest.is_nursery_full or not nest.bites.is_empty()):
 		return false
 	if rng.next_float() >= dig_chance:
 		return false
@@ -232,6 +252,15 @@ func work(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> Array[Vecto
 func _plan(nest: NestSim, rng: Rng) -> Array[Bite]:
 	if nest.layout == null or nest.layout.chambers.is_empty():
 		return []
+	# First what the player has begun.
+	var bites := _finish_tunnel(nest, rng)
+	if not bites.is_empty():
+		return bites
+	# If it is only the brood that lacks room, its chamber is the one to widen.
+	if nest.is_nursery_full and not nest.needs_room:
+		for chamber in nest.layout.chambers:
+			if absf(chamber.floor_y - nest.nursery.y) < CHAMBER_RADIUS and absf(chamber.middle().x - nest.nursery.x) < absf(chamber.far_end - chamber.from_x):
+				return _widen(nest, chamber)
 	# Everything that could be done, and how likely each is.
 	var options: Array[Callable] = []
 	var weights: Array[float] = []
@@ -245,7 +274,7 @@ func _plan(nest: NestSim, rng: Rng) -> Array[Bite]:
 	# Looking whether the ground has room takes a while, so only at what comes up.
 	while not options.is_empty():
 		var i := rng.pick(weights)
-		var bites: Array[Bite] = options[i].call()
+		bites = options[i].call()
 		if not bites.is_empty():
 			return bites
 		options.remove_at(i)
@@ -253,9 +282,38 @@ func _plan(nest: NestSim, rng: Rng) -> Array[Bite]:
 	return []
 
 
+# Notes where the player's ant digs, so that others can go on there.
+static func note_begun(nest: NestSim, centre: Vector2, is_through: bool) -> void:
+	if is_through:
+		nest.begun = null  # It leads somewhere already.
+	elif nest.begun != null and nest.begun.end.distance_to(centre) <= NEXT_BITE:
+		nest.begun.way = nest.begun.end.direction_to(centre)
+		nest.begun.end = centre
+		nest.begun.bites += 1
+	else:
+		nest.begun = Begun.new(centre)
+
+
+# A chamber at the end of the tunnel that the player has dug last: to the side that it leads to,
+# or if that is neither, to any that the ground has room on.
+func _finish_tunnel(nest: NestSim, rng: Rng) -> Array[Bite]:
+	var begun := nest.begun
+	if begun == null or begun.bites < A_TUNNEL:
+		return []
+	nest.begun = null
+	var first := (1 if begun.way.x > 0.0 else -1) if absf(begun.way.x) > 0.35 else (1 if rng.next_float() < 0.5 else -1)
+	for side: int in [first, -first]:
+		for lower: float in [0.6, 0.2, -0.3]:
+			var chamber := Chamber.new(side, begun.end.x + side * FIRST_WIDTH, begun.end.y + lower, begun.end.x)
+			if _is_whole(nest.terrain, begun.end.x + side * (CHAMBER_RADIUS + LOOK_STEP * 2.0), chamber.far_end, chamber.floor_y):
+				nest.layout.chambers.append(chamber)
+				return _gallery(begun.end.x, chamber)
+	return []
+
+
 # Takes a chamber further out from the shaft.
 func _widen(nest: NestSim, chamber: Chamber) -> Array[Bite]:
-	var furthest := nest.layout.shaft_x(chamber.floor_y) + chamber.side * chamber_width_max
+	var furthest := chamber.from_x + chamber.side * chamber_width_max
 	var more := minf((furthest - chamber.far_end) * chamber.side, WIDEN_BY)
 	if more < SHORTEST or not _is_whole(nest.terrain, chamber.far_end + chamber.side * LOOK_STEP * 2.0, chamber.far_end + chamber.side * more, chamber.floor_y):
 		return []
@@ -304,7 +362,7 @@ func _new_chamber(nest: NestSim, side: int, floor_y: float) -> Array[Bite]:
 		if other.side == side and absf(other.floor_y - floor_y) < chamber_spacing * CLOSEST:
 			return []
 	var shaft_x := nest.layout.shaft_x(floor_y - CHAMBER_RADIUS)
-	var chamber := Chamber.new(side, shaft_x + side * FIRST_WIDTH, floor_y)
+	var chamber := Chamber.new(side, shaft_x + side * FIRST_WIDTH, floor_y, shaft_x)
 	if not _is_whole(nest.terrain, shaft_x + side * (SHAFT_RADIUS + LOOK_STEP * 2.0), chamber.far_end, floor_y):
 		return []
 	nest.layout.chambers.append(chamber)

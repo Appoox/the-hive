@@ -109,7 +109,7 @@ func _is_in_chamber(place: Vector2, nest: NestSim) -> bool:
 	if nest.layout == null:
 		return false
 	return nest.layout.chambers.any(func(chamber: Digging.Chamber) -> bool:
-		var from := nest.layout.shaft_x(chamber.floor_y)
+		var from := chamber.from_x
 		return place.y < chamber.floor_y and place.y > chamber.floor_y - Digging.CHAMBER_RADIUS * 2.0 - 0.3 \
 			and place.x > minf(from, chamber.far_end) and place.x < maxf(from, chamber.far_end))
 
