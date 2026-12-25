@@ -181,7 +181,7 @@ Anything that does not serve answering that question is out of scope for now.
 - [x] Item 11 — a queen who walks (`sim/queen.gd`, `DESIGN.md` §7.2)
 - [x] Item 12 — the worm's scent: carried by the wind, left on the ground, and shied away from by soldiers (`DESIGN.md` §9)
 - [x] Item 13 — seeing the worm eat, and crawl like a real snake (`game/worm_renderer.gd`, `game/worm_head.gd`, `DESIGN.md` §11.3)
-- [ ] Item 14 — the numbers again
+- [x] Item 14 — the numbers again: the second worm costs a colony of 11 ants 2.1 larvae if you are far out, and 0.3 if you come home and raise the alarm. With a player it has about 36 ants after 40 minutes. Left alone three of four die after 12 minutes, because any worm can kill the queen now (`DESIGN.md` §15.4)
 - [ ] Item 15 — play it on the phone
 
 After it comes **v0.6**: a nest of its own for every game, how a game begins, ends

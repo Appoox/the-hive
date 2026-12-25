@@ -8,7 +8,8 @@ var stay := 0   # how many more crumbs it fetches from the same source
 var gap_time := 0.0
 var side := 0   # which way round a stone it goes
 var out_by := 0 # the entrance it goes out by
-var alarm := 0   # whether it raises the alarm when it sees the worm, or red at home
+var alarm := 0   # whether it raises the alarm when it sees the worm, or red at home, and runs home with it when it sees violet strands
+var is_running := false
 var run_home := 0  # for how many ticks more it runs to the brood, to tell everybody
 var who := {}; var deaths := {}
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
@@ -86,11 +87,18 @@ func _with_buttons(input: TickInput) -> TickInput:
 	var deed := world.deed()
 	input.act = world.tick_count % 4 == 0 and (deed == Handling.Deed.STORE_FOOD or (deed == Handling.Deed.TAKE_FOOD and ant.scene_id == 1))
 	var worm := world.raids().worm
-	if alarm > 0 and worm != null and worm.is_alive() and run_home <= 0 and ant.alarm_left <= 0.0 and worm.state < Worm.State.LEAVING:
+	if alarm > 0 and worm != null and worm.is_alive() and worm.state < Worm.State.LEAVING and (run_home <= 0 or is_running) and ant.alarm_left <= 0.0:
 		var d := worm.mouth() - ant.position
 		var on_screen := worm.head.scene_id == ant.scene_id and absf(d.x) < 6.5 and absf(d.y) < 3.0
-		if on_screen or (ant.scene_id == 0 and world._alarm.rouses(ant, world.nest)):
-			input.alarm = true; run_home = 20 * 12
+		# Violet strands on its screen: on the wind where it is or a little to the side, or a track on the ground.
+		var smells := false
+		if ant.scene_id == 1:
+			for around: Vector2 in [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 2), Vector2(0, -2)]:
+				smells = smells or world.raids().is_smelled_from(ant.position + around, world.surface) or world.surface.worm_scent.at(ant.position + around) >= 0.3
+		if smells and not is_running: is_running = true; run_home = 20 * 25  # Home, and there it raises the alarm.
+		if on_screen or (ant.scene_id == 0 and (is_running or world._alarm.rouses(ant, world.nest))):
+			input.alarm = true; run_home = 20 * 12; is_running = false
+	if run_home <= 0: is_running = false
 	run_home -= 1
 	return input
 func _steer(trips: int) -> TickInput:

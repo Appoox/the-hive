@@ -975,11 +975,14 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 | Colony | Worm | You are far out | You come home and raise the alarm | And you close the shaft too |
 |---|---|---|---|---|
-| 11 ants, 3 of them soldiers | the 2nd, 130 health | 2.0 larvae, 1.3 soldiers | 0.6 and 0.5 | 0.1 and 1.4 |
-| 20 ants, 6 soldiers | the 4th, 220 | 0.2 and 0.4 | none and 0.5 | none and 1.6 |
-| 38 ants, 13 soldiers | the 7th, 480 | none and 1.1 | none and 1.0 | none and 2.9 |
+| 8 ants, 2 of them soldiers | the 1st, 100 health | 2.4 larvae, 1.3 soldiers | 0.6 and 1.5 | none and 1.5 |
+| 11 ants, 3 soldiers | the 2nd, 130 | 2.1 and 0.7 | 0.3 and 0.6 | none and 1.1 |
+| 20 ants, 6 soldiers | the 4th, 220 | 0.4 and 0.8 | none and 0.8 | none and 2.4 |
+| 38 ants, 13 soldiers | the 7th, 480 | 0.2 and 1.5 | none and 1.0 | none and 1.5 |
 
-So it matters most while the colony is small. A large one with enough soldiers looks after itself, unless raids come faster than it can replace them. Whole colonies of 40 minutes, four of each kind, with a player who scouts and digs: 44 ants if the player raises the alarm whenever the worm or red in the nest comes into view, 38 if never, and 60 without worms. Seven worms cost the first 8 larvae and 8 ants, and the second 8 and 11. None of these died, and after an hour and ten worms there were 39 to 58 ants. Of four colonies left alone two died, after 23 and 29 minutes. (With a factor of 1.4 instead of 1.3 they stopped growing after half an hour. The first three worms could not kill the queen, because after five minutes there is no brood and hardly any food. The player took that back: any worm can.)
+These are the numbers with the worm's scent, that is after the second round. Before, being far out cost the colony of 11 ants 2.0 larvae and being at home 0.6: soldiers that shy away have made the difference larger. An alarm that comes early is worth something too. Raised when the worm is still 36 tiles from the entrance, it costs 1.1 larvae, at 16 tiles 0.3, and raised only once you are in the nest 0.2 to 0.5. What helps nobody is an alarm that comes when the worm is in already.
+
+So it matters most while the colony is small. A large one with enough soldiers looks after itself, unless raids come faster than it can replace them. **Whole colonies** with a scripted player who scouts and digs have about 32 ants after half an hour and 36 after 40 minutes, with a player who had no worms at 60. None of 22 died. It made no difference there whether that player raises the alarm, because it hardly ever notices the worm in time. **Left alone, three of four died** after 11 or 12 minutes: by then there are few larvae and little food, so the second worm goes for the queen. It was two of four, after 23 and 29 minutes, as long as the first three worms could not kill her. (With worms that grow by 1.4 instead of 1.3 each time, colonies stopped growing after half an hour.)
 
 ### 15.5 v0.6 — the build for your friend
 
