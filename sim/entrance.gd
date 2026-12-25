@@ -5,6 +5,8 @@
 class_name Entrance
 extends RefCounted
 
+# What WorldState leaves out.
+const NOT_KEPT: Array[String] = ["way"]
 # A hole in the ground is at least this large, from its middle to its edge in tiles,
 # however little has been dug open so far. Ants have to find their way into it.
 const SMALLEST_RADIUS := 0.5

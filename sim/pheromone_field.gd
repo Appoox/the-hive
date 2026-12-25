@@ -12,6 +12,8 @@ extends RefCounted
 
 enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST, WORM_OUTSIDE, WORM_IN_NEST }
 
+# What WorldState leaves out: that is the terrain's own (spread_in).
+const NOT_KEPT: Array[String] = ["_open_tiles"]
 # The keys this class reads from the "pheromone" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["forage_half_life", "alarm_half_life", "worm_half_life"]
@@ -71,6 +73,12 @@ static func from_dict(size: Vector2i, open_tiles: PackedByteArray, pheromone_tun
 	field._open_tiles = open_tiles
 	field.retune(pheromone_tuning)
 	return field
+
+
+# Spreads only where these tiles say that there is any open space. The array itself is kept, and
+# not a copy, so it finds out by itself when more is dug.
+func spread_in(open_tiles: PackedByteArray) -> void:
+	_open_tiles = open_tiles
 
 
 # Whether from_dict() would take these values. Reports what is wrong with them.

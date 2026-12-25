@@ -15,6 +15,8 @@
 class_name Defence
 extends RefCounted
 
+# What WorldState leaves out. It is looked for again within a second.
+const NOT_KEPT: Array[String] = ["way_to_refuge"]
 # The keys this class reads from the "combat" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["roused_time", "soldier_heal_time"]
 const ZERO_OR_MORE: Array[String] = ["dares_from"]

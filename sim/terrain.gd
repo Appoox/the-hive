@@ -19,6 +19,8 @@ enum TileMaterial {
 	SPOIL_PILE,  # Open, holding dug dirt that is waiting to be hauled away.
 }
 
+# What WorldState leaves out: the outline, which Surface works out again as it is asked for.
+const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas"]
 # The keys this class reads from the "terrain" section of data/tuning.json.
 const TUNING_KEYS: Array[String] = ["cells_per_tile", "dig_time_base", "dig_depth_multiplier"]
 

@@ -5,6 +5,9 @@
 class_name NestSim
 extends SceneSim
 
+# What WorldState leaves out: all the ways, which build_ways() and whoever needs one work out
+# again.
+const NOT_KEPT: Array[String] = ["way_in", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).

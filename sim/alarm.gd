@@ -18,6 +18,8 @@
 class_name Alarm
 extends RefCounted
 
+# What WorldState leaves out, together with the way there (NestSim).
+const NOT_KEPT: Array[String] = ["_way_leads_to"]
 # The keys this class reads from the "pheromone" section of data/tuning.json: those that
 # must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["alarm_lay_time", "alarm_threshold", "uproar_from"]

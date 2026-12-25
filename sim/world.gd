@@ -15,6 +15,8 @@ extends RefCounted
 
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
+# What WorldState leaves out: whoever shows the world has been told of these.
+const NOT_KEPT: Array[String] = ["_events"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
@@ -143,11 +145,12 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._brood.settle(world.colony, world.nest)
 
 	# The first ants are split between the castes exactly, so that chance cannot
-	# start a colony off without workers. Those born later are drawn one by one. The
+	# start a colony off without workers: at the ratio of those that are born later, unless the
+	# tuning says how many soldiers there are. Those born later are drawn one by one. The
 	# first worker is the player's and starts where the map says. The others are around
 	# the granary, where they will come across a trail, and the soldiers with the brood.
 	var ant_count := int(tuning["colony"]["starting_ants"])
-	var worker_count := ant_count - roundi(ant_count * world.colony.soldier_ratio)
+	var worker_count := ant_count - int(tuning["colony"].get("starting_soldiers", roundi(ant_count * world.colony.soldier_ratio)))
 	for i in range(ant_count):
 		var place := world.nest.granary if i < worker_count else world.nest.nursery
 		if i == 0 and worker_count > 0:
@@ -155,6 +158,16 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
 	world.surface.start_wind(world._rng)
 	return world
+
+
+# What WorldState has left out, after it has given this world back: whatever can be worked out
+# from the rest, and lists that two of them share. Ants may choose another way now and then
+# than they would have without the break, because all the ways are fresh.
+func take_up_again() -> void:
+	surface.entrances = nest.entrances
+	for field: PheromoneField in [nest.forage_scent, nest.alarm_scent, nest.worm_scent]:
+		field.spread_in(nest.terrain.open_tiles)
+	nest.build_ways(_movement)
 
 
 # Whether the "sim" section holds what this class reads from it. Reports what is

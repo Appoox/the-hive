@@ -1,0 +1,193 @@
+# sim/world_state.gd
+# Keeps a whole World as bytes, and makes a World of them again (DESIGN.md §15.5), so that a
+# colony is still there the next time. game/ writes the bytes to a file.
+#
+# There is no list of what has to be kept. It goes from the World to everything that the World
+# has, and from there to what that has, and notes every variable of each object by its name. So
+# whatever is added to the simulation one day is kept too, without anybody having to think of
+# it. An object that several others know of, such as the larva that an ant carries, is noted
+# once, and afterwards they all have the same one again.
+#
+# What can be worked out again is left out, because it is large: the outline of the nest, for
+# one, and the ways through it. Each class names that in a constant, NOT_KEPT, and
+# World.take_up_again() works it out.
+class_name WorldState
+extends RefCounted
+
+# Goes up whenever what was kept before can no longer be made sense of.
+const VERSION := 1
+# How a value is noted that is more than a number, a vector or a packed array: as an array with
+# one of these in front.
+enum Noted { OBJECT, ARRAY, DICTIONARY, CHANCE }
+
+
+# Every class that a World is made of, by the name it is noted under, with something to call its
+# _init with. What that sets is overwritten right after.
+static func _classes() -> Dictionary:
+	return {
+		"World": [World, []],
+		"NestSim": [NestSim, [null]],
+		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],
+		"FoodSource": [SurfaceSim.FoodSource, []],
+		"Obstacle": [Obstacle, [Obstacle.Kind.STONE, Vector2.ZERO, Vector2.ONE, 1.0]],
+		"Entrance": [Entrance, [0, 0.0]],
+		"Terrain": [Terrain, []],
+		"PheromoneField": [PheromoneField, []],
+		"Ant": [Ant, [0]],
+		"Colony": [Colony, []],
+		"Larva": [Colony.Larva, [0]],
+		"Queen": [Queen, []],
+		"Movement": [Movement, []],
+		"Foraging": [Foraging, []],
+		"Hauling": [Hauling, []],
+		"Pile": [Hauling.Pile, [Vector2.ZERO, [] as Array[Vector2i]]],
+		"Digging": [Digging, []],
+		"Layout": [Digging.Layout, []],
+		"Chamber": [Digging.Chamber, [1, 0.0, 0.0]],
+		"Bite": [Digging.Bite, [Vector2.ZERO, 1.0, Vector2.DOWN]],
+		"Brood": [Brood, []],
+		"Handling": [Handling, []],
+		"Alarm": [Alarm, []],
+		"Raids": [Raids, []],
+		"Worm": [Worm, [0, 1.0, 0.0]],
+		"Defence": [Defence, []],
+		"Closing": [Closing, []],
+		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0]],
+		"Rng": [Rng, [0]],
+	}
+
+
+# --- Keeping ----------------------------------------------------------------------------------
+
+# Everything there is to know about a world, as bytes. Call it between ticks.
+static func keep(world: World) -> PackedByteArray:
+	var notes := _Notes.new()
+	notes.note(world)
+	return var_to_bytes({"version": VERSION, "names": notes.names, "objects": notes.objects})
+
+
+# Goes through a world and notes what it finds.
+class _Notes:
+	# For each class, by the name it is noted under: the names of its variables.
+	var names := {}
+	# Every object: the name of its class, and its values, in the order of those names.
+	var objects := []
+	# Which number each object has in that list, and what class each script is.
+	var _numbers := {}
+	var _class_of := {}
+
+	func _init() -> void:
+		var classes := WorldState._classes()
+		for class_id: String in classes:
+			_class_of[classes[class_id][0]] = class_id
+
+	func note(object: Object) -> Array:
+		if object is RandomNumberGenerator:
+			return [Noted.CHANCE, object.seed, object.state]
+		if _numbers.has(object):
+			return [Noted.OBJECT, _numbers[object]]
+		var class_id: String = _class_of.get(object.get_script(), "")
+		if class_id == "":
+			push_error("WorldState: nothing is known of the class of %s." % object)
+			return [Noted.OBJECT, -1]
+		if not names.has(class_id):
+			names[class_id] = WorldState._variables_of(object)
+		_numbers[object] = objects.size()
+		var values := []
+		# First its place in the list, because what it has may know it too.
+		objects.append([class_id, values])
+		for name: String in names[class_id]:
+			values.append(_value(object.get(name)))
+		return [Noted.OBJECT, _numbers[object]]
+
+	func _value(value: Variant) -> Variant:
+		if value is Object:
+			return note(value)
+		if value is Array:
+			var noted := []
+			for entry: Variant in value:
+				noted.append(_value(entry))
+			return [Noted.ARRAY, noted]
+		if value is Dictionary:
+			var noted := []
+			for key: Variant in value:
+				noted.append(_value(key))
+				noted.append(_value(value[key]))
+			return [Noted.DICTIONARY, noted]
+		return value
+
+
+# The names of the variables that an object's script and those it extends give it, but for those
+# that are not kept.
+static func _variables_of(object: Object) -> PackedStringArray:
+	var variables := PackedStringArray()
+	var not_kept: Array = []
+	var script: Script = object.get_script()
+	while script != null:
+		not_kept.append_array(script.get_script_constant_map().get("NOT_KEPT", []))
+		script = script.get_base_script()
+	for property in object.get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not property["name"] in not_kept:
+			variables.append(property["name"])
+	return variables
+
+
+# --- Giving it back ---------------------------------------------------------------------------
+
+# The world that these bytes were made of. Null if they are not whole, or from a version that
+# kept something else.
+static func give_back(bytes: PackedByteArray) -> World:
+	var kept: Variant = bytes_to_var(bytes) if bytes.size() > 4 else null
+	if not kept is Dictionary or kept.get("version") != VERSION:
+		return null
+	var classes := _classes()
+	# First all the objects, empty, and then what each of them has: that can be any of the others.
+	var objects: Array[Object] = []
+	for noted: Array in kept["objects"]:
+		if not classes.has(noted[0]):
+			return null
+		objects.append(classes[noted[0]][0].callv("new", classes[noted[0]][1]))
+	for i in range(objects.size()):
+		var class_id: String = kept["objects"][i][0]
+		var variables: PackedStringArray = kept["names"][class_id]
+		var known := _variables_of(objects[i])
+		for k in range(variables.size()):
+			if variables[k] in known:
+				_fill(objects[i], variables[k], _made_of(kept["objects"][i][1][k], objects))
+	var world := objects[0] as World if not objects.is_empty() else null
+	if world != null:
+		world.take_up_again()
+	return world
+
+
+# A typed array stays the one that the object has, and is only filled.
+static func _fill(object: Object, name: String, value: Variant) -> void:
+	var own: Variant = object.get(name)
+	if own is Array and value is Array:
+		own.assign(value)
+	elif own is Dictionary and value is Dictionary:
+		own.assign(value)
+	else:
+		object.set(name, value)
+
+
+static func _made_of(noted: Variant, objects: Array[Object]) -> Variant:
+	if not noted is Array:
+		return noted
+	match noted[0]:
+		Noted.OBJECT:
+			return objects[noted[1]]
+		Noted.CHANCE:
+			var generator := RandomNumberGenerator.new()
+			generator.seed = noted[1]
+			generator.state = noted[2]
+			return generator
+		Noted.ARRAY:
+			var entries := []
+			for entry: Variant in noted[1]:
+				entries.append(_made_of(entry, objects))
+			return entries
+	var dictionary := {}
+	for i in range(0, noted[1].size(), 2):
+		dictionary[_made_of(noted[1][i], objects)] = _made_of(noted[1][i + 1], objects)
+	return dictionary
