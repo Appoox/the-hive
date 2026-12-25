@@ -17,6 +17,8 @@ var ant: Ant
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["nestwork"]["haul_chance"] = 0.0

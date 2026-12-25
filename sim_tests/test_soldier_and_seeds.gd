@@ -13,6 +13,8 @@ var soldier: Ant
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1000.0
@@ -33,6 +35,13 @@ func _press() -> void:
 	world.tick(TickInput.new())
 
 
+func _go_on() -> void:
+	var press := TickInput.new()
+	press.go_on = true
+	world.tick(press)
+	world.tick(TickInput.new())
+
+
 # The player's ant and a soldier side by side, where there is nothing else to do.
 func _put_together() -> void:
 	world.tick(TickInput.new())
@@ -43,37 +52,41 @@ func _put_together() -> void:
 
 # --- A soldier ---------------------------------------------------------------------------------
 
-func test_the_player_goes_on_as_a_soldier_beside_its_ant_and_back():
+func test_the_player_goes_on_as_a_soldier_near_its_ant_and_back():
 	_put_together()
-	assert_eq(world.deed(), Handling.Deed.GO_ON_AS_SOLDIER)
-	_press()
+	assert_eq(world.other_to_go_on_as(), soldier)
+	_go_on()
 	assert_eq(world.possessed_id, soldier.id)
 	assert_true(soldier.is_steered)
 	assert_false(ant.is_steered, "the other lives on by itself")
-	assert_eq(world.deed(), Handling.Deed.GO_ON_AS_WORKER)
-	_press()
+	assert_eq(world.other_to_go_on_as(), ant)
+	_go_on()
 	assert_eq(world.possessed_id, ant.id)
 	assert_false(soldier.is_steered)
 
 
-func test_nobody_is_offered_to_an_ant_that_runs_past():
+func test_it_does_not_matter_what_else_there_is_to_do():
+	# Soldiers are mostly with the larvae, where the other button takes up a larva.
 	_put_together()
-	ant.move_intent = Vector2.RIGHT
-	assert_eq(world.deed(), Handling.Deed.NONE)
+	world.colony.larvae[0].place = ant.position
+	assert_eq(world.deed(), Handling.Deed.TAKE_LARVA)
+	assert_eq(world.other_to_go_on_as(), soldier)
 
 
-func test_holding_the_button_does_not_change_back_at_once():
+func test_not_with_something_in_its_jaws_and_not_from_afar():
 	_put_together()
-	var held := TickInput.new()
-	held.act = true
-	for i in range(20):
-		world.tick(held)
-	assert_eq(world.possessed_id, soldier.id)
+	ant.carried = Ant.Carried.FOOD
+	assert_null(world.other_to_go_on_as())
+	_go_on()
+	assert_eq(world.possessed_id, ant.id, "and the button does nothing then")
+	ant.carried = Ant.Carried.NOTHING
+	world.movement().place(soldier, nest.terrain, Vector2(28.0, 5.3))
+	assert_null(world.other_to_go_on_as())
 
 
 func test_a_soldier_carries_nothing_and_does_not_dig():
 	_put_together()
-	_press()
+	_go_on()
 	nest.loose_crumbs.append(soldier.position)
 	ant.position += Vector2(5.0, 0.0)
 	world.movement().place(ant, nest.terrain, Vector2(28.5, 5.3))
@@ -89,7 +102,7 @@ func test_a_soldier_carries_nothing_and_does_not_dig():
 
 func test_it_bites_while_the_button_is_held_and_only_then():
 	_put_together()
-	_press()
+	_go_on()
 	world.raids().visits = 0
 	var send := TickInput.new()
 	send.send_worm = true

@@ -21,6 +21,8 @@ var surface: SurfaceSim
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"] = WORM.duplicate()
 	tuning["combat"] = COMBAT.duplicate()
 	tuning["pheromone"]["worm_half_life"] = 20.0
@@ -184,6 +186,7 @@ func _worm_and_soldier() -> Ant:
 	tuning["worm"]["scent_strength"] = 0.0
 	tuning["pheromone"]["ant_alarm_strength"] = 0.0
 	tuning["colony"]["starting_ants"] = 6
+	tuning["colony"].erase("starting_soldiers")
 	_build()
 	var worm := _send_to(surface.entrances[0].place)
 	world.raids()._go_in(world, world.nest.entrances[0])

@@ -46,6 +46,7 @@ var _has_acted := false
 # Whether the button for alarm has been tapped since the last tick, and the one that sends a
 # worm (tools/colony_overlay.gd).
 var _is_alarm_due := false
+var _is_going_on := false
 var _is_worm_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
@@ -148,6 +149,11 @@ func raise_alarm() -> void:
 	_is_alarm_due = true
 
 
+# The player goes on as the ant that CasteButton shows.
+func go_on() -> void:
+	_is_going_on = true
+
+
 func send_worm() -> void:
 	_is_worm_due = true
 
@@ -161,9 +167,11 @@ func _next_input() -> TickInput:
 	_strokes = 0
 	next.act = _is_acting or _has_acted
 	next.alarm = _is_alarm_due
+	next.go_on = _is_going_on
 	next.send_worm = _is_worm_due
 	_has_acted = false
 	_is_alarm_due = false
+	_is_going_on = false
 	_is_worm_due = false
 	return next
 

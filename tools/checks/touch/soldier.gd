@@ -7,8 +7,8 @@ func ok(yes: bool, what: String, seen = "") -> void:
 func frames(n: int) -> void: for i in range(n): await process_frame
 func shot(name: String) -> void: if out != "": await frames(2); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
 func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.terrain, at)
-func touch(pressed: bool, index := 1) -> void:
-	var pos: Vector2 = view._deed_button.global_position + view._deed_button.size / 2.0
+func touch(pressed: bool, is_caste := false, index := 1) -> void:
+	var button: Control = view._caste_button if is_caste else view._deed_button; var pos: Vector2 = button.global_position + button.size / 2.0
 	var e := InputEventScreenTouch.new(); e.index = index; e.pressed = pressed; e.position = pos * root.size.y / root.get_visible_rect().size.y; Input.parse_input_event(e)
 func _initialize() -> void: run()
 func run() -> void:
@@ -18,8 +18,8 @@ func run() -> void:
 	world = view._driver.world; var nest := world.nest; world.raids().next_in = 1e9; world.colony.food = 900.0; var ant := world.find_ant(world.possessed_id)
 	var soldier: Ant = nest.ants.filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER)[0]
 	put(ant, Vector2(34.0, 5.3)); put(soldier, Vector2(34.7, 5.3)); soldier.rest_left = 100.0; soldier.state = Ant.State.IDLE; view._camera.jump(); await frames(12)
-	ok(world.deed() == Handling.Deed.GO_ON_AS_SOLDIER and view._deed_button.visible, "beside a soldier: go on as it", world.deed()); await shot("offered")
-	touch(true); await frames(5); touch(false); await frames(12); ok(world.possessed_id == soldier.id and soldier.is_steered, "a tap, and you are the soldier"); await shot("soldier")
+	ok(view._caste_button.visible and view._caste_button.shows_soldier() and not view._deed_button.visible, "near a soldier there is a button to go on as it"); await shot("offered")
+	touch(true, true); await frames(5); touch(false, true); await frames(12); ok(world.possessed_id == soldier.id and soldier.is_steered and view._caste_button.visible and not view._caste_button.shows_soldier(), "a tap, and you are the soldier, and can go back"); await shot("soldier")
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.entrance_id = 0; world.raids()._go_in(world, nest.entrances[0]); for i in range(140): world.tick(view._driver.input)
 	put(soldier, worm.mouth() + Vector2(0.0, -0.6)); view._camera.jump(); await frames(6); ok(world.deed() == Handling.Deed.BITE, "at the worm: bite", world.deed())
 	var health := worm.health; touch(true); await frames(50); await shot("biting"); touch(false); await frames(4); ok(worm.health < health - 0.5, "held, it bites", [health, worm.health])

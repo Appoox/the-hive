@@ -25,12 +25,10 @@ enum Deed {
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
 	CLOSE_GALLERY,   # Closing the hole that thief ants come through.
 	BITE,            # A soldier bites the worm, for as long as the button is held.
-	GO_ON_AS_SOLDIER,  # The player goes on as the soldier beside its ant, or as a worker again.
-	GO_ON_AS_WORKER,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
-const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach"]
+const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach", "go_on_reach"]
 
 # A new store needs so much floor, in tiles, and keeps so far away from any other and from the
 # middle of the nursery.
@@ -47,6 +45,8 @@ const HUNGRY_FROM := 0.8
 var food_reach: float
 var granary_reach: float
 var take_reach: float
+# How close an ant has to be that the player goes on as, in tiles.
+var go_on_reach: float
 
 
 # Reads and checks what it needs of the "foraging" tuning section. Returns null after
@@ -58,6 +58,7 @@ static func from_dict(foraging_tuning: Dictionary) -> Handling:
 	handling.food_reach = float(foraging_tuning["food_reach"])
 	handling.granary_reach = float(foraging_tuning["granary_reach"])
 	handling.take_reach = float(foraging_tuning["take_reach"])
+	handling.go_on_reach = float(foraging_tuning["go_on_reach"])
 	return handling
 
 
@@ -68,7 +69,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		# A soldier carries nothing and closes nothing. It fights.
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
-		return Deed.GO_ON_AS_WORKER if _other_beside(ant, Ant.Caste.WORKER, world) != null else Deed.NONE
+		return Deed.NONE
 	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
 		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
@@ -105,7 +106,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.CLOSE_TUNNEL
 	if is_at_dirt:
 		return Deed.TAKE_DIRT
-	return Deed.GO_ON_AS_SOLDIER if _other_beside(ant, Ant.Caste.SOLDIER, world) != null else Deed.NONE
+	return Deed.NONE
 
 
 # One tick with the button held or not. Whatever is done in one go is done as the finger
@@ -165,10 +166,6 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 				world.hauling().drop_by_hand(ant, world.surface)
 		Deed.CLOSE_GALLERY:
 			world.thieves().close(world)
-		Deed.GO_ON_AS_SOLDIER:
-			world.go_on_as(_other_beside(ant, Ant.Caste.SOLDIER, world))
-		Deed.GO_ON_AS_WORKER:
-			world.go_on_as(_other_beside(ant, Ant.Caste.WORKER, world))
 		Deed.FEED_LARVAE:
 			world.nursing().feed(ant, ant.position, world)
 		Deed.FOUND_STORE:
@@ -191,15 +188,14 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
 
 
-# The nearest ant of a caste that is close enough to go on as, or null. A worker that has something
-# in its jaws is left alone.
-#
-# Only while the ant stands still: otherwise the button would come and go with every ant that one
-# runs past, and somebody would press it by mistake.
-func _other_beside(ant: Ant, caste: Ant.Caste, world: World) -> Ant:
-	if ant.move_intent != Vector2.ZERO:
+# The ant that the player could go on as now, or null: for a worker the nearest soldier that is close
+# enough, and for a soldier the nearest worker. That has a button of its own (CasteButton). Whoever
+# has something in its jaws is left alone, the player's ant as well.
+func other_to_go_on_as(ant: Ant, world: World) -> Ant:
+	if ant.carried != Ant.Carried.NOTHING:
 		return null
-	return SpatialIndex.nearest_of(world.scenes[ant.scene_id].ants, ant.position, take_reach,
+	var caste := Ant.Caste.SOLDIER if ant.caste == Ant.Caste.WORKER else Ant.Caste.WORKER
+	return SpatialIndex.nearest_of(world.scenes[ant.scene_id].ants, ant.position, go_on_reach,
 		func(other: Ant) -> bool: return other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING)
 
 

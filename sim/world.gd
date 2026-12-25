@@ -521,6 +521,9 @@ func _apply_input(input: TickInput) -> void:
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
 	_handling.act(ant, input.act, self)
+	if input.go_on:
+		go_on_as(_handling.other_to_go_on_as(ant, self))
+		return  # Whatever else the thumb says is for the next one, from the next tick on.
 	if input.alarm:
 		_alarm.raise(ant, self)
 
@@ -747,7 +750,13 @@ func _die(ant: Ant, is_eaten := false) -> void:
 		_possess_another(ant)
 
 
-# The player goes on as another ant, which stands beside the one it was so far (Handling). That one
+# The ant that the player could go on as now, or null (Handling).
+func other_to_go_on_as() -> Ant:
+	var ant := find_ant(possessed_id)
+	return _handling.other_to_go_on_as(ant, self) if ant != null else null
+
+
+# The player goes on as another ant, which is near the one it was so far (Handling). That one
 # lives on by itself.
 func go_on_as(other: Ant) -> void:
 	var before := find_ant(possessed_id)

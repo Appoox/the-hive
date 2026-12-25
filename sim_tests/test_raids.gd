@@ -18,6 +18,8 @@ var world: World
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"] = WORM.duplicate()
 	tuning["combat"] = COMBAT.duplicate()
 	tuning["foraging"]["scout_chance"] = 0.0
@@ -34,6 +36,7 @@ func _build() -> void:
 # A colony in which nobody gets in the worm's way: one worker, in the end of the top chamber.
 func _build_defenceless() -> void:
 	tuning["colony"]["starting_ants"] = 1
+	tuning["colony"].erase("starting_soldiers")
 	_build()
 	world._movement.place(world.nest.ants[0], world.nest.terrain, Vector2(37.0, 5.3))
 
@@ -276,6 +279,7 @@ func test_it_is_slower_in_the_nest_than_outside():
 # taken the only larva in its jaws, at the end of the nursery. Returns that one.
 func _send_after_a_carrier() -> Ant:
 	tuning["colony"]["starting_ants"] = 2
+	tuning["colony"].erase("starting_soldiers")
 	tuning["colony"]["soldier_ratio_default"] = 0.0
 	tuning["colony"]["starting_larvae"] = 1
 	_build()

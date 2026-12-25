@@ -1,22 +1,24 @@
 # game/hud/hands.gd
 # Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
-# button for taking up and putting down, close a tunnel, and raise the alarm. No words, and
+# button for taking up and putting down, close a tunnel, raise the alarm, and go on as a soldier. No words, and
 # nothing that has to be tapped away. Each comes when there is a use for it, and only until it
 # has been done once on this device.
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER }
 # How the hand moves: along with a finger on the glass, a tap, or a finger that stays.
 enum Motion { SLIDE, TAP, HOLD }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.WALK, Lesson.DIG]
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
 # how to dig before they have played for so long, unless the nest is crowded.
 const COMES_AFTER := 1.2
 const DIGS_AFTER := 75.0
+# Nor that they can go on as a soldier.
+const GOES_ON_AFTER := 45.0
 # How long one round of it takes, in seconds, and so many of them before the hand rests for a
 # while.
 const ROUND := 2.3
@@ -49,6 +51,7 @@ var driver: WorldDriver
 var tile_render_size := 0.0
 var deed_button: DeedButton
 var alarm_button: AlarmButton
+var caste_button: CasteButton
 
 # What has been done once, by the name of the lesson.
 var _done := {}
@@ -114,6 +117,8 @@ func _notice(delta: float) -> void:
 	var ant := driver.possessed_ant()
 	if ant != null and ant.alarm_left > 0.0:
 		_learn(Lesson.ALARM)
+	if ant != null and ant.caste == Ant.Caste.SOLDIER:
+		_learn(Lesson.SOLDIER)
 	if deed_button.is_held() and not _was_held:
 		match deed_button.shown_deed():
 			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA:
@@ -161,6 +166,8 @@ func _is_useful(lesson: Lesson) -> bool:
 				or (ant.scene_id == SceneSim.SceneId.SURFACE and world.raids().is_smelled_from(ant.position, world.surface)))
 		Lesson.CLOSE:
 			return is_worm_about and deed == Handling.Deed.CLOSE_TUNNEL and is_done(Lesson.ALARM)
+		Lesson.SOLDIER:
+			return caste_button.shows_soldier() and _played_for >= GOES_ON_AFTER and deed == Handling.Deed.NONE and not is_worm_about
 		Lesson.DIG:
 			return is_done(Lesson.WALK) and ant.scene_id == SceneSim.SceneId.NEST and ant.is_on_surface() and driver.input.move == Vector2.ZERO \
 				and not is_worm_about and ant.carried == Ant.Carried.NOTHING and (_played_for >= DIGS_AFTER or world.nest.is_crowded)
@@ -192,6 +199,8 @@ func _draw() -> void:
 			way = -ant.normal * DIGS
 		Lesson.ALARM:
 			from = alarm_button.global_position + alarm_button.size / 2.0
+		Lesson.SOLDIER:
+			from = caste_button.global_position + caste_button.size / 2.0
 		Lesson.CLOSE:
 			motion = Motion.HOLD
 			from = deed_button.global_position + deed_button.size / 2.0

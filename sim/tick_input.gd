@@ -27,6 +27,8 @@ var strokes := STEADILY
 # for alarm has been tapped since the last tick (Alarm).
 var act := false
 var alarm := false
+# Whether the button for going on as another ant has been tapped since the last tick.
+var go_on := false
 # Sends the next worm at once, for trying things out (tools/colony_overlay.gd).
 var send_worm := false
 # Whether the player has let go of the ant altogether, as when watching the whole

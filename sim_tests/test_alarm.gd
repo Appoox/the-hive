@@ -12,6 +12,8 @@ var ant: Ant
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1e5
@@ -165,8 +167,11 @@ func test_ants_that_smell_alarm_pass_it_on_and_so_it_gets_through_the_whole_nest
 
 func test_alarm_dies_down_however_many_ants_there_are():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	# A start of its own: how many the game begins with may change.
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["colony"]["starting_ants"] = 80
+	tuning["colony"].erase("starting_soldiers")
 	tuning["colony"]["starting_food"] = 1e5
 	_build()
 	_tap()

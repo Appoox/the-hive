@@ -48,6 +48,9 @@ const SLIDERS := {
 			["input", "stroke_angle_deg", 10.0, 80.0, 5.0, "°"],
 			["input", "dig_aim_step_deg", 0.0, 45.0, 1.0, "°"],
 		],
+		"soldier": [
+			["foraging", "go_on_reach", 0.5, 10.0, 0.5, " tiles"],
+		],
 		"view": [
 			["presentation", "default_zoom", 1.0, 8.0, 0.1, "x"],
 			["presentation", "camera_smoothing", 0.0, 0.6, 0.01, " s"],

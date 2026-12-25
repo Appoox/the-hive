@@ -79,9 +79,10 @@
 
   "colony": {
     "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. soldier_ratio_default of the new ants become soldiers while all is quiet, and up to soldier_ratio_most when there has been a lot of alarm: half of what lies between is reached at alert_alarm, which is forgotten over about alert_time seconds. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
-    "starting_ants": 8,
+    "starting_ants": 10,
+    "starting_soldiers": 4,
     "starting_larvae": 3,
-    "starting_food": 60,
+    "starting_food": 80,
     "egg_interval": 25.0,
     "intake_time": 600.0,
     "intake_trusted": 0.8,
@@ -120,10 +121,10 @@
   "small_start": {
     "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (sim/nest_plan.gd). It grows more slowly at first, so the first worm comes later too.",
     "colony": {
-      "starting_ants": 5,
-      "starting_soldiers": 1,
+      "starting_ants": 6,
+      "starting_soldiers": 2,
       "starting_larvae": 2,
-      "starting_food": 60
+      "starting_food": 70
     },
     "worm": {
       "first_arrival": 540.0
@@ -189,8 +190,8 @@
   "daughter_start": {
     "_comment": "The nest that a young queen has founded, by the time one can go there (DESIGN.md §8.7). It has a single chamber, like small_start, and then these values take the place of those in the sections of the same name. With three ants, as in small_start, the first worm killed the queen in all of four colonies that nobody looked after. With these they lived, but hardly grew.",
     "colony": {
-      "starting_ants": 8,
-      "starting_soldiers": 2,
+      "starting_ants": 9,
+      "starting_soldiers": 3,
       "starting_larvae": 3,
       "starting_food": 120
     },
@@ -212,7 +213,7 @@
     "faint_speed": 0.5
   },
   "foraging": {
-    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
+    "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it. And the player can go on as a soldier, or as a worker again, that is go_on_reach tiles away.",
     "idle_walk": 8.0,
     "idle_rest": 8.0,
     "idle_speed_mult": 0.4,
@@ -231,7 +232,8 @@
     "search_time": 40.0,
     "food_reach": 1.0,
     "granary_reach": 1.5,
-    "take_reach": 1.0
+    "take_reach": 1.0,
+    "go_on_reach": 3.0
   },
 
   "worm": {

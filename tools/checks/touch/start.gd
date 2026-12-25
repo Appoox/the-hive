@@ -32,7 +32,7 @@ func run() -> void:
 	await hold(Vector2(300, 900), 5); ok(view._driver.input.move == Vector2.ZERO and view._start_picture != null, "a touch beside the signs does nothing")
 	var shown: PackedByteArray = world.nest.terrain.materials_snapshot()
 	await hold(at(StartSign.Kind.LARGE_NEST), 5); await frames(10); world = view._driver.world
-	ok(view._start_picture == null and world.living_ants().size() == 8 and world.nest.layout.chambers.size() == 3, "a tap on the large nest begins a colony with 8 ants and 3 chambers", world.living_ants().size())
+	ok(view._start_picture == null and world.living_ants().size() == 10 and world.nest.layout.chambers.size() == 3, "a tap on the large nest begins a colony with 10 ants and 3 chambers", world.living_ants().size())
 	ok(world.chronicle.first_ground == shown, "in the nest that was behind the signs")
 	ok(FileAccess.file_exists(ColonyFile.PATH), "which is kept at once")
 	ok(view._hud.visible and view._driver.speed == 1 and view._thumb_input.is_steering, "and the game is on")
@@ -60,9 +60,9 @@ func run() -> void:
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await launch(); world = view._driver.world
 	await hold(at(StartSign.Kind.SMALL_NEST), 6); ok(view._start_picture != null and view._driver.world == world and view._start_picture._signs[2]._share > 0.05, "a tap is not enough to give up a colony that lives")
 	await frames(40); touch(true, at(StartSign.Kind.SMALL_NEST)); await frames(40); await shot("start_held"); await frames(50); touch(false, Vector2(1200, 500)); await frames(10); world = view._driver.world
-	ok(view._start_picture == null and world.living_ants().size() == 5 and world.colony.larvae.size() == 2 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 5 ants, 2 larvae and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
+	ok(view._start_picture == null and world.living_ants().size() == 6 and world.colony.larvae.size() == 2 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 6 ants, 2 larvae and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
 	ok(world.nest.terrain.materials_snapshot() != shown and world.world_seed != seed_before, "in a nest of its own")
-	ok(world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size() == 1, "one of them a soldier")
+	ok(world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size() == 2, "two of them soldiers")
 	view._fade.color.a = 0.0; await frames(3); await shot("start_small_nest")
 	print("--- when there is nothing left")
 	for a in world.living_ants(): world._die(a)

@@ -288,6 +288,7 @@ func _values():
 		"entrance_glow_scale": func(): return _view._glow_renderer.brightness,
 		"soldier_attack_range": func(): return _driver.world.raids().attack_range,
 		"take_reach": func(): return _driver.world._handling.take_reach,
+		"go_on_reach": func(): return _driver.world._handling.go_on_reach,
 		"granary_reach": func(): return _driver.world._handling.granary_reach,
 		"player_alarm_strength": func(): return _driver.world.alarm().player_strength,
 		"ant_alarm_strength": func(): return _driver.world.alarm().ant_strength,

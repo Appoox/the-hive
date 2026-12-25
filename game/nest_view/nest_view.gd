@@ -72,6 +72,8 @@ const KEEPS_EVERY := 60.0
 # in a millimetre on the OnePlus 12. It is as much as a thumb is wide, so that one that only slides
 # up a little from the lower button does not raise the alarm.
 @export var alarm_button_gap := 150.0
+# The same for the button that makes one go on as a soldier, which is beside the lower button.
+@export var caste_button_gap := 110.0
 # What marks the player's ant (§7.4). Nothing else in the game may have this colour.
 @export var possessed_colour := Color(0.35, 0.93, 1.0)
 # The surface, seen from above.
@@ -166,6 +168,7 @@ var _pause_button: PauseButton
 var _colony_numbers: ColonyNumbers
 var _deed_button: DeedButton
 var _alarm_button: AlarmButton
+var _caste_button: CasteButton
 var _again_button: AgainButton
 var _glow_renderer: GlowRenderer
 var _thumb_buttons: Control
@@ -561,12 +564,15 @@ func _build_hud() -> void:
 	_deed_button.larva_colour = larva_colour
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
-	_deed_button.mark_colour = possessed_colour
 	_deed_button.thief_colour = thief_colour.lightened(0.35)
 	_thumb_buttons = Control.new()
 	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_thumb_buttons)
 	_thumb_buttons.add_child(_deed_button)
+	_caste_button = CasteButton.new()
+	_caste_button.driver = _driver
+	_caste_button.mark_colour = possessed_colour
+	_thumb_buttons.add_child(_caste_button)
 	_alarm_button = AlarmButton.new()
 	_alarm_button.driver = _driver
 	_alarm_button.colour = alarm_colour
@@ -577,6 +583,7 @@ func _build_hud() -> void:
 		_hands.tile_render_size = _tile_size
 		_hands.deed_button = _deed_button
 		_hands.alarm_button = _alarm_button
+		_hands.caste_button = _caste_button
 		hud.add_child(_hands)
 	_again_button = AgainButton.new()
 	_again_button.visible = false
@@ -589,7 +596,7 @@ func _build_hud() -> void:
 # They change over when the other one starts to, but not from under a finger.
 func _make_way_for_thumb(at: Vector2) -> void:
 	var is_on_right := at.x > get_viewport_rect().size.x / 2.0
-	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held():
+	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held() and not _caste_button.is_held():
 		_is_steered_on_right = is_on_right
 		_place_thumb_buttons()
 
@@ -598,6 +605,9 @@ func _place_thumb_buttons() -> void:
 	var area := TouchControl.safe_area(get_viewport())
 	var left := area.position.x + THUMB_MARGIN if _is_steered_on_right else area.end.x - THUMB_MARGIN - DeedButton.SIZE.x
 	_deed_button.position = Vector2(left, area.end.y - THUMB_MARGIN - DeedButton.SIZE.y)
+	# Toward the middle of the screen, also well away from where the thumb rests.
+	var aside := DeedButton.SIZE.x + caste_button_gap if _is_steered_on_right else -caste_button_gap - CasteButton.SIZE.x
+	_caste_button.position = _deed_button.position + Vector2(aside, (DeedButton.SIZE.y - CasteButton.SIZE.y) / 2.0)
 	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - alarm_button_gap)
 
 

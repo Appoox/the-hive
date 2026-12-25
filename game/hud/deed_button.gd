@@ -28,15 +28,12 @@ var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
-var mark_colour := Color.WHITE
 var thief_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
-var _worker_sign: ArrayMesh
-var _soldier_sign: ArrayMesh
 var _thief_sign: ArrayMesh
 
 
@@ -49,8 +46,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
-	_worker_sign = AntShape.sign_from_above(ANT_LENGTH)
-	_soldier_sign = AntShape.sign_from_above(ANT_LENGTH, true)
 	_thief_sign = AntShape.sign_from_above(ANT_LENGTH * 0.5)
 	driver.ticked.connect(_read)
 	_read()
@@ -123,10 +118,6 @@ func _draw() -> void:
 			_draw_thief(middle)
 		Handling.Deed.BITE:
 			_draw_jaws(middle)
-		Handling.Deed.GO_ON_AS_SOLDIER, Handling.Deed.GO_ON_AS_WORKER:
-			# The ant that the player goes on as, in the colour that marks the player's.
-			var is_soldier := _deed == Handling.Deed.GO_ON_AS_SOLDIER
-			draw_mesh(_soldier_sign if is_soldier else _worker_sign, null, Transform2D(-PI / 2.0, middle + Vector2(0.0, 6.0)), mark_colour)
 		Handling.Deed.FEED_LARVAE:
 			_draw_larva(middle + Vector2(16.0, 6.0))
 			_draw_crumb(middle - Vector2(46.0, 0.0))

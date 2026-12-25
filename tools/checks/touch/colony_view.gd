@@ -41,7 +41,7 @@ func run() -> void:
 	world.raids().next_in = 1e9
 	var ant: Ant = view._driver.possessed_ant()
 	var overlay: ColonyOverlay = view._colony_overlay
-	ok(ant != null and ant.scene_id == 0 and world.living_ants().size() == 8, "it starts with your ant, one of a colony of 8, in the nest")
+	ok(ant != null and ant.scene_id == 0 and world.living_ants().size() == 10, "it starts with your ant, one of a colony of 10, in the nest")
 	ok(overlay._switch_button.text == "Colony" and not overlay._panel.visible and not overlay._scene_button.visible, "with a button for the colony, and nothing else of it")
 	ok(child(ColonyRenderer) != null and child(QueenRenderer) != null, "food, brood and queen are there")
 	await shot("1_your_ant")
