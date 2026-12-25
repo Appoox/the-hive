@@ -71,8 +71,12 @@ list, say so instead of building it.
 ## Meta
 
 33. **No meta-progression, achievements, or run history.**
-34. **No difficulty settings.** One curve, adjustable in `data/tuning.json`.
-35. **No tutorial, and no menus beyond start and quit.**
+34. **No difficulty settings.** One curve, adjustable in `data/tuning.json`. Two
+    ways to begin come in v0.6, a nest with three chambers and one with a single
+    chamber. They can become levels of difficulty in v2.
+35. **No tutorial, and no menus beyond start and quit.** Decided on 25 December
+    2026: in v0.6 small hands show what the thumb does, each until it has been
+    done once.
 36. **No Play Store release.** Sideloaded APK only.
 
 ---
@@ -88,6 +92,7 @@ In rough priority order, if v0.6 turns out to be worth continuing:
 5. Audio
 6. Enemy tunnelling and a second enemy type
 7. Day/night and seasons
-8. Food that is brought in in three ways, each with a food of its own: from mouth
+8. Levels of difficulty
+9. Food that is brought in in three ways, each with a food of its own: from mouth
    to mouth, dropped near the entrance for others to carry on, and all the way
    (`DESIGN.md` §17)

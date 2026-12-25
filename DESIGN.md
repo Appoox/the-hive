@@ -966,6 +966,24 @@ Ordered, like the lists above. Decided on 24 December 2026:
 
 So it matters most while the colony is small. A large one with enough soldiers looks after itself, unless raids come faster than it can replace them. Whole colonies of 40 minutes, four of each kind, with a player who scouts and digs: 44 ants if the player raises the alarm whenever the worm or red in the nest comes into view, 38 if never, and 60 without worms. Seven worms cost the first 8 larvae and 8 ants, and the second 8 and 11. None of these died, and after an hour and ten worms there were 39 to 58 ants. Of four colonies left alone two died, after 23 and 29 minutes. (With a factor of 1.4 instead of 1.3 they stopped growing after half an hour. The first three worms could not kill the queen, because after five minutes there is no brood and hardly any food. The player took that back: any worm can.)
 
+### 15.5 v0.6 — the build for your friend
+
+Decided on 25 December 2026, not begun yet:
+
+- **Every nest is different,** and so are the plans: one shaft or two, forks and loops, besides the depth, the sides, the widths and the stones.
+- **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants: then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
+- **A start picture,** with a sign to go on and signs for a new colony.
+- **Small hands show what the thumb does,** such as a swipe into the ground, each only until it has been done once. There are still no words.
+- **When the queen is dead the colony lives on,** without new larvae, until its last ant is gone. That is closest to nature: in one kind of ant [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/).
+- **The end is shown:** the view goes out to the whole nest, it gets dark, and there are numbers: how many minutes it lived, how many ants it had at most, how many larvae it raised. More elaborate than that; how is still to be worked out.
+- **Nobody wins.** A strong colony goes on until it is lost.
+- **A colony is kept** when you leave the app, and lives on for a while without you.
+- **Nobody can give up a colony that lives.**
+- **Tune and Colony stay in the build** for now.
+- **A name, an icon and a splash screen of its own,** instead of Godot's.
+
+Still to be decided: whether workers can raise a new queen from a larva when the old one is dead. After losing their queen, colonies of many kinds do raise new ones. But those hardly ever replace her, because they [mate on their flight and do not come back](https://archive.org/download/biostor-174824/biostor-174824.pdf). In Argentine ants [they mate in the nest and begin to lay at once](https://groups.csail.mit.edu/mac/projects/psyche/95/95-059.html). Also open: how "a new colony" goes together with not giving one up, how long a colony lives on while the app is closed, and the name and the icon.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1019,6 +1037,7 @@ Recorded so they are not forgotten, and not built:
 - Day/night, weather, seasons
 - **Three ways of bringing food in, each with a food of its own.** Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
+- Levels of difficulty, from the two ways to begin (§15.5)
 - Rival colonies
 - Audio
 - Corpses as food
