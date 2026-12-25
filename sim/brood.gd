@@ -121,9 +121,11 @@ func _look_deeper(world: World) -> void:
 		if chamber.floor_y < maxf(nest.nursery.y + DEEPER, best.floor_y if best != null else 0.0):
 			continue
 		var middle := chamber.middle()
+		if nest.terrain.is_solid(nest.terrain.cell_at(middle)):
+			continue  # It has only been planned. To look for a wall from in there would take long.
 		var there := Surface.nearest(nest.terrain, middle)
-		if nest.terrain.is_solid(nest.terrain.cell_at(middle)) or nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
-			continue  # It has only been planned, or is full of loose dirt.
+		if nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
+			continue  # It is full of loose dirt.
 		if _look_for_beds(nest, middle).size() >= maxi(BEDS_TO_MOVE, world.colony.larvae.size()):
 			best = chamber
 	if best == null:
@@ -217,8 +219,12 @@ func _look_after(world: World) -> void:
 			continue
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
-			send_for(larva, world, func(ant: Ant) -> bool:
+			var is_sent := send_for(larva, world, func(ant: Ant) -> bool:
 				return ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and (not is_unsafe or ant.roused_left > 0.0))
+			# While all is quiet one sets out at a time. Each needs a way of its own to its larva, and when
+			# the nursery has just moved, to work out all of them at once would hold everything up.
+			if is_sent and not is_unsafe:
+				return
 			continue
 		for ant in world.surface.ants:
 			if ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING \

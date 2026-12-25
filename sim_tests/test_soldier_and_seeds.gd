@@ -56,6 +56,12 @@ func test_the_player_goes_on_as_a_soldier_beside_its_ant_and_back():
 	assert_false(soldier.is_steered)
 
 
+func test_nobody_is_offered_to_an_ant_that_runs_past():
+	_put_together()
+	ant.move_intent = Vector2.RIGHT
+	assert_eq(world.deed(), Handling.Deed.NONE)
+
+
 func test_holding_the_button_does_not_change_back_at_once():
 	_put_together()
 	var held := TickInput.new()

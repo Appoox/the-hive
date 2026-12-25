@@ -54,8 +54,10 @@ func update(world: World, dt: float) -> void:
 		if _is_wanted(yours, world):
 			_send(world)
 		return
-	if yours == null or yours == ant or yours.scene_id != SceneSim.SceneId.SURFACE or (not has_met and not world.nest.is_alarmed):
-		# There is nobody to fetch any more, or no need to.
+	if yours == null or yours == ant or yours.scene_id != SceneSim.SceneId.SURFACE \
+			or (ant.scene_id == SceneSim.SceneId.NEST and not world.nest.is_alarmed):
+		# There is nobody to fetch any more, or no need to. Once it is outside it does not know that
+		# all is quiet again at home.
 		ant.state = Ant.State.RETURNING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
 		ant.stride_left = 0.0
 		ant_id = -1

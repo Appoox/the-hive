@@ -191,7 +191,12 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 
 # The nearest ant of a caste that is close enough to go on as, or null. A worker that has something
 # in its jaws is left alone.
+#
+# Only while the ant stands still: otherwise the button would come and go with every ant that one
+# runs past, and somebody would press it by mistake.
 func _other_beside(ant: Ant, caste: Ant.Caste, world: World) -> Ant:
+	if ant.move_intent != Vector2.ZERO:
+		return null
 	var found: Ant = null
 	var reach := take_reach
 	for other in world.scenes[ant.scene_id].ants:
