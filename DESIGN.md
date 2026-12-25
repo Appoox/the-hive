@@ -972,17 +972,16 @@ Decided on 25 December 2026, not begun yet:
 
 - **Every nest is different,** and so are the plans: one shaft or two, forks and loops, besides the depth, the sides, the widths and the stones.
 - **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants: then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
-- **A start picture,** with a sign to go on and signs for a new colony.
+- **A start picture,** with a sign to go on and signs for a new colony. All of them are always there. Whoever begins a new colony ends the old one, and there is no other way to give one up.
 - **Small hands show what the thumb does,** such as a swipe into the ground, each only until it has been done once. There are still no words.
 - **When the queen is dead the colony lives on,** without new larvae, until its last ant is gone. That is closest to nature: in one kind of ant [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/).
+- **Nobody replaces her.** Colonies of many kinds do raise new queens when theirs is gone. But those hardly ever take her place, because they [mate on their flight and do not come back](https://archive.org/download/biostor-174824/biostor-174824.pdf). In Argentine ants they [mate in the nest and begin to lay at once](https://groups.csail.mit.edu/mac/projects/psyche/95/95-059.html); that was offered, and not taken.
 - **The end is shown:** the view goes out to the whole nest, it gets dark, and there are numbers: how many minutes it lived, how many ants it had at most, how many larvae it raised. More elaborate than that; how is still to be worked out.
 - **Nobody wins.** A strong colony goes on until it is lost.
-- **A colony is kept** when you leave the app, and lives on for a while without you.
-- **Nobody can give up a colony that lives.**
+- **A colony is kept** when you leave the app, and stands still while it is closed.
 - **Tune and Colony stay in the build** for now.
-- **A name, an icon and a splash screen of its own,** instead of Godot's.
+- **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`.
 
-Still to be decided: whether workers can raise a new queen from a larva when the old one is dead. After losing their queen, colonies of many kinds do raise new ones. But those hardly ever replace her, because they [mate on their flight and do not come back](https://archive.org/download/biostor-174824/biostor-174824.pdf). In Argentine ants [they mate in the nest and begin to lay at once](https://groups.csail.mit.edu/mac/projects/psyche/95/95-059.html). Also open: how "a new colony" goes together with not giving one up, how long a colony lives on while the app is closed, and the name and the icon.
 
 ---
 
