@@ -222,7 +222,17 @@ From the list for v2, by the user's word on 25 December 2026 (`DESIGN.md` §15.7
 - [x] Item 6 — food that is really eaten: at the heap, from mouth to mouth and outside, by your ant too (`sim/eating.gd`, `DESIGN.md` §8.6)
 - [x] Item 7 — a queen that workers feed, who lays for what she eats and can starve (`sim/nursing.gd`, `DESIGN.md` §8.3)
 - [x] Item 8 — the alarm button a thumb's width away from the other one
-- [ ] Item 9 — play it
+- [x] Item 9 — played. What was said is the third round, below
+
+**Third round** (`DESIGN.md` §15.7):
+
+- [x] Item 10 — stones and twigs with a height, that ants are seen to climb (`game/surface_view/footing.gd`, `DESIGN.md` §10.1, §11.3)
+- [x] Item 11 — a worm that gets hungry: it comes back thinner and weaker, and starves (`sim/raids.gd`, `sim/worm.gd`, `DESIGN.md` §9)
+- [x] Item 12 — loose dirt that workers really clear away, and larger loads for everybody (`sim/hauling.gd`, `DESIGN.md` §4.3)
+- [x] Item 13 — more soldiers from the beginning, and a button of its own to go on as one (`game/hud/caste_button.gd`, `DESIGN.md` §7.4)
+- [ ] Item 14 — a worm that digs like a real burrowing snake
+- [ ] Item 15 — dirt that is dropped outside makes a brown mound with a height
+- [ ] Item 16 — play it
 
 ### v0.4 — done
 

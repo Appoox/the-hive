@@ -91,12 +91,15 @@ is a use for a stroke, a small hand shows it.
 - **A closed tunnel** only holds a worm up, for about 20 seconds. And from the fourth on,
   some come through the ground, from the side straight to the larvae. You see it crack
   open, and the others feel it.
+- **A worm gets hungry too.** One that has hardly found anything comes back after a minute or
+  two, thinner and weaker. After five minutes without a bite it dies, wherever it is, and is
+  food for you. So hide the larvae from it, or shut it in.
 - **What has died is food,** a worm above all. The others carry it home, and you can too.
 - **An egg** becomes a **larva** and then a **pupa.** Of these only larvae eat: the others bring
   them crumbs, and so can you, with the button. One that wriggles a lot is begging.
-- **Beside a soldier,** when there is nothing else to do, the button makes you go on as it.
-  Hold the button to bite the worm. The redder your edge, the more you are hurt. Beside a
-  worker the button makes you a worker again.
+- **When a soldier is near** there is a third button with a soldier on it, beside the lower one:
+  tap it, and you go on as that soldier. Then hold the lower button to bite the worm. The
+  redder your edge, the more you are hurt. With the same button you become a worker again.
 - **At night** you see only a few tiles, but the scents shine. Fewer of the others go out,
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
 - **Thief ants** come after 25 minutes: tiny, golden, through a narrow gallery to
@@ -118,8 +121,8 @@ is a use for a stroke, a small hand shows it.
 - The others carry the spoil out when they have nothing better to do. When the
   nest is crowded the queen waits, and one of them digs, ten times as slowly as
   you. Whatever you dig is room too, once the loose dirt has been carried out: until
-  then nobody gets in there but you, slowly. The button takes up some of it, and puts
-  it down wherever you like, in a worm's way too.
+  then nobody gets in there but you, slowly. The button takes up some of it, three times as
+  much as the others carry, and puts it down wherever you like, in a worm's way too.
 - **Where you dig matters.** Workers make a chamber at the end of your last tunnel. Larvae
   are carried into a deeper chamber as soon as there is one. A wider nursery has room for
   more of them: their number turns amber when it is full. And the first crumb you put down

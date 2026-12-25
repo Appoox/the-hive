@@ -49,7 +49,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, and closing a wide tunnel | 8 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, the dead as food, and the ant that comes to fetch you | 6 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
-| `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button, biting the worm, and seeds in the ground | 5 |
+| `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |
 | `touch.sh night` (`out=<dir>`) | the sun and the moon among the numbers, the sky over the nest, and the dark outside | 4 |
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |

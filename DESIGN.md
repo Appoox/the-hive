@@ -356,7 +356,7 @@ Collapse is player-triggered only in v1. No environmental or spontaneous collaps
 
 Every new colony has a nest of its own, drawn up from its seed (`sim/nest_plan.gd`). It is described in the same shapes as the hand-made one, and is built like it (§4.8): a steep, winding shaft that is open at the top, and low, flat chambers off it, with the food above the brood. The same seed always gives the same nest.
 
-- **A large one** has three chambers, the queen, 3 larvae, a small food store and 8 ants. **A small one** has a single chamber for everything (§15.5).
+- **A large one** has three chambers, the queen, 3 larvae, a small food store and 10 ants, 4 of them soldiers. **A small one** has a single chamber for everything (§15.5).
 - **What differs:** how deep the chambers lie, to which side, how wide they are, how the shaft winds, and where the stones are.
 - **The plan differs too.** There may be a second shaft from the surface, a fork below the first chamber, which leads to the food on one side and to the brood on the other, and a loop that joins two chambers at their far ends. How likely each is, is in `nest_plan` in `data/tuning.json`. Workers dig on along the shaft that leads to the brood.
 
@@ -609,7 +609,7 @@ Soldiers are idle as long as there is no alarm.
 
 ---
 
-**As a soldier** (since 25 December 2026). When your ant has nothing in its jaws and nothing else to do, and stands beside a soldier, the button makes you go on as that one. Beside a worker it makes you a worker again. The ant that you leave lives on by itself.
+**As a soldier** (since 25 December 2026). When there is a soldier within `go_on_reach`, three tiles, and your ant has nothing in its jaws, there is a round button with a soldier on it beside the other one (`game/hud/caste_button.gd`). A tap makes you go on as the nearest of them. While you are a soldier it shows a worker, and makes you one again. The ant that you leave lives on by itself. (At first the button for everything else did that, when there was nothing else to do beside a soldier. But soldiers are mostly with the larvae, and there it is for taking up a larva. So nobody found it.)
 
 - A soldier bites the worm, wherever its body is within reach, for as long as the button is held. It never shies away, as the others do.
 - The worm hurts the one that is nearest to its head. So it pays to bite its tail. There is no bar for a soldier's health either: the edge that marks your ant gets redder the more it is hurt.
@@ -703,7 +703,7 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens is what a colony is for, and most new colonies [begin with one that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html).
 
 - **A strong colony raises young queens:** from `queens_from`, 30 ants, on, two of the eggs become larvae that eat three times as much, and then young queens with wings. On a quiet day they walk out of the nest and fly off.
-- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony grows slowly: six of them had between 16 and 21 ants after 30 minutes. With three workers, as in the small nest that one could begin with until then, the first worm killed the queen every time.
+- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: nine, three of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony grows slowly: six of them had between 16 and 21 ants after 30 minutes. With three workers, as in the small nest that one could begin with until then, the first worm killed the queen every time.
 - **Its ground joins ours.** A second notch beside your ant, golden, points to the edge where one goes over. Walk on over the edge there, and you come out on the other side, with what you carry. So you can bring the young colony crumbs, and even larvae.
 - **Both live on all the time,** each with its own food, worms and thief ants, whether you are there or not. That is the bet: whoever looks after the one leaves the other alone.
 - **If one of them dies, you go on in the other.** It is over when both are dead.
@@ -817,12 +817,13 @@ Since 25 December 2026 (`sim/daytime.gd`). A day lasts `length`, ten minutes, th
 - View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
 - Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong. It is above the one for taking things up, by the thumb that is not steering (v0.5, `game/hud/alarm_button.gd`), and a thumb's width away from that, about 10 mm, so that nobody hits it who only slides up a little (`alarm_button_gap`, an export of the nest view).
+- Going on as another ant: a small button beside the one for taking things up, toward the middle of the screen (third round of v0.8, `game/hud/caste_button.gd`). It is only there while there is a soldier near, or a worker if you are a soldier (§7.4), and as far from the other one as the alarm button is.
 - Collapse tunnel: the same button as for taking things up, held for a second (§4.6).
 - Scent heatmap: toggle.
 - Pause: shipped (v0.4), a button beside the one for scent, in the top right corner. Everything stops just where it is drawn, and goes on from there. Fast-forward is debug-only in v1.
 - Caste ratio: nothing. The colony sees to it (§7.2).
 
-**This is already a lot of buttons for one thumb.** v0.1 ships movement and dig only. The full set is a design problem to be solved at v0.4 with a real device in hand, not specified in advance. It was solved in v0.5: there are two, for the other thumb, and one of them is only there when it is of use.
+**This is already a lot of buttons for one thumb.** v0.1 ships movement and dig only. The full set is a design problem to be solved at v0.4 with a real device in hand, not specified in advance. It was solved in v0.5: there are two, for the other thumb, and one of them is only there when it is of use. Since the third round of v0.8 there is a third one now and then.
 
 ### 11.2 HUD
 
@@ -924,7 +925,7 @@ v0.5 was cut in two on 24 December 2026 (§15.4). The worm is what the whole des
 
 | Time | Beat |
 |---|---|
-| 0:00 | Wake in a small pre-dug nest. Queen, ~8 ants, 3 larvae, a little food. |
+| 0:00 | Wake in a small pre-dug nest. Queen, ~10 ants, 3 larvae, a little food. |
 | 0:30 | Crawl. Discover surfaces work in every orientation. |
 | 1:00 | Find the entrance, transition, see the surface for the first time. |
 | 1:30 | Find a crumb. Pick it up. Notice you're slower. |
@@ -1102,7 +1103,7 @@ So it matters most while the colony is small. A large one with enough soldiers l
 Decided on 25 December 2026:
 
 - **Every nest is different,** and so are the plans: one shaft or two, forks and loops, besides the depth, the sides, the widths and the stones.
-- **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now. Or with a single chamber, the queen and 3 ants (5 since 25 December 2026, one of them a soldier: §15.7): then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
+- **Two ways to begin.** With three chambers, 8 ants, 3 larvae and a little food, as now (10 ants since the third round of v0.8, 4 of them soldiers). Or with a single chamber, the queen and 3 ants (6 since then, two of them soldiers: §15.7): then you dig the rest, and it goes more slowly at first. They can become levels of difficulty one day (§17).
 - **A start picture,** with a sign to go on and signs for a new colony. All of them are always there. Whoever begins a new colony ends the old one, and there is no other way to give one up.
 - **Small hands show what the thumb does,** such as a swipe into the ground, each only until it has been done once. There are still no words.
 - **When the queen is dead the colony lives on,** without new larvae, until its last ant is gone. That is closest to nature: in one kind of ant [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/).
@@ -1155,6 +1156,24 @@ Decided on the same day: *does it stay alive when you know it?* Most of what §1
 **The numbers** are what they were. Six colonies each were played with the old way of eating and with the new one. With a player who scouts, digs and raises the alarm they have 20 and 21 ants after 30 minutes, and 26 and 25 after 40. Left alone they have 15 and 14 after 30. A queen is fed about every two minutes and has laid 36 eggs in 40. Ants use up about a seventh of what they can live on before they eat or are fed again, and with a player nobody starves. An ant costs more than before, because the queen eats 5 of food for each egg, but less is wasted: a nurse keeps what the larvae leave.
 
 A small nest has 12 ants after 30 minutes, one more than before. A second nest that is left alone has about 19 after 30 minutes, where it had 13 to 18 after 40. That comes from a mistake that this brought to light: when the stores were empty and there were larvae, every idle worker went to nurse them, again and again, and nobody went out to look for food.
+
+**Third round** — what was said on 25 December 2026, while playing the second one:
+
+- **Climbing is to be seen:** walking over a stone "slows the ant down, but it feels wrong". So stones and twigs have a height now (§10.1, §11.3).
+- **The worm gets hungry,** and dies "if no food for a significant period of time" (§9). The user asked how real ones behave, and did not pick one of the ways that were offered. Real blind snakes eat seldom, but then [often 20 or more larvae or ants at once](https://snakesarelong.blogspot.com/2015/07/snakes-that-decapitate-their-food.html), and leave. So the same worm goes, and comes back hungrier. That is a default I chose; with `comes_back_after` at 0 none comes back, and only one that is shut in starves.
+- **Loose dirt is easier to move,** and the other workers really clear it (§4.3).
+- **More soldiers from the beginning,** and a button of its own to go on as one (§7.4). A large nest begins with 4 soldiers and 6 workers instead of 2 and 6, a small one with 2 and 4 instead of 1 and 4, and a second nest with 3 and 6 instead of 2 and 6.
+
+**The numbers.** One or two soldiers more make a colony a good deal safer, and that makes it grow. The same games were played before and after this round:
+
+| | ants after 30 minutes | worms killed |
+|---|---|---|
+| a player who scouts, digs and raises the alarm | 27, was 20 | 36 of 36, were 22 of 34 |
+| left alone | 27, was 20 | 16 of 16, were 10 of 16 |
+| a small nest, with that player | 19, was 10 | 10 of 12, were 4 of 11 |
+| a second nest, left alone | 19, as before | 9 of 12, were 10 of 12 |
+
+Six colonies each for the first line, four for the others. One queen was lost before and one after, in a small nest and in a second one. So the worm is less of a danger now. If it is too little of one, `health_first` and `health_growth` make it stronger.
 
 ---
 
