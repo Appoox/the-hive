@@ -92,9 +92,9 @@ is a use for a stroke, a small hand shows it.
 - **Beside a soldier,** when there is nothing else to do, the button makes you go on as it.
   Hold the button to bite the worm. The redder your edge, the more you are hurt. Beside a
   worker the button makes you a worker again.
-- **At night** you see only a few tiles, but the scents shine. Few of the others go out,
+- **At night** you see only a few tiles, but the scents shine. Fewer of the others go out,
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
-- **Thief ants** come after a quarter of an hour: tiny, golden, through a narrow gallery to
+- **Thief ants** come after 25 minutes: tiny, golden, through a narrow gallery to
   the larvae. Run at them and they drop what they carry. The button closes their hole.
 - **From 30 ants on** the colony raises young queens with wings. One of them flies off and
   founds a second nest. A golden notch beside your outline points to it: walk on over the

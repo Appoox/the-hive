@@ -101,8 +101,8 @@
     "egg_share": 0.25,
     "pupa_share": 0.35,
     "fed_lasts": 45.0,
-    "life_min": 1500.0,
-    "life_max": 2700.0
+    "life_min": 2400.0,
+    "life_max": 4200.0
   },
 
   "nest_plan": {
@@ -167,18 +167,18 @@
     "length": 600.0,
     "night_share": 0.3,
     "begins_at": 0.1,
-    "outings_at_night": 0.25,
+    "outings_at_night": 0.5,
     "sight_at_night": 0.6,
     "worms_at_night": 2.0
   },
   "thieves": {
     "_comment": "Thief ants (DESIGN.md §9.1). They come first_arrival seconds after the start for the first time, and then interval seconds after they have left. They dig their gallery at gallery_speed tiles a second, and a party of so many comes out of it every party_every seconds, until they have takes_most larvae.",
-    "first_arrival": 900.0,
-    "interval": 420.0,
+    "first_arrival": 1500.0,
+    "interval": 600.0,
     "gallery_speed": 0.5,
     "party": 2,
     "party_every": 20.0,
-    "takes_most": 3
+    "takes_most": 2
   },
   "kin": {
     "_comment": "A second nest (DESIGN.md §8.7). From queens_from ants on the queen raises so many young queens with wings. Once one of them has flown off it takes founding_time seconds until she has a nest that one can go to, over the edge of the ground.",
@@ -212,11 +212,11 @@
   "worm": {
     "_comment": "The worm (DESIGN.md §9, §15.4). The first comes first_arrival seconds after the start, and the next spawn_interval after the last has gone, spawn_interval_decay times as long each time but never less than spawn_interval_min. It has health_first health, and each that comes after it health_growth times as much, up to health_most; a bigger one is longer and thicker too. It moves at move_speed tiles per second, and nest_speed_mult times as fast in the narrow tunnels of the nest. It leaves when it has eaten its meal, in larvae: crumbs_per_bite crumbs of the store fill it by crumbs_fill, and an ant by ant_fill, so that it is not content with whoever comes by first. A bite takes bite_time seconds, and it reaches bite_reach tiles from the middle of its head. A worker that comes closer than that is eaten at once, but no more than one in snap_rest seconds. It leaves too when it has less than retreat_health_pct of its health left, or after patience seconds without anything that it can get at. It hurts one soldier at a time, by damage_per_second when it is as big as health_most, and less the smaller it is. It SMELLS: the wind carries that smell_reach tiles, in a strip like that of food. And it leaves scent_strength of its scent a second wherever it is (pheromone.worm_half_life).",
     "first_arrival": 270.0,
-    "spawn_interval": 300.0,
+    "spawn_interval": 400.0,
     "spawn_interval_min": 180.0,
     "spawn_interval_decay": 0.97,
     "health_first": 100.0,
-    "health_growth": 1.3,
+    "health_growth": 1.2,
     "health_most": 1500.0,
     "damage_per_second": 15.0,
     "retreat_health_pct": 0.2,

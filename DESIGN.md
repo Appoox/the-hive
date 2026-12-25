@@ -615,7 +615,7 @@ Since 25 December 2026, when there is alarm in the nest and your ant is outside,
 
 ### 7.7 Age
 
-Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 25 to 45 minutes. One that has just come out of its pupa is pale brown and gets darker within about a minute, and one that is old gets greyer. So a colony has to go on raising ants to stay as large as it is. The player's ant grows old too, but does not die of it for as long as the player steers it.
+Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 40 to 70 minutes. One that has just come out of its pupa is pale brown and gets darker within about a minute, and one that is old gets greyer. So a colony has to go on raising ants to stay as large as it is. The player's ant grows old too, but does not die of it for as long as the player steers it.
 
 ## 8. Colony economy
 
@@ -703,7 +703,7 @@ One enemy type in v1. One.
 - **Big ones come through the ground** (since 25 December 2026). From the fourth on (`digs_from`), one in two does not follow your trails but digs, from the side of the nest's map straight to the larvae, past rocks if need be, at `dig_speed`, 0.6 tiles a second. The ground cracks and crumbles ahead of it, and its tunnel stays: ants can use it afterwards, and it leaves by it. Nobody sees it in there, but ants feel the ground tremble from `worm_felt`, 5 tiles away, and raise the alarm. That is about eight seconds before it breaks through. Real wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia).
 - **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
 - **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
-- **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.3 times as much each time, 1500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones a little sooner.
+- **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.2 times as much each time, 1500 at most (1.3 until 25 December 2026). The first comes after 4½ minutes, the next between six and seven minutes after the last has gone (five until then), and later ones a little sooner.
 - **A fight takes a while,** ten seconds or more. Ten soldiers hold a worm of 100 health fast, and with three it goes on at two thirds of its speed. It hurts one soldier at a time, a small one in ten seconds as much as a soldier can take, the biggest in under three.
 - **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.
 - **It has a scent of its own** (second round of v0.5), drawn in violet, which nothing else in the game is.
@@ -715,8 +715,8 @@ One enemy type in v1. One.
 
 A second danger, since 25 December 2026 (`sim/thieves.gd`), and a quiet one. They are modelled on *Solenopsis molesta*, whose tiny workers rob the brood of larger ants through [galleries that are too small for the others](https://biokids.umich.edu/critters/Solenopsis_molesta/).
 
-- **They dig their own gallery** from the side of the map to the wall of the nursery, where you can see it coming. Nobody else fits in. The first comes after a quarter of an hour, and later ones `interval`, seven minutes, after they have left.
-- **They come two at a time** (`party`, `party_every`), and each carries a larva, an egg or a pupa off. After `takes_most`, three, or two and a half minutes they leave.
+- **They dig their own gallery** from the side of the map to the wall of the nursery, where you can see it coming. Nobody else fits in. The first comes after 25 minutes, and later ones `interval`, ten minutes, after they have left.
+- **They come two at a time** (`party`, `party_every`), and each carries a larva, an egg or a pupa off. After `takes_most`, two, or two and a half minutes they leave.
 - **They do not fight,** but [run from others](https://animaldiversity.org/accounts/Solenopsis_molesta). A soldier that gets at one kills it. Your ant only has to run at one, and it drops what it has and goes home. So whoever stands between their hole and the brood guards it.
 - **The button closes the hole** where the gallery comes out. Then they are gone until the next time.
 - **Nobody raises the alarm.** Real thief ants give off [something that keeps workers from tending and guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/). So it is worth having a look at the larvae now and then. They stay away while there is alarm.
@@ -769,7 +769,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 
 Since 25 December 2026 (`sim/daytime.gd`). A day lasts `length`, ten minutes, three of them dark (`night_share`), and a new colony begins in the morning.
 
-- **At night few ants go out,** a quarter as many as by day (`outings_at_night`), unless they are hungry. Those that come home with food stay in.
+- **At night fewer ants go out,** half as many as by day (`outings_at_night`), unless they are hungry. Those that come home with food stay in.
 - **It is more dangerous.** Real blind snakes come [up to the surface at night, and by day only when it is cool or rainy](https://animaldiversity.org/accounts/Leptotyphlops_dulcis). So the next worm is twice as likely to come then (`worms_at_night`), though not more often over a whole day. The very first keeps to its time. And ants notice it only from 0.6 times as far (`sight_at_night`).
 - **Outside you see only a few tiles around your ant.** But scent is not seen: trails, the smell of food, alarm and the worm's scent shine through the dark. So at night you find your way by them.
 - The sky over the nest gets dark too, and the sun or the moon among the numbers at the top says how late it is.
@@ -1108,6 +1108,8 @@ Decided on the same day: *does it stay alive when you know it?* Most of what §1
 - **Life in the colony:** eggs, nurses and pupae (§8.2), and ants that grow old (§7.7).
 - **The world:** day and night (§10.4), your ant as a soldier (§7.4), seeds in the ground (§4.7) and thief ants (§9.1).
 - **A second nest,** founded by a young queen (§8.7).
+
+**The numbers.** All of it together was too hard at first: with a player who scouts, digs and raises the alarm a colony had 11 ants after 30 minutes, where it had 18 before. Age cost it four of them, thief ants and the night three to four each, and digging worms one. So ants live longer now, thief ants come later and take less, more ants go out at night, and worms get stronger more slowly and come less often. With that it has 24 (21 to 28 in four colonies), and in 30 minutes four worms come, of which not quite three are killed.
 
 ---
 
