@@ -224,6 +224,11 @@ func food_smell_at(origin: Vector2, place: Vector2) -> float:
 	return smell_from(origin, place, food_smell_reach, food_smell_near)
 
 
+# And for an insect. That smells all round its edge, and not only round its middle.
+func insect_smell_at(insect: Insect, place: Vector2) -> float:
+	return maxf(food_smell_at(insect.position, place), 1.0 - maxf(insect.distance_to(place), 0.0) / food_smell_near if food_smell_near > 0.0 else 0.0)
+
+
 # How strongly something smells at a place, from 0 to 1. The wind carries its smell off in a
 # strip that gets wider and weaker, down to nothing after `reach` tiles. Upwind it can only be
 # smelled from within `near` tiles.
@@ -264,8 +269,8 @@ func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 			strongest = food_smell_at(drop.position, place)
 			found = drop.position
 	for insect in insects if ant == null or is_meat_wanted else []:
-		if insect.pieces > 0 and food_smell_at(insect.position, place) > strongest:
-			strongest = food_smell_at(insect.position, place)
+		if insect.pieces > 0 and insect_smell_at(insect, place) > strongest:
+			strongest = insect_smell_at(insect, place)
 			found = insect.position
 	return found
 

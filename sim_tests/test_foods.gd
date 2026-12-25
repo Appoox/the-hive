@@ -196,6 +196,15 @@ func test_several_drag_it_home_and_the_more_the_faster():
 	assert_lt(took[1], took[0] * 0.8)
 
 
+func test_a_large_one_smells_all_round_its_edge():
+	var insect := _insect(_home() + FAR, 40, 1.0)
+	surface.wind = 0.0
+	var beside := insect.position + Vector2(0.0, -insect.width() / 2.0 - surface.food_smell_near * 0.8)
+	assert_gt(beside.distance_to(insect.position), surface.food_smell_near)
+	assert_eq(surface.smelliest_near(beside), insect.position, "though its middle is far off")
+	assert_eq(surface.smelliest_near(beside + Vector2(0.0, -1.0)), Vector2.INF)
+
+
 func test_they_stand_around_it_and_look_at_it():
 	var insect := _insect(_home() + FAR, 24)
 	var others := _send_out(4, insect.position)
