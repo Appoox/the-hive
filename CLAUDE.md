@@ -207,6 +207,13 @@ Further digging. Its question: *does it matter where you dig?* (`DESIGN.md` §15
 - [x] Item 2 — larvae in a deeper chamber, a nursery that holds more the wider it is, workers that go on where you began, stores that you found (`sim/brood.gd`, `sim/digging.gd`, `sim/handling.gd`, `DESIGN.md` §4.4, §8.1, §8.2), and climbing over stones and twigs (§10.1)
 - [ ] Item 3 — play it
 
+### v0.8 — begun
+
+From the list for v2, by the user's word on 25 December 2026 (`DESIGN.md` §15.7):
+
+- [x] Item 1 — worms that dig, through the ground and through closed tunnels (`sim/raids.gd`, `DESIGN.md` §9), the dead as food (`sim/remains.gd`, §7.5), an ant that fetches you (`sim/messenger.gd`, §7.6)
+- [x] Item 2 — eggs, nurses and pupae (`sim/nursing.gd`, `DESIGN.md` §8.2), and ants that grow old (§7.7)
+
 ### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,

@@ -81,7 +81,16 @@ is a use for a stroke, a small hand shows it.
   the nest and goes for the larvae. Raise the alarm and run home through the
   nest: soldiers come and fight, and workers carry the larvae away. Where there is
   only a little red, soldiers do not dare to bite. Each worm is bigger than the last. A
-  red glow at the entrance is alarm in the nest.
+  red glow at the entrance is alarm in the nest. If you are far out, one of the others
+  comes to fetch you.
+- **A closed tunnel** only holds a worm up, for about 20 seconds. And from the fourth on,
+  some come through the ground, from the side straight to the larvae. You see it crack
+  open, and the others feel it.
+- **What has died is food,** a worm above all. The others carry it home, and you can too.
+- **An egg** becomes a **larva** and then a **pupa.** Only larvae eat: the others bring them
+  crumbs, and so can you, with the button. One that wriggles a lot is begging.
+- Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
+  while you steer it.
 - **At the top** you see how many crumbs, ants and larvae the colony has, and what
   your ant carries. Crumbs turn amber when there are none left, and ants when the
   nest has no room for another.

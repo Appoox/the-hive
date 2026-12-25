@@ -24,9 +24,12 @@ list, say so instead of building it.
 
 7. **No satellite colonies or alates.** The v2 headline feature.
 8. **No egg or pupa stages.** Larva to adult only.
+    Decided on 25 December 2026: both are in now (`DESIGN.md` §8.2).
 9. **No larval caste choice.** Caste is assigned at birth from the ratio.
 10. **No death by old age.**
+    Decided on 25 December 2026: ants grow old now (`DESIGN.md` §7.7).
 11. **No nurse ants physically feeding larvae.** Larvae draw from the pool.
+    Decided on 25 December 2026: nurses feed them now (`DESIGN.md` §8.2).
 12. **No resource other than food.** No building material, no water.
 13. **No hard population cap.** The ceiling emerges from food and map size.
 
@@ -44,6 +47,8 @@ list, say so instead of building it.
 19. **No second enemy type.** One worm.
 20. **No enemy tunnelling.** Worms use existing tunnels and entrances. Asked for
     again on 24 December 2026, and left for v2 (`DESIGN.md` §17).
+    Decided on 25 December 2026: big worms dig now, and any of them digs through a tunnel
+    that you have closed (`DESIGN.md` §9).
 21. **No environmental or spontaneous tunnel collapse.** Player-triggered only.
 
 ## Presentation
@@ -57,6 +62,8 @@ list, say so instead of building it.
     one exception, decided on 25 December 2026.
 26. **No minimap.**
 27. **No messenger ants.** Entrance glow is the only off-screen signal.
+    Decided on 25 December 2026: an ant comes to fetch you when there is alarm at home
+    (`DESIGN.md` §7.6).
 
 ## Systems
 
@@ -71,6 +78,7 @@ list, say so instead of building it.
 31. **No per-ant inspector UI, visible names, or stats screen.** The data
     exists; the interface does not.
 32. **No corpses as food.**
+    Decided on 25 December 2026: dead ants and worms are food now (`DESIGN.md` §7.5).
 
 ## Meta
 

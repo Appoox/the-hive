@@ -131,6 +131,9 @@ func test_ants_die_of_age_and_yours_does_not_while_you_steer_it():
 	tuning["colony"]["life_min"] = 20.0
 	tuning["colony"]["life_max"] = 30.0
 	_build()
+	for ant: Ant in world.living_ants():
+		assert_between(ant.age_share(), World.FIRST_AGES.x, World.FIRST_AGES.y, "the first ones are no newborn any more")
+		ant.age = 0.0
 	for i in range(20 * 19):
 		world.tick(TickInput.new())
 	assert_eq(world.living_ants().size(), 8)

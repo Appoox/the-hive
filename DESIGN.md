@@ -594,6 +594,20 @@ Soldiers are idle as long as there is no alarm.
 
 ---
 
+### 7.5 The dead
+
+Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store. A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
+
+So a worm that you kill is worth a lot: the first one eight crumbs, more than a colony starts with.
+
+### 7.6 The ant that fetches you
+
+Since 25 December 2026, when there is alarm in the nest and your ant is outside, more than nine tiles from any entrance, one worker runs out to it (`sim/messenger.gd`), with waves of alarm round its head. When it has found you it runs home ahead of you, and waits if you fall behind. Real ants lead each other in a similar way, in tandem: the one in front [does not go on until the other has caught up](https://www.scientificamerican.com/article/teacher-ants-show-student/). The next one comes no sooner than `messenger_rest`, 45 seconds, later.
+
+### 7.7 Age
+
+Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 25 to 45 minutes. One that has just come out of its pupa is pale brown and gets darker within about a minute, and one that is old gets greyer. So a colony has to go on raising ants to stay as large as it is. The player's ant grows old too, but does not die of it for as long as the player steers it.
+
 ## 8. Colony economy
 
 ### 8.1 Food
@@ -608,9 +622,9 @@ Soldiers are idle as long as there is no alarm.
 
 ### 8.2 Brood
 
-- Two stages only: **larva → adult.** No eggs, no pupae.
+- **Egg, larva, pupa, adult** (since 25 December 2026; until then a larva became an ant at once). Of the five minutes that it takes, a quarter is for the egg (`egg_share`) and a third for the pupa (`pupa_share`). The words "larva" and "larvae" stand for all of the brood wherever the difference does not matter: in the numbers at the top, for carrying it, and for the worm, which eats any of it.
+- **Larvae are fed by nurses** (`sim/nursing.gd`). Eggs and pupae need nothing, but a larva cannot get at the stores by itself. A worker fetches a crumb and gives it to up to four of them that lie close together. That lasts each `fed_lasts`, 45 seconds. After that it begs, does not grow and goes hungry. In real colonies it is mostly the young workers that nurse and [the old ones that go out](https://pmc.ncbi.nlm.nih.gov/articles/PMC8388608/), so the older ones only do it here when a larva has gone without already. The player can feed them too, by the button.
 - Larvae are immobile, fragile, and the entire point of the colony.
-- Larvae draw from the food pool, but only while in a chamber connected to the nest. Nurse ants physically feeding larvae is deferred.
 - Maturation: `larva_maturation_time` = 5 minutes since v0.5. It was 90 seconds, so there were never more than three larvae at once and often none, and a worm would have found nothing to eat (§15.4). The first three are of different ages, so the first of them is an ant after 75 seconds.
 - **There are only so many beds** (v0.7), one for every 0.8 tiles of the nursery's floor that is free. When all are taken the queen waits, the number of larvae turns amber, and workers widen the nursery. So the wider it is, the faster a colony can grow.
 - **The nursery moves down** (v0.7). When there is a chamber at least two tiles deeper with enough beds, that one is the nursery, and workers carry the larvae there. The queen stays where she is. In the nests of harvester ants [the brood is mostly in the bottom third](https://pmc.ncbi.nlm.nih.gov/articles/PMC528881/). For the worm it is a longer way.
@@ -659,13 +673,14 @@ One enemy type in v1. One.
 - **Arrival:** burrows in from a map edge, visible on approach so the player gets warning.
 - **Targeting:** eats anything — larvae, ants, stored food — but target scoring is **weighted toward brood and the granary.** Without that weighting it mostly eats whichever worker wandered closest, which is the least alarming possible outcome.
 - **Kills a possessed ant instantly.** Auto-swap to the nearest ant.
-- Uses existing tunnels and entrances. Worms do not dig their own in v1.
+- Uses existing tunnels and entrances. Worms do not dig their own in v1. (They do now: below.)
 
 **Built in v0.5** (`sim/raids.gd`, `sim/worm.gd`), after a real animal: the wormsnake, a small blind snake that [follows the scent trails of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
 
 - **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
 - **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and after that there will be no more larvae (§8.5). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
-- **If the way to what it is after gets closed** (§4.6), it goes for the next thing on that list that it can still get at. If there is nothing, it noses about along the walls for a quarter of a minute and then leaves. One that is shut in goes on searching until somebody opens the way.
+- **If the way to what it is after gets closed** (§4.6), it digs through if the brood is behind there (since 25 December 2026). That holds it up for `through_time`, 20 seconds, longer if soldiers hang on to it, and then the tunnel is open again. If the brood is not there, it goes for the next thing on that list that it can still get at. If there is nothing to eat at all, it noses about along the walls for a quarter of a minute and then leaves.
+- **Big ones come through the ground** (since 25 December 2026). From the fourth on (`digs_from`), one in two does not follow your trails but digs, from the side of the nest's map straight to the larvae, past rocks if need be, at `dig_speed`, 0.6 tiles a second. The ground cracks and crumbles ahead of it, and its tunnel stays: ants can use it afterwards, and it leaves by it. Nobody sees it in there, but ants feel the ground tremble from `worm_felt`, 5 tiles away, and raise the alarm. That is about eight seconds before it breaks through. Real wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia).
 - **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
 - **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
 - **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.3 times as much each time, 1500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones a little sooner.
@@ -1044,7 +1059,14 @@ Decided on 25 December 2026, after the first playing of v0.6: *does it matter wh
 - **Wide tunnels can be closed,** with dirt from nearby (§4.6).
 - **Digging is good for more than room:** larvae in a deeper chamber (§8.2), workers that go on where you began (§4.4), a nursery that holds more the wider it is (§8.2), and a store that your first crumb founds (§8.1). Buried finds were left for v2.
 - **Everybody climbs over stones and twigs,** only more slowly (§10.1).
-- **A worm that finds its way closed** goes for something else (§9). It used to stand still.
+- **A worm that finds its way closed** no longer stands still (§9).
+
+### 15.7 v0.8 — from the list for v2
+
+Decided on the same day: *does it stay alive when you know it?* Most of what §17 had put off for v2, and nearly all of `NOT_IN_V1.md`, in this order:
+
+- **Danger:** worms that dig (§9), the dead as food (§7.5), and an ant that fetches you (§7.6).
+- **Life in the colony:** eggs, nurses and pupae (§8.2), and ants that grow old (§7.7).
 
 ---
 
