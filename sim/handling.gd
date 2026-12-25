@@ -148,7 +148,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.is_scouting = false
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
-			scene.loose_crumbs.append(scene.nose_place(ant))
+			scene.drop_crumb(scene.jaws_place(ant))
+			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
 			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP)
 			if not taken.is_empty():
@@ -239,3 +240,4 @@ func _take_crumb(ant: Ant, world: World) -> void:
 		world.surface.food_near(ant.position, food_reach).crumbs -= 1
 	else:
 		world.colony.take_crumb(world.nest.store_near(ant.position))
+		world.report(SimEvent.Type.FOOD_TAKEN, scene.id, ant.position, ant.id)

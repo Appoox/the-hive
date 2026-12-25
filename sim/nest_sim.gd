@@ -311,6 +311,17 @@ func nose_place(ant: Ant) -> Vector2:
 	return nose_of(ant)
 
 
+# Unless that is in the ground, because it stands right at a wall.
+func jaws_place(ant: Ant) -> Vector2:
+	var ahead := nose_of(ant) + ant.along() * JAWS_AHEAD
+	return nose_of(ant) if terrain.is_solid(terrain.cell_at(ahead)) else ahead
+
+
+# In the nest it falls to the floor.
+func drop_crumb(place: Vector2) -> void:
+	loose_crumbs.append(floor_below(place))
+
+
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
 # the entrances that this has opened.
 #

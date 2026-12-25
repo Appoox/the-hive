@@ -13,6 +13,8 @@ class_name SceneSim
 extends RefCounted
 
 enum SceneId { NEST, SURFACE }
+# How far ahead of its middle an ant holds what it carries, in tiles.
+const JAWS_AHEAD := 0.4
 
 var id: SceneId
 # Every ant in this scene, in increasing id order. Ants update in this order
@@ -53,6 +55,11 @@ func entrance_of(ant: Ant) -> Entrance:
 	return entrances[ant.entrance_id]
 
 
+# Somebody lets go of a crumb here.
+func drop_crumb(place: Vector2) -> void:
+	loose_crumbs.append(place)
+
+
 # The nearest crumb that lies about within `reach` tiles: its place in loose_crumbs, or -1.
 func loose_crumb_near(place: Vector2, reach: float) -> int:
 	var found := -1
@@ -87,6 +94,11 @@ func wither(dt: float) -> void:
 # smells and lays scent.
 func nose_place(ant: Ant) -> Vector2:
 	return ant.position
+
+
+# Where an ant lets go of what it puts down, in tiles: a little ahead of its middle.
+func jaws_place(ant: Ant) -> Vector2:
+	return ant.position + Vector2.from_angle(ant.bearing) * JAWS_AHEAD
 
 
 # The ant with this id, or null if it is not in this scene.

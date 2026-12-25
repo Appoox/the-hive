@@ -93,6 +93,7 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 		if world.colony.is_a_crumb(store.food):
 			world.colony.take_crumb(store)
 			ant.carried = Ant.Carried.FOOD
+			world.report(SimEvent.Type.FOOD_TAKEN, nest.id, ant.position, ant.id)
 		else:
 			_stop(ant)
 

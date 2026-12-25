@@ -1,0 +1,38 @@
+# Crumbs that are laid on the heap, taken from it and dropped, by touch. args: out=<dir> for pictures: strips of frames
+extends SceneTree
+var checks := 0; var failed := 0; var out := ""; var view; var world: World
+func ok(yes: bool, what: String, seen = "") -> void:
+	checks += 1; failed += 0 if yes else 1
+	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
+func frames(n: int) -> void: for i in range(n): await process_frame
+func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.terrain, at)
+func touch(pressed: bool, index := 1) -> void:
+	var pos: Vector2 = view._deed_button.global_position + view._deed_button.size / 2.0
+	var e := InputEventScreenTouch.new(); e.index = index; e.pressed = pressed; e.position = pos * root.size.y / root.get_visible_rect().size.y; Input.parse_input_event(e)
+# So many pictures of the middle of the screen, one every so many frames, side by side. `half` is for a screen 810 pixels high.
+func strip(name: String, count: int, every: int, half: Vector2i) -> void:
+	var all: Image = null; half = Vector2i(Vector2(half) * root.size.y / 810.0)
+	for i in range(count):
+		await frames(every)
+		if out == "": continue
+		var image := root.get_texture().get_image(); var middle := image.get_size() / 2
+		if all == null: all = Image.create(half.x * 2 * count, half.y * 2, false, image.get_format())
+		all.blit_rect(image, Rect2i(middle - half, half * 2), Vector2i(half.x * 2 * i, 0))
+	if all != null: all.save_png("%s/%s.png" % [out, name])
+func _initialize() -> void: run()
+func run() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
+	await process_frame
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(30)
+	world = view._driver.world; var nest := world.nest; world.raids().next_in = 1e9; world.colony.food = 230.0; var ant := world.find_ant(world.possessed_id); var heap: ColonyRenderer = view._colony_renderer
+	for other in world.living_ants(): if other != ant: other.rest_left = 1e6; other.reserve = other.full_reserve; put(other, nest.nursery)
+	put(ant, nest.granary + Vector2(1.35, 0.3)); ant.facing_sign = -1; ant.heading = PI; ant.carried = Ant.Carried.FOOD; view._camera.jump(); await frames(20)
+	var before := heap._places[0].duplicate(); var count := heap._crumbs[0]
+	touch(true); await strip("put_down", 7, 4, Vector2i(150, 95)); touch(false)
+	ok(ant.carried == Ant.Carried.NOTHING and world.colony.crumbs_stored() == count + 1, "a tap lays the crumb down", world.colony.crumbs_stored())
+	await frames(40); ok(heap._crumbs[0] == count + 1 and heap._flights.is_empty() and heap._places[0] == before, "it lies there, and no other has moved", heap._crumbs[0])
+	touch(true); await frames(5); ok(heap._flights.size() == 1 and heap._flights[0].is_out, "another tap takes one", heap._flights.size()); await strip("taken", 5, 3, Vector2i(150, 95)); touch(false); await frames(30)
+	ok(ant.carried == Ant.Carried.FOOD and heap._flights.is_empty(), "and it has it")
+	put(ant, nest.granary + Vector2(3.4, -1.2)); view._camera.jump(); await frames(20); touch(true); await strip("dropped", 7, 4, Vector2i(130, 120)); touch(false); await frames(20)
+	ok(nest.loose_crumbs.size() == 1 and absf(nest.loose_crumbs[0].y - nest.floor_below(ant.position + ant.normal * 0.3).y) < 0.1, "from the ceiling it falls to the floor", nest.loose_crumbs)
+	print("%d checks, %d failed" % [checks, failed]); quit(failed)

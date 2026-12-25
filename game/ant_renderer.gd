@@ -105,6 +105,13 @@ const YOUNG_FOR := 75.0
 const YOUNG_PALER := 0.62
 const OLD_FROM := 0.75
 const OLD_GREYER := 0.3
+# TAKING UP AND PUTTING DOWN. An ant bows for it, for so many seconds and so deep, in radians, over
+# its front feet: they are so far ahead of its middle, in body lengths. What it takes up comes into
+# its jaws between so many and so many seconds later.
+const BOWS_FOR := 0.36
+const BOW := 0.17
+const FRONT_FEET := 0.34
+const TAKES_IN := Vector2(0.08, 0.26)
 # Ants this far off the screen are not even looked at, in tiles. It is more than any of them
 # goes in one tick, or the view in one frame.
 const OUT_OF_VIEW := 2.0
@@ -163,6 +170,10 @@ class Gait:
 	var raked := 0.0
 	var rake_to := 0.0
 	var was_digging := false
+	# What it has in its jaws, for how long, and how much longer it bows, both in seconds.
+	var carried := Ant.Carried.NOTHING
+	var carried_for := INF
+	var bows_for := 0.0
 
 	func _init(first: AntPose) -> void:
 		pose = first
@@ -189,6 +200,9 @@ class DrawnAnt:
 	var side := 1.0
 	var is_calling := false  # the player's ant (Messenger)
 	var tint := Color.BLACK  # by its age
+	# How much of its load has come into its jaws, from 0 to 1, and how far it bows, in radians.
+	var load_share := 1.0
+	var bow := 0.0
 	var mark := Color.WHITE  # of the player's
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
@@ -225,6 +239,7 @@ func _process(delta: float) -> void:
 		var gait: Gait = _gaits.get(ant.id)
 		if gait == null:
 			gait = Gait.new(pose)
+			gait.carried = ant.carried
 		if not is_paused:
 			_go_on(gait, ant, pose, delta)
 		gaits[ant.id] = gait
@@ -236,6 +251,8 @@ func _process(delta: float) -> void:
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
+		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
+		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
 		drawn.is_winged = ant.caste == Ant.Caste.WINGED
 		drawn.flight = ant.flight
 		if drawn.is_marked:
@@ -261,6 +278,12 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float) -> void:
 		# It has set off to roll over. From here on it is told from the surface it is making for
 		# (AntPose.blended_to), and there it faces the other way along the outline.
 		gait.yaw = PI - gait.yaw
+	gait.carried_for += delta
+	gait.bows_for = maxf(gait.bows_for - delta, 0.0)
+	if ant.carried != gait.carried:
+		gait.carried = ant.carried
+		gait.carried_for = 0.0
+		gait.bows_for = BOWS_FOR
 	var yaw_before := gait.yaw
 	_work(gait, ant, pose, delta)
 	# The sim says which way it faces, and how fast it turns. It does not say that an ant turns
@@ -348,7 +371,7 @@ func _draw() -> void:
 	for drawn in _drawn:
 		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
-		_place(drawn.pose, zoom)
+		_place(drawn.pose, zoom, drawn.bow)
 		if drawn.is_winged:
 			_draw_winged(drawn, zoom, length_px)
 			continue
@@ -423,9 +446,16 @@ func _view() -> Rect2:
 # over a pixel of their own local space: a transform scaled up to body size would blur
 # every edge. The camera's zoom is such a scale too, so it is divided out here and is
 # in the shapes' size instead.
-func _place(pose: AntPose, zoom: float) -> void:
-	var turned := pose.normal.angle() + PI / 2.0 if pose.scene_id == SceneSim.SceneId.NEST else pose.bearing
-	draw_set_transform(pose.position * tile_render_size, turned, Vector2.ONE / zoom)
+#
+# `bow` is how far it is tipped forward over its feet, in radians. That is only seen from the side.
+func _place(pose: AntPose, zoom: float, bow := 0.0) -> void:
+	if pose.scene_id == SceneSim.SceneId.SURFACE:
+		draw_set_transform(pose.position * tile_render_size, pose.bearing, Vector2.ONE / zoom)
+		return
+	var turned := pose.normal.angle() + PI / 2.0
+	# Its front feet stay where they are, and the rest of it comes up behind them.
+	var feet := Vector2.from_angle(turned) * FRONT_FEET * body_length * signf(bow)
+	draw_set_transform((pose.position + feet - feet.rotated(bow)) * tile_render_size, turned + bow, Vector2.ONE / zoom)
 
 
 # The earth that an ant rakes back under its body while it digs: along the ground with each
@@ -518,7 +548,7 @@ func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
 # too if the ant has one.
 func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	var centre := _shape.held_at(drawn.look)
-	var half := Vector2.ONE * CRUMB_RADIUS * length_px
+	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share
 	var load_colour := crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour
 	if drawn.carried == Ant.Carried.LARVA:
 		# Held by its middle, across the way the ant goes as seen from above.

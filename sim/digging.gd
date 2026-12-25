@@ -225,7 +225,7 @@ func _opens_plug(ant: Ant, nest: NestSim, closing: Closing) -> bool:
 	if ant.carried == Ant.Carried.FOOD:
 		# It needs its jaws. Somebody will take the crumb to the store.
 		ant.carried = Ant.Carried.NOTHING
-		nest.loose_crumbs.append(NestSim.nose_of(ant))
+		nest.drop_crumb(nest.jaws_place(ant))
 	ant.state = Ant.State.DIGGING
 	return true
 

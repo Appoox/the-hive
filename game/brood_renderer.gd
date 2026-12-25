@@ -42,6 +42,8 @@ const SEED_SIZE := Vector2(0.155, 0.095)
 const SEEDS_APART := 0.13
 const SEEDS_BURIED := 0.34
 const CRUMB_RADIUS := 0.105
+# A crumb that somebody lets go of falls so much faster every second, in tiles a second.
+const FALLS := 26.0
 const EDGE_SHADE := 0.32
 
 # Set by the owning view before this enters the tree.
@@ -60,6 +62,9 @@ var seed_colour := Color.WHITE
 var soil_colour := Color.BLACK
 
 var _seconds := 0.0
+# Crumbs that are still falling: where to (x, y) and from how high above (z), in tiles, and for how
+# long so far, in seconds (w).
+var _falls: Array[Vector4] = []
 
 
 func _ready() -> void:
@@ -69,7 +74,27 @@ func _ready() -> void:
 # Larvae wriggle all the time, so they are drawn anew in every frame. There are never many.
 func _process(delta: float) -> void:
 	_seconds += delta * minf(driver.speed, 1.0)  # In a pause they hold still too.
+	for i in range(_falls.size()):
+		_falls[i].w += delta * driver.speed
+	_falls = _falls.filter(func(fall: Vector4) -> bool: return fall.z > FALLS * fall.w * fall.w / 2.0)
 	queue_redraw()
+
+
+# An ant has let go of a crumb: `from` is where its jaws are, in tiles. The sim has it on the floor
+# at once.
+func show_drop(from: Vector2) -> void:
+	if scene_sim.loose_crumbs.is_empty() or scene_sim.id != SceneSim.SceneId.NEST:
+		return
+	var to := scene_sim.loose_crumbs[-1]
+	_falls.append(Vector4(to.x, to.y, to.y - from.y, 0.0))
+
+
+# How far above the ground a crumb still is that lies here in the end, in tiles.
+func _above(crumb: Vector2) -> float:
+	for fall in _falls:
+		if absf(fall.x - crumb.x) < 0.01 and absf(fall.y - crumb.y) < 0.01:
+			return maxf(fall.z - FALLS * fall.w * fall.w / 2.0, 0.0)
+	return 0.0
 
 
 func _draw() -> void:
@@ -80,7 +105,7 @@ func _draw() -> void:
 		if body.of == Remains.Of.SEEDS:
 			_draw_seeds(body, 0.0)
 	for crumb in scene_sim.loose_crumbs:
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect((crumb - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * tile_render_size),
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect((crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size),
 			false, crumb_colour)
 	for larva in world.colony.larvae:
 		if larva.scene_id == scene_sim.id and not larva.is_carried:

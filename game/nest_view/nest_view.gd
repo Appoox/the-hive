@@ -39,6 +39,9 @@ const FADE_LAYER := 1
 const HUD_LAYER := 2
 const TOOLS_LAYER := 3
 const START_LAYER := 4
+# Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
+const JAWS_AHEAD := 0.55
+const JAWS_HIGH := 0.24
 # The colony is written to its file after every so many seconds, and whenever the app is left.
 const KEEPS_EVERY := 60.0
 
@@ -146,6 +149,8 @@ var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
 var _worm_smell_renderer: WormSmellRenderer
 var _worm_renderers: Dictionary[SceneSim.SceneId, WormRenderer] = {}
+var _brood_renderers: Dictionary[int, BroodRenderer] = {}
+var _colony_renderer: ColonyRenderer
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
 var _night_renderer: NightRenderer
@@ -410,6 +415,7 @@ func _clear() -> void:
 	_alarm_overlays.clear()
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
+	_brood_renderers.clear()
 	_start_picture = null
 	_end_picture = null
 	_hands = null
@@ -623,12 +629,13 @@ func _build_nest() -> void:
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_worm_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
-	var colony_renderer := ColonyRenderer.new()
-	colony_renderer.world = _driver.world
-	colony_renderer.scene_sim = nest
-	colony_renderer.tile_render_size = _tile_size
-	colony_renderer.crumb_colour = crumb_colour
-	layer.add_child(colony_renderer)
+	_colony_renderer = ColonyRenderer.new()
+	_colony_renderer.driver = _driver
+	_colony_renderer.world = _driver.world
+	_colony_renderer.scene_sim = nest
+	_colony_renderer.tile_render_size = _tile_size
+	_colony_renderer.crumb_colour = crumb_colour
+	layer.add_child(_colony_renderer)
 	_queen_renderer = QueenRenderer.new()
 	_add_brood(layer, nest).queen_renderer = _queen_renderer
 	var queen_renderer := _queen_renderer
@@ -795,6 +802,7 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.seed_colour = seed_colour
 	renderer.soil_colour = soil_colour
 	layer.add_child(renderer)
+	_brood_renderers[scene_sim.id] = renderer
 	return renderer
 
 
@@ -889,12 +897,26 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
 		elif event.type == SimEvent.Type.QUEEN_FED:
 			_queen_renderer.take_crumb(event.position)
+		elif event.type == SimEvent.Type.FOOD_DEPOSITED or event.type == SimEvent.Type.FOOD_TAKEN:
+			_colony_renderer.show_crumb(_jaws_of(event), event.type == SimEvent.Type.FOOD_TAKEN)
+		elif event.type == SimEvent.Type.CRUMB_DROPPED:
+			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
 		elif event.type == SimEvent.Type.ANT_DIED:
 			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
 			# The next one is somewhere else, so the view does not glide there.
 			_fade.color.a = 1.0
 			_camera.jump()
+
+
+# Where the ant that an event is about has its jaws, as it is drawn, in tiles.
+func _jaws_of(event: SimEvent) -> Vector2:
+	var ant := _driver.world.find_ant(event.subject_id)
+	if ant == null:
+		return event.position
+	if ant.scene_id == SceneSim.SceneId.SURFACE:
+		return ant.position + Vector2.from_angle(ant.bearing) * JAWS_AHEAD * ant_length_tiles
+	return ant.position + (ant.along() * JAWS_AHEAD + ant.normal * JAWS_HIGH) * ant_length_tiles
 
 
 # Shows the soil coming loose under each ant that dug on this tick, so a dig can
