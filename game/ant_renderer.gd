@@ -225,6 +225,7 @@ class DrawnAnt:
 	# to another, as a share.
 	var meal := 0.0
 	var drop := 0.0
+	var footing: Footing = null  # on the surface: how it stands there
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
 	var flight := 0.0
@@ -262,12 +263,14 @@ func _process(delta: float) -> void:
 		if gait == null:
 			gait = Gait.new(pose)
 			gait.carried = ant.carried
+		var footing := Footing.on(scene_sim, pose.position, pose.bearing, body_length) if scene_sim is SurfaceSim else null
 		if not is_paused:
-			_go_on(gait, ant, pose, delta)
+			_go_on(gait, ant, pose, delta, cos(footing.pitch) if footing != null else 1.0)
 		gaits[ant.id] = gait
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
 			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.size_share(ant.larva))
+		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
@@ -298,7 +301,10 @@ func _process(delta: float) -> void:
 
 # One frame further. How far an ant has gone is measured on the drawn, blended position, which
 # moves evenly from frame to frame, rather than on the sim's, which jumps once a tick.
-func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float) -> void:
+#
+# `level` is how much of a way up or down a slope is seen from above, as a share: it makes the steps
+# for all of it.
+func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> void:
 	var before := gait.pose
 	gait.pose = pose
 	if before.normal.dot(pose.normal) < 0.0 and before.height * pose.height < 0.0:
@@ -320,7 +326,7 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float) -> void:
 	var turned := absf(gait.yaw - yaw_before)
 	if pose.scene_id == SceneSim.SceneId.SURFACE:
 		turned = absf(angle_difference(before.bearing, pose.bearing))
-	var moved := before.position.distance_to(pose.position)
+	var moved := before.position.distance_to(pose.position) / level
 	var stepped := maxf(moved, turned * TURN_RADIUS)
 	gait.walked += stepped
 	gait.still_for = 0.0 if stepped > STANDS_BELOW * delta else gait.still_for + delta
@@ -415,6 +421,12 @@ func _draw() -> void:
 		_shape.mesh(last.look, edge_px)
 		_shape.mesh(last.look)
 	var view := _view()
+	if scene_sim.id == SceneSim.SceneId.SURFACE:
+		# All the shadows first, so that none falls on another ant.
+		for drawn in _drawn:
+			if view.grow(body_length).has_point(drawn.pose.position) and not drawn.is_winged:
+				_place(drawn.pose, zoom)
+				_draw_shadow(drawn, length_px, zoom)
 	for drawn in _drawn:
 		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
@@ -424,10 +436,10 @@ func _draw() -> void:
 			continue
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
-			draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D.IDENTITY, drawn.mark)
+			_draw_ant(drawn, length_px, drawn.mark, edge_px)
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, Color(mark_colour, drawn.mark.a), RING_WIDTH_PX, true)
-		draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, drawn.tint)
+		_draw_ant(drawn, length_px, drawn.tint)
 		if drawn.is_raking:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
@@ -435,7 +447,7 @@ func _draw() -> void:
 		elif drawn.meal > 0.0:
 			_draw_meal(drawn, length_px)
 		if drawn.drop > 0.0:
-			var drop := CrumbTexture.rect(_shape.held_at(drawn.look), DROP_RADIUS * drawn.drop * length_px)
+			var drop := CrumbTexture.rect(_held(drawn), DROP_RADIUS * drawn.drop * length_px)
 			draw_texture_rect(CrumbTexture.get_texture(), drop, false, drop_colour)
 		if drawn.is_calling:
 			_draw_calls(drawn, length_px)
@@ -443,6 +455,45 @@ func _draw() -> void:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 			_draw_notch_to_kin(drawn.pose, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# An ant, or with `edge_px` the edge that shows all round it. On a slope its legs are drawn one by
+# one: its feet are where the ground is, while its body leans.
+func _draw_ant(drawn: DrawnAnt, length_px: float, tint: Color, edge_px := 0.0) -> void:
+	var footing := drawn.footing
+	if footing == null or footing.is_level():
+		var larger := Vector2.ONE * (footing.larger() if footing != null else 1.0)
+		draw_mesh(_shape.mesh(drawn.look, edge_px), null, Transform2D(0.0, larger, 0.0, Vector2.ZERO), tint)
+		return
+	for leg in _shape.legs(drawn.look):
+		var points := PackedVector2Array()
+		for point in leg:
+			points.append(footing.seen(point))
+		draw_polyline(points, tint, _shape.leg_width(edge_px) * footing.larger(), true)
+	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look), edge_px), null, footing.of_body(length_px), tint)
+
+
+# The shadow of an ant on the surface. It begins at its feet, and is the further off the higher that
+# is which throws it.
+func _draw_shadow(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
+	var footing := drawn.footing
+	var of_body := footing.shadow * tile_render_size * zoom
+	var per_height := of_body / (Footing.BODY_HEIGHT * length_px)
+	var lines := PackedVector2Array()
+	for leg in _shape.legs(drawn.look):
+		for i in range(2):
+			lines.append(footing.seen(leg[i]) + per_height * leg[i].y)
+			lines.append(footing.seen(leg[i + 1]) + per_height * leg[i + 1].y)
+	draw_multiline(lines, shadow_colour, _shape.leg_width(), true)
+	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look)), null, footing.of_body(length_px).translated(of_body), shadow_colour)
+	if drawn.carried != Ant.Carried.NOTHING:
+		var place := _held(drawn) + of_body
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * length_px * drawn.load_share), false, shadow_colour)
+
+
+# Where it holds what it has in its jaws, in pixels.
+func _held(drawn: DrawnAnt) -> Vector2:
+	return _shape.held_at(drawn.look) if drawn.footing == null else drawn.footing.seen(_shape.held_in_space(drawn.look))
 
 
 # What colour an ant has at its age.
@@ -599,7 +650,7 @@ func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
 # What it has in its jaws, a crumb or a lump of spoil: in front of the head, with an edge
 # too if the ant has one.
 func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
-	var centre := _shape.held_at(drawn.look)
+	var centre := _held(drawn)
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share
 	var load_colour := crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour
 	if drawn.carried == Ant.Carried.LARVA:
@@ -619,4 +670,4 @@ func _draw_meal(drawn: DrawnAnt, length_px: float) -> void:
 	var in_jaws := smoothstep(TAKES_IN.x, TAKES_IN.y, gone * driver.world.eating().meal_time)
 	var left := 1.0 - floorf(gone * BITES) / BITES
 	var radius := CRUMB_RADIUS * length_px * sqrt(left) * in_jaws
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(_shape.held_at(drawn.look), radius), false, crumb_colour)
+	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(_held(drawn), radius), false, crumb_colour)

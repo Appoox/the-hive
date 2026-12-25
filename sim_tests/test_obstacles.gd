@@ -161,30 +161,57 @@ func test_no_food_lies_under_one():
 
 # --- Climbing over them -------------------------------------------------------------
 
-func test_an_ant_climbs_over_a_stone_at_half_its_speed():
+func test_a_stone_is_a_flat_dome_and_a_twig_nearly_round():
+	var stone := _stone(Vector2(70, 40), 3.0)
+	assert_eq(stone.height_at(Vector2(73.0, 40.0)), 0.0, "it begins at its edge")
+	assert_eq(stone.height_at(Vector2(80.0, 40.0)), 0.0)
+	assert_almost_eq(stone.height_at(Vector2(70.0, 40.0)), 3.0 * 0.474, 0.01, "half as high as it is wide to one side")
+	var twig := _twig(Vector2(76, 35), Vector2(76, 46))
+	assert_almost_eq(twig.height_at(Vector2(76.0, 40.0)), twig.radius * 0.732, 0.01)
+	assert_almost_eq(twig.height_at(Vector2(76.0, 44.0)), twig.radius * 0.732, 0.01, "all along")
+	var before := 0.0
+	for i in range(1, 31):
+		var here := stone.height_at(Vector2(73.0 - i * 0.1, 40.0))
+		assert_gt(here, before, "it goes up all the way to the middle")
+		before = here
+	# As steep as it is lit (obstacle.gdshader).
+	for out: float in [0.2, 0.5, 0.8, 0.95]:
+		var slope := (stone.height_at(Vector2(70.0 + 3.0 * out - 0.001, 40.0)) - stone.height_at(Vector2(70.0 + 3.0 * out + 0.001, 40.0))) / 0.002
+		assert_almost_eq(slope, 0.95 * out / (sqrt(1.0 - out * out) + 0.4), 0.01)
+
+
+func test_an_ant_is_slow_up_a_stone_and_at_full_speed_on_top():
 	for is_steered: bool in [true, false]:
 		var surface := _bare_surface([_stone(Vector2(70, 40), 3.0)])
 		var ant := _ant_at(surface, Vector2(66, 40), Ant.State.RETURNING, 0.0)
 		ant.is_steered = is_steered
 		ant.move_intent = Vector2.RIGHT
+		var way := 1.0
 		if not is_steered:
 			ant.position = Vector2(74, 40)  # Home is to the left.
 			ant.bearing = PI
-		var on_it := 0
-		var beside := 0
+			way = -1.0
+		var speeds := {}
+		var took := 0.0
 		for i in range(roundi(6.0 / DT)):
 			var from := ant.position
 			_tick(surface)
-			var gone := ant.position.distance_to(from)
-			if ant.is_climbing:
-				on_it += 1
-				assert_almost_eq(gone, 2.0 * DT, 0.02)
-			else:
-				beside += 1
-			if absf(ant.position.x - 70.0) > 4.0 and on_it > 0:
+			took += DT if absf(ant.position.x - 70.0) < 3.0 else 0.0
+			# How far it is past the middle, in the way that it goes.
+			speeds[roundi((ant.position.x - 70.0) * way * 2.0)] = ant.position.distance_to(from) / DT
+			if (ant.position.x - 70.0) * way > 3.9:
 				break
-		assert_almost_eq(on_it * DT, 3.0, 0.2, "six tiles at half of 4 tiles a second")
-		assert_gt(beside, 0)
+		assert_almost_eq(speeds[0], 4.0, 0.05, "on top")
+		assert_almost_eq(speeds[7], 4.0, 0.2, "and beside it again")
+		assert_between(speeds[-5], 1.2, 2.2, "on the steepest part of the way up")
+		assert_gt(speeds[5], speeds[-5] * 1.3, "it is faster down than up")
+		assert_between(took, 1.6, 2.6, "six tiles, at 4 tiles a second on level ground")
+
+
+func test_how_fast_an_ant_climbs():
+	assert_eq(movement.climbing_speed(0.0), 1.0)
+	assert_almost_eq(movement.climbing_speed(1.0), sqrt(0.5) * (1.0 - 0.5 * sqrt(0.5)), 1e-4, "the way up is longer, and harder")
+	assert_almost_eq(movement.climbing_speed(-1.0), sqrt(0.5), 1e-4, "the way down only longer")
 
 
 func test_everybody_gets_home_from_everywhere_straight():

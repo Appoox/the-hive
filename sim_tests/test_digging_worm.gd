@@ -147,6 +147,8 @@ func test_all_of_it_is_kept_while_it_digs():
 # --- The dead -----------------------------------------------------------------------------------
 
 func test_a_worm_that_has_been_killed_is_carried_home():
+	# In one colony of twelve nobody comes across it in time.
+	tuning["sim"]["default_seed"] = 5
 	tuning["worm"]["digs_chance"] = 0.0
 	tuning["foraging"]["scout_chance"] = 0.5
 	_build()

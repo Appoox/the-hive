@@ -69,7 +69,7 @@ is a use for a stroke, a small hand shows it.
   first entrance, the more there is.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
-- **Stones and twigs** slow you down: you climb over them.
+- **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take up a crumb or a larva, put it down, or close the tunnel

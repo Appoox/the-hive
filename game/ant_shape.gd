@@ -93,6 +93,8 @@ const ELLIPSE_POINTS := 20
 # So many meshes are made in one frame at most, or the picture would stick when a whole colony
 # sets off. Beyond that an ant is drawn in its plainest pose for a moment.
 const MOST_NEW := 4
+# In a key, that it is without its legs.
+const WITHOUT_LEGS := 4
 
 # A worker's length on screen, in pixels, and in tiles. A new size drops every mesh, because
 # they are made for one size.
@@ -129,6 +131,11 @@ static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, 
 	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
 
 
+# The same look, but without its legs. On a slope those are drawn one by one (AntRenderer).
+static func without_legs(of_look: Vector3i) -> Vector3i:
+	return Vector3i(of_look.x | WITHOUT_LEGS, of_look.y, of_look.z)
+
+
 static func frames_in(pose: Pose) -> int:
 	match pose:
 		Pose.WALK:
@@ -152,6 +159,7 @@ func mesh(of_look: Vector3i, edge_px := 0.0) -> ArrayMesh:
 	if _made >= MOST_NEW:
 		var view := _view(of_look)
 		var plain := look(of_look.x & 1 == 1, of_look.x & 2 == 2, Pose.REST, 0, 0.0 if view.x * 2.0 <= PI else PI)
+		plain.x |= of_look.x & WITHOUT_LEGS
 		found = _meshes.get(Vector4i(plain.x, plain.y, plain.z, key.w))
 		if found != null:
 			return found
@@ -164,9 +172,34 @@ func mesh(of_look: Vector3i, edge_px := 0.0) -> ArrayMesh:
 
 # Where it holds what it carries, in pixels, in the same space as its mesh.
 func held_at(of_look: Vector3i) -> Vector2:
-	var is_soldier := of_look.x & 2 == 2
-	var tip := JAW[2]
-	return _seen(Vector3(tip.x + (SOLDIER_JAWS_AHEAD if is_soldier else 0.0), HELD_HEIGHT + _bob(of_look), 0.0), of_look, _view(of_look))
+	return _seen(_held(of_look), of_look, _view(of_look))
+
+
+# The same in space, in pixels: ahead, height, and to the side.
+func held_in_space(of_look: Vector3i) -> Vector3:
+	return _held(of_look) * _scale(of_look)
+
+
+func _held(of_look: Vector3i) -> Vector3:
+	return Vector3(JAW[2].x + (SOLDIER_JAWS_AHEAD if of_look.x & 2 == 2 else 0.0), HELD_HEIGHT + _bob(of_look), 0.0)
+
+
+# Its legs, each as hip, knee and foot, in space, in pixels.
+func legs(of_look: Vector3i) -> Array[PackedVector3Array]:
+	var all: Array[PackedVector3Array] = []
+	var bob := Vector3(0.0, _bob(of_look), 0.0)
+	@warning_ignore("integer_division")
+	var pose := of_look.y / 100 as Pose
+	for side: float in [1.0, -1.0]:
+		for i in range(LEGS.size()):
+			var leg := _leg(i, side, pose, of_look.y % 100)
+			all.append(PackedVector3Array([(leg[0] + bob) * _scale(of_look), (leg[1] + bob * 0.5) * _scale(of_look), leg[2] * _scale(of_look)]))
+	return all
+
+
+# How thick a leg is, in pixels, with an edge of this width all round.
+func leg_width(edge_px := 0.0) -> float:
+	return _width(LEG_WIDTH, edge_px)
 
 
 # A worker or a soldier seen from above, standing still, as a sign: white, and `length` pixels long.
@@ -194,7 +227,7 @@ func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 	var bob := Vector3(0.0, _bob(of_look), 0.0)
 	var jaws := SOLDIER_JAWS if is_soldier else 1.0
 	for side: float in [1.0, -1.0]:
-		for i in range(LEGS.size()):
+		for i in range(LEGS.size() if of_look.x & WITHOUT_LEGS == 0 else 0):
 			var leg := _leg(i, side, pose, frame)
 			# The body rises and leans, and the feet stay on the ground.
 			var hip := _leaned(leg[0] + bob, view.z)

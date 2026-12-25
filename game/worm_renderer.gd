@@ -97,8 +97,8 @@ const LUMP_SIZE := Vector2(0.05, 0.12)
 # How often its middle line is evened out.
 const SMOOTHINGS := 10
 const EDGE_WIDTH := 0.035
-# Its shadow outside, as the stones have one: how far off, in tiles.
-const SHADOW := Vector2(0.09, 0.13)
+# Over so many places to either side its shadow is evened out.
+const SHADOW_EASED := 7
 # Where the bites show, as places along its body and across it. As many as it is hurt.
 const BITES: Array[Vector2] = [Vector2(0.3, 0.3), Vector2(0.55, -0.4), Vector2(0.2, -0.2), Vector2(0.68, 0.35), Vector2(0.42, 0.1),
 	Vector2(0.78, -0.1), Vector2(0.12, 0.35), Vector2(0.48, -0.6), Vector2(0.62, 0.0), Vector2(0.35, -0.5)]
@@ -446,8 +446,14 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 			_away.insert(0, -AHEAD * worm.radius * share)
 	for i in range(line.size()):
 		_sides.append((line[maxi(i - 1, 0)] - line[mini(i + 1, line.size() - 1)]).normalized().orthogonal())
-		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered)
+		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(line[i])))
 	_middles = line
+
+
+# How high the ground is there that it crawls over, in tiles: on a stone or a twig.
+func _ground_height(place: Vector2) -> float:
+	var ground := (scene_sim as SurfaceSim).obstacle_near(place) if scene_sim is SurfaceSim else null
+	return ground.height_at(place) if ground != null else 0.0
 
 
 # How far it is through with its mouthful in this frame, from 0 to 1, or below 0.
@@ -487,9 +493,19 @@ func _draw() -> void:
 	if _middles.is_empty():
 		return
 	if scene_sim.id == SceneSim.SceneId.SURFACE:
-		var shadow := PackedVector2Array()
+		# On a stone its shadow lies on that, or falls down beside it, as those of the ants do. From one
+		# place to the next it changes only gently, or the line would fold over itself.
+		var falls := PackedVector2Array()
 		for i in range(4, _middles.size() - 2):
-			shadow.append((_middles[i] + SHADOW) * tile_render_size)
+			falls.append(Footing.shadow_of(_middles[i], _ground_height(_middles[i]) + _radii[i], (scene_sim as SurfaceSim).obstacle_near(_middles[i])))
+		var shadow := PackedVector2Array()
+		for i in range(falls.size()):
+			var sum := Vector2.ZERO
+			var first := maxi(i - SHADOW_EASED, 0)
+			var last := mini(i + SHADOW_EASED, falls.size() - 1)
+			for k in range(first, last + 1):
+				sum += falls[k]
+			shadow.append((_middles[i + 4] + sum / (last - first + 1)) * tile_render_size)
 		if shadow.size() > 1:
 			draw_polyline(shadow, shadow_colour, _radii[int(_radii.size() / 2.0)] * 1.9 * tile_render_size, true)
 	if _has_head and _snapped_for < SNAP_TIME and _snapped_from != Vector2.INF:

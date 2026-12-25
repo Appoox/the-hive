@@ -369,15 +369,26 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 
 # Takes an ant one tick of `dt` seconds across open ground: it swings round to its
 # wanted_bearing at turn_rate, and walks the way it faces at `share` of its full
-# speed. So it goes round in a curve rather than turning on the spot. Over a stone or a twig it
+# speed. So it goes round in a curve rather than turning on the spot. Up a stone or a twig it
 # climbs, which takes longer.
 func walk(ant: Ant, share: float, dt: float, obstacle: Obstacle = null) -> void:
 	ant.is_in_dirt = false
 	ant.is_climbing = obstacle != null and obstacle.distance_to(ant.position) <= 0.0
 	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
-	var distance := _full_speed(ant) * share * dt * (climb_share if ant.is_climbing else 1.0)
-	ant.position += Vector2.from_angle(ant.bearing) * distance
+	var way := Vector2.from_angle(ant.bearing)
+	var distance := _full_speed(ant) * share * dt * (climbing_speed(obstacle.rise(ant.position, way)) if obstacle != null else 1.0)
+	ant.position += way * distance
 	ant.stride_left -= distance
+
+
+# How fast an ant gets on over the ground where it goes up by `rise` tiles for every tile ahead, or
+# down if that is below 0, as a share of its speed on level ground. The steeper it is the longer
+# is the way along the slope, whether up or down. And uphill it is slower as well: at climb_speed
+# if it went straight up. Real desert ants run slowest on steep ways up, and downhill they keep
+# their speed (DESIGN.md §10.1).
+func climbing_speed(rise: float) -> float:
+	var ahead := 1.0 / sqrt(1.0 + rise * rise)
+	return ahead * lerpf(1.0, climb_share, maxf(rise, 0.0) * ahead)
 
 
 # How far an ant could crawl in the time it takes to face a gap, in tiles: what

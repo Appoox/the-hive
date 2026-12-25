@@ -160,7 +160,7 @@ res://
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11
-    surface_view/           #   The ground, food, stones, twigs and wind, seen from above
+    surface_view/           #   The ground, food, stones, twigs and wind, seen from above, and how ants stand on them
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
@@ -754,7 +754,7 @@ Two scenes with separate coordinate spaces:
 
 - **Nest** — side-view cross-section. Tile grid, digging, chambers, brood, queen, granary.
 - **Surface** — top-down. Foraging, food sources, worm arrival. An ant walks in any direction there and swings round in a curve, rather than turning on the spot. In v0.3 it was open ground with nothing on it but food and the entrance, in its middle.
-  - **Stones and twigs lie in the way** (v0.4, `sim/obstacle.gd`). Since v0.7 everybody climbs over them, the worm too, at `climb_speed` times their speed; until then they had to walk round (§6.3). There are 26 stones, from the size of an ant to nine tiles across, with many small ones for every large one, and 12 twigs, 8 to 20 tiles long. They lie anew in every colony, and stay where they are as long as it lives. On an average way to food there is about one.
+  - **Stones and twigs lie in the way** (v0.4, `sim/obstacle.gd`). Since v0.7 everybody climbs over them, the worm too; until then they had to walk round (§6.3). **They have a height** (third round of v0.8): a stone is a flattened dome, not quite half as high as it is wide to one side, and a twig is nearly round. An ant is slow where it goes up steeply, down to `climb_speed` times its speed if it went straight up, at its full speed on top, and faster down than up. Real desert ants [run slowest on steep ways up and keep their speed downhill](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2430559/). There are 26 stones, from the size of an ant to nine tiles across, with many small ones for every large one, and 12 twigs, 8 to 20 tiles long. They lie anew in every colony, and stay where they are as long as it lives. On an average way to food there is about one.
   - They keep clear of the entrance and of the line on which others may open (§10.3), of the map's edge, and of each other, so that there is always a way through. No food lies underneath.
   - They do not stop scent from spreading.
 
@@ -845,6 +845,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
+  - **An ant on a stone or a twig is seen to climb** (third round of v0.8, `game/surface_view/footing.gd`). It tilts with the ground under it: seen from above its body gets shorter on the way up and down, and lies back from its feet. It is a little larger the higher it is. And every ant outside has a shadow, which begins at its feet and falls on the stone, or down beside it. It is the same for the worm.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
 
