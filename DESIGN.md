@@ -215,6 +215,7 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 | Application → Boot Splash → Image, Stretch Mode | `res://art/splash.png`, Cover | Fills every screen; what does not fit is cut off at the sides (§15.5) |
 | Application → Boot Splash → Minimum Display Time | 1000 | Or it could be gone before anybody has seen it |
 | Application → Config → Icon | `res://art/icon.png` | The phone's icon has layers of its own, in the Android export |
+| Android export → Package → Unique Name | `com.appoox.thehive` | A phone knows an app by it. With another one the game would be another app, and the colony in the old one lost |
 
 ### 2.7 Godot file conventions
 
@@ -738,7 +739,7 @@ That is the whole mechanism. No status bar, no popup, no edge indicator in v1. A
 
 Permanently visible: food count, ant count, larva count, carried-item icon. Nothing else.
 
-**Numbers only, no words.** No text anywhere in v1.
+**Numbers only, no words.** No text anywhere in v1, but for the game's name on the splash screen (§15.5).
 
 Food running low is communicated by the food number plus larvae visibly weakening.
 
@@ -783,6 +784,8 @@ Built **before** content, not after. This is roughly two evenings of work and it
 - **Scenario loader** — one-click states such as "brood chamber under attack, 3 workers, 40% food"
 
 Tools live in-build behind a debug flag, on by default until ship: `debug_tools`, on the nest view's root node.
+
+**They are hidden at first** (v0.6). A finger that rests on the numbers at the top of the screen for three seconds shows the two buttons, and the device remembers it. Another three seconds hide them again. So you and your friend have the same app, and only yours has tools.
 
 Words are fine here: "no text anywhere" (NOT_IN_V1 #25) is about the game, not its tools.
 
@@ -1015,8 +1018,9 @@ Decided on 25 December 2026:
 - **The end is shown:** the view goes out to the whole nest, it gets dark, and there are numbers: how many minutes it lived, how many ants it had at most, how many larvae it raised. More elaborate than that.
 - **Nobody wins.** A strong colony goes on until it is lost.
 - **A colony is kept** when you leave the app, and stands still while it is closed.
-- **Tune and Colony stay in the build** for now.
-- **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`, and the icon in `export_presets.cfg` too.
+- **Tune and Colony stay in the build** for now, but hidden (§12).
+- **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`, and the icon in `export_presets.cfg` too. The splash screen has the game's name on it, which is the only text in the game.
+- **The app's ID is `com.appoox.thehive`,** for now. It was a placeholder before, and has to be right before anybody else has the app.
 
 **In this order:**
 
@@ -1025,7 +1029,8 @@ Decided on 25 December 2026:
 3. **A colony without its queen** lives on (§8.5). **When its last ant is gone** the view goes out to the whole nest (`game/end/end_picture.gd`), and its life goes by once more in five to eleven seconds: the nest grows as it was dug, bite by bite, and below it a curve shows how many ants there were. Every worm has its mark there, crossed out if it was killed, and so has the queen's death. Then there are five numbers: minutes lived, ants at most, larvae raised, crumbs brought home, and worms killed of those that came. A touch goes straight to these. What it needs is noted from the first tick on in `sim/chronicle.gd`.
 4. **Hands that show the strokes** (`game/hud/hands.gd`), moving over the place where the thumb should go. How to walk comes right at the beginning. How to take a crumb and how to put it down come when the button is there for it for the first time, and how to raise the alarm when a worm can be seen or smelled. How to close a tunnel comes after that, when there is a worm and a tunnel to close. How to dig comes when the ant stands in the nest and it is crowded, or after 75 seconds. Each goes for good once it has been done, on this device, and rests for a while after three rounds.
 5. **A nest of its own for every game** (`sim/nest_plan.gd`, §4.7). 240 of them were looked through: every chamber can be reached from every entrance, and the queen and the brood have the room they need. Colonies do as well in them as in the hand-made one, with 28 ants on average after half an hour in both. `tools/colony_run.gd` plays in them too.
-6. **The icon and the splash screen** (`art/`): the player's ant with a crumb in its jaws, at home in a chamber. `tools/draw_art.gd` draws both from shapes, with the game's own ground and colours, and can draw them again when those change. The icon comes in three layers for the phone: the chamber behind, the ant in front, and the ant all in white, for phones that colour all icons alike. An Android phone shows the icon by itself for a moment when the app starts, and then comes the splash screen. The splash screen has no name on it, because there is no text anywhere (`NOT_IN_V1.md` #25).
+6. **The icon and the splash screen** (`art/`). The icon is the player's ant with a crumb in its jaws, at home in a chamber. The splash screen is the game's name, dug into the ground: every letter is a tunnel, the queen is in the H, and ants walk about in the others. `tools/draw_art.gd` draws both with the game's own ground and colours, and can draw them again when those change. The icon comes in three layers for the phone: the chamber behind, the ant in front, and the ant all in white, for phones that colour all icons alike. An Android phone shows the icon by itself for a moment when the app starts, and then comes the splash screen.
+7. **Ready for your friend:** the tools are hidden, and the app has an ID of its own.
 
 ---
 
@@ -1038,6 +1043,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How the worm's scent works in detail** (§9) — the decisions were that the wind carries it, that it stays on the ground for about a minute, that ants which come across it raise the alarm, and that soldiers do not bite while alarm is weak. That each ant minds each worm's scent only once in either scene, that a forager runs home only from what the wind carries, and that a soldier which has begun to bite goes on are defaults I added. Without the first the nest would alarm itself again and again for a minute after every raid.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How a game begins in detail** (§15.5) — the decisions were a start picture with a sign to go on and signs for a new colony that are always there, two ways to begin, and that a new colony ends the old one. That such a sign has to be held as long as a colony lives, that the nest is to be seen behind the signs, and with what the small nest starts are defaults I added.
+- **How the tools come out of hiding** (§12) — the decision was to hold the numbers at the top for three seconds, and that they stay on that phone. That another three seconds hide them again is a default I added.
 - **Which hands there are, and when** (§15.5) — the decision was small hands that show the strokes, each until it has been done once. Which six, and when each has a use, are defaults I added.
 - **How the end is shown** (§15.5) — the decisions were the view of the whole nest, the dark, and three numbers, and that it is more elaborate than that. The nest that grows again, the curve with its marks, and the last two numbers are what I made of that. So is the button that is there as soon as the queen is dead: nobody has to wait for the last ant.
 - **How the queen walks in detail** (§7.2) — the decision was that she strolls and lays anywhere, gets away from the worm, and comes to your crumb. How often she strolls, that she goes to the brood more often than elsewhere, that alarm makes her run too, that she waits for the button instead of taking the crumb, and that she lets you store it at the store are defaults I added.

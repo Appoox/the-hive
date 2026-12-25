@@ -97,7 +97,11 @@ is a use for a stroke, a small hand shows it.
   comes out on the surface as far left or right of the first as it is in the nest.
   The others use it once you have carried food in through it.
 
-**Colony** in the top left corner shows the whole nest at once, and **Surface**
+The tools are hidden at first. Rest a finger on the numbers at the top for three seconds,
+and **Tune** and **Colony** appear in the top left corner. The phone remembers it, and
+another three seconds hide them again.
+
+**Colony** shows the whole nest at once, and **Surface**
 the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
 a colony takes about an hour to grow up. **Your ant** goes back to it, and
 **Restart** begins another colony, and **Worm** sends a worm at once. The panel in
@@ -130,7 +134,7 @@ Godot finds new classes only then.
 
 ## The icon and the splash screen
 
-`tools/draw_art.gd` draws them in the game's own colours and writes them to `art/`.
+`tools/draw_art.gd` draws them in the game's own ground and colours and writes them to `art/`.
 Run it again when the look of the ground or of the ants has changed. It needs a
 screen, so without `--headless`:
 
