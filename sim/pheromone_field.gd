@@ -2,31 +2,32 @@
 # One kind of scent in one scene (DESIGN.md §5): a value for every tile. Ants lay
 # it, it spreads to the tiles around, and it fades.
 #
-# There are two in each scene: forage scent, and alarm (v0.5). Forage scent spreads slowly
-# and lasts for minutes. Alarm is gone within a minute or two. Outside it stays where it was
-# laid, more or less, but in the nest, where the air stands still and the tunnels are narrow, it soon
-# fills everything.
+# There are three in each scene: forage scent, alarm (v0.5), and the scent of the worm, which no
+# ant lays. Forage scent spreads slowly and lasts for minutes. Alarm is gone within a minute or
+# two. Outside it stays where it was laid, more or less, but in the nest, where the air stands
+# still and the tunnels are narrow, it soon fills everything. The worm's lasts about as long. It
+# stays on the ground outside, and gets a few tiles through the tunnels.
 class_name PheromoneField
 extends RefCounted
 
-enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST }
+enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST, WORM_OUTSIDE, WORM_IN_NEST }
 
 # The keys this class reads from the "pheromone" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["forage_half_life", "alarm_half_life"]
-const ZERO_OR_MORE: Array[String] = ["diffusion_rate", "alarm_diffusion_rate"]
+const ABOVE_ZERO: Array[String] = ["forage_half_life", "alarm_half_life", "worm_half_life"]
+const ZERO_OR_MORE: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "worm_diffusion_rate"]
 
 # Which of them says how fast each kind fades, and how fast it spreads.
-const HALF_LIFE: Array[String] = ["forage_half_life", "alarm_half_life", "alarm_half_life"]
-const SPREAD: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "alarm_diffusion_rate"]
-# Outside alarm spreads this much more slowly than in the nest, so that it still leads
-# somewhere.
-const SPREAD_SHARE: Array[float] = [1.0, 0.1, 1.0]
+const HALF_LIFE: Array[String] = ["forage_half_life", "alarm_half_life", "alarm_half_life", "worm_half_life", "worm_half_life"]
+const SPREAD: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "alarm_diffusion_rate", "worm_diffusion_rate", "worm_diffusion_rate"]
+# Outside alarm and the worm's scent spread this much more slowly than in the nest, so that
+# they still lead somewhere. The worm leaves a narrow track.
+const SPREAD_SHARE: Array[float] = [1.0, 0.1, 1.0, 0.02, 1.0]
 # Spreading and fading take minutes, so there is no need to work them out for every
 # tile on every tick. The field is gone through row by row, a few of them a tick, and
 # is through once in this many seconds. Alarm in the nest is quicker, so it takes more
 # rounds.
-const ROUND_TIME: Array[float] = [1.0, 0.5, 0.1]
+const ROUND_TIME: Array[float] = [1.0, 0.5, 0.1, 1.0, 0.2]
 # Less than this is nothing. It keeps a trail from spreading ever thinner over the
 # whole map without ever being gone.
 const FAINTEST := 1e-4

@@ -36,31 +36,54 @@ func set_look(look: Dictionary) -> void:
 # Drawn again when a source has come or gone, and while the wind turns. The shader does the
 # drifting.
 func _process(_delta: float) -> void:
-	_material.set_shader_parameter("reach", scene_sim.food_smell_reach)
-	_material.set_shader_parameter("near", scene_sim.food_smell_near)
+	_material.set_shader_parameter("reach", _reach())
+	_material.set_shader_parameter("near", _near())
 	_material.set_shader_parameter("widening", scene_sim.food_smell_widening)
-	var now: Array[Vector2] = []
-	for source in scene_sim.sources:
-		if source.crumbs > 0:
-			now.append(source.position)
+	var now := _origins()
 	if now != _drawn or scene_sim.wind != _drawn_wind:
 		_drawn = now
 		_drawn_wind = scene_sim.wind
 		queue_redraw()
 
 
+# Where the smell comes from now, in tiles, and how far the wind carries it, and how far it
+# gets all round.
+func _origins() -> Array[Vector2]:
+	var origins: Array[Vector2] = []
+	for source in scene_sim.sources:
+		if source.crumbs > 0:
+			origins.append(source.position)
+	return origins
+
+
+func _reach() -> float:
+	return scene_sim.food_smell_reach
+
+
+func _near() -> float:
+	return scene_sim.food_smell_near
+
+
+# Two numbers from 0 to 1, as red and green, that make the strands of each strip its own.
+func _own(_i: int, origin: Vector2) -> Color:
+	return Color((hash(origin) % 997) / 997.0, (hash(origin + Vector2.ONE) % 991) / 991.0, 0.0)
+
+
 # Each strip is drawn as the shape that holds it, narrow at the food and wide at the end. The
 # shader is told where in it a pixel is, in tiles along the wind and across it.
 func _draw() -> void:
 	_material.set_shader_parameter("half_width", SurfaceSim.SMELL_HALF_WIDTH)
-	var near := scene_sim.food_smell_near
-	var end := maxf(SurfaceSim.SMELL_HALF_WIDTH + scene_sim.food_smell_reach * scene_sim.food_smell_widening, near)
-	var strip := PackedVector2Array([Vector2(-near, -near), Vector2(maxf(scene_sim.food_smell_reach, near), -end),
-		Vector2(maxf(scene_sim.food_smell_reach, near), end), Vector2(-near, near)])
+	var near := _near()
+	# Both as wide as the strip is there, or as the haze all round it.
+	var start := maxf(SurfaceSim.SMELL_HALF_WIDTH, near)
+	var end := maxf(SurfaceSim.SMELL_HALF_WIDTH + _reach() * scene_sim.food_smell_widening, near)
+	var strip := PackedVector2Array([Vector2(-near, -start), Vector2(maxf(_reach(), near), -end),
+		Vector2(maxf(_reach(), near), end), Vector2(-near, start)])
 	var along := Vector2.from_angle(_drawn_wind)
-	for source in _drawn:
+	for i in range(_drawn.size()):
+		var source := _drawn[i]
 		var corners := PackedVector2Array()
 		for corner in strip:
 			corners.append((source + along * corner.x + along.orthogonal() * -corner.y) * tile_render_size)
-		var own := Color((hash(source) % 997) / 997.0, (hash(source + Vector2.ONE) % 991) / 991.0, 0.0)
+		var own := _own(i, source)
 		draw_polygon(corners, PackedColorArray([own, own, own, own]), strip)

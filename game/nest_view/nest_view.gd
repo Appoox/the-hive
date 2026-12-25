@@ -85,6 +85,9 @@ const TOOLS_LAYER := 3
 # game is this red (DESIGN.md §11.3).
 @export var alarm_colour := Color(1.0, 0.27, 0.16)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
+# The worm's scent: its strands, and the plain picture. Nothing else is violet.
+@export var worm_scent_colour := Color(0.68, 0.36, 0.95)
+@export var worm_scent_weak_colour := Color(0.86, 0.72, 1.0)
 # The worm: its skin, what sets it off from the ground, where the light falls on it, and
 # where it has been bitten.
 @export var worm_colour := Color(0.8, 0.5, 0.45)
@@ -116,6 +119,8 @@ var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
+var _worm_scent_overlays: Array[ScentOverlay] = []
+var _worm_smell_renderer: WormSmellRenderer
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
 var _queen_renderer: QueenRenderer
@@ -151,6 +156,7 @@ func _restart() -> void:
 	_layers.clear()
 	_scent_overlays.clear()
 	_alarm_overlays.clear()
+	_worm_scent_overlays.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -305,7 +311,7 @@ func _place_thumb_buttons() -> void:
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
-	for overlay in _scent_overlays + _alarm_overlays:
+	for overlay in _scent_overlays + _alarm_overlays + _worm_scent_overlays:
 		overlay.is_plain = is_plain
 
 
@@ -335,6 +341,7 @@ func _build_nest() -> void:
 	_terrain_renderer.rebuild()
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
+	_add_worm_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
 	var colony_renderer := ColonyRenderer.new()
 	colony_renderer.world = _driver.world
 	colony_renderer.scene_sim = nest
@@ -373,6 +380,7 @@ func _build_surface() -> void:
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
 	_add_alarm(layer, surface)
+	_add_worm_scent(layer, surface)
 	_glow_renderer = GlowRenderer.new()
 	_glow_renderer.scene_sim = surface
 	_glow_renderer.tile_render_size = _tile_size
@@ -393,6 +401,12 @@ func _build_surface() -> void:
 	_food_smell_renderer.tile_render_size = _tile_size
 	_food_smell_renderer.set_look({"smell_colour": food_smell_colour})
 	layer.add_child(_food_smell_renderer)
+	_worm_smell_renderer = WormSmellRenderer.new()
+	_worm_smell_renderer.scene_sim = surface
+	_worm_smell_renderer.driver = _driver
+	_worm_smell_renderer.tile_render_size = _tile_size
+	_worm_smell_renderer.set_look({"smell_colour": worm_scent_colour})
+	layer.add_child(_worm_smell_renderer)
 	_wind_renderer = WindRenderer.new()
 	_wind_renderer.driver = _driver
 	_wind_renderer.scene_sim = surface
@@ -405,7 +419,7 @@ func _build_surface() -> void:
 	food_renderer.crumb_colour = crumb_colour
 	layer.add_child(food_renderer)
 	_add_brood(layer, surface)
-	_add_worm(layer, surface)
+	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
 	_add_ants(layer, surface)
 
 
@@ -438,7 +452,19 @@ func _add_alarm(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	return overlay
 
 
-func _add_worm(layer: Node2D, scene_sim: SceneSim) -> void:
+# The scent that the worm leaves where it has been.
+func _add_worm_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
+	var overlay := ScentOverlay.new()
+	overlay.driver = _driver
+	overlay.field = scene_sim.worm_scent
+	overlay.tile_render_size = _tile_size
+	overlay.set_look({"wisp_colour": worm_scent_colour, "weak_colour": worm_scent_weak_colour, "strong_colour": worm_scent_colour, "half_shown": 0.9})
+	layer.add_child(overlay)
+	_worm_scent_overlays.append(overlay)
+	return overlay
+
+
+func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
 	var renderer := WormRenderer.new()
 	renderer.driver = _driver
 	renderer.scene_sim = scene_sim
@@ -450,6 +476,7 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.hole_colour = hole_colour
 	renderer.soil_colour = heap_colour
 	layer.add_child(renderer)
+	return renderer
 
 
 func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
@@ -516,6 +543,10 @@ func _use_tuning(tuning: Dictionary) -> void:
 	for overlay in _alarm_overlays:
 		overlay.wisp_opacity = float(presentation["alarm_wisp_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	for overlay in _worm_scent_overlays:
+		overlay.wisp_opacity = float(presentation["worm_scent_opacity"])
+		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	_worm_smell_renderer.opacity = float(presentation["worm_scent_opacity"])
 	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
 	_wind_renderer.opacity = float(presentation["wind_opacity"])

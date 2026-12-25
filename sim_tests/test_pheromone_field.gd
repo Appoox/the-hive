@@ -11,9 +11,11 @@ func _field(rate: float, half_life: float, size := Vector2i(21, 15), open_tiles 
 	return PheromoneField.from_dict(size, open_tiles, _tuning(rate, half_life))
 
 
-# Alarm fades twice as fast and spreads twice as fast, in the nest.
+# Alarm fades twice as fast and spreads twice as fast, in the nest. The worm's scent fades four
+# times as fast.
 func _tuning(rate: float, half_life: float) -> Dictionary:
-	return {"diffusion_rate": rate, "forage_half_life": half_life, "alarm_half_life": half_life / 2.0, "alarm_diffusion_rate": rate * 2.0}
+	return {"diffusion_rate": rate, "forage_half_life": half_life, "alarm_half_life": half_life / 2.0, "alarm_diffusion_rate": rate * 2.0,
+		"worm_half_life": half_life / 4.0, "worm_diffusion_rate": rate}
 
 
 func _run(field: PheromoneField, seconds: float) -> void:

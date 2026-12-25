@@ -37,7 +37,8 @@ const OBSTACLE_TO_ENTRANCE := 7.0
 const OBSTACLE_TO_OPENINGS := 2.5
 # And food keeps this far from them, so that none of it lies underneath.
 const FOOD_TO_OBSTACLE := 1.5
-# How wide the smell of food is where it begins, to either side, in tiles.
+# How wide the strip is that the wind carries a smell in, where it begins, to either side, in
+# tiles.
 const SMELL_HALF_WIDTH := 0.8
 # How fast the wind goes round when it turns, in radians a second.
 const WIND_TURN_RATE := 0.07
@@ -174,21 +175,26 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	return nearest
 
 
-# How strongly a source smells at a place, from 0 to 1. The wind carries its smell off in a
-# strip that gets wider and weaker, down to nothing at food_smell_reach. Upwind it can only
-# be smelled from close by.
+# How strongly a source smells at a place, from 0 to 1.
 #
 # This is no pheromone. No ant lays it, and it neither spreads nor fades: it is there
 # for as long as the food is.
 func smell_of(source: FoodSource, place: Vector2) -> float:
-	var from_food := place - source.position
-	var close_by := maxf(1.0 - from_food.length() / food_smell_near, 0.0)
+	return smell_from(source.position, place, food_smell_reach, food_smell_near)
+
+
+# How strongly something smells at a place, from 0 to 1. The wind carries its smell off in a
+# strip that gets wider and weaker, down to nothing after `reach` tiles. Upwind it can only be
+# smelled from within `near` tiles.
+func smell_from(origin: Vector2, place: Vector2, reach: float, near: float) -> float:
+	var away := place - origin
+	var close_by := maxf(1.0 - away.length() / near, 0.0) if near > 0.0 else 0.0
 	var way := Vector2.from_angle(wind)
-	var along := from_food.dot(way)
-	if along <= 0.0 or along >= food_smell_reach:
+	var along := away.dot(way)
+	if along <= 0.0 or along >= reach:
 		return close_by
-	var across := from_food.cross(way) / (SMELL_HALF_WIDTH + along * food_smell_widening)
-	return maxf(close_by, (1.0 - along / food_smell_reach) * maxf(1.0 - across * across, 0.0))
+	var across := away.cross(way) / (SMELL_HALF_WIDTH + along * food_smell_widening)
+	return maxf(close_by, (1.0 - along / reach) * maxf(1.0 - across * across, 0.0))
 
 
 # The source that smells strongest at a place, or null if there is nothing to smell.

@@ -83,6 +83,7 @@ const SLIDERS := {
 			["foraging", "trail_turn_deg", 0.0, 90.0, 5.0, "°"],
 			["pheromone", "gradient_sample_radius", 0.5, 5.0, 0.5, " tiles"],
 			["presentation", "alarm_wisp_opacity", 0.0, 1.0, 0.05, ""],
+			["presentation", "worm_scent_opacity", 0.0, 1.0, 0.05, ""],
 		],
 		"wander": [
 			["foraging", "stride", 0.25, 4.0, 0.25, " tiles"],
@@ -165,6 +166,13 @@ const SLIDERS := {
 			["worm", "nest_speed_mult", 0.1, 1.5, 0.05, "x"],
 			["combat", "worm_sight", 1.0, 8.0, 0.5, " tiles"],
 		],
+		"smell": [
+			["worm", "smell_reach", 0.0, 40.0, 1.0, " tiles"],
+			["worm", "scent_strength", 0.0, 30.0, 1.0, " /s"],
+			["pheromone", "worm_half_life", 2.0, 60.0, 1.0, " s"],
+			["pheromone", "worm_diffusion_rate", 0.0, 4.0, 0.1, " /s"],
+			["combat", "dares_from", 0.0, 20.0, 0.5, ""],
+		],
 	},
 	"more": {
 		"wind": [
@@ -215,6 +223,8 @@ const PANEL_WIDTH := 790.0
 const MARGIN := 30.0
 const GAP := 16
 const BUTTON_SIZE := Vector2(130.0, 90.0)
+# Tabs share the width of the panel. This is for six of them side by side.
+const NARROWEST_TAB := 100.0
 const ROW_HEIGHT := 135.0
 const PANEL_COLOUR := Color(0.05, 0.04, 0.03, 0.8)
 # Seconds for which a button says something other than its name after a tap, and
@@ -324,6 +334,7 @@ func _new_row(column: VBoxContainer) -> HBoxContainer:
 func _add_tab(row: HBoxContainer, text: String, on_tap: Callable) -> TouchButton:
 	var tab := _new_button(text, on_tap)
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.custom_minimum_size.x = NARROWEST_TAB
 	row.add_child(tab)
 	return tab
 

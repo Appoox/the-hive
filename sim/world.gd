@@ -132,6 +132,10 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		pheromone_tuning, PheromoneField.Kind.ALARM_IN_NEST)
 	world.surface.alarm_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning,
 		PheromoneField.Kind.ALARM_OUTSIDE)
+	world.nest.worm_scent = PheromoneField.from_dict(Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles,
+		pheromone_tuning, PheromoneField.Kind.WORM_IN_NEST)
+	world.surface.worm_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning,
+		PheromoneField.Kind.WORM_OUTSIDE)
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
 		return null
 
@@ -182,6 +186,7 @@ func tick(input: TickInput) -> void:
 	for scene in scenes:
 		scene.forage_scent.update(tick_seconds)
 		scene.alarm_scent.update(tick_seconds)
+		scene.worm_scent.update(tick_seconds)
 	# 2. Transfer pheromone across entrance links. Only alarm: ants look for food by the
 	#    trails in one scene at a time.
 	_alarm.pass_through(nest, surface)
@@ -265,6 +270,7 @@ func retune(tuning: Dictionary) -> bool:
 	_closing = closing
 	_defence.roused_time = defence.roused_time
 	_defence.heal_time = defence.heal_time
+	_defence.dares_from = defence.dares_from
 	_raids.retune(tuning["worm"], tuning["combat"])
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
@@ -272,6 +278,7 @@ func retune(tuning: Dictionary) -> bool:
 	for scene in scenes:
 		scene.forage_scent.retune(tuning["pheromone"])
 		scene.alarm_scent.retune(tuning["pheromone"])
+		scene.worm_scent.retune(tuning["pheromone"])
 	if are_ways_outdated:
 		nest.build_ways(_movement)
 	return true

@@ -91,6 +91,15 @@ func _look() -> void:
 		_now[int(place.z)] = Vector2(place.x, place.y)
 
 
+# Where a part of its body is drawn in this frame, in tiles: 0 is its head and 1 the end of its
+# tail. Vector2.INF if that is not in this scene.
+func drawn_place(along: float) -> Vector2:
+	var number := roundi(along * (PLACES - 1))
+	if not _now.has(number):
+		return Vector2.INF
+	return _before.get(number, _now[number]).lerp(_now[number], driver.blend())
+
+
 func _process(delta: float) -> void:
 	for i in range(_holes.size()):
 		_holes[i].z -= delta if driver.speed > 0 else 0.0

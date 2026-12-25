@@ -151,7 +151,7 @@ func _touches():
 	_touch(0, true, _middle(full)); _touch(1, true, _middle(dead)); await _frames(1)
 	_drag(0, _middle(full) + Vector2(12, 0)); _drag(1, _middle(dead) + Vector2(-12, 0)); await _frames(1)
 	_drag(0, _middle(full) + Vector2(112, 0)); _drag(1, _middle(dead) + Vector2(-112, 0)); await _frames(1)
-	_ok("two sliders at once, one finger each", full.value == 160.0 and dead.value == 52.0, [full.value, dead.value])
+	_ok("two sliders at once, one finger each", full.value == 160.0 and dead.value == 51.0, [full.value, dead.value])
 	_touch(0, false, _middle(full)); _touch(1, false, _middle(dead)); await _frames(1)
 	_button(true, _middle(full)); await _frames(1); _motion(_middle(full) + Vector2(-12, 0)); await _frames(1); _motion(_middle(full) + Vector2(-112, 0)); await _frames(1)
 	_button(false, _middle(full) + Vector2(-112, 0)); await _frames(1)
@@ -159,7 +159,7 @@ func _touches():
 	_touch(0, true, at); await _frames(1); _drag(0, at + Vector2(12, 0)); await _frames(1)
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await _frames(1)
 	_drag(0, at + Vector2(-300, 0)); await _frames(1)
-	_ok("the app loses focus: the slider lets go", dead.value == 52.0 and not dead._is_held, dead.value)
+	_ok("the app loses focus: the slider lets go", dead.value == 51.0 and not dead._is_held, dead.value)
 	_touch(0, false, at); await _frames(1)
 
 	print("--- the panel keeps stray touches from the ant")
@@ -235,6 +235,12 @@ func _values():
 		"wind_turn_interval": func(): return _driver.world.surface._wind_turn_interval,
 		"wind_turn_deg": func(): return rad_to_deg(_driver.world.surface._wind_turn),
 		"wind_opacity": func(): return _view._wind_renderer.opacity,
+		"worm_scent_opacity": func(): return _view._worm_smell_renderer.opacity,
+		"smell_reach": func(): return _driver.world.raids().smell_reach(),
+		"scent_strength": func(): return _driver.world.raids()._tuning["scent_strength"],
+		"worm_half_life": func(): return snappedf(-0.2 / (log(_driver.world.nest.worm_scent._kept) / log(2.0)), 0.001),
+		"worm_diffusion_rate": func(): return _driver.world.nest.worm_scent._share * 4.0 / 0.2,
+		"dares_from": func(): return _driver.world.defence().dares_from,
 		"stroll_speed": func(): return _driver.world.nest.queen.stroll_speed,
 		"hurry_speed": func(): return _driver.world.nest.queen.hurry_speed,
 		"rest_time": func(): return _driver.world.nest.queen.rest_time,

@@ -27,9 +27,9 @@ const TUNING := {
 		"twig_length_min": 5.0, "twig_length_max": 10.0, "twig_radius": 0.3},
 	"worm": {"first_arrival": 1e9, "spawn_interval": 1e9, "spawn_interval_min": 1.0, "spawn_interval_decay": 1.0, "health_first": 60.0,
 		"health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2, "move_speed": 1.5, "nest_speed_mult": 1.0, "meal": 3.0,
-		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_rest": 5.0, "patience": 5.0},
+		"crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.0, "bite_reach": 0.8, "snap_rest": 5.0, "patience": 5.0, "smell_reach": 0.0, "scent_strength": 0.0},
 	"combat": {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0,
-		"worm_sight": 3.0, "roused_time": 4.0},
+		"worm_sight": 3.0, "dares_from": 0.0, "roused_time": 4.0},
 	"queen": {"stroll_speed": 0.0, "hurry_speed": 1.0, "rest_time": 10.0, "sees_worm_from": 5.0, "sees_crumb_from": 4.0},
 	"nestwork": {"spoil_load": 0.25, "spoil_haul_time": 1.0, "haul_chance": 0.0, "heap_spread": 0.1,
 		"room_per_ant": 0.01, "worker_dig_speed": 0.5, "dig_chance": 0.0, "chamber_width_max": 12.0,
@@ -39,7 +39,7 @@ const TUNING := {
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0, "take_reach": 1.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
@@ -364,7 +364,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 	for bad in [[{"colony": {"egg_interval": 0.0, "food_upkeep_per_ant": 0.4}}, "egg_interval must be above 0"],
 			[{"surface": {"food_source_count": 9}, "colony": {"food_upkeep_per_ant": 0.4}}, "food_source_count cannot change"],
 			[{"foraging": {"stride": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "stride must be above 0"],
-			[{"pheromone": {"forage_half_life": 0.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
+			[{"pheromone": {"forage_half_life": 0.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
 			[{"terrain": {"dig_time_base": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "dig_time_base must be above 0"]]:
 		var world := _world()
 		assert_false(world.retune(_tuned(bad[0])))

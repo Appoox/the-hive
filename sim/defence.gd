@@ -1,8 +1,14 @@
 # sim/defence.gd
 # What ants do when there is a worm, or alarm (DESIGN.md §7.2, §15.4). An ant that sees the
-# worm raises the alarm. Soldiers go to where it was raised and bite whatever is there. If that
-# is outside they wait for the worm inside the entrance. Workers cannot fight, ever: those that see the worm run from it, and those that smell alarm
-# in the nest take a larva and carry it away.
+# worm raises the alarm, and so does one that comes across its scent. Soldiers go to where it
+# was raised and bite whatever is there. If that is outside they wait for the worm inside the
+# entrance. Workers cannot fight, ever: those that see the worm run from it, and those that
+# smell alarm in the nest take a larva and carry it away.
+#
+# The worm's scent keeps soldiers off. Real blind snakes give off something that keeps ants
+# away, so that nobody harms them in the nest. So soldiers only dare to bite where there is a lot
+# of alarm. It gets there by itself when enough ants have met the worm, but that takes time. The
+# player raises it at once.
 #
 # Where to: out by an entrance that the worm is not using, and if there is none, to the
 # chamber that is furthest from the worm. They come back when the alarm has faded.
@@ -11,6 +17,7 @@ extends RefCounted
 
 # The keys this class reads from the "combat" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["roused_time", "soldier_heal_time"]
+const ZERO_OR_MORE: Array[String] = ["dares_from"]
 # How often it is looked where the larvae would be safe, in seconds.
 const LOOK_INTERVAL := 1.0
 # An ant that carries a larva outside waits this far from the entrance, in tiles.
@@ -21,6 +28,9 @@ const SNIFF_DISTANCE := 2.0
 const SNIFF_EVERY := 0.7
 # How far from the end of an entrance they wait for a worm that is still outside, in tiles.
 const GUARDS_FROM := Vector2(0.8, 2.6)
+# A soldier that does not dare to bite keeps this far away from the worm, in tiles: it gives way
+# when that comes closer, and goes after it when it gets away.
+const KEEPS_OFF := Vector2(1.5, 2.3)
 # From how much further away than it can see the worm an ant stops running from it outside.
 const FAR_ENOUGH := 1.6
 
@@ -28,6 +38,8 @@ const FAR_ENOUGH := 1.6
 # is, in seconds. And how long a soldier takes to get over all that it can take, in seconds.
 var roused_time: float
 var heal_time: float
+# How much alarm there has to be where a soldier is for it to dare to bite the worm.
+var dares_from: float
 # Where the larvae are taken: out by this entrance, or if that is null, the way to a place in
 # the nest. Both null if there is nowhere to go.
 var refuge_entrance: Entrance
@@ -39,11 +51,12 @@ var _until_look := 0.0
 # Reads and checks what it needs of the "combat" tuning section. Returns null after
 # push_error if anything is missing or out of range.
 static func from_dict(combat_tuning: Dictionary) -> Defence:
-	if not TuningCheck.passes("Defence", combat_tuning, ABOVE_ZERO, [], []):
+	if not TuningCheck.passes("Defence", combat_tuning, ABOVE_ZERO, ZERO_OR_MORE, []):
 		return null
 	var defence := Defence.new()
 	defence.roused_time = float(combat_tuning["roused_time"])
 	defence.heal_time = float(combat_tuning["soldier_heal_time"])
+	defence.dares_from = float(combat_tuning["dares_from"])
 	return defence
 
 
@@ -64,12 +77,37 @@ func update(world: World, dt: float) -> void:
 			_defend_outside(ant, world, dt)
 
 
+# --- The worm's scent -----------------------------------------------------------------------
+
+# Whether an ant comes across the scent of the worm now, and has not in this scene before:
+# where that is or has been, or outside where the wind carries it.
+func _comes_across_scent(ant: Ant, scene: SceneSim, world: World) -> bool:
+	var number := world.raids().scent_number(scene.id)
+	if ant.smelled_worm == number:
+		return false
+	if (scene.worm_scent.is_empty or scene.worm_scent.at(scene.nose_place(ant)) < world.alarm().threshold) \
+			and not (scene == world.surface and world.raids().is_smelled_from(ant.position, world.surface)):
+		return false
+	ant.smelled_worm = number
+	return true
+
+
+# Whether a soldier dares to bite. Once it does it goes on, until there is nothing left to be
+# alarmed about.
+func _dares(ant: Ant, scene: SceneSim) -> bool:
+	ant.is_daring = ant.is_daring or dares_from <= 0.0 or scene.alarm_scent.at(scene.nose_place(ant)) >= dares_from
+	return ant.is_daring
+
+
 # --- In the nest ----------------------------------------------------------------------------
 
 func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
 	var sees := world.raids().is_seen_from(ant.position, nest.id)
 	var smells := world.alarm().rouses(ant, nest)
+	if _comes_across_scent(ant, nest, world):
+		world.alarm().raise(ant, world)
+		smells = true  # Its own alarm, if there is no other.
 	if sees:
 		world.alarm().raise(ant, world)
 	if sees or smells:
@@ -108,7 +146,9 @@ func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
 		return
 	if sees:
 		var gap := world.raids().worm.distance_to(ant.position, nest.id)
-		if gap <= world.raids().attack_range:
+		if not _dares(ant, nest):
+			_keep_off(ant, gap, world, dt)
+		elif gap <= world.raids().attack_range:
 			ant.is_biting = true
 			movement.amble(ant, nest.terrain, 0.0, dt)
 		elif nest.way_to_worm != null:
@@ -123,6 +163,17 @@ func _attack_in_nest(ant: Ant, sees: bool, world: World, dt: float) -> void:
 		_guard(ant, nest.alarm_entrance, world, dt)
 		return
 	movement.follow(ant, nest.terrain, nest.way_to_alarm, dt)
+
+
+# A soldier that does not dare to bite stays near the worm, but out of its way.
+func _keep_off(ant: Ant, gap: float, world: World, dt: float) -> void:
+	var nest := world.nest
+	if nest.way_to_worm != null and gap < KEEPS_OFF.x:
+		world.movement().flee(ant, nest.terrain, nest.way_to_worm, dt)
+	elif nest.way_to_worm != null and gap > KEEPS_OFF.y:
+		world.movement().follow(ant, nest.terrain, nest.way_to_worm, dt)
+	else:
+		world.movement().amble(ant, nest.terrain, 0.0, dt)
 
 
 # The alarm comes from outside, so soldiers wait for the worm just inside the entrance. If they
@@ -164,6 +215,7 @@ func _stay_in(ant: Ant) -> void:
 # There is nothing left to be afraid of here.
 func _calm_down(ant: Ant) -> void:
 	ant.is_biting = false
+	ant.is_daring = false
 	ant.stride_left = 0.0
 	ant.rest_left = 0.0
 	if ant.scene_id == SceneSim.SceneId.SURFACE or ant.carried == Ant.Carried.FOOD:
@@ -177,6 +229,12 @@ func _calm_down(ant: Ant) -> void:
 func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 	var surface := world.surface
 	var sees := world.raids().is_seen_from(ant.position, surface.id)
+	if _comes_across_scent(ant, surface, world):
+		world.alarm().raise(ant, world)
+		# On the wind it means that the worm itself is near. Whoever is looking for food goes home
+		# and brings the news. Where the worm has only been they go on.
+		if ant.state == Ant.State.FORAGING and world.raids().is_smelled_from(ant.position, surface):
+			ant.state = Ant.State.RETURNING
 	if sees:
 		world.alarm().raise(ant, world)
 		ant.roused_left = roused_time
@@ -203,7 +261,13 @@ func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 		var worm := raids.worm
 		var gap := worm.distance_to(ant.position, surface.id)
 		ant.wanted_bearing = (worm.nearest_part(ant.position, surface.id) - ant.position).angle()
-		if gap <= raids.attack_range:
+		if not _dares(ant, surface):
+			if gap < KEEPS_OFF.x:
+				ant.wanted_bearing += PI
+			elif gap <= KEEPS_OFF.y:
+				ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
+				return
+		elif gap <= raids.attack_range:
 			ant.is_biting = true
 			ant.bearing = rotate_toward(ant.bearing, ant.wanted_bearing, world.movement().turn_rate * dt)
 			return

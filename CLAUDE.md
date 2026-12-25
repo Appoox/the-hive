@@ -179,7 +179,7 @@ Anything that does not serve answering that question is out of scope for now.
 
 - [x] Item 10 — digging by strokes only, any worm can kill the queen, a smaller alarm button
 - [x] Item 11 — a queen who walks (`sim/queen.gd`, `DESIGN.md` §7.2)
-- [ ] Item 12 — the worm's scent: carried by the wind, left on the ground, and shied away from by soldiers (`DESIGN.md` §9)
+- [x] Item 12 — the worm's scent: carried by the wind, left on the ground, and shied away from by soldiers (`DESIGN.md` §9)
 - [ ] Item 13 — seeing the worm eat
 - [ ] Item 14 — the numbers again
 - [ ] Item 15 — play it on the phone

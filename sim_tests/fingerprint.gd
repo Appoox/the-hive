@@ -17,6 +17,7 @@ static func of(world: World) -> PackedByteArray:
 		state.append(scene.forage_scent.snapshot())
 		state.append(scene.loose_crumbs)
 		state.append(scene.alarm_scent.snapshot())
+		state.append(scene.worm_scent.snapshot())
 	var terrain := world.nest.terrain
 	state.append(terrain.materials_snapshot())
 	var progress := PackedFloat64Array()
@@ -64,4 +65,5 @@ static func _ant(ant: Ant) -> Array:
 		ant.is_scouting, ant.is_steered, ant.drag_in, ant.entrance_id, ant.work_left, ant.drop_distance,
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve,
 		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time,
-		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.is_passing_on, ant.health, ant.is_biting]
+		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.is_passing_on, ant.health, ant.is_biting,
+		ant.smelled_worm, ant.is_daring]

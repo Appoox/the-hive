@@ -401,7 +401,8 @@ This is cheap, and it earns the off-screen awareness signal for free: **the entr
 - **Faint in-world wisps at all times**, in both scenes: strands of vapour that curl where the scent lies (`game/scent.gdshader`).
 - **A full heatmap on a toggle button**, available in both scenes: scent shown plainly, by how strong it is. The button is in the top right corner and has a sign, no words.
 - **The smell of food** (§6.3) as faint golden strands that the wind carries off every source, and that end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it before it comes into view. The wind itself is to be seen by the dust that drifts over the ground (`game/surface_view/wind_renderer.gd`).
-- **Alarm** in the same two ways, in red. Nothing else in the game is that red. The button does not change them: it shows what ants have laid.
+- **Alarm** in the same two ways, in red. Nothing else in the game is that red.
+- **The worm's scent** in violet (§9): what lies on the ground in the same two ways, and what the wind carries off it as strands, like the smell of food.
 
 ### 5.6 Cost
 
@@ -522,8 +523,8 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - Fights
 - Cannot carry brood
 - **Forage scent:** ignores it
-- **Alarm scent:** moves toward the source and attacks what is there. [Real ones are fetched by a scent trail too](https://pubmed.ncbi.nlm.nih.gov/1198097/). If the alarm comes from outside, soldiers wait for the worm inside the entrance and are all at it as soon as it puts its head in. When they went out to it they met it one by one, and an early alarm did more harm than good. The largest soldiers of a real ant do the same when army ants come: they [retreat into the nest and block the entrance with their heads](https://pmc.ncbi.nlm.nih.gov/articles/PMC3014660/)
-- **The worm in sight:** goes for it at once and bites whatever part of it is nearest. Soldiers that hang on to it also hold it back: enough of them hold it fast, and fewer only slow it down
+- **Alarm scent:** moves toward the source and attacks what is there. [Real ones are fetched by a scent trail too](https://pubmed.ncbi.nlm.nih.gov/1198097/). If the alarm comes from outside, soldiers wait for the worm inside the entrance and are all at it as soon as it puts its head in. When they went out to it they met it one by one, and an early alarm did more harm than good. The largest soldiers of a real ant do the same when army ants come: they [retreat into the nest and block the entrance with their heads](https://pmc.ncbi.nlm.nih.gov/articles/PMC3014660/) They only dare to bite where there is enough alarm, because the worm's scent keeps them off (§9).
+- **The worm in sight:** goes for it at once and, if it dares, bites whatever part of it is nearest. Soldiers that hang on to it also hold it back: enough of them hold it fast, and fewer only slow it down
 
 **Queen**
 - Not an ant like the others. Until the second round of v0.5 she never moved. Now she **walks** (`sim/queen.gd`), but only on the floor of her chamber, and she never leaves it.
@@ -645,6 +646,10 @@ One enemy type in v1. One.
 - **The first is small, and each one after it is bigger,** in its health, its bite and its looks: 100 health at first, 1.3 times as much each time, 1500 at most. The first comes after 4½ minutes, the next about five minutes after the last has gone, and later ones a little sooner.
 - **A fight takes a while,** ten seconds or more. Ten soldiers hold a worm of 100 health fast, and with three it goes on at two thirds of its speed. It hurts one soldier at a time, a small one in ten seconds as much as a soldier can take, the biggest in under three.
 - **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.
+- **It has a scent of its own** (second round of v0.5), drawn in violet, which nothing else in the game is.
+  - **On the wind:** outside its smell drifts as that of food does, in a strip of up to `smell_reach`, 14 tiles. A forager that gets into it raises the alarm and runs home. Upwind nobody notices the worm until they see it. So whoever comes across violet strands knows that there is a worm where the wind comes from.
+  - **On the ground:** it leaves its scent wherever it is, which fades in about a minute. Outside that is a narrow track. In the nest it spreads a few tiles through the tunnels. An ant that comes across it raises the alarm, once for each worm, and goes on with what it was doing.
+  - **Soldiers shy away from it.** They do not dare to bite while there is only weak alarm where they are (`dares_from`), but stand around the worm and give way to it. Once they dare they go on. Real blind snakes give off [something that keeps ants away, so that they get around in ant colonies unharmed](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/). Ants that see the worm raise alarm too, so sooner or later the soldiers dare without you. But that takes a while, and the worm eats meanwhile. If you raise the alarm in time they bite at once.
 
 ---
 
@@ -956,7 +961,7 @@ Ordered, like the lists above. Decided on 24 December 2026:
 - **You dig by strokes of the thumb.** They feel better than holding still, so holding still is gone, and the switch with it (§11.1).
 - **The worm has a scent of its own** (§9). The wind carries it, as it does that of food, and ants that get into it raise the alarm. It stays on the ground for about a minute where the worm has been, and ants that cross it raise the alarm too. And soldiers shy away from it: they do not dare to bite while there is only weak alarm.
 - **Any worm can kill the queen,** the first one too. Before, the first three could not.
-- **The queen walks** (§7.2). She strolls through her chamber and lays wherever she is, gets away from the worm as far as she can, and comes to your ant if it has a crumb for her. She also breathes, moves her feelers and her head, and cleans herself. In nature the big queens mostly stay in one place, but there are kinds, like *Diacamma*, whose queen walks through the nest.
+- **The queen walks** (§7.2). She strolls through her chamber and lays wherever she is, gets away from the worm as far as she can, and comes to your ant if it has a crumb for her. She also breathes, moves her feelers and her head, and cleans herself. There are kinds of ant whose queen walks a lot: that of *Diacamma* [frequently roams the nest](https://pmc.ncbi.nlm.nih.gov/articles/PMC10075462/).
 - **You see how the worm eats.** A real one [rakes its prey in with the front half of its lower jaw, which flexes rapidly in and out](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/).
 - **The alarm button is smaller,** so that nobody presses it by accident.
 
@@ -997,6 +1002,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 
 - **Behaviour state list** (§7.3) — never explicitly enumerated. This is the minimal set the specified behaviours require.
 - **How the worm and the defence work in detail** (§9, §7.2) — the decisions are in §15.4. That it eats in just that order, that it takes larvae out of the jaws of ants, that soldiers wait inside the entrance and hold it back, that only an uproar is passed on, that a wounded soldier recovers, and that the player goes on out of the worm's sight are defaults I added.
+- **How the worm's scent works in detail** (§9) — the decisions were that the wind carries it, that it stays on the ground for about a minute, that ants which come across it raise the alarm, and that soldiers do not bite while alarm is weak. That each ant minds each worm's scent only once in either scene, that a forager runs home only from what the wind carries, and that a soldier which has begun to bite goes on are defaults I added. Without the first the nest would alarm itself again and again for a minute after every raid.
 - **What soldiers look like** (§11.3) — a large head and large jaws are a default I added, or nobody could tell who fights.
 - **How the queen walks in detail** (§7.2) — the decision was that she strolls and lays anywhere, gets away from the worm, and comes to your crumb. How often she strolls, that she goes to the brood more often than elsewhere, that alarm makes her run too, that she waits for the button instead of taking the crumb, and that she lets you store it at the store are defaults I added.
 - **How a stroke is told from steering** (§11.1) — the decision was that every stroke is a bite. That it is one if it sets off into the ground, that it takes two or three to open a hole, and that strokes do nothing for a moment after breaking through are defaults I added.

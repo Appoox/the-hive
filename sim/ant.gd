@@ -136,8 +136,13 @@ var roused_left := 0.0
 # it is laying now.
 var has_passed_on := false
 var is_passing_on := false
-# How much a soldier can still take from the worm, and whether it is biting it now.
+# The last worm whose scent it has come across, and where: each only alarms it once in either
+# scene (Raids.scent_number). -1 for none.
+var smelled_worm := -1
+# How much a soldier can still take from the worm, whether there has been alarm enough for it to
+# dare to bite (Defence), and whether it is biting now.
 var health := 0.0
+var is_daring := false
 var is_biting := false
 
 # What it is carrying, which slows it down (Movement).

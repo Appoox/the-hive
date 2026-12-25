@@ -16,7 +16,8 @@ extends RefCounted
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
 	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach"]
-const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience"]
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience",
+	"smell_reach", "scent_strength"]
 const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "soldier_holds", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second"]
 # Out on the surface it chooses its way anew after so many tiles. It sniffs this far ahead,
@@ -43,6 +44,10 @@ const WAY_TICKS := 10
 const EDGE := 0.6
 # How long a dead one lies there, in seconds.
 const LIES_FOR := 12.0
+# The wind carries its smell off from so many places along its body, and ants notice that where
+# there is at least so much of it, as SurfaceSim.smell_from has it.
+const SMELLS_FROM := 3
+const NOTICED := 0.1
 
 var worm: Worm
 # Seconds until the next one comes, while there is none. And how many have come so far.
@@ -56,6 +61,8 @@ var soldier_health: float
 var _tuning := {}
 var _combat := {}
 var _ticks_until_way := 0
+# From where the wind carries its smell off now, in tiles, on the surface.
+var _smells_from := PackedVector2Array()
 
 
 # Reads and checks the "worm" and "combat" tuning sections. Returns null after push_error if
@@ -96,6 +103,39 @@ func retune(worm_tuning: Dictionary, combat_tuning: Dictionary) -> void:
 # Whether an ant at this place notices the worm: whether any part of it is close enough.
 func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
 	return worm != null and worm.is_alive() and worm.distance_to(place, scene_id) <= sight
+
+
+# How far the wind carries its smell, in tiles.
+func smell_reach() -> float:
+	return float(_tuning["smell_reach"])
+
+
+# Whether the wind carries its smell to this place on the surface. So whoever is downwind of it
+# notices it from far away, and upwind nobody does until they see it.
+func is_smelled_from(place: Vector2, surface: SurfaceSim) -> bool:
+	var reach := smell_reach()
+	for origin in _smells_from:
+		if origin.distance_squared_to(place) < reach * reach and surface.smell_from(origin, place, reach, 0.0) >= NOTICED:
+			return true
+	return false
+
+
+# Tells the scent of this worm in this scene from that of any other, or in the other scene. An
+# ant remembers it (Ant.smelled_worm).
+func scent_number(scene_id: SceneSim.SceneId) -> int:
+	return visits * 2 + scene_id
+
+
+# Its scent stays where it is and where it has been, for a while (PheromoneField). And the wind
+# carries it off its body.
+func _smell(world: World, dt: float) -> void:
+	_smells_from.clear()
+	if worm == null or not worm.is_alive():
+		return
+	if worm.state != Worm.State.SINKING:
+		world.scenes[worm.head.scene_id].worm_scent.lay(worm.mouth(), float(_tuning["scent_strength"]) * dt)
+	for place in worm.body(SceneSim.SceneId.SURFACE, SMELLS_FROM):
+		_smells_from.append(Vector2(place.x, place.y))
 
 
 # How far soldiers hold it back now, from not at all, 0, to 1, when it cannot move any more.
@@ -139,6 +179,11 @@ func send(world: World, rng: Rng) -> void:
 
 # DESIGN.md §3.3 step 5.
 func update(world: World, dt: float, rng: Rng) -> void:
+	_go_on(world, dt, rng)
+	_smell(world, dt)
+
+
+func _go_on(world: World, dt: float, rng: Rng) -> void:
 	if worm == null:
 		next_in -= dt
 		if next_in <= 0.0:
