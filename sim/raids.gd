@@ -86,6 +86,8 @@ var soldier_health: float
 var _tuning := {}
 var _combat := {}
 var _ticks_until_way := 0
+# How far one sees outside at this time of day, as a share.
+var _light := 1.0
 # From where the wind carries its smell off now, in tiles, on the surface.
 var _smells_from := PackedVector2Array()
 
@@ -128,7 +130,8 @@ func retune(worm_tuning: Dictionary, combat_tuning: Dictionary) -> void:
 
 # Whether an ant at this place notices the worm: whether any part of it is close enough.
 func is_seen_from(place: Vector2, scene_id: SceneSim.SceneId) -> bool:
-	return is_about() and not worm.is_in_ground() and worm.distance_to(place, scene_id) <= sight
+	return is_about() and not worm.is_in_ground() \
+		and worm.distance_to(place, scene_id) <= (sight if scene_id == SceneSim.SceneId.NEST else sight * _light)
 
 
 # Whether there is one that is alive.
@@ -227,13 +230,14 @@ func send(world: World, rng: Rng) -> void:
 
 # DESIGN.md §3.3 step 5.
 func update(world: World, dt: float, rng: Rng) -> void:
+	_light = lerpf(1.0, world.daytime.sight_at_night, world.daytime.darkness())
 	_go_on(world, dt, rng)
 	_smell(world, dt)
 
 
 func _go_on(world: World, dt: float, rng: Rng) -> void:
 	if worm == null:
-		next_in -= dt
+		next_in -= dt * world.daytime.pace_of_worms()
 		if next_in <= 0.0:
 			send(world, rng)
 		return

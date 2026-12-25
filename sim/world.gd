@@ -43,6 +43,8 @@ var surface: SurfaceSim
 var possessed_id := -1
 # The colony: its food, its brood and what the queen does.
 var colony: Colony
+# What time of the day it is.
+var daytime: Daytime
 # What will be told about it when it is over.
 var chronicle := Chronicle.new()
 
@@ -114,6 +116,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
+		return null
+	world.daytime = Daytime.from_dict(tuning.get("day", {}))
+	if world.daytime == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -232,6 +237,8 @@ func tick(input: TickInput) -> void:
 	#    through the top of the ground comes out on the surface from here on.
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
+	daytime.update(tick_seconds)
+	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness())
 	# 5. Update the worm, if there is one, or how long it is until the next.
 	if input.send_worm:
 		_raids.send(self, _rng)
@@ -297,7 +304,7 @@ func retune(tuning: Dictionary) -> bool:
 	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
 	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
 	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
-	if messenger == null or closing == null or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -319,6 +326,7 @@ func retune(tuning: Dictionary) -> bool:
 	_defence.dares_from = defence.dares_from
 	_raids.retune(tuning["worm"], tuning["combat"])
 	_messenger.retune(tuning["combat"])
+	daytime.retune(tuning.get("day", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	surface.retune(tuning["surface"])
@@ -523,6 +531,9 @@ func _arrive(ant: Ant) -> void:
 		ant.carried = Ant.Carried.NOTHING
 		store_crumb(ant)
 		ant.state = Ant.State.FORAGING
+		if nest.outings < 1.0 and _rng.next_float() >= nest.outings:
+			ant.state = Ant.State.IDLE  # It is getting dark.
+			ant.stride_left = 0.0
 	else:
 		_foraging.settle(ant, _rng)
 

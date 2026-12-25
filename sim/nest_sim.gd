@@ -82,6 +82,8 @@ var is_crowded := false
 # And whether there will still be when all the loose dirt has been carried out. Only then does
 # more digging help.
 var needs_room := false
+# How many ants go out now, as a share of what they do by day (Daytime).
+var outings := 1.0
 # The larvae that somebody should feed, the hungriest first (Nursing).
 var wards: Array[Colony.Larva] = []
 # Whether all the beds are taken (Brood.room_in). And where they are, from the middle outward,

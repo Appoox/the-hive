@@ -162,6 +162,15 @@
     "twig_radius": 0.35
   },
 
+  "day": {
+    "_comment": "Day and night (DESIGN.md §10.4). A day with its night is length seconds long, night_share of it dark, and a new colony starts begins_at of the way through it. In the dark outings_at_night times as many ants go out as by day, those that are out notice the worm from sight_at_night times as far, and the next worm is worms_at_night times as likely to come, though no more often over the whole day.",
+    "length": 600.0,
+    "night_share": 0.3,
+    "begins_at": 0.1,
+    "outings_at_night": 0.25,
+    "sight_at_night": 0.6,
+    "worms_at_night": 2.0
+  },
   "foraging": {
     "_comment": "How workers find food. Distances are in tiles, times in seconds. IDLE workers wander about the nest, idle_walk at a time at idle_speed_mult of their full speed, and rest for idle_rest in between. After a rest one goes out by itself, to scout, with a chance of scout_chance. Where one comes across a trail it goes out to follow it with a chance of scent² / (scent² + join_scent²) each time it sniffs. One that comes home with nothing does neither for about discouraged_time. OUTSIDE an ant chooses its way anew after every stride. It smells gradient_sample_radius ahead and sniff_angle_deg to either side, and takes each way in proportion to (scent_floor + scent) to the power of trail_loyalty, turning trail_turn_deg if it is not straight on. A way that leads back home draws it only homeward_pull times as much. If it smells less ahead than bend_share of what it does right where it is, the trail bends sharply there, as round the end of a twig: then it sniffs straight to its left and right as well, and turns all the way at once. Where there is no scent it only wanders. A scout wanders everywhere, but across the wind: at each choice it turns back to that by crosswind_pull of how far it has strayed. Either way it also turns by up to wander_noise radians by chance. Before any of that it goes by the smell of food (surface.food_smell_reach). It picks up a crumb within food_reach of the middle of a source. After about search_time without any it goes home empty. What the ant you steer takes up and puts down, it does at the touch of a button: a crumb from within food_reach of the middle of a source, or from within granary_reach of the middle of the store, a single crumb or a larva that lies about from within take_reach. Within granary_reach of the store it stores its crumb, and within granary_reach of the queen it feeds her with it.",
     "idle_walk": 8.0,
@@ -250,6 +259,7 @@
     "worm_scent_opacity": 0.5,
     "food_smell_opacity": 0.7,
     "wind_opacity": 0.4,
+    "night_opacity": 0.86,
     "entrance_glow_scale": 1.0
   }
 }

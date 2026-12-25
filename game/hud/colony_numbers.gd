@@ -1,7 +1,7 @@
 # game/hud/colony_numbers.gd
 # How the colony is doing, always on the screen (DESIGN.md §11.2): how many crumbs are in
-# the granary, how many ants and larvae there are, and what the player's ant has in its
-# jaws. In signs and numbers, without a word (NOT_IN_V1 #25).
+# the granary, how many ants and larvae there are, what the player's ant has in its jaws, and
+# how far the day has got. In signs and numbers, without a word (NOT_IN_V1 #25).
 #
 # A number changes colour if that is what holds the colony back: food when there is
 # none left, ants when the nest has no room for another (§8.3), and larvae when all the beds are
@@ -26,6 +26,8 @@ const NEXT_GAP := 42.0
 const FONT_SIZE := 40
 # Room for so many digits, so that nothing moves about while the numbers change.
 const DIGITS := 3
+# How far the sky is from what the ant carries.
+const SKY_GAP := 30.0
 # The place for what the ant carries: a frame, and the crumb in it.
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
@@ -42,8 +44,14 @@ var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
 
+# Whether there is any night at all.
+var has_days: bool:
+	get:
+		return driver.world.daytime.length > 0.0
+
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
-# goes hungry, whether it is crowded, and whether there can be no more larvae.
+# goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night, and
+# how far the sun or the moon has got.
 var _said: Array = []
 var _signs := Signs.new()
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
@@ -60,7 +68,8 @@ func _init() -> void:
 func _ready() -> void:
 	_signs.crumb_colour = crumb_colour
 	_signs.larva_colour = larva_colour
-	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * 3.0 + SIGN_SIZE, HEIGHT)
+	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * 3.0 + SIGN_SIZE \
+		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0), HEIGHT)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -114,7 +123,8 @@ func _read() -> void:
 	var ant := driver.possessed_ant()
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
-		world.colony.is_queen_dead or world.nest.is_nursery_full]
+		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
+		snappedf(world.daytime.way_across(), 0.01)]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -148,6 +158,8 @@ func _draw() -> void:
 		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
 	elif _said[3] == Ant.Carried.SPOIL:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
+	if has_days:
+		_signs.draw_sky(self, middle + Vector2(SIGN_SIZE + SKY_GAP, 0.0), _said[7], _said[8])
 
 
 func _draw_number(middle: Vector2, number: int, is_what_it_lacks: bool) -> void:

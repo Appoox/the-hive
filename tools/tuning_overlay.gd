@@ -203,12 +203,16 @@ const SLIDERS := {
 			["queen", "sees_worm_from", 0.0, 12.0, 0.5, " tiles"],
 			["queen", "sees_crumb_from", 0.0, 10.0, 0.5, " tiles"],
 		],
-		"soldiers": [
+		"castes": [
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
 			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
 			["colony", "alert_alarm", 10.0, 2000.0, 10.0, ""],
 			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
 			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
+		],
+		"other": [
+			["movement", "climb_speed", 0.1, 1.0, 0.05, "x"],
+			["presentation", "night_opacity", 0.0, 1.0, 0.02, ""],
 		],
 	},
 	"new": {
@@ -230,6 +234,8 @@ const SLIDERS := {
 			["worm", "crumbs_most", 0.0, 100.0, 5.0, " crumbs"],
 			["colony", "crumbs_per_dead_ant", 0, 5, 1, " crumbs"],
 			["colony", "remains_last", 10.0, 900.0, 10.0, " s"],
+			["combat", "messenger_speed", 0.5, 3.0, 0.1, "x"],
+			["combat", "messenger_rest", 0.0, 300.0, 5.0, " s"],
 		],
 		"life": [
 			["colony", "egg_share", 0.0, 0.45, 0.05, ""],
@@ -238,10 +244,12 @@ const SLIDERS := {
 			["colony", "life_min", 0.0, 7200.0, 60.0, " s"],
 			["colony", "life_max", 0.0, 7200.0, 60.0, " s"],
 		],
-		"call": [
-			["combat", "messenger_speed", 0.5, 3.0, 0.1, "x"],
-			["combat", "messenger_rest", 0.0, 300.0, 5.0, " s"],
-			["movement", "climb_speed", 0.1, 1.0, 0.05, "x"],
+		"night": [
+			["day", "length", 60.0, 1800.0, 30.0, " s"],
+			["day", "night_share", 0.0, 0.8, 0.05, ""],
+			["day", "outings_at_night", 0.0, 1.0, 0.05, "x"],
+			["day", "sight_at_night", 0.1, 1.0, 0.05, "x"],
+			["day", "worms_at_night", 0.5, 6.0, 0.1, "x"],
 		],
 	},
 }

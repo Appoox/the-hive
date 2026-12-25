@@ -189,7 +189,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 		return
 	if Nursing.takes_up(ant, nest) or _goes_to_remains(ant, nest):
 		return
-	if rng.next_float() < _chance_to_scout(ant):
+	if rng.next_float() < _chance_to_scout(ant, nest.outings):
 		ant.state = Ant.State.FORAGING
 		ant.is_scouting = true
 		ant.entrance_id = nest.nearest_entrance(ant).id
@@ -211,10 +211,12 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 # How likely an idle ant is to go out by itself now. The hungrier it is the likelier,
 # even if it has only just come home with nothing. Nobody is hungry as long as there
 # is food in the store, so this is what a colony does when that has run out.
-func _chance_to_scout(ant: Ant) -> float:
+#
+# In the dark hardly anybody goes, unless it is hungry.
+func _chance_to_scout(ant: Ant, outings := 1.0) -> float:
 	if ant.caste != Ant.Caste.WORKER:
 		return 0.0
-	return ant.hunger() + (scout_chance if ant.discouraged_left <= 0.0 else 0.0)
+	return ant.hunger() + (scout_chance * outings if ant.discouraged_left <= 0.0 else 0.0)
 
 
 # Whether what a worker smells where it is makes it go out and follow the trail. The
@@ -225,7 +227,7 @@ func _joins(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 	var scent := nest.forage_scent.at(NestSim.nose_of(ant))
 	if scent <= 0.0:
 		return false
-	return rng.next_float() < scent * scent / (scent * scent + join_scent * join_scent)
+	return rng.next_float() < scent * scent / (scent * scent + join_scent * join_scent) * nest.outings
 
 
 # What comes of a worker that has come home with nothing: it is idle, and for a while

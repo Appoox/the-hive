@@ -55,6 +55,7 @@ static func _classes() -> Dictionary:
 		"Defence": [Defence, []],
 		"Messenger": [Messenger, []],
 		"Nursing": [Nursing, []],
+		"Daytime": [Daytime, []],
 		"Remains": [Remains, [Remains.Of.WORKER, 0, Vector2.ZERO, 1, 1.0]],
 		"Closing": [Closing, []],
 		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0, 0.0]],

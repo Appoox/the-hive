@@ -46,6 +46,8 @@ const KEEPS_EVERY := 60.0
 # cross-section look. Exported so they can be changed in the Inspector on this
 # scene's root node. Air is lighter than soil because ants are near-black.
 @export var sky_colour := Color(0.725, 0.78, 0.76)
+@export var night_sky_colour := Color(0.07, 0.09, 0.16)
+@export var night_colour := Color(0.02, 0.03, 0.075)
 @export var soil_colour := Color(0.42, 0.27, 0.157)
 @export var soil_deep_colour := Color(0.149, 0.094, 0.055)
 @export var open_colour := Color(0.72, 0.57, 0.37)
@@ -142,6 +144,9 @@ var _worm_smell_renderer: WormSmellRenderer
 var _worm_renderers: Dictionary[SceneSim.SceneId, WormRenderer] = {}
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
+var _night_renderer: NightRenderer
+# How dark the sky over the nest has been drawn last (Daytime.darkness).
+var _sky_darkness := -1.0
 var _queen_renderer: QueenRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
@@ -460,6 +465,7 @@ func _build_tools() -> void:
 # Shows all of a scene and leaves the player's ant to itself, or goes back to the ant.
 func _watch(is_watching: bool) -> void:
 	_is_watching = is_watching
+	_night_renderer.is_watching = is_watching
 	_thumb_input.is_steering = not is_watching
 	_thumb_buttons.visible = not is_watching
 	if _hands != null:
@@ -488,6 +494,9 @@ func _process(delta: float) -> void:
 	_until_keep -= delta
 	if _until_keep <= 0.0:
 		_keep()
+	if is_instance_valid(_terrain_renderer) and is_instance_valid(_driver) and absf(_driver.world.daytime.darkness() - _sky_darkness) > 0.01:
+		_sky_darkness = _driver.world.daytime.darkness()
+		_terrain_renderer.set_look({"sky_colour": sky_colour.lerp(night_sky_colour, _sky_darkness)})
 	if is_instance_valid(_fade) and _fade.color.a > 0.0:
 		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
 
@@ -677,6 +686,12 @@ func _build_surface() -> void:
 	_add_brood(layer, surface)
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
 	_add_ants(layer, surface)
+	_night_renderer = NightRenderer.new()
+	_night_renderer.driver = _driver
+	_night_renderer.tile_render_size = _tile_size
+	_night_renderer.colour = night_colour
+	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _worm_smell_renderer]
+	layer.add_child(_night_renderer)
 
 
 func _add_layer(scene_sim: SceneSim) -> Node2D:
@@ -821,6 +836,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
 	_wind_renderer.opacity = float(presentation["wind_opacity"])
+	_night_renderer.opacity = float(presentation["night_opacity"])
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:

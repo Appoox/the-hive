@@ -21,6 +21,11 @@ const WORM_LENGTH := 46.0
 const WORM_WINDS := 8.0
 const WORM_WIDTH := 10.0
 const WORM_POINTS := 16
+# The sun and the moon.
+const SKY_RADIUS := 9.5
+const SUN_COLOUR := Color(1.0, 0.83, 0.36)
+const MOON_COLOUR := Color(0.86, 0.9, 1.0)
+const NIGHT_COLOUR := Color(0.13, 0.12, 0.13)
 
 var larva_colour := Color.WHITE
 var crumb_colour := Color.WHITE
@@ -60,6 +65,22 @@ func draw_crumb(canvas: CanvasItem, middle: Vector2, radius: float, colour: Colo
 func draw_clock(canvas: CanvasItem, middle: Vector2) -> void:
 	canvas.draw_arc(middle, SIZE * 0.42, 0.0, TAU, 40, TouchControl.TEXT_COLOUR, 4.5, true)
 	canvas.draw_polyline(PackedVector2Array([middle + Vector2(0.0, -SIZE * 0.28), middle, middle + Vector2(SIZE * 0.19, SIZE * 0.1)]), TouchControl.TEXT_COLOUR, 4.5, true)
+
+
+# What time of the day it is: the sun or the moon, as far on its way across the sky, from 0 to 1.
+func draw_sky(canvas: CanvasItem, middle: Vector2, is_night: bool, share: float) -> void:
+	var across := lerpf(-1.0, 1.0, share)
+	var place := middle + Vector2(across * SIZE * 0.36, SIZE * (0.42 * across * across - 0.2))
+	var colour := MOON_COLOUR if is_night else SUN_COLOUR
+	canvas.draw_circle(place, SKY_RADIUS, colour, true, -1.0, true)
+	if is_night:
+		# The rest of the moon is in the dark.
+		canvas.draw_circle(place + Vector2(5.5, -3.5), SKY_RADIUS * 0.86, NIGHT_COLOUR, true, -1.0, true)
+	else:
+		for i in range(8):
+			var way := Vector2.from_angle(TAU * i / 8.0)
+			canvas.draw_line(place + way * SKY_RADIUS * 1.35, place + way * SKY_RADIUS * 1.8, colour, 3.0, true)
+	canvas.draw_line(middle + Vector2(-SIZE * 0.5, SIZE * 0.42), middle + Vector2(SIZE * 0.5, SIZE * 0.42), TouchControl.DIM_COLOUR, 3.5, true)
 
 
 # A worm, crossed out if it has been killed.
