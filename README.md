@@ -73,10 +73,15 @@ is a use for a stroke, a small hand shows it.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take up a crumb or a larva, put it down, or close the tunnel
-  behind you, for which you hold it for a second. The upper one raises the alarm.
+  behind you, for which you hold it for a second. The one well above it raises the alarm.
 - Take a crumb of **food** to the heap in the second chamber. On the way you lay
   a trail that is five times as strong as the others'. The ones that come across
-  it follow it. Or bring it to the **queen**, and she lays at once. She comes to meet you.
+  it follow it. Or bring it to the **queen**, and she lays two eggs. She comes to meet you.
+- **Everybody has to eat.** Hungry ants eat a crumb at the heap, and feed others from mouth
+  to mouth: you see a golden drop between them. Workers bring crumbs to the queen, and
+  without them she lays nothing, gets thin, and starves after ten minutes. Your ant eats by
+  itself when it is at food. If you stay far out for more than five minutes its outline fades
+  and it gets slower: go to the nearest food, or home.
 - After four and a half minutes the first **worm** comes. It follows your trails to
   the nest and goes for the larvae. Raise the alarm and run home through the
   nest: soldiers come and fight, and workers carry the larvae away. Where there is
@@ -87,8 +92,8 @@ is a use for a stroke, a small hand shows it.
   some come through the ground, from the side straight to the larvae. You see it crack
   open, and the others feel it.
 - **What has died is food,** a worm above all. The others carry it home, and you can too.
-- **An egg** becomes a **larva** and then a **pupa.** Only larvae eat: the others bring them
-  crumbs, and so can you, with the button. One that wriggles a lot is begging.
+- **An egg** becomes a **larva** and then a **pupa.** Of these only larvae eat: the others bring
+  them crumbs, and so can you, with the button. One that wriggles a lot is begging.
 - **Beside a soldier,** when there is nothing else to do, the button makes you go on as it.
   Hold the button to bite the worm. The redder your edge, the more you are hurt. Beside a
   worker the button makes you a worker again.

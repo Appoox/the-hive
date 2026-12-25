@@ -116,9 +116,10 @@ Design resolution is 1920×1080 with `canvas_items` stretch. At default gameplay
 res://
   sim/                      # Pure logic. No Godot nodes. Unit tested.
     queen.gd                #   Where the queen is in her chamber, and what she is doing
-    colony.gd               #   Brood, food pool, who eats, when the queen lays, caste ratio
+    colony.gd               #   Brood, food pool, when the queen is due to lay, caste ratio
     brood.gd                #   Where the larvae lie, and who carries them
-    nursing.gd              #   Workers that feed the larvae (§8.2)
+    nursing.gd              #   Workers that feed the larvae and the queen (§8.2, §8.3)
+    eating.gd               #   How ants eat: at the heap, from mouth to mouth, outside (§8.6)
     remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
     handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
@@ -266,8 +267,8 @@ Fixed, and documented because changing it changes behaviour:
 3. Update terrain. Nothing is left to do here: tunnels are closed in step 0, and digging is in step 6
 4. Rebuild the distance fields if terrain has changed since the last time, one per tick (§6.3), and open the entrances that this has made
 5. Update the worm, or how long it is until the next one
-6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
-7. Update colony (where the queen goes, her laying, food consumption, larva maturation and starvation)
+6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, those that feed them or the queen, and those that are hungry, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
+7. Update colony (where the queen goes, her laying and her hunger, how hungry everybody is, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
 
@@ -563,7 +564,7 @@ Assigned at birth from the current ratio. Not switchable at runtime.
   - She **lays wherever she is,** and stands still for it. Nobody lays while they eat or run.
   - She **gets away from the worm** when it is near, and from alarm when she smells it, to the end of her chamber that is furthest from it. She is slower than the worm, so it still catches her. But soldiers that hold it back give her time. While it has its teeth in her she cannot go on.
   - She **comes to your ant** when that is close by with a crumb, and waits in front of it. She does not take the crumb by herself: the button gives it to her. At the store she leaves the ant alone. If both the store and she are in reach the button is for the nearer one.
-- Lays by the food that comes in (§8.3).
+- Lays for what she eats. Workers bring it to her, and the more food comes in, the more often (§8.3). If nobody feeds her she starves.
 - Cannot be possessed.
 - When she dies nobody takes her place, and there will be no more larvae (§8.5).
 - She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
@@ -600,7 +601,7 @@ Soldiers are idle as long as there is no alarm.
 - On death: **instant swap to the nearest ant**, no delay. If the worm did it, to the nearest that does not see the worm (v0.5), or the player would be eaten again and again. There is a burst of alarm where the ant died.
 - The possessed ant **reverts to normal AI** while the player is away. The view goes along with the ant, so so far that is only while the whole colony is watched (§12). Taken back, it stops and waits for the thumb.
 - Possession is **retained across scene transitions**. The ant walks through the entrance and appears on the other side, still possessed.
-- It is **one of the colony's workers**, the first, and starts in the top chamber. It eats and starves as the others do.
+- It is **one of the colony's workers**, the first, and starts in the top chamber. It eats by itself, and starves as the others do (§8.6).
 - Visual marker: a reserved hue used by nothing else in the game, plus a subtle outline. The rule is that the player must find themselves on a busy screen in under half a second. The hue is cyan: an outline up close, and a ring as well from far away. The marked ant is drawn over all others.
 - **On the surface a notch beside the outline points home,** to the nearest entrance, while that is off the screen. The view shows only 13 × 6 tiles of it, and real ants [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) (§6.3). It is part of the ant and not of the screen, and it says nothing about how the nest is doing: that is what the entrance glow is for (§10.4). In the nest there is none.
 
@@ -633,7 +634,7 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 
 - **Discrete on the map** — visible crumbs that can be picked up and counted.
 - **Aggregated into a pool once deposited** in the granary chamber.
-- **There can be up to four stores** (v0.7). A crumb that the player puts down on the floor of a chamber with room for a heap, away from any other store and from the brood, is the first of a new one. The others bring their food to whichever store is nearest, so one close to an entrance gets it in faster. The colony's food is still one pool: what ants eat comes out of all stores alike, but the worm eats from the one that it is at.
+- **There can be up to four stores** (v0.7). A crumb that the player puts down on the floor of a chamber with room for a heap, away from any other store and from the brood, is the first of a new one. The others bring their food to whichever store is nearest, so one close to an entrance gets it in faster. The colony's food is still one pool, but whoever takes a crumb takes it from the store that it is at, and so does the worm. Ants that want one go to the nearest store in which there is any.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
 - On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
 - **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 20, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays.
@@ -652,11 +653,15 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 
 ### 8.3 Birth
 
-**The queen lays by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She lays as fast as that allows, and at most one larva every `egg_interval`. What comes in is averaged over about the last `intake_time` (10 minutes). If the food pool is below `food_per_larva`, she waits until it is not.
+**The queen lays for what she eats** (since the second round of v0.8, §15.7). A crumb is good for two eggs (`eggs_per_crumb`), and nobody lays without eating. She cannot go to the stores herself, so a worker brings her a crumb (`sim/nursing.gd`), and she turns to it and eats. Nurses go to her before they go to the larvae.
+
+**How often she is fed goes by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She is due another crumb as soon as that has paid for two more ants, with all that they eat until they are grown and what she eats for them, and at most every two `egg_interval`. What comes in is averaged over about the last `intake_time` (10 minutes).
+
+**And she gets hungry.** When four tenths of the time are over that she can live without food (`queen_due_from`; `queen_starve_time`, 10 minutes), somebody brings her a crumb in any case. If food is short she comes first: the last crumb in the stores is hers, and a worker that comes home with one takes it straight on to her. If nobody feeds her she starves, and then the colony has no queen (§8.5). While there is alarm nobody feeds her. The hungrier she is, the thinner her abdomen.
 
 **She counts on only part of it** (`intake_trusted`, since v0.3). Food comes in bursts now: a lot while a source lasts, and little until the next is found. A queen who counted on the bursts raised more ants than the lean times fed. After two hours the store ran dry, and half an hour later 40 of 90 ants had starved. What she does not count on fills the store, and that is what the lean times are lived on.
 
-So a colony grows to what its food can feed for good, and stays there. When less comes in she soon stops, and the colony lives on its store. **The queen can be fed** (v0.5). A crumb that the player brings her instead of taking it to the store makes her lay at once, whatever comes in. So the player chooses between a fuller store and faster growth, and can overdo it: nothing says that there will be food for the ant that comes of it. Only a lack of room keeps her waiting. In real nests workers [feed the queen all the time and take away the eggs she lays](https://www.eurekalert.org/multimedia/917367).
+So a colony grows to what its food can feed for good, and stays there. When less comes in she is only fed so that she lives, and the colony lives on its store. **The player can feed her too** (v0.5). A crumb that they bring her instead of taking it to the store makes her lay two eggs at once, whatever comes in. So the player chooses between a fuller store and faster growth, and can overdo it: nothing says that there will be food for the ant that comes of it. Only a lack of room keeps her waiting. In real nests workers [feed the queen all the time and take away the eggs she lays](https://www.eurekalert.org/multimedia/917367).
 
 Real queens go by incoming food as well: ants fed only a quarter as often [lay fewer eggs](https://zenodo.org/records/12671226), and harvester ants that cannot forage [leave their seed store alone while their larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907).
 
@@ -675,20 +680,28 @@ No cap displayed in the UI, no artificial wall. The colony simply cannot feed mo
 ### 8.5 Fail conditions
 
 - Zero ants remain. Then its life is shown once more (§15.5).
+- The queen dies when the worm kills her, or when nobody feeds her for ten minutes (§8.3).
 - When the queen dies nobody takes her place, and there will be no more larvae. Until v0.6 that was the end. Now the colony lives on until its last ant is gone, and as soon as she is dead a button in the top right corner leads to the start picture. The number of larvae turns amber.
 
 ### 8.6 Hunger
 
-- Every ant lives on a reserve and refills it from the food pool, wherever it is: food passes from mouth to mouth, so nobody has to come to the granary to eat.
-- **When there is too little food, ants share it evenly.** An ant that needs less than its share leaves the rest to the others. Larvae get what the ants leave.
+**Food is really eaten** (since the second round of v0.8, `sim/eating.gd`). Until then every ant lived off the stores from wherever it was, and the heap just shrank. Now somebody takes every crumb that goes:
+
+- **At the heap.** An ant that has used up nearly half of what it can live on (`eats_from`) goes to the nearest store and eats a crumb there. That is about three times as much as it needs. The rest stays in its crop, for others.
+- **From mouth to mouth.** A hungry ant (`begs_from`) that meets one with something in its crop gets it from her. They stand head to head for a moment. So two or three ants that come to the heap feed all the others. Real ants do the same: foragers carry food home in the crop, their "social stomach", and [what each of them brings reaches almost every ant of the colony](https://pmc.ncbi.nlm.nih.gov/articles/PMC6681937/).
+- **Outside** ants eat where they find food, before they take a crumb home. They come home with a full crop as well. One that is too hungry gives up looking, and goes home to eat.
+- **Larvae and the queen** cannot come to the heap. Nurses bring them their food (§8.2, §8.3). What the larvae leave of a crumb the nurse keeps in her crop, and as long as there is enough in there she feeds the next ones from mouth to mouth.
+- **When the stores are empty ants share evenly.** If two meet of whom one has clearly more in it than the other, it gives as much as makes them even. And an ant that is about to starve eats the crumb that it was carrying home.
+- **While there is alarm nobody eats.**
 - **Each ant can go its own time without food,** from `ant_starve_time_min` to `ant_starve_time_max` (2.5 to 7.5 minutes to start with). It is drawn at birth and stays with the ant for life. In a shortage the leanest die first, which leaves more for the others, so a colony shrinks to what its food supports. If all ants were alike they would all starve in the same minute.
+- **Your ant eats by itself,** whenever it stands at a heap or at food outside, without stopping, and others feed it as it passes. It lasts `yours_lasts`, a little over eight minutes, longer than any other. So you only notice hunger when you stay far out: after five minutes its outline begins to fade, and it gets slower, down to half its speed (`faint_from`, `faint_speed`). In the end it starves like any other.
 
 ### 8.7 A second nest
 
 Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens is what a colony is for, and most new colonies [begin with one that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html).
 
 - **A strong colony raises young queens:** from `queens_from`, 30 ants, on, two of the eggs become larvae that eat three times as much, and then young queens with wings. On a quiet day they walk out of the nest and fly off.
-- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony lives, but hardly grows: in four that were played for 40 minutes it had between 13 and 18 ants at the end. With three workers, as in the small nest that one could begin with until then, the first worm killed the queen every time.
+- **One of them founds a nest of her own.** After `founding_time`, a minute and a half, she has raised her first ants: eight, two of them soldiers (`daughter_start`). It has a single chamber. Left alone such a colony grows slowly: six of them had between 16 and 21 ants after 30 minutes. With three workers, as in the small nest that one could begin with until then, the first worm killed the queen every time.
 - **Its ground joins ours.** A second notch beside your ant, golden, points to the edge where one goes over. Walk on over the edge there, and you come out on the other side, with what you carry. So you can bring the young colony crumbs, and even larvae.
 - **Both live on all the time,** each with its own food, worms and thief ants, whether you are there or not. That is the bet: whoever looks after the one leaves the other alone.
 - **If one of them dies, you go on in the other.** It is over when both are dead.
@@ -826,6 +839,8 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - A digging ant turns to where the thumb aims, leans into the ground, bites, and rakes the loose earth back under its body with its front feet. Real ants [dig with their jaws and push the soil back with their front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/).
   - A soldier is a little longer than a worker, and has a much larger head and larger jaws.
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
+  - **Crumbs are laid down and taken up** (second round of v0.8, `game/colony_renderer.gd`). Each has a place of its own on the heap, always as low as it can lie, and stays there. An ant bows, and the crumb goes in an arc from its jaws to its place, or back. One that is let go of on the way falls to the floor.
+  - **Eating is seen.** The crumb in an ant's jaws gets smaller with every bite. Two ants that share food step up to each other, stroke each other with their feelers, and a golden drop goes from mouth to mouth. A larva nibbles at its piece. The queen fills out when she has eaten.
   - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
   - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
@@ -1121,6 +1136,17 @@ Decided on the same day: *does it stay alive when you know it?* Most of what §1
 
 **The numbers.** All of it together was too hard at first: with a player who scouts, digs and raises the alarm a colony had 11 ants after 30 minutes, where it had 18 before. Age cost it four of them, thief ants and the night three to four each, and digging worms one. So ants live longer now, thief ants come later and take less, more ants go out at night, and worms get stronger more slowly and come less often. With that it has 24 (21 to 28 in four colonies), and in 30 minutes four worms come, of which not quite three are killed. A small nest begins with five ants instead of three, one of them a soldier. So it has about 11 after 30 minutes, as many as before; with three it had 4.
 
+**Second round** — what was said on 25 December 2026, after v0.8 was handed over:
+
+- **Putting food down is to be seen,** "instead of just teleporting to the pile" (§11.3).
+- **Food is to be eaten physically,** by larvae and the queen too (§8.6, §8.3). Until then only larvae were really fed.
+- **The alarm button is a thumb's width away from the other one** (§11.1), so that nobody presses it by accident.
+- **How a supercolony works,** and what would join the two nests, is to be decided later. Real ones are [many nests of one species that belong together](https://en.wikipedia.org/wiki/Ant_supercolony), and ants go freely between them. Here the player alone goes over so far (§8.7).
+
+**The numbers** are what they were. Six colonies each were played with the old way of eating and with the new one. With a player who scouts, digs and raises the alarm they have 20 and 21 ants after 30 minutes, and 26 and 25 after 40. Left alone they have 15 and 14 after 30. A queen is fed about every two minutes and has laid 36 eggs in 40. Ants use up about a seventh of what they can live on before they eat or are fed again, and with a player nobody starves. An ant costs more than before, because the queen eats 5 of food for each egg, but less is wasted: a nurse keeps what the larvae leave.
+
+A small nest has 12 ants after 30 minutes, one more than before. A second nest that is left alone has about 19 after 30 minutes, where it had 13 to 18 after 40. That comes from a mistake that this brought to light: when the stores were empty and there were larvae, every idle worker went to nurse them, again and again, and nobody went out to look for food.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1150,8 +1176,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
 - **How an ant steps across a gap** (§6.1) — the decision was that it can step to a surface that faces it. Stepping over a hole in its way, facing the gap for a moment first, and stepping across rather than being turned back are defaults I added: without them it still got stuck, or set off when it was not asked to.
-- **Every ant eats, wherever it is** (§8.6) — the decision was that ants share evenly and each lasts its own time. That those outside eat too is a default I added. If only the ants at home ate, the soldiers would get to every crumb first, and a hungry colony would end up mostly soldiers.
-- **The queen does not eat** (§8.6) — nothing says that she does, and so she cannot starve.
+- **How ants eat in detail** (§8.6) — the decisions were that a hungry ant eats at the heap and then feeds others it meets, that ants outside eat where they find food, that workers feed the queen, two eggs for a crumb, and that she starves after about ten minutes. From which hunger on they go, that food goes to the queen first, that ants share evenly when the stores are empty, that nobody eats during alarm, and that your ant is faint before it starves by how much, are defaults I added.
+- **The queen lays when she is fed so that she lives, too** (§8.3) — because a crumb is good for two eggs, whoever brings it and why. So a colony with food in its stores raises a few ants even while nothing comes in.
 - **The queen counts each larva as the ant it will be** (§8.3) — the decision was that she lays by the food that comes in beyond what the ants eat. Counting the larvae too is a default I added. Otherwise she notices them only once they are ants, and has laid a few too many by then.
 - **How a colony starts** (§15.1) — all ants with full reserves, and split between the castes exactly at the ratio, so that chance cannot start a colony without workers. The player's ant starts in the top chamber, the other workers around the granary, where they will come across a trail, and the soldiers with the brood. Later ants are drawn one by one and born in the nursery.
 - **Where the entrance, granary, nursery and queen are** (§4.8) — in the hand-made nest: the top of the shaft, the second chamber, and the lowest one for both brood and queen. Detecting chambers (§4.5) replaces the last three.
