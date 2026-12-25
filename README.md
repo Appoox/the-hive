@@ -128,6 +128,16 @@ grows back outside. `own_nests=0` puts all of them into the hand-made nest, and
 After pulling changes, run `tools/check.sh` or open the editor once first:
 Godot finds new classes only then.
 
+## The icon and the splash screen
+
+`tools/draw_art.gd` draws them in the game's own colours and writes them to `art/`.
+Run it again when the look of the ground or of the ants has changed. It needs a
+screen, so without `--headless`:
+
+```sh
+"$GODOT" --path . -s res://tools/draw_art.gd
+```
+
 ## After deleting or renaming a scene or script
 
 Delete `.godot/` and `android/build/` before the next Android export. A stale

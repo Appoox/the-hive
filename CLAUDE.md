@@ -195,7 +195,7 @@ played (`DESIGN.md` §15.5):
 - [x] Item 3 — a colony that lives on without its queen (`DESIGN.md` §8.5), and how its end is shown (`sim/chronicle.gd`, `game/end/`)
 - [x] Item 4 — hands that show the strokes (`game/hud/hands.gd`)
 - [x] Item 5 — a nest of its own for every game (`sim/nest_plan.gd`, `DESIGN.md` §4.7)
-- [ ] Item 6 — the icon and the splash screen
+- [x] Item 6 — the icon and the splash screen (`art/`, drawn by `tools/draw_art.gd`)
 - [ ] Item 7 — play it, and then your friend
 
 ### v0.4 — done

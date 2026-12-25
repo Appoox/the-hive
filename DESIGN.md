@@ -186,6 +186,7 @@ res://
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
     maps/                   #   Hand-made maps
+  art/                      # The icon and the splash screen, drawn by tools/draw_art.gd (§15.5)
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     checks/                 #   Claude's own checks by touch, and measurements (§13). Godot ignores it
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
@@ -211,6 +212,9 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 | Physics → Common → Physics Ticks per Second | 20 | Drives the fixed sim tick (§3.1) |
 | Application → Run → Main Scene | `res://game/nest_view/nest_view.tscn` as a **path**, not a `uid://` | Path references survive cache rebuilds. `res://main.tscn` until item 11 |
 | Android export → Architectures | `arm64-v8a` | The OnePlus 12's ABI |
+| Application → Boot Splash → Image, Stretch Mode | `res://art/splash.png`, Cover | Fills every screen; what does not fit is cut off at the sides (§15.5) |
+| Application → Boot Splash → Minimum Display Time | 1000 | Or it could be gone before anybody has seen it |
+| Application → Config → Icon | `res://art/icon.png` | The phone's icon has layers of its own, in the Android export |
 
 ### 2.7 Godot file conventions
 
@@ -1012,7 +1016,7 @@ Decided on 25 December 2026:
 - **Nobody wins.** A strong colony goes on until it is lost.
 - **A colony is kept** when you leave the app, and stands still while it is closed.
 - **Tune and Colony stay in the build** for now.
-- **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`.
+- **An icon and a splash screen of its own,** instead of Godot's. Claude draws both for now, from the nest and the ants of the game. Both are set in `project.godot`, and the icon in `export_presets.cfg` too.
 
 **In this order:**
 
@@ -1021,7 +1025,7 @@ Decided on 25 December 2026:
 3. **A colony without its queen** lives on (§8.5). **When its last ant is gone** the view goes out to the whole nest (`game/end/end_picture.gd`), and its life goes by once more in five to eleven seconds: the nest grows as it was dug, bite by bite, and below it a curve shows how many ants there were. Every worm has its mark there, crossed out if it was killed, and so has the queen's death. Then there are five numbers: minutes lived, ants at most, larvae raised, crumbs brought home, and worms killed of those that came. A touch goes straight to these. What it needs is noted from the first tick on in `sim/chronicle.gd`.
 4. **Hands that show the strokes** (`game/hud/hands.gd`), moving over the place where the thumb should go. How to walk comes right at the beginning. How to take a crumb and how to put it down come when the button is there for it for the first time, and how to raise the alarm when a worm can be seen or smelled. How to close a tunnel comes after that, when there is a worm and a tunnel to close. How to dig comes when the ant stands in the nest and it is crowded, or after 75 seconds. Each goes for good once it has been done, on this device, and rests for a while after three rounds.
 5. **A nest of its own for every game** (`sim/nest_plan.gd`, §4.7). 240 of them were looked through: every chamber can be reached from every entrance, and the queen and the brood have the room they need. Colonies do as well in them as in the hand-made one, with 28 ants on average after half an hour in both. `tools/colony_run.gd` plays in them too.
-6. The icon and the splash screen.
+6. **The icon and the splash screen** (`art/`): the player's ant with a crumb in its jaws, at home in a chamber. `tools/draw_art.gd` draws both from shapes, with the game's own ground and colours, and can draw them again when those change. The icon comes in three layers for the phone: the chamber behind, the ant in front, and the ant all in white, for phones that colour all icons alike. An Android phone shows the icon by itself for a moment when the app starts, and then comes the splash screen. The splash screen has no name on it, because there is no text anywhere (`NOT_IN_V1.md` #25).
 
 ---
 
