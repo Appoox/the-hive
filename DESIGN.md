@@ -227,6 +227,7 @@ res://
   art/                      # The icon and the splash screen, drawn by tools/draw_art.gd (§15.5)
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     checks/                 #   Claude's own checks by touch, and measurements (§13). Godot ignores it
+    models/                 #   Models for the new look, as Python for Blender (§15.10). Godot ignores them too
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
     colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
     touch_button.gd

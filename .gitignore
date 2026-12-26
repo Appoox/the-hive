@@ -8,8 +8,9 @@
 *.aab
 *.idsig
 
-# What the checks in tools/checks/ write.
+# What the checks in tools/checks/ write, and what Python leaves beside the models for Blender.
 /tools/checks/out/
+/tools/models/__pycache__/
 
 # .uid files must always be committed: they are how resource references
 # survive file moves (CLAUDE.md, Godot file rules). Re-include them
