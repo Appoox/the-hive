@@ -52,6 +52,8 @@ var rich := 0.0
 var seeds := 0
 var full := 0
 var has_carried := false
+# Which of those are gone, out of `full`, if somebody has picked them (Climbing). Those that fall are the last ones first.
+var picked := PackedInt32Array()
 # How much of its leaves it has, and how far it has withered, both from 0 to 1. One that is dying is gone after that.
 var leaves := 1.0
 var withered := 0.0
@@ -103,6 +105,17 @@ func height() -> float:
 # How thick its stem is, from the middle to the side, in tiles, as far as anybody has to walk around it.
 func stem() -> float:
 	return STEMS[species] * grown if grown >= STIFF_FROM else 0.0
+
+
+# The numbers of the seeds that still hang on it (Limbs.fruits).
+func hanging() -> PackedInt32Array:
+	var left := PackedInt32Array()
+	for i in range(full):
+		if left.size() == seeds:
+			break
+		if not i in picked:
+			left.append(i)
+	return left
 
 
 # Whether it is in bloom, `year` seasons after the last winter.

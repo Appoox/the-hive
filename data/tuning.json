@@ -275,6 +275,15 @@
     "ages_by": 0.25,
     "wanted": 2
   },
+  "climbing": {
+    "_comment": "Ants up on plants (DESIGN.md §10.10). They are `pace` times as fast there as on the ground. Pushed against a leaf or a stem your ant goes round to the other side after goes_round_in seconds. It takes a seed off the plant from fruit_reach tiles away. When seeds are ripe, `fetchers` workers at a time climb for them by themselves if they come within sees_seeds_from tiles of the plant, and lets_fall is how likely each is to let a few fall for those below, as a share. Without this section nobody climbs.",
+    "pace": 0.5,
+    "goes_round_in": 0.2,
+    "fruit_reach": 0.75,
+    "fetchers": 2,
+    "sees_seeds_from": 3.0,
+    "lets_fall": 0.5
+  },
   "trees": {
     "_comment": "The oak and the pine at opposite edges of the surface (DESIGN.md §10.9). Their bark sticks out sticks_out tiles onto the map, and their leaves reach crown tiles further. Mushrooms and twigs that come from nowhere lie under a tree this often: falls_near, as a share. At the bark they take shade of the light, as a share, which makes plants grow more slowly there. Leaves fall leaves_far times as thickly far from the oak as they would without trees. Without this section there are no trees.",
     "sticks_out": 6.5,

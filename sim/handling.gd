@@ -122,6 +122,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_PEBBLE
 	if ant.carried == Ant.Carried.RESIN:
 		return Deed.STICK_RESIN if is_in_nest and ant.position.distance_to(world.nest.store_near(ant.position).place) <= granary_reach else Deed.PUT_DOWN_RESIN
+	if ant.plant_id >= 0:
+		# Up on a plant there is nothing but what hangs there. Whatever it has in its jaws it may let fall from up there.
+		return Deed.TAKE_FOOD if world.climbing().seed_near(ant, world) >= 0 else Deed.NONE
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
@@ -249,6 +252,9 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.foods().store_piece(ant, world)
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
+			if ant.plant_id >= 0:
+				world.climbing().let_fall(scene.jaws_place(ant), ant.perch.z, ant.load_kind, world, true)
+				return
 			scene.drop_crumb(scene.jaws_place(ant), ant.load_kind, true)
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
@@ -389,6 +395,8 @@ func _can_found_store(ant: Ant, nest: NestSim) -> bool:
 
 # What the crumb is of that the ant would take up here, for the button's sign.
 func kind_here(ant: Ant, world: World) -> Crumb.Kind:
+	if ant.plant_id >= 0:
+		return world.surface.plants.find(ant.plant_id).crumb() as Crumb.Kind
 	var scene := world.scenes[ant.scene_id]
 	var loose := scene.loose_crumb_near(ant.position, take_reach)
 	if loose >= 0:
@@ -405,6 +413,9 @@ func kind_here(ant: Ant, world: World) -> Crumb.Kind:
 # Takes the crumb away from wherever the ant has found it: deed_for() has made sure that
 # there is one.
 func _take_crumb(ant: Ant, world: World) -> void:
+	if ant.plant_id >= 0:
+		ant.load_kind = world.climbing().pick(ant, world.climbing().seed_near(ant, world), world) as Crumb.Kind
+		return
 	var scene := world.scenes[ant.scene_id]
 	var loose := scene.loose_crumb_near(ant.position, take_reach)
 	var body := scene.remains_near(ant.position, food_reach)

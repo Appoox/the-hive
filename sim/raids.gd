@@ -676,7 +676,8 @@ func _snap(world: World) -> void:
 	if worm.bite_rest > 0.0 or worm.state == Worm.State.SINKING or worm.state == Worm.State.DIGGING:
 		return
 	var scene := world.scenes[worm.head.scene_id]
-	var caught := SpatialIndex.nearest(scene.ants, Ant.Caste.WORKER, worm.mouth())
+	# One that is up on a plant is out of its reach.
+	var caught := SpatialIndex.nearest_of(scene.ants, worm.mouth(), INF, func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and ant.plant_id < 0)
 	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]) * SNAPS_WITHIN:
 		return
 	world.kill(caught, true)

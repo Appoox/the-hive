@@ -130,7 +130,8 @@ func update(world: World, dt: float) -> void:
 			ant.state = Ant.State.EATING
 			ant.rest_left = 0.0
 	for ant in world.surface.ants:
-		_eat_outside(ant, world)
+		if ant.plant_id < 0:
+			_eat_outside(ant, world)
 	_ticks += 1
 	if _ticks % LOOK_TICKS == 0:
 		_let_them_share(world)
@@ -259,7 +260,7 @@ func _feed_yours(ant: Ant, world: World) -> void:
 
 func _eat_outside(ant: Ant, world: World) -> void:
 	if ant.busy_left > 0.0 or ant.meal_left > 0.0 or ant.carried != Ant.Carried.NOTHING \
-			or (not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD):
+			or (not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD) or ant.plant_id >= 0:
 		return
 	if ant.hunger() >= (YOURS_FROM if ant.is_steered else begs_from):
 		var source := world.surface.food_near(ant.position, world.food_reach())

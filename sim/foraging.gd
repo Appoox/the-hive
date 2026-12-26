@@ -438,7 +438,13 @@ func take_over(ant: Ant) -> void:
 	ant.stride_left = stride
 	ant.search_left = search_time
 	ant.rest_left = 0.0
-	if ant.insect_id >= 0:
+	if ant.plant_id >= 0:
+		# Down from there first (Climbing).
+		ant.state = Ant.State.CLIMBING
+		ant.climbs_for = ant.plant_id
+		ant.seed_wanted = -1
+		ant.work_left = Climbing.PATIENCE
+	elif ant.insect_id >= 0:
 		ant.state = Ant.State.PULLING
 	elif ant.has_food() or (ant.has_drunk and ant.scene_id == SceneSim.SceneId.SURFACE):
 		ant.state = Ant.State.RETURNING

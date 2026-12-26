@@ -72,6 +72,8 @@ const SQUARE := 3.0
 const HALF_OF_IT := 3.0
 # An ant is this wide, from its middle to its side, in tiles.
 const HALF_ANT := 0.3
+# How high up a seed hung that falls by itself, as a share of how high the plant is.
+const FALLS_FROM := 0.75
 # A seed that an ant loses falls somewhere in this part of its way home, as shares of that.
 const LOST_AT := Vector2(0.1, 0.85)
 # In spring so many seeds of a place where food has lain all winter grow beside it.
@@ -193,6 +195,14 @@ func add(species: Plant.Species, place: Vector2) -> Plant:
 	return plant
 
 
+# The one with this id, or null if it is gone.
+func find(id: int) -> Plant:
+	for plant in all:
+		if plant.id == id:
+			return plant
+	return null
+
+
 # Those that may stand within so many tiles of a place, and some that stand a little further off.
 func near(place: Vector2, within: float) -> Array:
 	_note_all()
@@ -291,6 +301,7 @@ func _carry(plant: Plant, seasons: Seasons, rng: Rng) -> void:
 	if (seasons.year < Plant.RIPENS[plant.species].x or seasons.year >= 3.0) if seasons.is_on else plant.grown < 1.0:
 		return
 	plant.has_carried = true
+	plant.picked.clear()
 	plant.full = roundi(carries * Plant.SEEDS[plant.species] * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ))
 	plant.seeds = plant.full
 
@@ -302,7 +313,8 @@ func _let_fall(plant: Plant, world: World, is_cold: bool, rng: Rng) -> void:
 	plant.falls_due += plant.full * LOOKS_EVERY / lasts if not is_cold else float(plant.seeds)
 	while plant.falls_due >= 1.0 and plant.seeds > 0:
 		plant.falls_due -= 1.0
-		drop_seed(plant, world.surface, rng)
+		var place := drop_seed(plant, world.surface, rng)
+		world.report(SimEvent.Type.SEED_FELL, world.surface.id, place, roundi(plant.height() * FALLS_FROM * 100.0))
 
 
 # In seconds.

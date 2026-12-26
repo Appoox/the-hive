@@ -438,6 +438,16 @@ const SLIDERS := {
 			["trees", "shade", 0.0, 0.9, 0.05, ""],
 			["trees", "leaves_far", 0.0, 1.0, 0.05, "x"],
 		],
+		"climbing": [
+			["climbing", "pace", 0.1, 1.5, 0.05, "x"],
+			["climbing", "goes_round_in", 0.05, 1.0, 0.05, " s"],
+			["climbing", "fruit_reach", 0.25, 2.0, 0.05, " tiles"],
+		],
+		"fetching": [
+			["climbing", "fetchers", 0, 12, 1, ""],
+			["climbing", "sees_seeds_from", 0.5, 10.0, 0.5, " tiles"],
+			["climbing", "lets_fall", 0.0, 1.0, 0.05, ""],
+		],
 	},
 	"build": {
 		"stones": [

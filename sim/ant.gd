@@ -14,8 +14,8 @@ enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBL
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last thirteen does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving and Resin say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last fourteen does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin and Climbing say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -36,6 +36,7 @@ enum State {
 	TIDYING,         # Carrying waste out to the heap, or on its way to fetch it, or home again.
 	PAVING,          # Laying small stones on a hill outside, or on its way there, or home again.
 	BRINGING_RESIN,  # On its way to a drop of resin, or to the store with it.
+	CLIMBING,        # On its way to a plant with ripe seeds, or up on it.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -200,6 +201,27 @@ var clay_to_press := 0
 var wall_due := 0.0
 var wall_owed := 0.0
 var is_pressing := false
+# If it is up on a plant (Climbing): on which, by its id, or -1. On which of its limbs (Limbs), how far along that, as a share, on which side
+# of it, 1 for the upper or the right one and -1 for the other, and which way it goes there, 1 toward the tip.
+var plant_id := -1
+var limb := 0
+var limb_at := 0.0
+var limb_side := 1
+var limb_way := 1
+# Where that is in space, in tiles from where the plant stands, and which way is ahead and up for it there.
+var perch := Vector3.ZERO
+var perch_ahead := Vector3(0.0, 0.0, 1.0)
+var perch_up := Vector3(1.0, 0.0, 0.0)
+# For how long the thumb has pushed it against its limb, and for how long more it keeps to the one that it has just gone over to, both in
+# seconds. And the drag that it got onto the plant with, until the thumb turns or lifts.
+var goes_round_for := 0.0
+var keeps_to_it := 0.0
+var drag_on := Vector2.ZERO
+# If it climbs for seeds by itself: which plant, which of its seeds, or -1, and on which limb and how far along that it gets at it.
+var climbs_for := -1
+var seed_wanted := -1
+var climbs_to := -1
+var climbs_along := 0.0
 # The dead insect that it has hold of: its id, or -1, and at which place around its edge.
 var insect_id := -1
 var hold := 0

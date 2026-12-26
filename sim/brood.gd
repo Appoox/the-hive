@@ -320,7 +320,7 @@ func _look_after(world: World) -> void:
 				return
 			continue
 		var passer_by := SpatialIndex.nearest_of(world.surface.ants, larva.place, NOTICED_FROM,
-			func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING)
+			func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING and ant.plant_id < 0)
 		if passer_by != null:
 			take(passer_by, larva)
 			passer_by.state = Ant.State.CARRYING_BROOD

@@ -100,7 +100,8 @@ func update(world: World, dt: float) -> void:
 	if lies:
 		_dig(world, dt)
 		for ant in world.surface.ants:
-			_leave_track(ant)
+			if ant.plant_id < 0:
+				_leave_track(ant)
 	_cover(world, dt, lies)
 
 
@@ -237,7 +238,7 @@ func _buried_near(place: Vector2, reach: float, surface: SurfaceSim) -> SurfaceS
 func _dig(world: World, dt: float) -> void:
 	_digs_left = maxf(_digs_left - dt, 0.0)
 	var ant := world.find_ant(world.possessed_id)
-	if ant == null or ant.scene_id != SceneSim.SceneId.SURFACE:
+	if ant == null or ant.scene_id != SceneSim.SceneId.SURFACE or ant.plant_id >= 0:
 		return
 	var way := way_to_dig(ant, world)
 	if way == Vector2.ZERO:

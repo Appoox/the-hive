@@ -222,7 +222,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if ant.crossing or ant.hole_distance > 0.0:
 		ant.is_in_dirt = false  # The dirt from its own bite is no hindrance: it rakes that back.
 	# How far it can go this tick at full drag.
-	var distance := _full_speed(ant) * dt
+	var distance := full_speed(ant) * dt
 	var was_crossing := ant.crossing
 	if ant.crossing:
 		# Crossing its hole or a gap, it has nothing underfoot, and is on its way to
@@ -286,7 +286,7 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 	ant.digging = false
 	ant.hole_distance = 0.0  # If it has just dug, the field knows how to go on from there.
 	_feel_dirt(ant, terrain)
-	var distance := _full_speed(ant) * share * dt
+	var distance := full_speed(ant) * share * dt
 	if ant.crossing:
 		distance = _cross(ant, terrain, distance)
 	else:
@@ -317,7 +317,7 @@ func flee(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> void:
 	ant.digging = false
 	ant.hole_distance = 0.0
 	_feel_dirt(ant, terrain)
-	var distance := _full_speed(ant) * dt
+	var distance := full_speed(ant) * dt
 	if ant.crossing:
 		_cross(ant, terrain, distance)
 	else:
@@ -362,12 +362,12 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 	_feel_dirt(ant, terrain)
 	if ant.crossing:
 		# It was on its way over a gap when it stopped being in a hurry.
-		_cross(ant, terrain, _full_speed(ant) * dt)
+		_cross(ant, terrain, full_speed(ant) * dt)
 	else:
 		_stay_on_surface(ant, terrain)
 	if not ant.crossing and ant.is_on_surface() and _turn(ant, dt) and share > 0.0:
 		var before := ant.position
-		var distance := _full_speed(ant) * share * dt
+		var distance := full_speed(ant) * share * dt
 		_crawl(ant, terrain, distance)
 		ant.stride_left -= distance
 		if ant.position == before:
@@ -386,7 +386,7 @@ func walk(ant: Ant, share: float, dt: float, ground: SurfaceSim = null) -> void:
 	var way := Vector2.from_angle(ant.bearing)
 	var rise := ground.rise(ant.position, way) if ground != null else 0.0
 	ant.is_climbing = rise != 0.0
-	var distance := _full_speed(ant) * share * dt * (climbing_speed(rise) if rise != 0.0 else 1.0) * (ground.pace_at(ant.position) if ground != null else 1.0)
+	var distance := full_speed(ant) * share * dt * (climbing_speed(rise) if rise != 0.0 else 1.0) * (ground.pace_at(ant.position) if ground != null else 1.0)
 	ant.position += way * distance
 	ant.stride_left -= distance
 
@@ -409,7 +409,7 @@ func step_cost() -> float:
 
 
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
-func _full_speed(ant: Ant) -> float:
+func full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
 		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour \
 		* lerpf(1.0, stiff_share, ant.chill) * (burden_share if ant.burden != null else 1.0)
@@ -543,7 +543,7 @@ func _step_across(ant: Ant, terrain: Terrain, drag: Vector2, dt: float) -> bool:
 		return false
 	if _face_gap(ant, dt):
 		_set_off(ant, terrain, _place_across(ant, terrain, drag, far_side))
-		_cross(ant, terrain, _full_speed(ant) * dt)
+		_cross(ant, terrain, full_speed(ant) * dt)
 	return true
 
 

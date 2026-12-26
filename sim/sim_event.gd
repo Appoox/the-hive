@@ -49,6 +49,7 @@ enum Type {
 	ANT_WOKE_UP,
 	SNOW_DUG,
 	WORM_BROKE_GROUND,
+	SEED_FELL,  # It lies there now. From how high up is in subject_id, in hundredths of a tile.
 }
 
 var type: Type

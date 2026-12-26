@@ -375,6 +375,8 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 	for ant in ants:
 		if not ant.is_steered and (ant.state >= Ant.State.CARRYING_BROOD or ant.busy_left > 0.0):
 			continue  # Those are up to Brood and Defence, or are eating.
+		if ant.plant_id >= 0:
+			continue  # It is up on a plant (Climbing).
 		var before := ant.position
 		if litter != null and litter.is_dragging(ant) and not ant.is_steered:
 			litter.drag(ant, self, movement, dt)
