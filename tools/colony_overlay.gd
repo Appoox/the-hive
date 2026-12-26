@@ -119,6 +119,7 @@ func _build_panel() -> void:
 	_restart_button = _new_button("Restart", _restart)
 	time_row.add_child(_restart_button)
 	time_row.add_child(_new_button("Worm", driver.send_worm))
+	time_row.add_child(_new_button("Rain", driver.send_rain))
 
 
 func _fit_to_screen() -> void:

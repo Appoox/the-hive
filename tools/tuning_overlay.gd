@@ -316,6 +316,27 @@ const SLIDERS := {
 			["thieves", "takes_most", 0, 12, 1, " larvae"],
 		],
 	},
+	"sky": {
+		"rain": [
+			["weather", "rain_every", 30.0, 1800.0, 30.0, " s"],
+			["weather", "rain_lasts", 5.0, 240.0, 5.0, " s"],
+			["weather", "clouds_before", 0.0, 120.0, 5.0, " s"],
+			["weather", "scent_in_rain", 1.0, 120.0, 1.0, " s"],
+			["weather", "outings_in_rain", 0.0, 1.0, 0.05, "x"],
+		],
+		"mud": [
+			["weather", "softens", 0.1, 1.0, 0.05, "x"],
+			["weather", "soaks_down", 0.0, 60.0, 1.0, " tiles"],
+			["weather", "dries_in", 10.0, 600.0, 10.0, " s"],
+		],
+		"flood": [
+			["weather", "runs_in", 0.0, 2.0, 0.05, " tiles/s"],
+			["weather", "wall", 0.05, 0.6, 0.05, " tiles"],
+			["weather", "seeps", 0.0, 10.0, 0.25, " t/min"],
+			["weather", "drowns_in", 0.0, 120.0, 5.0, " s"],
+			["weather", "rots", 0.0, 2.0, 0.05, " /s"],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -412,7 +433,7 @@ func _build_panel() -> void:
 	top.add_child(_reset_button)
 
 	var group_row := _new_row(column)
-	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are seven of them.
+	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are eight of them.
 	for group: String in SLIDERS:
 		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group))
 		_last_page[group] = SLIDERS[group].keys()[0]

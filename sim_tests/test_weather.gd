@@ -1,0 +1,341 @@
+extends GutTest
+# Rain (sim/weather.gd, sim/water.gd, DESIGN.md §10.5): what it does outside, how it runs into the nest, and
+# what a wall of earth, a closed tunnel and the ants do about that.
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+
+var tuning: Dictionary
+var world: World
+var nest: NestSim
+var surface: SurfaceSim
+
+
+func before_each():
+	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 1, "starting_food": 400}, true)
+	tuning["worm"]["first_arrival"] = 1e9
+	tuning["thieves"]["first_arrival"] = 1e9
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["weather"].merge({"first_rain": 1e9, "rain_every": 600.0, "rain_lasts": 40.0, "clouds_before": 20.0, "scent_in_rain": 5.0,
+		"softens": 0.5, "soaks_down": 10.0, "dries_in": 60.0, "runs_in": 0.4, "wall": 0.15, "seeps": 0.0, "in_water": 0.5, "drowns_in": 10.0, "rots": 0.5}, true)
+	_build()
+
+
+func _build() -> void:
+	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+	nest = world.nest
+	surface = world.surface
+
+
+func _tick(seconds: float) -> void:
+	for i in range(roundi(seconds / world.tick_seconds)):
+		world.tick(TickInput.away())
+
+
+func _let_it_rain() -> void:
+	var input := TickInput.away()
+	input.send_rain = true
+	world.tick(input)
+
+
+func _take_walls_away() -> void:
+	surface.earth.heights.fill(0.0)
+
+
+func _water() -> int:
+	return nest.terrain.water.count if nest.terrain.water != null else 0
+
+
+# How many of the full cells have open ground without water right below them.
+func _hanging() -> int:
+	var terrain := nest.terrain
+	var hanging := 0
+	for i in range(terrain.water.cells.size()):
+		var cell := Vector2i(i % terrain.width, floori(float(i) / terrain.width))
+		if terrain.water.cells[i] == 1 and not terrain.is_solid(cell + Vector2i.DOWN) and not terrain.is_wet(cell + Vector2i.DOWN):
+			hanging += 1
+	return hanging
+
+
+# --- When it rains -------------------------------------------------------------------------------
+
+func test_it_clouds_over_rains_and_stops():
+	tuning["weather"]["first_rain"] = 30.0
+	_build()
+	assert_eq(world.weather().clouds(), 0.0)
+	_tick(20.0)
+	assert_almost_eq(world.weather().clouds(), 0.5, 0.05, "the clouds come first")
+	assert_eq(world.weather().rain, 0.0)
+	_tick(15.0)
+	assert_gt(world.weather().rain, 0.9)
+	assert_gt(world.weather().wet, 0.1)
+	_tick(60.0)
+	assert_eq(world.weather().rain, 0.0, "it lasts for 40 seconds, or a third more")
+	assert_gt(world.weather().next_in, 300.0)
+	assert_gt(world.weather().wet, 0.0, "the ground is still wet")
+	_tick(80.0)
+	assert_eq(world.weather().wet, 0.0)
+	var told := world.drain_events().filter(func(event: SimEvent) -> bool: return event.type in [SimEvent.Type.RAIN_BEGAN, SimEvent.Type.RAIN_ENDED])
+	assert_eq(told.map(func(event: SimEvent) -> int: return event.type), [SimEvent.Type.RAIN_BEGAN, SimEvent.Type.RAIN_ENDED])
+
+
+func test_without_the_section_it_never_does():
+	tuning.erase("weather")
+	_build()
+	_let_it_rain()
+	_tick(20.0)
+	assert_eq(world.weather().rain, 0.0)
+	assert_null(nest.terrain.water)
+
+
+# --- What it does outside ------------------------------------------------------------------------
+
+func test_it_washes_scent_away_outside_and_not_in_the_nest():
+	var place := surface.entrances[0].place + Vector2(10.0, 0.0)
+	surface.forage_scent.lay(place, 50.0)
+	nest.forage_scent.lay(nest.granary, 50.0)
+	_tick(5.0)
+	var outside := surface.forage_scent.at(place)
+	var inside := nest.forage_scent.at(nest.granary)
+	_let_it_rain()
+	_tick(20.0)
+	assert_lt(surface.forage_scent.at(place), outside * 0.2)
+	assert_gt(nest.forage_scent.at(nest.granary), inside * 0.5)
+
+
+func test_fewer_ants_go_out():
+	_let_it_rain()
+	_tick(10.0)
+	assert_almost_eq(world.weather().outings(), float(tuning["weather"]["outings_in_rain"]), 0.01)
+	assert_lt(nest.outings, 0.35)
+
+
+func test_soaked_soil_is_easier_to_dig_at_the_top():
+	var top := Vector2i(10, 4)
+	var deep := Vector2i(10, 200)
+	var dry := nest.terrain.dig_time_at(top)
+	var dry_deep := nest.terrain.dig_time_at(deep)
+	_let_it_rain()
+	_tick(30.0)
+	assert_almost_eq(nest.terrain.dig_time_at(top), dry * 0.5, dry * 0.05)
+	assert_eq(nest.terrain.dig_time_at(deep), dry_deep, "it does not get that far down")
+
+
+# --- What runs in --------------------------------------------------------------------------------
+
+func test_a_wall_of_earth_keeps_it_out():
+	assert_eq(world.weather().open_share(surface.entrances[0], surface.earth), 0.0, "a colony begins with a hill around its hole")
+	_let_it_rain()
+	_tick(30.0)
+	var with_wall := _water()
+	_build()
+	_take_walls_away()
+	assert_eq(world.weather().open_share(surface.entrances[0], surface.earth), 1.0)
+	_let_it_rain()
+	_tick(30.0)
+	assert_gt(_water(), 300, "without one the nest is flooded")
+	assert_lt(with_wall, _water() / 10.0)
+
+
+func test_a_gap_in_the_wall_lets_some_in():
+	var entrance := surface.entrances[0]
+	for y in range(surface.earth.height):
+		for x in range(surface.earth.width):
+			var from := Vector2(x + 0.5, y + 0.5) / EarthField.CELLS_PER_TILE - entrance.place
+			if absf(from.angle()) < PI / 4.0:
+				surface.earth.heights[y * surface.earth.width + x] = 0.0
+	assert_between(world.weather().open_share(entrance, surface.earth), 0.15, 0.35)
+	# And whoever drops enough earth there closes it.
+	for i in range(12):
+		surface.pour(entrance.place + Vector2.from_angle((i / 11.0 - 0.5) * PI / 2.0) * (entrance.radius + 1.2), 0.25)
+	assert_lt(world.weather().open_share(entrance, surface.earth), 0.03)
+
+
+func test_it_runs_down_to_the_lowest_place_and_fills_it_from_the_bottom():
+	_take_walls_away()
+	_let_it_rain()
+	_tick(25.0)
+	assert_eq(_hanging(), 0)
+	# The deepest cells that it has got to lie in the deepest chamber that there is a way to.
+	var lowest := 0
+	for i in range(nest.terrain.water.cells.size()):
+		if nest.terrain.water.cells[i] == 1:
+			lowest = maxi(lowest, floori(float(i) / nest.terrain.width))
+	var deepest := 0.0
+	for chamber in nest.layout.chambers:
+		deepest = maxf(deepest, chamber.floor_y)
+	assert_almost_eq(lowest / 8.0, deepest, 1.0)
+	assert_false(nest.terrain.water.runs[0].is_empty(), "one can see where it runs")
+
+
+func test_a_closed_tunnel_holds_it_up():
+	_take_walls_away()
+	var shaft := Vector2(nest.entrances[0].x, 1.5)
+	nest.terrain.fill_in(shaft, 1.4)
+	_let_it_rain()
+	_tick(30.0)
+	for i in range(nest.terrain.water.cells.size()):
+		if nest.terrain.water.cells[i] == 1:
+			assert_lt(floori(float(i) / nest.terrain.width) / 8.0, 3.0)
+			break
+	assert_lt(_water(), 200, "there is only the bit of shaft above it")
+
+
+func test_it_flows_on_into_what_is_dug_below_it():
+	_take_walls_away()
+	_let_it_rain()
+	_tick(25.0)
+	var had := _water()
+	var pool := Vector2.ZERO
+	for i in range(nest.terrain.water.cells.size() - 1, -1, -1):
+		if nest.terrain.water.cells[i] == 1:
+			pool = nest.terrain.cell_centre(Vector2i(i % nest.terrain.width, floori(float(i) / nest.terrain.width)))
+			break
+	world.weather().rain = 0.0
+	world.weather().left = 0.0
+	world.weather().next_in = 1e9
+	nest.terrain.hollow_out(pool + Vector2(0.0, 1.0), 1.1)
+	assert_gt(_hanging(), 0)
+	_tick(5.0)
+	assert_eq(_hanging(), 0)
+	assert_almost_eq(float(_water()), float(had), 3.0, "none is lost and none comes in")
+
+
+func test_it_seeps_away():
+	tuning["weather"]["seeps"] = 4.0
+	_build()
+	_take_walls_away()
+	_let_it_rain()
+	_tick(20.0)
+	assert_gt(_water(), 100)
+	world.weather().left = 0.1
+	_tick(60.0)
+	assert_eq(_water(), 0)
+
+
+func test_a_tunnel_closed_where_there_is_water_pushes_it_out():
+	_take_walls_away()
+	_let_it_rain()
+	_tick(15.0)
+	world.weather().left = 0.1
+	_tick(8.0)
+	var i := nest.terrain.water.cells.find(1)
+	var place := nest.terrain.cell_centre(Vector2i(i % nest.terrain.width, floori(float(i) / nest.terrain.width)))
+	nest.terrain.fill_in(place, 0.6)
+	_tick(0.1)
+	assert_false(nest.terrain.is_wet(nest.terrain.cell_at(place)))
+
+
+# --- What it means for the colony ----------------------------------------------------------------
+
+func test_the_larvae_are_carried_to_a_dry_chamber_and_back():
+	tuning["colony"]["starting_larvae"] = 5
+	tuning["weather"].merge({"drowns_in": 60.0, "seeps": 2.0}, true)
+	_build()
+	_take_walls_away()
+	var home := nest.nursery
+	_let_it_rain()
+	var was_elsewhere := false
+	for i in range(20 * 60):
+		world.tick(TickInput.away())
+		was_elsewhere = was_elsewhere or nest.nursery.y < home.y - 1.0
+	assert_true(was_elsewhere, "they go up")
+	_tick(120.0)
+	assert_eq(_water(), 0)
+	assert_almost_eq(nest.nursery.y, home.y, 1.0, "and down again when it is dry")
+	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DROWNED).size(), 0)
+
+
+func test_a_larva_that_nobody_fetches_drowns():
+	_take_walls_away()
+	var larva := world.colony.larvae[0]
+	_let_it_rain()
+	var gone := false
+	for i in range(20 * 60):
+		for ant in world.living_ants():
+			ant.state = Ant.State.IDLE
+			ant.position = nest.nursery + Vector2(0.0, -30.0) if ant.id < 0 else ant.position
+			ant.larva = null
+		for one in world.colony.larvae:
+			one.carrier_id = 999  # As if somebody were on the way for ever.
+		world.tick(TickInput.away())
+		if not larva in world.colony.larvae:
+			gone = true
+			break
+	assert_true(gone)
+	assert_true(world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DROWNED))
+
+
+func test_a_store_under_water_rots():
+	var store := nest.stores[0]
+	store.tidy(world.colony.crumbs_stored())
+	var had := world.colony.crumbs_stored()
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	var floor_cell := nest.terrain.cell_at(nest.floor_below(store.place) - Vector2(0.0, 0.05))
+	for y in range(4):
+		nest.terrain.water._terrain = nest.terrain
+		nest.terrain.water._fill(floor_cell - Vector2i(0, y))
+	nest.terrain.water._terrain = null
+	for ant in world.living_ants():
+		ant.reserve = ant.full_reserve
+	nest.queen.reserve = 1e6
+	world.weather().rain = 0.0
+	for i in range(100):
+		world.weather()._let_rot(world, 0.1)
+	assert_between(had - world.colony.crumbs_stored(), 4, 6)
+
+
+func test_ants_are_slow_in_water():
+	var ant := nest.ants[1]
+	var place := nest.floor_below(nest.nursery)
+	world.movement().place(ant, nest.terrain, place)
+	ant.move_intent = Vector2.RIGHT
+	for i in range(8):
+		world.movement().step(ant, nest.terrain, 0.05)
+	var from := ant.position
+	for i in range(4):
+		world.movement().step(ant, nest.terrain, 0.05)
+	var dry := ant.position.distance_to(from)
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	nest.terrain.water.cells.fill(1)
+	nest.terrain.water.count = nest.terrain.water.cells.size()
+	world.movement().in_water_share = 0.5
+	from = ant.position
+	for i in range(4):
+		world.movement().step(ant, nest.terrain, 0.05)
+	assert_true(ant.is_in_water)
+	assert_almost_eq(ant.position.distance_to(from), dry * 0.5, dry * 0.1)
+
+
+# --- Kept, and over two nests --------------------------------------------------------------------
+
+func test_it_is_kept_with_the_colony():
+	_take_walls_away()
+	_let_it_rain()
+	_tick(12.0)
+	var again := WorldState.give_back(WorldState.keep(world))
+	assert_eq(again.nest.terrain.water.count, _water())
+	for i in range(200):
+		world.tick(TickInput.away())
+		again.tick(TickInput.away())
+	assert_eq(again.nest.terrain.water.cells, nest.terrain.water.cells)
+	assert_eq(again.weather().rain, world.weather().rain)
+
+
+func test_an_older_colony_gets_weather_too():
+	world._weather = null
+	assert_true(world.retune(tuning))
+	assert_true(world.weather().is_on)
+	_tick(1.0)
+
+
+func test_the_same_seed_rains_alike():
+	tuning["weather"]["first_rain"] = 3.0
+	var sums := []
+	for run in range(2):
+		_build()
+		_take_walls_away()
+		_tick(30.0)
+		sums.append([hash(nest.terrain.water.cells), world.rng_state(), world.weather().left])
+	assert_eq(sums[0], sums[1])

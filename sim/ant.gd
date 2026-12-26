@@ -70,6 +70,8 @@ var heading := 0.0
 
 # Whether loose dirt fills the way where it is. Set by Movement.
 var is_in_dirt := false
+# Whether it is in water (Water), and slow because of that.
+var is_in_water := false
 
 # What the player wants, set by input and read by Movement. move_intent is a
 # direction in tile space, length 0 to 1, where the length scales speed.

@@ -1,0 +1,214 @@
+# sim/weather.gd
+# Rain (DESIGN.md §10.5). It washes scent off the ground outside, soaks into the soil, which is easier to
+# dig then, keeps most ants at home, and runs into every entrance that has no wall of earth around it
+# (Water). The sky clouds over a while before, so that there is time to get ready for it.
+class_name Weather
+extends RefCounted
+
+# The keys this class reads from the "weather" section of data/tuning.json: those that must be above 0, and
+# those that may be 0 too.
+const ABOVE_ZERO: Array[String] = ["rain_every", "rain_lasts", "dries_in", "scent_in_rain", "wall", "softens", "in_water"]
+const ZERO_OR_MORE: Array[String] = ["first_rain", "clouds_before", "soaks_down", "outings_in_rain", "runs_in", "seeps", "drowns_in", "rots"]
+# It rains so much shorter or longer than usual, and the time between two rains is as uneven.
+const UNEVEN := Vector2(0.65, 1.35)
+# How long rain takes to get as hard as it gets, and to stop, and until the ground is soaked, in seconds.
+const SWELLS_IN := 5.0
+const SOAKS_IN := 14.0
+# How often it is looked how high the earth lies around each entrance, in seconds, and in how many
+# directions; and how far out from the hole's edge that is, in tiles, and in what steps.
+const LOOKS_EVERY := 1.0
+const DIRECTIONS := 16
+const WALL_REACHES := 2.2
+const WALL_STEP := 0.2
+# What falls straight into the hole gets in in any case, as a share of what runs in where there is no wall.
+const FALLS_IN := 0.05
+# While it pours the soil around the nest is soaked too, and water seeps away only so fast, as a share.
+const SEEPS_IN_RAIN := 0.3
+
+# Whether there is any weather at all: without the section it never rains.
+var is_on := false
+# How hard it rains now, from 0 to 1, for how much longer, and how long it is until the next rain, in seconds.
+var rain := 0.0
+var left := 0.0
+var next_in := 0.0
+# How wet the ground is outside, from 0 to 1.
+var wet := 0.0
+
+var rain_every := 1.0
+var rain_lasts := 1.0
+var clouds_before := 0.0
+var dries_in := 1.0
+# In how many seconds half of the scent outside is gone while it rains.
+var scent_in_rain := 1.0
+# How long it takes to dig through soaked soil at the top, as a share of the usual time, and how far down that
+# gets any easier, in tiles.
+var softens := 1.0
+var soaks_down := 0.0
+# How many ants go out in the rain, as a share of the others.
+var outings_in_rain := 1.0
+# How much water runs into an entrance without a wall, in square tiles of the nest in a second, and how high a
+# wall has to be to keep it out, in tiles.
+var runs_in := 0.0
+var wall := 1.0
+# How fast the water in the nest sinks, in tiles a minute; how fast ants are in it, as a share; and how long a
+# larva lives under water, in seconds.
+var seeps := 0.0
+var in_water := 1.0
+var drowns_in := 0.0
+# How many crumbs rot in a second in each store that is under water.
+var rots := 0.0
+
+# How much of the way around each entrance is open to water, from 0 to 1, by its ID. And the same for each
+# direction, one entrance after the other, for showing it.
+var open_shares := PackedFloat32Array()
+var openings := PackedFloat32Array()
+var _until_look := 0.0
+var _rot_due := 0.0
+# Whether another one says when it rains (follow).
+var _is_led := false
+
+
+# Reads and checks the "weather" tuning section. Returns null after push_error if anything is missing or out of
+# range.
+static func from_dict(weather_tuning: Dictionary) -> Weather:
+	if not is_tuning_valid(weather_tuning):
+		return null
+	var weather := Weather.new()
+	weather.retune(weather_tuning)
+	weather.next_in = float(weather_tuning.get("first_rain", 0.0))
+	return weather
+
+
+static func is_tuning_valid(weather_tuning: Dictionary) -> bool:
+	return weather_tuning.is_empty() or TuningCheck.passes("Weather", weather_tuning, ABOVE_ZERO, ZERO_OR_MORE, [])
+
+
+# Takes new values between ticks. Whatever the weather is, it stays for now.
+func retune(weather_tuning: Dictionary) -> void:
+	is_on = not weather_tuning.is_empty()
+	for key: String in ABOVE_ZERO + ZERO_OR_MORE:
+		if is_on and key != "first_rain":
+			set(key, float(weather_tuning[key]))
+
+
+# One tick of `dt` seconds. A number is drawn only when it begins or stops raining.
+func update(world: World, dt: float, rng: Rng) -> void:
+	if not is_on:
+		return
+	if not _is_led:
+		_go_by(world, dt, rng)
+	_get_everything_wet(world)
+	_until_look -= dt
+	if rain > 0.0 and (_until_look <= 0.0 or open_shares.size() < world.nest.entrances.size()):
+		_until_look = LOOKS_EVERY
+		open_shares.resize(world.nest.entrances.size())
+		openings.resize(world.nest.entrances.size() * DIRECTIONS)
+		for entrance in world.nest.entrances:
+			for i in range(DIRECTIONS):
+				openings[entrance.id * DIRECTIONS + i] = opening(entrance, i, world.surface.earth)
+			open_shares[entrance.id] = open_share(entrance, world.surface.earth)
+	_run_in(world, dt)
+	_let_rot(world, dt)
+
+
+# The rain comes and goes.
+func _go_by(world: World, dt: float, rng: Rng) -> void:
+	if left > 0.0:
+		left -= dt
+		if left <= 0.0:
+			left = 0.0
+			next_in = rain_every * rng.float_between(UNEVEN.x, UNEVEN.y)
+			world.report(SimEvent.Type.RAIN_ENDED, SceneSim.SceneId.SURFACE, world.surface.size / 2.0, -1)
+	else:
+		next_in -= dt
+		if next_in <= 0.0:
+			begin(world, rng)
+	rain = move_toward(rain, 1.0 if left > 0.0 else 0.0, dt / SWELLS_IN)
+	wet = minf(wet + rain * dt / SOAKS_IN, 1.0) if rain > 0.0 else maxf(wet - dt / dries_in, 0.0)
+
+
+# It begins to rain now.
+func begin(world: World, rng: Rng) -> void:
+	if not is_on or left > 0.0:
+		return
+	next_in = 0.0
+	left = rain_lasts * rng.float_between(UNEVEN.x, UNEVEN.y)
+	world.report(SimEvent.Type.RAIN_BEGAN, SceneSim.SceneId.SURFACE, world.surface.size / 2.0, -1)
+
+
+# How thick the clouds are, from 0 to 1. They come before the rain, and go with it.
+func clouds() -> float:
+	if not is_on:
+		return 0.0
+	var coming := 1.0 - next_in / clouds_before if clouds_before > 0.0 and left <= 0.0 else 0.0
+	return clampf(maxf(coming, rain), 0.0, 1.0)
+
+
+# How many ants go out now, as a share of those that do when it is dry.
+func outings() -> float:
+	return lerpf(1.0, outings_in_rain, rain)
+
+
+# How much of the way around an entrance is open to water that runs along the ground, from 0 to 1.
+func open_share(entrance: Entrance, earth: EarthField) -> float:
+	var open := 0.0
+	for i in range(DIRECTIONS):
+		open += opening(entrance, i, earth)
+	return open / DIRECTIONS
+
+
+# The same for one direction. The highest earth counts that lies there, and `wall` tiles of it keep everything
+# out.
+func opening(entrance: Entrance, direction: int, earth: EarthField) -> float:
+	var way := Vector2.from_angle(TAU * direction / DIRECTIONS)
+	var highest := 0.0
+	var out := entrance.radius + WALL_STEP
+	while out <= entrance.radius + WALL_REACHES and highest < wall:
+		highest = maxf(highest, earth.height_at(entrance.place + way * out))
+		out += WALL_STEP
+	return 1.0 - minf(highest / wall, 1.0)
+
+
+# --- What it does -------------------------------------------------------------------------------
+
+func _get_everything_wet(world: World) -> void:
+	var surface := world.surface
+	for scent: PheromoneField in [surface.forage_scent, surface.alarm_scent, surface.worm_scent]:
+		scent.rained_on = pow(0.5, rain * PheromoneField.ROUND_TIME[scent.kind] / scent_in_rain)
+	world.nest.terrain.soak(wet, softens, soaks_down)
+
+
+func _run_in(world: World, dt: float) -> void:
+	var nest := world.nest
+	if nest.terrain.water == null:
+		if rain <= 0.0:
+			return
+		nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	var water := nest.terrain.water
+	for entrance in nest.entrances:
+		var share := maxf(open_shares[entrance.id], FALLS_IN) if entrance.id < open_shares.size() else 0.0
+		water.run_in(nest.terrain, entrance, share * runs_in * rain * dt)
+	water.update(nest.terrain, seeps * lerpf(1.0, SEEPS_IN_RAIN, rain), dt)
+
+
+# What is stored under water rots, whatever it is.
+func _let_rot(world: World, dt: float) -> void:
+	if world.nest.terrain.water == null or world.nest.terrain.water.count == 0:
+		_rot_due = 0.0
+		return
+	for store in world.nest.stores:
+		if world.colony.crumbs_in(store.food) == 0 or not world.nest.terrain.is_under_water(world.nest.floor_below(store.place)):
+			continue
+		_rot_due += rots * dt
+		if _rot_due >= 1.0:
+			_rot_due -= 1.0
+			world.report(SimEvent.Type.CRUMB_SPOILED, world.nest.id, store.place, world.colony.take_crumb(store))
+
+
+# The same sky as over another nest (Kin), whose weather this one goes by from now on.
+func follow(other: Weather) -> void:
+	_is_led = true
+	rain = other.rain
+	left = other.left
+	next_in = other.next_in
+	wet = other.wet

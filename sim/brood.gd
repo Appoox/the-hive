@@ -43,6 +43,8 @@ const LOOK_INTERVAL := 0.5
 
 var _until_look := 0.0
 var _until_deeper := LOOKS_DEEPER_EVERY
+# Where the nursery was before water came into it, or Vector2.INF. They go back there when it is dry.
+var _flooded := Vector2.INF
 
 
 # Puts the first brood to bed.
@@ -54,7 +56,8 @@ func settle(colony: Colony, nest: NestSim) -> void:
 # Gives a larva the free bed that is nearest to the middle.
 func put_to_bed(larva: Colony.Larva, colony: Colony, nest: NestSim) -> void:
 	var bed := 0
-	while colony.larvae.any(func(other: Colony.Larva) -> bool: return other != larva and other.bed == bed):
+	while colony.larvae.any(func(other: Colony.Larva) -> bool: return other != larva and other.bed == bed) \
+			or (nest.terrain.is_under_water(bed_place(nest, bed)) and bed < 2 * room_in(nest)):
 		bed += 1
 	larva.bed = bed
 	larva.place = bed_place(nest, bed)
@@ -116,6 +119,14 @@ func _look_deeper(world: World) -> void:
 	var nest := world.nest
 	if nest.layout == null or nest.is_alarmed or world.raids().is_about() or not nest.plugs.is_empty():
 		return
+	if _flooded != Vector2.INF:
+		if _dry_beds(nest, _flooded) < _look_for_beds(nest, _flooded).size() or world.weather().rain > 0.0:
+			return
+		var back := _flooded
+		_flooded = Vector2.INF
+		if back.y > nest.nursery.y:
+			_move_nursery(back, world)
+		return
 	var best: Digging.Chamber = null
 	for chamber in nest.layout.chambers:
 		if chamber.floor_y < maxf(nest.nursery.y + DEEPER, best.floor_y if best != null else 0.0):
@@ -126,15 +137,88 @@ func _look_deeper(world: World) -> void:
 		var there := Surface.nearest(nest.terrain, middle)
 		if nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
 			continue  # It is full of loose dirt.
-		if _look_for_beds(nest, middle).size() >= maxi(BEDS_TO_MOVE, world.colony.larvae.size()):
+		if _dry_beds(nest, middle) >= maxi(BEDS_TO_MOVE, world.colony.larvae.size()):
 			best = chamber
-	if best == null:
-		return
-	nest.nursery = best.middle()
+	if best != null:
+		_move_nursery(best.middle(), world)
+
+
+func _move_nursery(middle: Vector2, world: World) -> void:
+	var nest := world.nest
+	nest.nursery = middle
 	nest.way_to_brood = nest.way_to(nest.nursery, world.movement())
 	for larva in world.colony.larvae:
 		if larva.scene_id == nest.id and not larva.is_carried:
 			larva.bed = -1
+
+
+# --- Water (DESIGN.md §10.5) ---------------------------------------------------------------------
+
+# How many of the beds in a chamber are not under water.
+static func _dry_beds(nest: NestSim, middle: Vector2) -> int:
+	var beds := _look_for_beds(nest, middle)
+	if nest.terrain.water == null or nest.terrain.water.count == 0:
+		return beds.size()
+	var dry := 0
+	for bed in beds:
+		dry += 0 if nest.terrain.is_under_water(bed) else 1
+	return dry
+
+
+# Whoever lies in the water has to be fetched out of it. And if that is more than half of the nursery, all of the
+# brood goes to another chamber, as real ants carry theirs when the nest is flooded: the deepest one that is dry
+# and has room for them, or else the one with most beds that are.
+func _look_out_for_water(world: World) -> void:
+	var nest := world.nest
+	if nest.terrain.water == null or nest.terrain.water.count == 0:
+		return
+	var is_any_wet := false
+	for larva in world.colony.larvae:
+		if larva.is_at_home() and nest.terrain.is_under_water(larva.place):
+			larva.bed = -1
+			is_any_wet = true
+	if not is_any_wet and not nest.terrain.is_under_water(nest.floor_below(nest.nursery)):
+		return
+	var needed := maxi(world.colony.larvae.size(), 1)
+	var most := _dry_beds(nest, nest.nursery)
+	if nest.layout == null or most >= needed or most * 2 > room_in(nest):
+		return
+	var best: Digging.Chamber = null
+	var best_y := 0.0
+	for chamber in nest.layout.chambers:
+		var middle := chamber.middle()
+		if nest.terrain.is_solid(nest.terrain.cell_at(middle)) or absf(middle.x - nest.nursery.x) + absf(middle.y - nest.nursery.y) < 0.5:
+			continue
+		var there := Surface.nearest(nest.terrain, middle)
+		if nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
+			continue
+		var dry := mini(_dry_beds(nest, middle), needed)
+		if dry > most or (dry == most and best != null and chamber.floor_y > best_y):
+			most = dry
+			best = chamber
+			best_y = chamber.floor_y
+	if best != null:
+		if _flooded == Vector2.INF:
+			_flooded = nest.nursery
+		_move_nursery(best.middle(), world)
+
+
+# Those that have been under water for too long. They are gone from the colony then.
+func take_drowned(world: World, dt: float) -> Array[Colony.Larva]:
+	var drowned: Array[Colony.Larva] = []
+	var terrain := world.nest.terrain
+	if world.weather().drowns_in <= 0.0 or terrain.water == null:
+		return drowned
+	for larva in world.colony.larvae:
+		if terrain.water.count > 0 and larva.is_at_home() and terrain.is_under_water(larva.place):
+			larva.under_water += dt
+			if larva.under_water >= world.weather().drowns_in:
+				drowned.append(larva)
+		else:
+			larva.under_water = 0.0
+	for larva in drowned:
+		world.colony.larvae.erase(larva)
+	return drowned
 
 
 # Whether a place is in the nursery.
@@ -190,6 +274,7 @@ func update(world: World, dt: float) -> void:
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = LOOK_INTERVAL
+		_look_out_for_water(world)
 		_look_after(world)
 	# A copy, because an ant may go to the other scene.
 	for ant: Ant in world.nest.ants.duplicate():
@@ -214,16 +299,19 @@ func update(world: World, dt: float) -> void:
 # any worker that comes past with nothing in its jaws.
 func _look_after(world: World) -> void:
 	var is_unsafe := world.defence().is_unsafe(world)
-	for larva in world.colony.larvae:
+	for larva in _those_in_water_first(world):
 		if larva.is_carried or larva.carrier_id >= 0 or (larva.bed >= 0 and not is_unsafe):
 			continue
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
+			var is_drowning := world.nest.terrain.is_under_water(larva.place)
 			var is_sent := send_for(larva, world, func(ant: Ant) -> bool:
-				return ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and (not is_unsafe or ant.roused_left > 0.0))
+				return (ant.state == Ant.State.IDLE or (is_drowning and ant.state == Ant.State.FORAGING)) and ant.carried == Ant.Carried.NOTHING \
+					and (not is_unsafe or ant.roused_left > 0.0))
 			# While all is quiet one sets out at a time. Each needs a way of its own to its larva, and when
-			# the nursery has just moved, to work out all of them at once would hold everything up.
-			if is_sent and not is_unsafe:
+			# the nursery has just moved, to work out all of them at once would hold everything up. When it has
+			# moved because of water, those in the water go first, and all of them at once.
+			if is_sent and not is_unsafe and not is_drowning:
 				return
 			continue
 		var passer_by := SpatialIndex.nearest_of(world.surface.ants, larva.place, NOTICED_FROM,
@@ -231,6 +319,14 @@ func _look_after(world: World) -> void:
 		if passer_by != null:
 			take(passer_by, larva)
 			passer_by.state = Ant.State.CARRYING_BROOD
+
+
+static func _those_in_water_first(world: World) -> Array[Colony.Larva]:
+	var terrain := world.nest.terrain
+	if terrain.water == null or terrain.water.count == 0:
+		return world.colony.larvae
+	var is_wet := func(larva: Colony.Larva) -> bool: return larva.scene_id == SceneSim.SceneId.NEST and terrain.is_under_water(larva.place)
+	return world.colony.larvae.filter(is_wet) + world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return not is_wet.call(larva))
 
 
 # One tick in the life of an ant that has a larva outside: it goes home with it, as soon as
@@ -284,6 +380,10 @@ func fetch(ant: Ant, world: World, dt: float) -> bool:
 # One tick in the life of an ant that brings a larva to the nursery.
 func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
+	if nest.terrain.is_under_water(nest.floor_below(nest.nursery)):
+		# There is nowhere dry to put it, so it keeps it in its jaws until there is.
+		world.movement().amble(ant, nest.terrain, 0.0, dt)
+		return
 	if go_to(ant, nest.floor_below(nest.nursery), world, dt):
 		var larva := ant.larva
 		let_go(ant)

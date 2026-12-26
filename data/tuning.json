@@ -177,6 +177,24 @@
     "sight_at_night": 0.6,
     "worms_at_night": 2.0
   },
+  "weather": {
+    "_comment": "Rain (DESIGN.md §10.5). It rains for the first time after first_rain seconds, then every rain_every seconds or so, for about rain_lasts seconds, and the sky clouds over clouds_before seconds ahead. In the rain half of all scent outside is gone in scent_in_rain seconds, and outings_in_rain times as many ants go out. Soaked soil takes softens times as long to dig through at the top, and that wears off down to soaks_down tiles; it is dry again dries_in seconds after the rain. runs_in square tiles of water a second run into an entrance that has no wall of earth around it, and a wall of `wall` tiles all round keeps nearly all of it out. In the nest it sinks by seeps tiles a minute. In it ants are in_water times as fast, a larva drowns after drowns_in seconds, and each store under water loses rots crumbs a second.",
+    "first_rain": 400.0,
+    "rain_every": 300.0,
+    "rain_lasts": 45.0,
+    "clouds_before": 25.0,
+    "scent_in_rain": 12.0,
+    "outings_in_rain": 0.3,
+    "softens": 0.5,
+    "soaks_down": 12.0,
+    "dries_in": 120.0,
+    "runs_in": 0.4,
+    "wall": 0.15,
+    "seeps": 1.5,
+    "in_water": 0.5,
+    "drowns_in": 25.0,
+    "rots": 0.25
+  },
   "thieves": {
     "_comment": "Thief ants (DESIGN.md §9.1). They come first_arrival seconds after the start for the first time, and then interval seconds after they have left. They dig their gallery at gallery_speed tiles a second, and a party of so many comes out of it every party_every seconds, until they have takes_most larvae.",
     "first_arrival": 1500.0,

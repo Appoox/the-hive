@@ -51,6 +51,8 @@ var _open_tiles := PackedByteArray()
 # much of it is left after one.
 var _share := 0.0
 var _kept := 1.0
+# How much of it is left after one round in the rain that falls on it now (Weather), or 1 if there is none.
+var rained_on := 1.0
 # How many rows are due, a part of one included, and which is next.
 var _rows_due := 0.0
 var _next_row := 0
@@ -212,6 +214,7 @@ func _update_row(y: int) -> void:
 	var here := _values.slice(start, start + width)
 	var above := _row_above if y > 0 else here
 	var below := _values.slice(start + width, start + 2 * width) if y < height - 1 else here
+	var kept := _kept * rained_on
 	for x in range(width):
 		var value := here[x]
 		if _open_tiles.is_empty():
@@ -229,7 +232,7 @@ func _update_row(y: int) -> void:
 			if y < height - 1 and _open_tiles[start + x + width] == 1:
 				gained += below[x] - value
 			value += _share * gained
-		value *= _kept
+		value *= kept
 		if value >= FAINTEST:
 			_found_any = true
 			_values[start + x] = value

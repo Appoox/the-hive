@@ -50,6 +50,8 @@ const LOOK_AHEAD_CELLS := 2.0
 const LOOK_AHEAD_STEP := 0.5
 # How many strokes of the thumb wait at most until the ant can dig again (Ant.strokes_due).
 const MOST_STROKES_DUE := 2
+# How far above the ground an ant's body is, in tiles: with that in water it is in the water.
+const IN_WATER_AT := 0.15
 
 # Tiles per second at full drag.
 var crawl_speed: float
@@ -74,6 +76,8 @@ var still_held: float
 # shares of 1.
 var loose_dirt_share: float
 var climb_share: float
+# The same for water. The weather says how much (Weather).
+var in_water_share := 1.0
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
 # How much of a bite's width lies behind the ant's feet, over the hole it came
@@ -373,6 +377,7 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 # of earth it climbs, which takes longer.
 func walk(ant: Ant, share: float, dt: float, ground: SurfaceSim = null) -> void:
 	ant.is_in_dirt = false
+	ant.is_in_water = false
 	ant.bearing = wrapf(rotate_toward(ant.bearing, ant.wanted_bearing, _turn_rate(ant) * dt), -PI, PI)
 	var way := Vector2.from_angle(ant.bearing)
 	var rise := ground.rise(ant.position, way) if ground != null else 0.0
@@ -402,11 +407,12 @@ func step_cost() -> float:
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
 func _full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
-		* (loose_dirt_share if ant.is_in_dirt else 1.0) * ant.vigour
+		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour
 
 
-# Whether loose dirt fills the way where the ant is now.
+# Whether loose dirt fills the way where the ant is now, or water.
 func _feel_dirt(ant: Ant, terrain: Terrain) -> void:
+	ant.is_in_water = terrain.is_wet(terrain.cell_at(ant.position + ant.normal * IN_WATER_AT))
 	ant.is_in_dirt = ant.is_on_surface() and OutlineGraph.is_loose(terrain, ant.square, ant.segment_index)
 
 

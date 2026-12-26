@@ -71,6 +71,7 @@ var _thieves: Thieves
 var _swarming: Swarming
 var _eating: Eating
 var _foods: Foods
+var _weather: Weather
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -134,7 +135,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._thieves = Thieves.from_dict(tuning.get("thieves", {}))
 	world._eating = Eating.from_dict(tuning.get("eating", {}))
 	world._foods = Foods.from_dict(tuning.get("foods", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null:
+	world._weather = Weather.from_dict(tuning.get("weather", {}))
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -267,7 +269,11 @@ func tick(input: TickInput) -> void:
 		surface.put_on_the_ground(entrance)
 	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
-	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness())
+	if input.send_rain:
+		_weather.begin(self, _rng)
+	_weather.update(self, tick_seconds, _rng)
+	_movement.in_water_share = _weather.in_water
+	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness()) * _weather.outings()
 	# 5. Update the worm, if there is one, or how long it is until the next.
 	if input.send_worm:
 		_raids.send(self, _rng)
@@ -338,7 +344,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -368,6 +374,10 @@ func retune(tuning: Dictionary) -> bool:
 	if not had_foods and _foods.is_on:
 		# A colony from before there were three kinds gets what a new one begins with.
 		_foods.lay_out(self, _rng)
+	if _weather == null:
+		# This colony was kept before there was any weather.
+		_weather = Weather.from_dict(tuning.get("weather", {}))
+	_weather.retune(tuning.get("weather", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()
@@ -471,6 +481,10 @@ func raids() -> Raids:
 
 func defence() -> Defence:
 	return _defence
+
+
+func weather() -> Weather:
+	return _weather
 
 
 func eating() -> Eating:
@@ -678,7 +692,7 @@ func _update_colony() -> void:
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
 	nest.is_nursery_full = colony.larvae.size() >= Brood.room_in(nest)
-	var has_room := not nest.is_crowded and not nest.is_nursery_full
+	var has_room := not nest.is_crowded and not nest.is_nursery_full and not nest.terrain.is_under_water(nest.queen.place)
 	var laid := _lay_for_food(ants, has_room) if _eating.is_on else colony.lay(tick_seconds, ants.size(), has_room and nest.queen.can_lay())
 	if laid != null:
 		nest.queen.lay(laid.id)
@@ -696,6 +710,8 @@ func _update_colony() -> void:
 		if carrier != null:
 			_brood.let_go(carrier)
 		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
+	for larva in _brood.take_drowned(self, tick_seconds):
+		report(SimEvent.Type.LARVA_DROWNED, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
 		ant.age += tick_seconds
 		# The player's ant lives on for as long as the player is at it, and nobody drops a larva.

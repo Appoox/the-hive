@@ -40,6 +40,9 @@ enum Type {
 	MEAT_TAKEN,
 	CRUMB_SPOILED,  # What it was of is in subject_id (Crumb.Kind).
 	INSECT_HOME,
+	RAIN_BEGAN,
+	RAIN_ENDED,
+	LARVA_DROWNED,
 }
 
 var type: Type

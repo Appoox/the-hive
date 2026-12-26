@@ -86,6 +86,8 @@ func side_from(which: int) -> int:
 # One tick of all of them. Where the player is not, everybody lives by themselves.
 func tick(input: TickInput) -> void:
 	for i in range(worlds.size()):
+		if i > 0:
+			worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
 		worlds[i].tick(input if i == here else TickInput.away())
 	for i in range(worlds.size()):
 		if i != here:

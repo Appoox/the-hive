@@ -35,6 +35,8 @@ static func _classes() -> Dictionary:
 		"Entrance": [Entrance, [0, 0.0]],
 		"Terrain": [Terrain, []],
 		"PheromoneField": [PheromoneField, []],
+		"Weather": [Weather, []],
+		"Water": [Water, []],
 		"Ant": [Ant, [0]],
 		"Colony": [Colony, []],
 		"Larva": [Colony.Larva, [0]],

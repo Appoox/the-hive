@@ -22,6 +22,8 @@ enum TileMaterial {
 # What WorldState leaves out: the outline, which Surface works out again as it is asked for, and what is
 # only remembered so as not to look for it again.
 const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas", "_soil_asked", "_soil_changes", "_soil_found"]
+# How far above the floor water has to stand to cover what lies there, in tiles.
+const COVERED_FROM := 0.2
 # The keys this class reads from the "terrain" section of data/tuning.json.
 const TUNING_KEYS: Array[String] = ["cells_per_tile", "dig_time_base", "dig_depth_multiplier"]
 
@@ -33,6 +35,11 @@ var height: int = 0
 
 # Seconds for a cell to dig through at depth 0, and how much each tile of
 # depth adds.
+# The water that has run into it, or null if there has never been any (Weather).
+var water: Water
+var _soaked := 0.0
+var _softened := 1.0
+var _soaks_down := 0.0
 var _dig_time_base: float = 0.0
 var _dig_depth_multiplier: float = 0.0
 
@@ -261,7 +268,28 @@ func depth_of(cell: Vector2i) -> float:
 # Seconds to dig through one cell at this depth. Deeper soil is denser, so
 # there is no hard floor; digging just becomes uneconomic (DESIGN.md §4.2).
 func dig_time_at(cell: Vector2i) -> float:
-	return _dig_time_base * (1.0 + depth_of(cell) * _dig_depth_multiplier)
+	var seconds := _dig_time_base * (1.0 + depth_of(cell) * _dig_depth_multiplier)
+	if _soaked <= 0.0:
+		return seconds
+	return seconds * lerpf(1.0, _softened, _soaked * clampf(1.0 - depth_of(cell) / _soaks_down, 0.0, 1.0))
+
+
+# Rain has soaked into the ground so far, from 0 to 1. At the top, soil that is soaked takes only `softened` of
+# the time to dig through, and that gets less and less from there down to so many tiles.
+func soak(share: float, softened: float, down_to: float) -> void:
+	_soaked = share if down_to > 0.0 else 0.0
+	_softened = softened
+	_soaks_down = down_to
+
+
+# Whether there is water in this cell.
+func is_wet(cell: Vector2i) -> bool:
+	return water != null and water.count > 0 and in_bounds(cell) and water.cells[_index(cell)] == 1
+
+
+# Whether whatever lies on the floor at this place, in tiles, is under water.
+func is_under_water(place: Vector2) -> bool:
+	return is_wet(cell_at(place - Vector2(0.0, COVERED_FROM)))
 
 
 # Adds `seconds` of digging to a cell. Returns true only on the call that

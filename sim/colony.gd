@@ -49,6 +49,8 @@ class Larva:
 	var growth := 0.0
 	# Seconds it has gone without food: dead at larva_starve_time.
 	var hunger := 0.0
+	# For how long it has been under water, in seconds (Brood).
+	var under_water := 0.0
 	# How much longer what a nurse has given it lasts, in seconds, and the nurse that is on her way
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0
