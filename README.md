@@ -66,7 +66,7 @@ is a use for a stroke, a small hand shows it.
   from above. On the surface you walk wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
 - **Hanging from a ceiling, pull straight down,** and your ant lets go and falls to the floor, however
-  deep that is.
+  deep that is. When there is an alarm the others do that too.
 - **Golden, light green and reddish strands** are the smell of food: of seeds, of something
   sweet, and of a dead insect. The wind carries it off, and turns every few minutes. Go
   against the wind along them, and you get to the food. The further from the first entrance,
@@ -100,7 +100,9 @@ is a use for a stroke, a small hand shows it.
   a trail that is five times as strong as the others'. The ones that come across
   it follow it.
 - **Sweet drops** lie on fallen leaves. Drink your fill, and your hind part turns amber. At
-  home you feed everybody with it that you meet. So do the others.
+  home stand still, and the others come and take a sip each. Or keep running, and give it with the
+  button to whom you like: one press is a sip for the queen, for larvae, or for the ant beside you. The
+  number beside the drop at the top is how much all ants have in their bellies.
 - **Dead insects** are meat, and that is what a colony grows on: larvae need it to grow, and the
   queen lays an egg for every piece. A small one you can drag home: take hold with the
   button, and it goes where your thumb points. A large one takes several. Bite off a piece and
