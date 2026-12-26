@@ -504,7 +504,7 @@ Laying scent is free. No resource, no cooldown, nothing to explain to the player
 
 ### 6.1 Surface adhesion
 
-Ants adhere absolutely to surfaces. There is no gravity, no falling, no jumping. An ant walks on floors, walls, and ceilings identically.
+Ants hold on to whatever they are on. An ant walks on floors, walls, and ceilings identically, and never slips. It falls only when it lets go itself (below).
 
 This removes an entire class of physics bugs and touch-input problems, and it is biologically correct.
 
@@ -528,7 +528,9 @@ Movement steps along the outline. At a **convex** corner the ant wraps around th
 
 A held drag still takes the ant round a bend. What counts is the thumb turning away from the surface, not the surface turning away from the thumb. The exception is where the surface would turn the ant back against the drag: there it steps across instead.
 
-Without this, digging could shut an ant in. The inner side of a loop is an outline of its own, so an ant that dug its way out onto it could only go round and round.
+**Letting go.** Until v0.10 there was no gravity at all. Then came the rule that "dropping from the ceiling should always be possible thanks to gravity". An ant that hangs from a ceiling lets go when the thumb pulls it straight away from that, within the same `perpendicular_deadzone_deg`, for `lets_go_in` seconds. It holds still meanwhile, falls straight down onto whatever is there, however deep that is, ever faster (`gravity`), and turns over on the way. Where a floor is within `step_across_reach` it steps over to it as before. Here it does not matter whether the thumb has turned or the surface: whoever climbs down a wall that ends above a chamber falls into that. A fall hurts nobody. From a wall one does not fall, and the colony's ants do not let go by themselves. The same goes for an ant that hangs below a leaf (§10.10).
+
+Without stepping across, digging could shut an ant in. The inner side of a loop is an outline of its own, so an ant that dug its way out onto it could only go round and round.
 
 If a terrain change removes the surface an ant is standing on, it re-attaches to the nearest point on the outline. (Its own digging is the exception, §4.2.)
 
@@ -1021,7 +1023,7 @@ Since v0.10 (`sim/plants.gd`, `sim/plant.gd`), decided by cards on 26 December 2
 
 **When a game begins** there are seven plants far out that carry something, one of each species, and six patches of flowers (`wild`, `wild_flowers`). The more plants of a kind there are, the less of that kind appears from nowhere (§8.1): with three hazels half as many nuts. In a colony left alone there are about 45 plants after three years, two hours.
 
-Still to come: climbing and cutting them (§15.9).
+Ants climb them (§10.10). Still to come: cutting them (§15.9).
 
 ### 10.9 Trees
 
@@ -1038,6 +1040,28 @@ Since v0.10 (`sim/trunk.gd`, `game/surface_view/trunk_renderer.gd`), decided by 
 A colony from before there were trees gets them, and whatever stood there makes room.
 
 **How they look** (`game/surface_view/trunk.gdshader`). The bark of the oak has long ridges that run into each other, with moss and lichen on them, and that of the pine thick plates that flake off. Both are pictures that go on without a seam (`game/pictures/`), and code lights them by how deep the cracks are. Up the trunk one looks into the dark. Under the leaves the light falls through in spots that move with the wind, and under the oak there are fewer of them in winter. Needles lie under the pine, the thicker the closer to it. Snow lies on the roots, but not on the wall.
+
+### 10.10 Up on plants
+
+Since v0.10 (`sim/climbing.gd`, `sim/limbs.gd`), decided by cards on 26 December 2026: you can climb them, "all twelve", seen from the side as in the nest, and seeds are fetched by "Both and workers can drop as well".
+
+**You climb a plant by walking against it.** Pull your ant against the stem, or, where there is none, right to the middle, and it goes up. There is no button for it. Whoever walks past stays on the ground, and so does one who only touches the stem from the side. A plant carries ants from a third of its full size on.
+
+**The view leans over** (`game/nest_view/leaning.gd`), in the same time as it tips over between nest and surface (§10.2), but it stops at a quarter of the way up: one looks at the plant from the side and a little from above, with the ground around it, the horizon behind, and the sky. When the ant is down again it rises.
+
+**Every plant is made of limbs:** stems, twigs, stalks, leaves, blossoms and ears, each a line in space with a thickness. An ant is always on one of them, so far along it and on one side of it. The drag goes along the limb that it points along in the picture. So you pull up to go up, to the side to go out onto a leaf, and back to get to the stem again. Where several meet the one that fits the drag best wins, by a little, so that nobody slips onto a leaf by accident.
+
+**A leaf has two sides.** Pushed against what it is on for a fifth of a second (`goes_round_in`) the ant goes round to the other side, and hangs below the leaf. On a stem it gets to the other side the same way.
+
+**Pulling down always gets one to the ground.** On a stem the ant climbs down, and at the foot it steps off. Below a leaf, and at the tip of one, it lets go after a moment, as from a ceiling in the nest (§6.1), and falls. So from the top of a leaf it takes half a second: round to the lower side, and down. Otherwise it is half as fast up there as on the ground (`pace`).
+
+**Whoever falls is not hurt.** An ant falls as well when the leaf comes down that it is on, or when it has something more urgent to do: a worker that hears the alarm lets go. Ants are so light that [a fall is unlikely to kill them](https://louisville.edu/biology/faculty/yanoviak/publication-archive/2011%20Int%20Comp%20Biol%202.pdf).
+
+**What there is to find:** seeds, nuts and berries that are ripe and still hang there, from the end of summer on. Within three quarters of a tile (`fruit_reach`) the button offers to take one. Carry it down, or press again and it falls, and lies below for anybody. That way one does not have to wait until it falls by itself, which goes on all through autumn.
+
+**Workers climb by themselves.** Two at a time (`fetchers`) of those who are looking for food go up a plant with something ripe on it when they come within three tiles (`sees_seeds_from`). Each fetches one seed, and every second one lets up to three others fall before that (`lets_fall`). The red harvester ant, a close relative of the one that ours are modelled on, [climbs a giant cactus for its seeds](https://doi.org/10.1016/j.jaridenv.2018.05.002). That some let things fall for others is known from [leaf-cutting ants in trees](https://www.nature.com/articles/s41598-022-26324-6).
+
+**Nobody else gets up there.** The worm does not reach an ant on a plant, and it cannot be bitten from there either. Whoever steers the ant up can wait until the worm has passed, but the larvae are alone meanwhile.
 
 ---
 
@@ -1097,6 +1121,8 @@ Everything that is drawn, and how to put something else in its place, is listed 
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
   - **While the view tips over** (§10.2) every ant is drawn as it is seen from there, point by point, instead of by one of the meshes made for the side and for above (`AntShape.draw_from`). At both ends that is the very same picture.
+  - **While one looks at a plant from the side** (§10.10, `game/nest_view/leaning.gd`) every leaf is the same picture as from above, only seen from there: each knows how high both of its ends are, and the shader puts them there. Leaves that are nearer than your ant are drawn over it, and one sees through them around it. Whatever stands beyond the horizon stands on that, and gets paler the further away it is. The tree in the north goes up behind everything as a wall of bark, and the one in the south, which would be in the way, fades. Rain falls instead of being seen from above, and a worm is as thick from there as from above.
+  - **A seed that falls is seen to fall** (§10.10, `game/surface_view/fall_renderer.gd`), whether by itself or because an ant let go of it.
   - **An ant on a stone or a twig is seen to climb** (third round of v0.8, `game/surface_view/footing.gd`). It tilts with the ground under it: seen from above its body gets shorter on the way up and down, and lies back from its feet. It is a little larger the higher it is. And every ant outside has a shadow, which begins at its feet and falls on the stone, or down beside it. It is the same for the worm.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots. Since v0.10 the lowest third is red clay with pale patches, a coat of it on a wall is smooth and lumpy, and dug up it is lighter and redder than other dirt (§4.9). Still procedural coloured shapes, not final art.
@@ -1464,7 +1490,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Building materials** (§4.9): small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
 - **Each worm is 1.3 times as strong as the last** instead of 1.2. First it was to be 1.4, but longer games showed that no colony would last with that (§9).
 - **Two trees instead of one:** an oak at one edge of the map and a pine at the opposite one, because resin comes from pines, and leaves and acorns do not. And **no worm digs in** where a hill is covered with small stones.
-- **Climbing and cutting plants, still to be built.** One can climb them, "all twelve", seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. What lives for several years grows again from the root in the next spring, and what lives for one year is gone. But "repeatedly cutting should kill the plants", and so it is in nature: [each cut uses up what the root has stored](https://www.butbn.cas.cz/klimes/2002c.pdf). A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. The roof is laid by "workers by themselves", out of needles, fallen leaves and what you cut. They go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
+- **Climbing plants** (§10.10): "all twelve", seen from the side as in the nest, up the stem and along the leaves, upside down too. It was first asked for while playing, "but discuss further as it might be difficult in the current camera perspective". So the view leans over. Workers climb by themselves for ripe seeds, and carry them down or drop them. So can you.
+- **Cutting plants, still to be built.** One cuts them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. What lives for several years grows again from the root in the next spring, and what lives for one year is gone. But "repeatedly cutting should kill the plants", and so it is in nature: [each cut uses up what the root has stored](https://www.butbn.cas.cz/klimes/2002c.pdf). A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. The roof is laid by "workers by themselves", out of needles, fallen leaves and what you cut. They go on where you have begun to cut.
 - **3D: not in this game.** "For now, just curious. Maybe we will push that to a V3 of the game", and "Later, finish v0.10 first". What was laid out is in §17.
 - **Stones on the hill** are laid by "workers by themselves", as the western harvester ant does it.
 - **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
@@ -1476,6 +1503,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - A rival colony is a version of its own (§15.11).
 
 **The numbers of the new food.** With fresh food that fills more and goes bad a colony has 35 ants after 30 minutes with the scripted player and 28 when left alone, four colonies each. In v0.9 it had 38 and 28, so it makes no difference that could be told from chance. It is meant to make one in winter.
+
+**The numbers of climbing.** With it a colony has 37 ants after an hour with the scripted player, who does not climb itself, and without it 39, eight colonies each, so it costs nothing that could be told from chance. It brings in a little more: 363 crumbs instead of 322.
 
 **The numbers of the building materials.** With them a colony has 37 ants after an hour with the scripted player, who does not use them, and without them 35, twelve colonies each. So laying stones and pressing clay costs nothing that could be told from chance. After 15 to 20 minutes most of the hill is covered.
 
@@ -1553,6 +1582,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Plants in detail** (§10.8) — the decisions are in §15.9. How long everything takes, that every tenth seed gets lost, that workers leave alone what you have just put down, that a quarter of the seeds under the snow come up, which ground is rich from the beginning, that waste enriches it, which species there are and which die in winter, that dandelions fly furthest, that flowers live for three years, and by how much more insects come are defaults I added.
 - **What ants build with, in detail** (§4.9) — the decisions are in §15.9. How many stones a hill takes, that one worker goes for some every minute and a half, that fresh earth buries them and rain brings them back, how much of its clay a worker presses into walls, that water is kept out by the top of the shaft alone and by how much, how long a coated wall holds up a worm, how many wounds the pine has, that resin hangs from the ceiling and dries up, how long that takes, and that nobody goes for it without a trail are defaults I added.
 - **Trees in detail** (§10.9) — the decisions were two trees at opposite edges, one sees the foot of each, and nuts, leaves and twigs fall mostly there. How large they are, how many roots they have, that they stand in the north and in the south, that ants climb over the roots and not up the bark, that nuts from nowhere become acorns, that those are fetched piece by piece, that mushrooms stand there, and the shade are defaults I added.
+- **Letting go in detail** (§6.1) — the decision was that "dropping from the ceiling should always be possible thanks to gravity". That it is done by pulling straight away from the ceiling for 0.3 seconds, how fast one falls, that a wall is not enough, and that the colony's ants do not do it are defaults I added.
+- **Climbing in detail** (§10.10) — the decisions are in §15.9. How the thumb means what it means up there, that one gets up without a button, that an ant is half as fast, that it goes round to the other side of a leaf after a fifth of a second, that a seed is taken from three quarters of a tile away, that two workers climb at a time and every second one lets some fall, that a worker lets go when it hears the alarm, that the worm does not reach anybody up there, and how low the view leans are defaults I added.
 
 ---
 

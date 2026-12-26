@@ -258,9 +258,10 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 9 — plants of twelve species that grow from lost seeds and on the waste heap, and carry seeds in autumn, flowers that draw insects, and ground that is richer in some places (`sim/plants.gd`, `sim/soil.gd`, `game/plant_shape.gd`, `DESIGN.md` §10.8)
 - [x] Item 10 — an oak and a pine at opposite edges of the map, with roots that ants climb over, acorns, mushrooms, leaves and twigs that fall there, and shade (`sim/trunk.gd`, `game/surface_view/trunk_renderer.gd`, `DESIGN.md` §10.9)
 - [x] Item 11 — what ants build with: small stones on the hill, which workers lay and which keep rain and worms off, clay from deep ground that they and you press into walls, and resin from wounds of the pine that keeps fresh food good (`sim/paving.gd`, `sim/clay.gd`, `sim/resin.gd`, `DESIGN.md` §4.9)
-- [ ] Item 12 — climbing plants, and cutting them: sap, and a roof for the hill
-- [ ] Item 13 — a third way to begin, where you choose what is in the game
-- [ ] Item 14 — play it
+- [x] Item 12 — climbing plants, all twelve of them, seen from the side: up the stem, along the leaves and below them, for ripe seeds that you and workers carry down or let fall (`sim/climbing.gd`, `sim/limbs.gd`, `game/nest_view/leaning.gd`, `DESIGN.md` §10.10)
+- [ ] Item 13 — cutting plants: sap, and a roof for the hill
+- [ ] Item 14 — a third way to begin, where you choose what is in the game
+- [ ] Item 15 — play it
 
 After that comes v0.11, the new look: pictures of models made in Blender (`DESIGN.md` §15.10), then v0.12, a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 

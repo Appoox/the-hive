@@ -19,8 +19,9 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds, and those that sprout for the larvae. Winter in the lowest chambers, husks on a heap |
 | **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again. Small stones on the hill |
 | **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Seeds that get lost on the way home, and a waste heap on which plants grow |
+| **Red harvester ant**, *Pogonomyrmex barbatus* | Southwest of the USA, Mexico | Climbs plants for their seeds |
 | **Red ant**, *Myrmica rubra* | Europe | Keeps to its own entrance. Plants violets |
-| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Decided: plant parts that are dropped for others to gather, and the fungus |
+| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Seeds that some let fall for others. Decided: plant parts that are dropped for others to gather, and the fungus |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
 | **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short. Decided: a roof of plant pieces, and felling plants |
 | **Another wood ant**, *Formica paralugubris* | The Alps and the Jura | Resin in the store |
@@ -98,6 +99,10 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Ants lose seeds on the way home | *Messor barbarus*: [drops up to 30 percent of them on the trail, and others fetch all of those within a day](https://doi.org/10.1007/s001140050744). One in a thousand ends up somewhere else | Ours lose every tenth. Many more of them take root, and any seed does that you put down |
 | Plants on the waste heap carry more | *Veromessor pergandei* and *Pogonomyrmex rugosus*: [6.5 and 15.6 times as many seeds as on the ground beside it](https://doi.org/10.1007/bf00384792), for two kinds of plants | Twice as many. And rich ground is found elsewhere too |
 | Ants plant violets | Red ant, *Myrmica rubra*: [eats the sweet piece that sits on the seed of a violet, and throws the seed out as it is](https://pmc.ncbi.nlm.nih.gov/articles/PMC4587374/). [At least 11,000 kinds of plants](https://pmc.ncbi.nlm.nih.gov/articles/PMC2674952/) have seeds that ants carry like that | |
+| Ants climb plants for ripe seeds | Red harvester ant, *Pogonomyrmex barbatus*: [climbs a giant cactus in Mexico and takes the seeds off it](https://doi.org/10.1016/j.jaridenv.2018.05.002). *Trichomyrmex scabriceps*, a harvester ant in India: [climbs up and plucks seeds from the ears](https://pmc.ncbi.nlm.nih.gov/articles/PMC12304171/) | Only two at a time |
+| Some let seeds fall for others | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
+| Ants can let go of a ceiling, and fall | Red fire ant, *Solenopsis invicta*: ones that slip in a tunnel [catch themselves with legs and feelers, if it is no wider than 1.3 times their length](https://pmc.ncbi.nlm.nih.gov/articles/PMC3683784/) | Ours never slip. Only yours lets go, and it falls as deep as there is nothing below it |
+| Ants that fall from a plant are not hurt | Ants in the rainforest: [they are so light that a fall is unlikely to kill them](https://louisville.edu/biology/faculty/yanoviak/publication-archive/2011%20Int%20Comp%20Biol%202.pdf). One kind even [glides back to its tree](https://www.sciencenews.org/?p=37408) | |
 | Plants that stand too close stay small, and the smallest die | Nothing that ants do: [forests thin themselves out](https://pmc.ncbi.nlm.nih.gov/articles/PMC4594911/) | |
 
 ### Queen and brood
@@ -148,7 +153,6 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | What | The real one | What will be ours |
 |---|---|---|
 | **Plants that are felled** | Thatching ant: [chews through the bark of plants that shade its nest](https://en.wikipedia.org/wiki/Formica_obscuripes) | You do it with strokes of the thumb |
-| **Seeds that fall, and others gather** | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
 | **Sweet sap from a cut** | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
 | **A roof of plant pieces** on the hill | Thatching ant: [its hills are made of them](https://animaldiversity.org/accounts/Formica_obscuripes/). Wood ants' hills [hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | That it keeps rain out is our guess |
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |

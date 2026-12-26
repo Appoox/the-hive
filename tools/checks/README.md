@@ -61,6 +61,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh year` (`out=<dir>`) | the four seasons: the sign at the top, what the ground looks like in each, and snow that falls and melts | 10 |
 | `touch.sh plants` (`out=<dir>`) | a seed that is put down with the button and takes root, seeing through leaves around your ant, going round a stem, and seeds that fall in autumn | 13 |
 | `touch.sh trees` (`out=<dir>`) | the oak and the pine: climbing over a root, being stopped by the bark, and a piece of an acorn taken with the button | 8 |
+| `touch.sh on_plants` (`out=<dir>`) | your ant up on a sunflower: the view that leans over without a jump, out onto a leaf and round to its lower side, a ripe seed taken with the button and let fall, and down again; and letting go from below a leaf and from a ceiling | 24 |
 | `touch.sh build` (`out=<dir>`) | what ants build with: a stone laid on the hill, clay from deep ground that is pressed into a wall while the button is held, and resin from the pine for the store | 19 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |

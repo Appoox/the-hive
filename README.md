@@ -65,6 +65,8 @@ is a use for a stroke, a small hand shows it.
 - **Drag** to crawl, and up the shaft to go out: the view tips over until you see the ground
   from above. On the surface you walk wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
+- **Hanging from a ceiling, pull straight down,** and your ant lets go and falls to the floor, however
+  deep that is.
 - **Golden, light green and reddish strands** are the smell of food: of seeds, of something
   sweet, and of a dead insect. The wind carries it off, and turns every few minutes. Go
   against the wind along them, and you get to the food. The further from the first entrance,
@@ -74,6 +76,12 @@ is a use for a stroke, a small hand shows it.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
+- **Plants** you can climb, all of them: pull your ant against the stem, and it goes up. The view leans
+  over, so that you see the plant from the side. Pull to the side to go out onto a leaf, and against
+  the leaf to get to its lower side. From late summer on there are ripe seeds up there, nuts or berries.
+  Take one with the button, and carry it down, or press again and it falls. Workers climb too. At the
+  foot pull down to get off. Below a leaf, or at its tip, pull down and your ant lets go and falls. That
+  hurts nobody.
 - **Small stones** lie about outside. Workers lay them on the hill around the entrance by
   themselves, and you can help with the button. Rain washes less of a hill away that is covered
   with them, and no worm digs in there.

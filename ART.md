@@ -106,6 +106,8 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | Small stones that lie about or cover a hill | `game/surface_view/pebble_renderer.gd`, out of `pebbles.png` | In the picture |
 | Resin: a broken branch or beetle holes in the bark, how it runs down from there, a drop of it in the jaws, and above a store | `game/resin_shape.gd`, and `wounds.png` for what has hurt the bark. Where they are: `game/resin_renderer.gd` | In the file |
 | Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |
+| Plants from the side, while your ant is up on one | The same pictures out of `plants.png`. Where each leaf is, and how high: `sim/limbs.gd`. How the view leans over: `game/nest_view/leaning.gd` | The sky: `sky_colour`, paler toward the horizon |
+| Seeds that fall | `game/surface_view/fall_renderer.gd`, out of `food.png` | In the picture |
 | Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
 | Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |
 
