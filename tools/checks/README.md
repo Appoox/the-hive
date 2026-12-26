@@ -62,11 +62,12 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh plants` (`out=<dir>`) | a seed that is put down with the button and takes root, seeing through leaves around your ant, going round a stem, and seeds that fall in autumn | 13 |
 | `touch.sh trees` (`out=<dir>`) | the oak and the pine: climbing over a root, being stopped by the bark, and a piece of an acorn taken with the button | 8 |
 | `touch.sh on_plants` (`out=<dir>`) | your ant up on a sunflower: the view that leans over without a jump, out onto a leaf and round to its lower side, a ripe seed taken with the button and let fall, and down again; and letting go from below a leaf and from a ceiling | 24 |
+| `touch.sh cutting` (`out=<dir>`) | an arc of the thumb that takes a half-moon out of a leaf, a straight drag that still walks, strokes that gnaw through a stem until the sunflower falls over, a thumb that stays out there and goes round the stem, the buzz, the hands that show how, and pieces taken up and put down | 31 |
 | `touch.sh build` (`out=<dir>`) | what ants build with: a stone laid on the hill, clay from deep ground that is pressed into a wall while the button is held, and resin from the pine for the store | 19 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh eating` (`out=<dir>`) | an ant that eats at the heap, feeds another, a larva that is fed, a queen who is fed and one who starves, and yours that gets faint | 9 |
-| `touch.sh foods` (`out=<dir>`) | the three kinds of food: drinking, biting a piece off an insect, pulling it along with others, one that falls into the nest, and the larder | 15 |
+| `touch.sh foods` (`out=<dir>`) | the three kinds of food: drinking, biting a piece off an insect, pulling it along with others, one that falls into the nest, and the larder; sweet food that others come for, and a sip for the queen with the button | 21 |
 | `touch.sh climb` (`out=<dir>`) | your ant walks over a stone and a twig: it tilts, is slow on the way up and at full speed on top | 4 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |

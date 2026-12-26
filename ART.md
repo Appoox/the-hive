@@ -108,6 +108,10 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |
 | Plants from the side, while your ant is up on one | The same pictures out of `plants.png`. Where each leaf is, and how high: `sim/limbs.gd`. How the view leans over: `game/nest_view/leaning.gd` | The sky: `sky_colour`, paler toward the horizon |
 | Seeds that fall | `game/surface_view/fall_renderer.gd`, out of `food.png` | In the picture |
+| What is left of plants that have been cut, notches, half-moons, and stumps | `game/cut_shapes.gd` cuts it out of `plants.png`. **It goes by how wide each leaf is painted:** if yours have another shape, change `LEAF_EDGES` in `sim/limbs.gd` too | The fresh edges: `FRESH_EDGE` in `game/surface_view/plant_renderer.gd` |
+| Pieces that have been cut off: on the ground, in the air, and over an ant like a sail | `game/surface_view/snippet_renderer.gd` and `game/ant_renderer.gd`, out of `plants.png` | The same |
+| The stem of a plant that has fallen | `game/surface_view/obstacle.gdshader`, like a twig | `stem_colour`, in the file |
+| Sap | `game/finds_renderer.gd` | `crop_colour` |
 | Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
 | Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |
 
