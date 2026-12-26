@@ -24,6 +24,8 @@ class Stick:
 # those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["leaves_fall_in", "leaves_rot_in", "leaves_pace", "sticks_pace", "traffic_lasts", "twigs_last"]
 const ZERO_OR_MORE: Array[String] = ["sticks", "busy", "tidies"]
+# What WorldState leaves out, because it is worked out again (_mark_sticks).
+const NOT_KEPT: Array[String] = ["_has_stick", "_marked_for"]
 # Every tile has its turn once in so many seconds: leaves fall and rot slowly, and there is no need to look
 # more often.
 const ROUND := 2.0
@@ -32,6 +34,8 @@ const ROUND := 2.0
 const WORTH_IT := 0.3
 const TAKES := 0.45
 const DROPS := 0.3
+# Less than this on a tile counts as nothing, in tiles walked.
+const FORGOTTEN := 0.02
 # How far aside an ant drags something, in tiles, and for how long it tries, in seconds.
 const ASIDE := Vector2(1.8, 3.2)
 const TRIES := 9.0
@@ -64,6 +68,12 @@ var lying: Array[Stick] = []
 var leaf_changes := 0
 var stick_changes := 0
 
+# On which tiles there may be a stick within reach of whoever is there, and for which sticks that has been noted.
+var _has_stick := PackedByteArray()
+var _marked_for := Vector2i(-1, -1)
+# The tiles that ants have walked on lately.
+var _walked_on := PackedInt32Array()
+var _until_forget := ROUND
 var _width := 0
 var _next := 0
 var _due := 0.0
@@ -94,6 +104,11 @@ static func is_tuning_valid(litter_tuning: Dictionary) -> bool:
 func retune(litter_tuning: Dictionary) -> void:
 	for key: String in ABOVE_ZERO + ZERO_OR_MORE:
 		set(key, float(litter_tuning[key]))
+	# A colony that was kept before there was a list of them.
+	_walked_on.clear()
+	for tile in range(traffic.size()):
+		if traffic[tile] > 0.0:
+			_walked_on.append(tile)
 
 
 # The sticks that lie there from the beginning, always the same on the same ground: they come from its seed.
@@ -108,12 +123,12 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	var seasons := world.seasons()
 	var falls := seasons.share(Seasons.Season.AUTUMN) if seasons.is_on else 0.0
 	var rots := seasons.share(Seasons.Season.SPRING) + seasons.share(Seasons.Season.SUMMER) if seasons.is_on else 1.0
-	_due += leaves.size() * dt / ROUND
-	var kept := pow(0.5, ROUND / traffic_lasts)
+	_forget_steps(dt)
 	var change := falls * ROUND / leaves_fall_in - rots * ROUND / leaves_rot_in
+	# Without any leaf there is nothing to look at.
+	_due = _due + leaves.size() * dt / ROUND if change > 0.0 or _is_any_leaf or _found_leaf or _next > 0 else 0.0
 	while _due >= 1.0:
 		_due -= 1.0
-		traffic[_next] *= kept
 		if change > 0.0 or leaves[_next] > 0.0:
 			# They fall more thickly here than there.
 			var thick := 0.65 + 0.35 * sin(_next * 12.9898 + floori(_next / float(_width)) * 4.1414)
@@ -127,6 +142,23 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			_is_any_leaf = _found_leaf
 			_found_leaf = false
 	_let_twigs_rot(world, dt, rng, falls)
+
+
+# Half of what ants have walked anywhere is forgotten after a while. Only a few tiles are ever walked on.
+func _forget_steps(dt: float) -> void:
+	_until_forget -= dt
+	if _until_forget > 0.0:
+		return
+	_until_forget = ROUND
+	var kept := pow(0.5, ROUND / traffic_lasts)
+	var still := PackedInt32Array()
+	for tile in _walked_on:
+		traffic[tile] *= kept
+		if traffic[tile] < FORGOTTEN:
+			traffic[tile] = 0.0
+		else:
+			still.append(tile)
+	_walked_on = still
 
 
 # How fast one walks at this place, as a share of the usual.
@@ -151,6 +183,8 @@ func tread(ant: Ant, walked: float, rng: Rng) -> void:
 	var tile := _tile(ant.position)
 	if tile < 0 or walked <= 0.0:
 		return
+	if traffic[tile] == 0.0:
+		_walked_on.append(tile)
 	traffic[tile] += walked
 	if traffic[tile] < busy or tidies <= 0.0 or ant.is_steered or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING \
 			or not ant.state in [Ant.State.FORAGING, Ant.State.RETURNING]:
@@ -214,7 +248,13 @@ func let_go(ant: Ant) -> void:
 
 # --- What falls and rots --------------------------------------------------------------------------
 
+# Every ant outside asks this on every tick, and hardly ever is there one.
 func _stick_near(place: Vector2, reach: float) -> Stick:
+	if _marked_for != Vector2i(stick_changes, lying.size()):
+		_mark_sticks()
+	var tile := _tile(place)
+	if tile >= 0 and _has_stick[tile] == 0:
+		return null
 	for stick in lying:
 		var off := place - stick.place
 		if absf(off.x) > stick.length or absf(off.y) > stick.length:
@@ -224,6 +264,22 @@ func _stick_near(place: Vector2, reach: float) -> Stick:
 		if off.distance_to(way * along) < reach:
 			return stick
 	return null
+
+
+# Notes on which tiles there may be a stick within reach.
+func _mark_sticks() -> void:
+	_marked_for = Vector2i(stick_changes, lying.size())
+	_has_stick.resize(leaves.size())
+	_has_stick.fill(0)
+	for stick in lying:
+		var half := Vector2.ONE * (stick.length / 2.0 + NEAR)
+		var from := Vector2i((stick.place - half).floor())
+		var to := Vector2i((stick.place + half).floor())
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				var tile := _tile(Vector2(x, y))
+				if tile >= 0:
+					_has_stick[tile] = 1
 
 
 func _let_fall(surface: SurfaceSim, chance: Rng) -> void:
