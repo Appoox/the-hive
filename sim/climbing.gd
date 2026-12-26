@@ -300,8 +300,8 @@ func _settle(ant: Ant, limbs: Limbs, plant: Plant) -> void:
 func _turn_around_hind_legs(ant: Ant, limb: Limbs.Limb, plant: Plant, out: Vector3) -> void:
 	var way := limb.way_at(ant.slice_at)
 	var inward := -Cutting.across(limb, ant.slice_at) * (ant.slice_side if ant.slice_side != 0 else 1)
-	var round := ant.sliced / Cutting.HALF_ROUND * PI
-	ant.perch_ahead = (-way * cos(round) * ant.slice_way + inward * sin(round)).normalized()
+	var turned := ant.sliced / Cutting.HALF_ROUND * PI
+	ant.perch_ahead = (-way * cos(turned) * ant.slice_way + inward * sin(turned)).normalized()
 	var edge := limb.point_at(ant.slice_at) - inward * Cutting.width_at(limb, plant.species, ant.slice_at) * absf(ant.slice_side)
 	ant.perch = edge * plant.grown + out * HALF_THICK + ant.perch_ahead * STANDS_AHEAD
 

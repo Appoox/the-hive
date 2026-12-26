@@ -266,7 +266,7 @@ func is_growing(world: World) -> bool:
 
 
 # One of them has its turn.
-func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
+func _live(plant: Plant, world: World, is_time: bool, rng: Rng) -> void:
 	var seasons := world.seasons()
 	plant.rich = soil.at(plant.place)
 	plant.light = light_of(plant) * world.surface.light_at(plant.place)
@@ -275,7 +275,7 @@ func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
 		if plant.withered >= 1.0:
 			_remove(plant)
 		return
-	if is_growing:
+	if is_time:
 		# In spring everything begins anew, and without seasons as soon as the last seed has fallen.
 		plant.has_carried = plant.has_carried and (seasons.year > 1.0 if seasons.is_on else plant.seeds > 0)
 		if plant.grown < minf(plant.light / FULL_LIGHT, 1.0):
@@ -366,14 +366,14 @@ func _remove(plant: Plant) -> void:
 # --- Seeds on the ground ---------------------------------------------------------------------------
 
 # Seeds that have lain there for long enough take root, and so do sprouts on the waste heap.
-func _look_at_ground(world: World, is_growing: bool) -> void:
+func _look_at_ground(world: World, is_time: bool) -> void:
 	var surface := world.surface
 	surface.age_loose_crumbs(LOOKS_EVERY)
 	_tell_what_grows_less(surface)
 	if world.seasons().is_on and world.seasons().snow >= 1.0:
 		_lie_under_snow(surface)
 	surface.sources = surface.sources.filter(func(source: SurfaceSim.FoodSource) -> bool: return source.crumbs > 0 or not source.is_plants)
-	if not is_growing:
+	if not is_time:
 		return
 	for i in range(surface.loose_crumbs.size() - 1, -1, -1):
 		var place := surface.loose_crumbs[i]

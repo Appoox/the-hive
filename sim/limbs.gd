@@ -68,21 +68,21 @@ class Limb:
 
 	# The place so far along it, as a share, and which way it goes there.
 	func point_at(share: float) -> Vector3:
-		var left := clampf(share, 0.0, 1.0) * length()
+		var rest := clampf(share, 0.0, 1.0) * length()
 		for i in range(1, points.size()):
 			var piece := points[i - 1].distance_to(points[i])
-			if left <= piece or i == points.size() - 1:
-				return points[i - 1].lerp(points[i], left / piece if piece > 0.0 else 0.0)
-			left -= piece
+			if rest <= piece or i == points.size() - 1:
+				return points[i - 1].lerp(points[i], rest / piece if piece > 0.0 else 0.0)
+			rest -= piece
 		return points[0]
 
 	func way_at(share: float) -> Vector3:
-		var left := clampf(share, 0.0, 1.0) * length()
+		var rest := clampf(share, 0.0, 1.0) * length()
 		for i in range(1, points.size()):
 			var piece := points[i - 1].distance_to(points[i])
-			if left < piece or i == points.size() - 1:
+			if rest < piece or i == points.size() - 1:
 				return points[i - 1].direction_to(points[i])
-			left -= piece
+			rest -= piece
 		return Vector3(0.0, 0.0, 1.0)
 
 	# Where the leaf itself begins, after its stalk, as a share of its length.
@@ -238,14 +238,14 @@ func carriers() -> PackedInt32Array:
 	var ids := PackedInt32Array()
 	for fruit in fruits:
 		var nearest := INF
-		var of := -1
+		var carrier := -1
 		for limb in all:
 			for i in range(5):
 				var off := limb.point_at(i / 4.0).distance_to(fruit)
 				if off < nearest:
 					nearest = off
-					of = limb.id
-		ids.append(of)
+					carrier = limb.id
+		ids.append(carrier)
 	return ids
 
 
