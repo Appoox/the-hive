@@ -159,6 +159,8 @@ var is_queen_hungry := false
 var queen_nurse_id := -1
 # How many ants go out now, as a share of what they do by day (Daytime).
 var outings := 1.0
+# Whether it is winter, and nobody goes out at all (Seasons).
+var is_winter := false
 # The larvae that somebody should feed, the hungriest first (Nursing).
 var wards: Array[Colony.Larva] = []
 # Whether all the beds are taken (Brood.room_in). And where they are, from the middle outward,
@@ -674,6 +676,10 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
 				foraging.idle(ant, self, movement, hauling, digging, dt, rng, closing)
+				continue
+			if is_winter and ant.state == Ant.State.FORAGING:
+				ant.state = Ant.State.IDLE
+				ant.stride_left = 0.0
 				continue
 			var way := entrance_of(ant).way if ant.state == Ant.State.FORAGING else way_in
 			if (not plugs.is_empty() or not spoil.is_empty()) and ant.is_on_surface() and way.distance_from(ant.square, ant.segment_index) == INF:

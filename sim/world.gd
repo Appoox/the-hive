@@ -72,6 +72,7 @@ var _swarming: Swarming
 var _eating: Eating
 var _foods: Foods
 var _weather: Weather
+var _seasons: Seasons
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -136,7 +137,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._eating = Eating.from_dict(tuning.get("eating", {}))
 	world._foods = Foods.from_dict(tuning.get("foods", {}))
 	world._weather = Weather.from_dict(tuning.get("weather", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null:
+	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null \
+			or world._seasons == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -269,11 +272,13 @@ func tick(input: TickInput) -> void:
 		surface.put_on_the_ground(entrance)
 	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
+	_seasons.update(self, tick_seconds)
 	if input.send_rain:
 		_weather.begin(self, _rng)
 	_weather.update(self, tick_seconds, _rng)
 	_movement.in_water_share = _weather.in_water
-	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness()) * _weather.outings()
+	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness()) * _weather.outings() * (1.0 - _seasons.cold())
+	nest.is_winter = _seasons.is_winter()
 	# 5. Update the worm, if there is one, or how long it is until the next.
 	if input.send_worm:
 		_raids.send(self, _rng)
@@ -292,7 +297,7 @@ func tick(input: TickInput) -> void:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
 		_arrive(ant)
-	surface.regrow(tick_seconds, _rng)
+	surface.regrow(tick_seconds * _seasons.growth(), _rng)
 	surface.blow(tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
@@ -344,7 +349,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -378,6 +383,9 @@ func retune(tuning: Dictionary) -> bool:
 		# This colony was kept before there was any weather.
 		_weather = Weather.from_dict(tuning.get("weather", {}))
 	_weather.retune(tuning.get("weather", {}))
+	if _seasons == null:
+		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
+	_seasons.retune(tuning.get("seasons", {}))
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()
@@ -485,6 +493,10 @@ func defence() -> Defence:
 
 func weather() -> Weather:
 	return _weather
+
+
+func seasons() -> Seasons:
+	return _seasons
 
 
 func eating() -> Eating:
@@ -699,7 +711,7 @@ func _update_colony() -> void:
 		laid.is_royal = _is_queen_due(ants)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
-	colony.feed(ants, tick_seconds, _eating.is_on)
+	colony.feed(ants, tick_seconds, _eating.is_on, _seasons.hunger(false), _seasons.hunger(true))
 	nest.share_out(colony.food)
 	for larva in colony.take_grown():
 		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
@@ -729,14 +741,14 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 		var in_reach := colony.food
 		for ant in ants:
 			in_reach += ant.crop
-		colony.reckon_eggs_by_hunger(tick_seconds, ants, in_reach, queen.eggs_per_crumb)
+		colony.reckon_eggs_by_hunger(tick_seconds, ants, in_reach, queen.eggs_per_crumb, 1.0 - _seasons.cold())
 	else:
 		colony.reckon_eggs(tick_seconds, ants.size(), queen.eggs_per_crumb)
 	nest.is_queen_due = false
 	nest.is_queen_hungry = false
 	if colony.is_queen_dead:
 		return null
-	queen.reserve -= tick_seconds
+	queen.reserve -= tick_seconds * _seasons.hunger(false)
 	if queen.reserve <= 0.0:
 		colony.lose_queen()
 		report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)

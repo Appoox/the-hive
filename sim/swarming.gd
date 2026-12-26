@@ -16,7 +16,7 @@ const FASTER := 2.5
 
 # DESIGN.md §3.3 step 6, after Defence: she runs from the worm as workers do.
 func update(world: World, dt: float) -> void:
-	var is_time := world.daytime.darkness() == 0.0 and not world.nest.is_alarmed and not world.raids().is_about()
+	var is_time := world.daytime.darkness() == 0.0 and world.seasons().is_warm() and world.weather().rain == 0.0 and not world.nest.is_alarmed and not world.raids().is_about()
 	for ant: Ant in world.nest.ants.duplicate():
 		if ant.caste != Ant.Caste.WINGED:
 			continue

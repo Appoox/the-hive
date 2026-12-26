@@ -316,6 +316,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.foods().get(name))
 	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots"]:
 		users[name] = func(): return float(_driver.world.weather().get(name))
+	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:
+		users[name] = func(): return float(_driver.world.seasons().get(name))
 	for name in ["close_time", "tunnel_width_max", "plug_radius"]:
 		users[name] = func(): return _driver.world.closing().get(name)
 	for name in ["food_reach", "player_trail_strength", "ai_trail_strength", "join_scent", "scout_chance", "discouraged_time", "search_time", "scent_floor", "trail_loyalty", "bend_share", "homeward_pull", "stride", "wander_noise", "idle_walk", "idle_rest"]:

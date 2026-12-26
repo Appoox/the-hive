@@ -17,6 +17,8 @@ uniform vec4 shadow_colour : source_color;
 uniform float slant = 0.0;
 uniform vec2 between = vec2(-1e9, 1e9);
 uniform float tile_px = 100.0;
+// How much snow lies, from 0 to 1.
+uniform float snow = 0.0;
 
 const vec3 LIGHT_FROM = vec3(-0.46, -0.6, 0.65);
 // Look constants in pixels at 1x zoom: how large the facets of a stone are, its bumps
@@ -122,6 +124,12 @@ void fragment() {
 		COLOR = vec4(shadow_colour.rgb, shadow_colour.a * (1.0 - smoothstep(0.72, 1.0, rim)));
 	} else {
 		vec3 colour = what.r > 0.25 ? twig(local_px, UV, rim, what.g * PI, what.b) : stone(local_px, UV, rim, what.b);
+		if (snow > 0.0) {
+			// On top, and not where it is steep.
+			float lies = rim * 0.95 + (value_noise(local_px / 11.0) - 0.5) * 0.5 + (value_noise(local_px / 3.7) - 0.5) * 0.16;
+			float light = 0.95 + 0.12 * dot(normalize(vec3(UV, 0.9)), LIGHT_FROM);
+			colour = mix(colour, vec3(0.88, 0.92, 0.97) * light, 1.0 - smoothstep(snow * 0.8 - 0.1, snow * 0.8 + 0.03, lies));
+		}
 		// Darker where it meets the ground.
 		colour *= 1.0 - 0.35 * smoothstep(0.86, 1.0, rim);
 		COLOR = vec4(colour, clamp((1.0 - rim) / pixel_size, 0.0, 1.0));

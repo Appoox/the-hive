@@ -249,7 +249,9 @@ func reckon_eggs(dt: float, ant_count: int, eggs_per_crumb: int) -> void:
 # she can while the ants are well fed, and not at all once they go hungry. `in_reach` is all the other
 # food at home, in the stores and in their crops. What comes in need not be reckoned up for that: if it
 # is too little for so many ants, they get hungrier.
-func reckon_eggs_by_hunger(dt: float, ants: Array[Ant], in_reach: float, eggs_per_piece: int) -> void:
+#
+# `pace` is how fast she lays now, as a share of the usual: in winter not at all (Seasons).
+func reckon_eggs_by_hunger(dt: float, ants: Array[Ant], in_reach: float, eggs_per_piece: int, pace := 1.0) -> void:
 	intake *= exp(-dt / _intake_time)
 	alert *= exp(-dt / _alert_time)
 	var hunger := 0.0
@@ -259,7 +261,7 @@ func reckon_eggs_by_hunger(dt: float, ants: Array[Ant], in_reach: float, eggs_pe
 	var share := clampf(inverse_lerp(HUNGRY_AT, WELL_FED_AT, hunger), 0.0, 1.0)
 	if in_reach < ants.size() * _food_upkeep_per_ant * LASTS_FOR:
 		share = 0.0
-	next_larva = minf(next_larva + share / _egg_interval * dt, eggs_per_piece)
+	next_larva = minf(next_larva + share / _egg_interval * dt * pace, eggs_per_piece)
 
 
 func store_crumb() -> void:
@@ -460,9 +462,11 @@ func lay(dt: float, ant_count: int, is_ready := true) -> Larva:
 #
 # That is how it goes where nobody says how ants eat. Otherwise each has to come by its food itself
 # (`by_mouth`, Eating), and here they only get hungrier.
-func feed(ants: Array[Ant], dt: float, by_mouth := false) -> void:
+#
+# `at_home` and `outside` are how fast ants get hungry there, as shares of the usual (Seasons).
+func feed(ants: Array[Ant], dt: float, by_mouth := false, at_home := 1.0, outside := 1.0) -> void:
 	for ant in ants:
-		ant.reserve -= dt
+		ant.reserve -= dt * (outside if ant.scene_id == SceneSim.SceneId.SURFACE else at_home)
 	if not by_mouth:
 		_feed_ants(ants)
 	_feed_larvae(dt)

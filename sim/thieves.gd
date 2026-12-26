@@ -96,7 +96,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	if _tuning.is_empty():
 		return
 	if gallery.is_empty():
-		next_in -= dt
+		next_in -= dt * (1.0 - world.seasons().cold())
 		if next_in <= 0.0 and int(_tuning["party"]) > 0 and not world.colony.larvae.is_empty():
 			_plan(world.nest, rng)
 		return

@@ -145,7 +145,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_mix_kinds(surface, rng)  # A colony from before there were any.
 	if fresh_lasts > 0.0 and world.tick_count % SPOILS_EVERY == 0:
 		_let_spoil(world, dt * SPOILS_EVERY)
-	_bring_new_ones(surface, dt, rng)
+	_bring_new_ones(surface, dt * world.seasons().insects(), rng)
 	surface.is_meat_wanted = not has_enough_meat(world.colony)
 	surface.thirsty_below = drink_crumbs * world.colony.food_per_crumb() * THIRSTY
 	for ant in surface.ants:

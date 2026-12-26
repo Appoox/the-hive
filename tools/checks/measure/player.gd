@@ -39,6 +39,7 @@ func _init() -> void:
 					small = true
 					for section: String in tuning["small_start"]:
 						if tuning["small_start"][section] is Dictionary: tuning[section].merge(tuning["small_start"][section], true)
+			"seasons": if int(v) == 0: tuning.erase("seasons")  # always the same time of the year
 			"foods": if int(v) == 0: tuning.erase("foods")  # only crumbs, that everybody lives on
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
@@ -135,6 +136,12 @@ func _with_buttons(input: TickInput) -> TickInput:
 func _steer(trips: int) -> TickInput:
 	var ant := world.find_ant(world.possessed_id)
 	if ant == null: return TickInput.new()
+	if world.seasons().is_winter() and run_home <= 0:
+		# In winter it stays at home, like the others. With what it carries it goes to the heap first.
+		if ant.scene_id == 1: return _round(ant, (world.surface.nearest_entrance(ant.position).place - ant.position).normalized())
+		if ant.carried == Ant.Carried.NOTHING and not ant.has_drunk:
+			if ant.segment_index >= 0 or ant.crossing: world._movement.follow(ant, world.nest.terrain, world.nest.way_in, 0.05)
+			return TickInput.new()
 	if run_home > 0:
 		# Home as fast as it can, and through the nest to the brood.
 		if ant.scene_id == 1: return _round(ant, (world.surface.nearest_entrance(ant.position).place - ant.position).normalized())

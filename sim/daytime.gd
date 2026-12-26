@@ -14,6 +14,8 @@ const TWILIGHT := 0.05
 
 # How far the day has got, from 0 at sunrise to 1 at the next.
 var hour := 0.0
+# How many times the sun has risen since the beginning.
+var days := 0
 
 # How long a day is with its night, in seconds, or 0 if it never gets dark. And how much of it is
 # night, as a share.
@@ -62,7 +64,10 @@ func retune(day_tuning: Dictionary) -> void:
 
 func update(dt: float) -> void:
 	if length > 0.0:
-		hour = fposmod(hour + dt / length, 1.0)
+		hour += dt / length
+		if hour >= 1.0:
+			hour -= 1.0
+			days += 1
 
 
 # How dark it is outside, from 0 by day to 1 at night.

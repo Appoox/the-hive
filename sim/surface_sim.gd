@@ -82,6 +82,11 @@ var food_smell_near: float
 # Where the wind blows to, in radians clockwise from the right.
 var wind := 0.0
 # How long the next empty source has been growing back, in seconds.
+# How fast one walks on it now, as a share of the usual, and how much likelier each kind of food is to be what grows
+# next (Seasons).
+var pace := 1.0
+var is_winter := false
+var pulls := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 var regrowth := 0.0
 
 var _food_per_source: int
@@ -418,7 +423,7 @@ func _grow(source: FoodSource, rng: Rng) -> void:
 	source.crumbs = _crumbs_at(source.position)
 	source.full = source.crumbs
 	if has_kinds:
-		source.kind = Crumb.pick(farness(source.position), rng)
+		source.kind = Crumb.pick(farness(source.position), rng, pulls)
 
 
 # Somewhere by chance where food can lie: not close to the first entrance, nor to a stone.

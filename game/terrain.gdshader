@@ -44,6 +44,9 @@ uniform float rain_seconds = 0.0;
 uniform vec4 drop_colour : source_color = vec4(0.85, 0.93, 1.0, 1.0);
 uniform float wet = 0.0;
 uniform float soaks_px = 1.0;
+// How much snow lies on the ground, from 0 to 1, and whether it snows instead of raining.
+uniform float snow = 0.0;
+uniform bool snows = false;
 
 // Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
 // a few tiles across, and a slight wave along the ground. Art, not feel or balance, so
@@ -132,8 +135,30 @@ float daylight(vec2 p) {
 	return light / 7.0 * (1.0 - smoothstep(0.0, DAYLIGHT_PX, p.y));
 }
 
+// How thick snow lies on level ground, in pixels.
+const float SNOW_PX = 7.0;
+
+// Flakes that drift down before the sky, in three layers.
+float drifting(vec2 p) {
+	float seen = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float near = 1.0 - float(i) * 0.25;
+		float square = 21.0 * near;
+		vec2 q = p + vec2(sin(rain_seconds * 0.7 + float(i) * 2.0 + p.y * 0.03) * 5.0, -rain_seconds * 26.0 * near) + float(i) * 37.0;
+		vec2 cell = floor(q / square);
+		if (hash(cell + float(i) * 5.1) < rain * 0.8) {
+			vec2 at = (cell + 0.25 + 0.5 * vec2(hash(cell + 2.3), hash(cell + 9.4))) * square;
+			seen = max(seen, 1.0 - smoothstep(0.5 * near, 1.15 * near, distance(q, at)));
+		}
+	}
+	return seen;
+}
+
 // Drops that fall before the sky: how much of one there is at `p`.
 float falling(vec2 p) {
+	if (snows) {
+		return drifting(p);
+	}
 	float seen = 0.0;
 	for (int i = 0; i < 2; i++) {
 		float apart = i == 0 ? 8.0 : 12.5;
@@ -231,9 +256,18 @@ void fragment() {
 	float solid = smoothstep(0.5 - aa, 0.5 + aa, density.r);
 	vec3 colour = mix(mix(air, soil, solid), plain, closes);
 
+	// Snow lies on top of it, thinner where it is steep.
+	if (snow > 0.0 && p.y < 4.0) {
+		float steep = abs(mound_at(p.x + 3.0) - mound_at(p.x - 3.0)) / 6.0;
+		float thick = SNOW_PX * snow * (1.0 - 0.6 * smoothstep(0.2, 0.9, steep)) * smoothstep(0.5, 0.66, top) * (0.8 + 0.4 * value_noise(vec2(p.x / 17.0, 3.0)));
+		float over = ground - thick;
+		colour = mix(colour, vec3(0.88, 0.92, 0.97) * (0.94 + 0.12 * value_noise(p / 5.0)), smoothstep(over - 0.75, over + 0.75, p.y) * (1.0 - smoothstep(ground - 0.4, ground + 0.8, p.y))
+				* smoothstep(0.0, 1.5, thick));
+		ground = over;
+	}
 	// Sky above ground level, with a soft horizon.
 	float sky = 1.0 - smoothstep(ground - 0.75, ground + 0.75, p.y);
-	colour = mix(colour, mix(sky_colour.rgb, drop_colour.rgb, drops * 0.55), sky);
+	colour = mix(colour, mix(sky_colour.rgb, drop_colour.rgb, drops * (snows ? 0.9 : 0.55)), sky);
 
 	COLOR = vec4(colour, mix(1.0, sky_opacity, sky));
 }

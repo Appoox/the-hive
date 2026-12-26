@@ -41,13 +41,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var weather := driver.world.weather()
-	visible = weather.rain > 0.0 or (are_drops and weather.clouds() > 0.0)
+	visible = weather.rain > 0.0 or (are_drops and weather.clouds() > 0.0) or (not are_drops and weather.pours() > 0.0)
 	if not visible or driver.speed == 0:
 		return
 	_seconds += delta
 	_rain.set_shader_parameter("rain", weather.rain)
 	_rain.set_shader_parameter("clouds", weather.clouds())
 	_rain.set_shader_parameter("seconds", _seconds)
+	_rain.set_shader_parameter("snows", weather.snows)
 	queue_redraw()
 	_rills.queue_redraw()
 
@@ -66,6 +67,9 @@ func _draw() -> void:
 # missing.
 func _draw_rills() -> void:
 	var weather := driver.world.weather()
+	var pours := weather.pours()
+	if pours <= 0.0:
+		return
 	for entrance in scene_sim.entrances:
 		for i in range(Weather.DIRECTIONS):
 			var index := entrance.id * Weather.DIRECTIONS + i
@@ -79,4 +83,4 @@ func _draw_rills() -> void:
 				var out := lerpf(entrance.radius + RUNS_FROM * (0.7 + 0.3 * sin(i * 2.6 + entrance.id)), entrance.radius * 0.6, share)
 				var aside := sin(share * 5.0 + i * 1.9) * WINDS * (1.0 - share)
 				corners.append(entrance.place + way * out + way.orthogonal() * aside)
-			Rill.draw(_rills, corners, tile_render_size, RUN_WIDTH * (0.5 + 0.5 * opening), water_colour, light_colour, weather.rain * opening, _seconds, RUN_SPEED, 1.4)
+			Rill.draw(_rills, corners, tile_render_size, RUN_WIDTH * (0.5 + 0.5 * opening), water_colour, light_colour, minf(pours * 1.5, 1.0) * opening, _seconds, RUN_SPEED, 1.4)

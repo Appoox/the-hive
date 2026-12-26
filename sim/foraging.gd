@@ -227,7 +227,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 #
 # In the dark hardly anybody goes, unless it is hungry.
 func _chance_to_scout(ant: Ant, nest: NestSim) -> float:
-	if ant.caste != Ant.Caste.WORKER:
+	if ant.caste != Ant.Caste.WORKER or nest.is_winter:
 		return 0.0
 	var need := ant.hunger() if nest.hungry_from <= 0.0 or nest.crumbs_to_spare <= 0 else 0.0
 	return need + (scout_chance * nest.outings if ant.discouraged_left <= 0.0 else 0.0)
@@ -298,7 +298,7 @@ func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
 func choose_way(ant: Ant, surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	if ant.state == Ant.State.FORAGING:
 		ant.search_left -= dt
-		if ant.search_left <= 0.0:
+		if ant.search_left <= 0.0 or surface.is_winter:
 			ant.state = Ant.State.RETURNING
 	if ant.state == Ant.State.RETURNING:
 		# Ants find home without a trail: they keep track of where it lies. Home is the

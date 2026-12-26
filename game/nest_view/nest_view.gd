@@ -183,6 +183,8 @@ var _night_renderer: NightRenderer
 # hard it has rained in that picture, and for how long.
 var _sky_shows := Vector3(-1.0, 0.0, 0.0)
 var _rain_shown := 0.0
+# For which time of the year the ground has been drawn last, and with how much snow.
+var _season_shows := Vector2(-1.0, -1.0)
 var _rain_seconds := 0.0
 var _queen_renderer: QueenRenderer
 var _scent_button: ScentButton
@@ -680,6 +682,7 @@ func _process(delta: float) -> void:
 # What the sky is like: by day and at night, with clouds and without. And how wet the ground is.
 func _show_weather(delta: float) -> void:
 	var weather := _driver.world.weather()
+	_show_season()
 	var shows := Vector3(_driver.world.daytime.darkness(), weather.clouds(), weather.wet)
 	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
 		_sky_shows = shows
@@ -689,7 +692,24 @@ func _show_weather(delta: float) -> void:
 		_rain_seconds += delta
 	if weather.rain != _rain_shown or weather.rain > 0.0:
 		_rain_shown = weather.rain
-		_terrain_renderer.set_look({"rain": weather.rain, "rain_seconds": _rain_seconds})
+		_terrain_renderer.set_look({"rain": weather.rain, "rain_seconds": _rain_seconds, "snows": weather.snows})
+
+
+# What the ground looks like at this time of the year.
+func _show_season() -> void:
+	var seasons := _driver.world.seasons()
+	if not seasons.is_on or (seasons.year == _season_shows.x and seasons.snow == _season_shows.y):
+		return
+	_season_shows = Vector2(seasons.year, seasons.snow)
+	# Leaves fall all through autumn, and lie under the snow until they have rotted in spring.
+	var through := seasons.year - Seasons.Season.AUTUMN
+	var leaves := smoothstep(0.02, 0.75, through) if through > 0.0 else 1.0 - smoothstep(0.1, 0.55, seasons.year)
+	if _driver.world.daytime.days < Seasons.Season.AUTUMN and seasons.begins_in == 0.0:
+		leaves = 0.0  # Nobody has seen an autumn yet.
+	_ground_renderer.set_look({"season": Vector3(seasons.share(Seasons.Season.SPRING), seasons.share(Seasons.Season.SUMMER), seasons.share(Seasons.Season.AUTUMN)),
+		"leaves": leaves, "snow": seasons.snow})
+	_obstacle_renderer.set_look({"snow": seasons.snow})
+	_terrain_renderer.set_look({"snow": seasons.snow})
 
 
 func _sky_now() -> Color:

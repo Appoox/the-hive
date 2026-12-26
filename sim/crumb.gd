@@ -24,12 +24,13 @@ static func is_fresh(kind: Kind) -> bool:
 	return kind >= FIRST_FRESH
 
 
-# What grows or lies in a place that is so far out.
-static func pick(farness: float, rng: Rng) -> Kind:
+# What grows or lies in a place that is so far out. `likelier` is how much likelier than usual each kind is now
+# (Seasons).
+static func pick(farness: float, rng: Rng, likelier := PackedFloat32Array()) -> Kind:
 	var pulls: Array[float] = []
-	for at in FOUND_AT:
-		var off := (farness - at) / FOUND_WITHIN
-		pulls.append(FOUND_ANYWHERE + exp(-off * off))
+	for kind in range(FOUND_AT.size()):
+		var off := (farness - FOUND_AT[kind]) / FOUND_WITHIN
+		pulls.append((FOUND_ANYWHERE + exp(-off * off)) * (likelier[kind] if kind < likelier.size() else 1.0))
 	return rng.pick(pulls) as Kind
 
 

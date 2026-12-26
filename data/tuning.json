@@ -195,6 +195,21 @@
     "drowns_in": 25.0,
     "rots": 0.25
   },
+  "seasons": {
+    "_comment": "The year (DESIGN.md §10.6). A season lasts `days` days with their nights and changes at sunrise, and a new colony begins in season number begins_in: 0 is spring, 1 summer, 2 autumn, 3 winter. It rains spring_rain, summer_rain and autumn_rain times as often as the weather section says, and in winter it snows winter_snow times as often. In spring food grows back spring_growth times as fast, because nothing is left after the winter, and in autumn autumn_growth times. In summer insects and drops come summer_insects times as fast. In winter nothing grows, nobody goes out, no worm and no thieves come, and the queen does not lay. Ants get hungry winter_hunger times as fast then, but outside in the snow cold_drains times as fast, and there they walk winter_speed times as fast.",
+    "days": 1.0,
+    "begins_in": 0.0,
+    "spring_rain": 1.3,
+    "summer_rain": 0.4,
+    "autumn_rain": 1.3,
+    "winter_snow": 1.5,
+    "spring_growth": 2.0,
+    "summer_insects": 1.6,
+    "autumn_growth": 1.8,
+    "winter_hunger": 0.7,
+    "cold_drains": 5.0,
+    "winter_speed": 0.6
+  },
   "thieves": {
     "_comment": "Thief ants (DESIGN.md §9.1). They come first_arrival seconds after the start for the first time, and then interval seconds after they have left. They dig their gallery at gallery_speed tiles a second, and a party of so many comes out of it every party_every seconds, until they have takes_most larvae.",
     "first_arrival": 1500.0,

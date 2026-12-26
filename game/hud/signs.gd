@@ -27,6 +27,10 @@ const WORM_WIDTH := 10.0
 const WORM_POINTS := 16
 const CLOUD_COLOUR := Color(0.74, 0.79, 0.84)
 const RAIN_COLOUR := Color(0.5, 0.78, 1.0)
+const SPROUT_COLOUR := Color(0.55, 0.82, 0.35)
+const FLOWER_COLOUR := Color(0.98, 0.97, 0.93)
+const RED_LEAF_COLOUR := Color(0.9, 0.42, 0.16)
+const SNOW_COLOUR := Color(0.86, 0.95, 1.0)
 # The sun and the moon.
 const SKY_RADIUS := 9.5
 const SUN_COLOUR := Color(1.0, 0.83, 0.36)
@@ -99,8 +103,45 @@ func draw_sky(canvas: CanvasItem, middle: Vector2, is_night: bool, share: float)
 	canvas.draw_line(middle + Vector2(-SIZE * 0.5, SIZE * 0.42), middle + Vector2(SIZE * 0.5, SIZE * 0.42), TouchControl.DIM_COLOUR, 3.5, true)
 
 
-# Clouds over that, from 0 to 1, and rain that falls from them.
-func draw_clouds(canvas: CanvasItem, middle: Vector2, thickness: float, does_rain: bool) -> void:
+# What time of the year it is: a sprout, a flower, a red leaf or a snowflake.
+func draw_season(canvas: CanvasItem, middle: Vector2, season: Seasons.Season) -> void:
+	match season:
+		Seasons.Season.SPRING:
+			canvas.draw_polyline(PackedVector2Array([middle + Vector2(0.0, 15.0), middle + Vector2(-1.0, 3.0), middle + Vector2(0.0, -4.0)]), SPROUT_COLOUR, 4.0, true)
+			for side: float in [-1.0, 1.0]:
+				_draw_leaf(canvas, middle + Vector2(0.0, -3.0), Vector2.UP.rotated(side * 0.95), 15.0, 0.34, SPROUT_COLOUR if side < 0.0 else SPROUT_COLOUR.lightened(0.18))
+		Seasons.Season.SUMMER:
+			for i in range(8):
+				_draw_leaf(canvas, middle, Vector2.from_angle(TAU * i / 8.0), 16.0, 0.26, FLOWER_COLOUR)
+			canvas.draw_circle(middle, 5.5, SUN_COLOUR, true, -1.0, true)
+		Seasons.Season.AUTUMN:
+			canvas.draw_line(middle + Vector2(-13.0, 13.0), middle + Vector2(-5.0, 5.0), RED_LEAF_COLOUR.darkened(0.35), 3.5, true)
+			_draw_leaf(canvas, middle + Vector2(-8.0, 8.0), Vector2(1.0, -1.0).normalized(), 28.0, 0.33, RED_LEAF_COLOUR)
+			canvas.draw_line(middle + Vector2(-7.0, 7.0), middle + Vector2(8.0, -8.0), RED_LEAF_COLOUR.darkened(0.3), 2.0, true)
+		Seasons.Season.WINTER:
+			for i in range(3):
+				var way := Vector2.from_angle(PI * i / 3.0 + PI / 2.0) * 15.0
+				canvas.draw_line(middle - way, middle + way, SNOW_COLOUR, 3.0, true)
+				for end: float in [-1.0, 1.0]:
+					var at := middle + way * end * 0.62
+					for side: float in [-1.0, 1.0]:
+						canvas.draw_line(at, at + (way * end).normalized().rotated(side * 0.8) * 6.0, SNOW_COLOUR, 2.5, true)
+
+
+# Pointed at both ends, from `from` this way, so long, and half so wide for its length.
+func _draw_leaf(canvas: CanvasItem, from: Vector2, way: Vector2, length: float, wide: float, colour: Color) -> void:
+	var outline := PackedVector2Array()
+	for side: float in [-1.0, 1.0]:
+		for i in range(8):
+			var share := i / 7.0 if side < 0.0 else 1.0 - i / 7.0
+			if side > 0.0 and i == 0 or side > 0.0 and i == 7:
+				continue
+			outline.append(from + way * length * share + way.orthogonal() * side * length * wide * sin(PI * share))
+	canvas.draw_colored_polygon(outline, colour)
+
+
+# Clouds over that, from 0 to 1, and rain that falls from them, or snow.
+func draw_clouds(canvas: CanvasItem, middle: Vector2, thickness: float, does_rain: bool, does_snow := false) -> void:
 	if thickness <= 0.0:
 		return
 	var colour := Color(CLOUD_COLOUR, minf(thickness * 1.6, 1.0))
@@ -111,7 +152,10 @@ func draw_clouds(canvas: CanvasItem, middle: Vector2, thickness: float, does_rai
 	if does_rain:
 		for i in range(3):
 			var from := place + Vector2(-8.0 + i * 8.5, 13.0)
-			canvas.draw_line(from, from + Vector2(-3.0, 8.0), RAIN_COLOUR, 3.0, true)
+			if does_snow:
+				canvas.draw_circle(from + Vector2(-1.0, 3.0 + 4.0 * (i % 2)), 2.6, SNOW_COLOUR, true, -1.0, true)
+			else:
+				canvas.draw_line(from, from + Vector2(-3.0, 8.0), RAIN_COLOUR, 3.0, true)
 
 
 # A worm, crossed out if it has been killed.

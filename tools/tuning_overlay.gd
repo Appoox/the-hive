@@ -336,6 +336,23 @@ const SLIDERS := {
 			["weather", "drowns_in", 0.0, 120.0, 5.0, " s"],
 			["weather", "rots", 0.0, 2.0, 0.05, " /s"],
 		],
+		"year": [
+			["seasons", "days", 0.1, 4.0, 0.1, " days"],
+			["seasons", "spring_rain", 0.0, 4.0, 0.1, "x"],
+			["seasons", "summer_rain", 0.0, 4.0, 0.1, "x"],
+			["seasons", "autumn_rain", 0.0, 4.0, 0.1, "x"],
+			["seasons", "winter_snow", 0.0, 4.0, 0.1, "x"],
+		],
+		"harvest": [
+			["seasons", "spring_growth", 0.0, 4.0, 0.1, "x"],
+			["seasons", "summer_insects", 0.0, 4.0, 0.1, "x"],
+			["seasons", "autumn_growth", 0.0, 4.0, 0.1, "x"],
+		],
+		"cold": [
+			["seasons", "winter_hunger", 0.1, 2.0, 0.05, "x"],
+			["seasons", "cold_drains", 0.5, 20.0, 0.5, "x"],
+			["seasons", "winter_speed", 0.2, 1.0, 0.05, "x"],
+		],
 	},
 }
 

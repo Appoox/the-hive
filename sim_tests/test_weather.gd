@@ -17,6 +17,7 @@ func before_each():
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
+	tuning.erase("seasons")
 	tuning["weather"].merge({"first_rain": 1e9, "rain_every": 600.0, "rain_lasts": 40.0, "clouds_before": 20.0, "scent_in_rain": 5.0,
 		"softens": 0.5, "soaks_down": 10.0, "dries_in": 60.0, "runs_in": 0.4, "wall": 0.15, "seeps": 0.0, "in_water": 0.5, "drowns_in": 10.0, "rots": 0.5}, true)
 	_build()

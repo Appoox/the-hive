@@ -23,6 +23,11 @@ uniform vec4 hole_colour : source_color;
 uniform float grain_strength = 0.16;
 // How wet it is, from 0 to 1.
 uniform float wet = 0.0;
+// How much of spring, summer and autumn there is now, how many fallen leaves lie about, and how much snow, all
+// from 0 to 1 (Seasons).
+uniform vec3 season = vec3(0.0);
+uniform float leaves = 0.0;
+uniform float snow = 0.0;
 // While the view tips over (Tipping): how far up something is seen for every tile that it is high, in the
 // ground's own squashed pixels; between which lines there is any ground, from the horizon to the cut; the
 // colour of the air, and how much of that lies over what is far away; and how flat it all is seen, as a share.
@@ -139,6 +144,36 @@ vec3 with_hole(vec2 p, vec3 colour, float out_from, float edge) {
 	return mix(colour, mix(hole_colour.rgb, soil_colour.rgb * 0.45, smoothstep(0.55, 1.0, out_from)), hole);
 }
 
+// A fallen leaf that lies here, with its edge in a: at most one for every square of so many pixels.
+vec4 leaf(vec2 p, float square, float own_layer) {
+	vec4 seen = vec4(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 cell = floor(p / square) + vec2(float(x), float(y));
+			float own = hash(cell + own_layer * 13.7);
+			if (own > leaves * 0.8) {
+				continue;  // They come one by one.
+			}
+			vec2 at = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.1), hash(cell + 8.9))) * square;
+			float way = hash(cell + 5.7) * 6.2832;
+			vec2 q = vec2((p.x - at.x) * cos(way) + (p.y - at.y) * sin(way), -(p.x - at.x) * sin(way) + (p.y - at.y) * cos(way));
+			float length = square * (0.3 + 0.16 * hash(cell + 21.3));
+			float along = q.x / length;
+			// Pointed at both ends, and curled up a little.
+			float half_width = length * 0.36 * pow(max(1.0 - along * along, 0.0), 0.75);
+			float inside = half_width - abs(q.y);
+			if (inside > 0.0) {
+				float kind = hash(cell + 31.1);
+				vec3 colour = kind < 0.4 ? vec3(0.72, 0.42, 0.14) : (kind < 0.7 ? vec3(0.58, 0.24, 0.12) : vec3(0.76, 0.62, 0.22));
+				colour *= 0.78 + 0.34 * value_noise(q * 0.45 + cell) + 0.16 * sign(q.y) * (1.0 - abs(q.y) / half_width);
+				colour *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.5, abs(q.y)));  // Its rib.
+				seen = vec4(colour * (0.7 + 0.3 * smoothstep(0.0, 1.2, inside)), smoothstep(0.0, 0.5, inside));
+			}
+		}
+	}
+	return seen;
+}
+
 // Which place on the ground is seen here, if one looks at it aslant: the first that a line from whoever looks on
 // meets, and that comes down from the front.
 vec2 met_by(vec2 p) {
@@ -172,8 +207,27 @@ void fragment() {
 	colour = mix(colour, ground_dry_colour.rgb, smoothstep(0.5, 0.72, patches) * (0.75 - 0.35 * tufts));
 	colour = mix(colour, ground_dark_colour.rgb, smoothstep(0.52, 0.3, patches) * 0.4);
 
+	// Fresh green in spring, yellow and dry in summer, and olive brown in autumn.
+	colour = mix(colour, colour * vec3(0.96, 1.05, 0.9), season.x);
+	colour = mix(colour, colour * vec3(1.16, 1.06, 0.78), season.y * (0.55 + 0.6 * patches));
+	colour = mix(colour, colour * vec3(1.12, 0.92, 0.72), season.z);
 	colour *= 1.0 + grain;
 	colour = with_earth(p, colour, tufts, grain);
+	if (leaves > 0.0) {
+		vec4 fallen = leaf(p, 30.0, 0.0);
+		colour = mix(colour * (1.0 - 0.3 * leaf(p - vec2(1.6, 2.2), 30.0, 0.0).a), fallen.rgb, fallen.a);
+	}
+	if (snow > 0.0) {
+		// It lies in patches first, and longest in the hollows between tufts. It is lit like the heaps.
+		float lies = value_noise(p / 41.0 + 3.3) * 0.5 + tufts * 0.35 + value_noise(p / 9.0) * 0.15;
+		float cover = smoothstep(lies - 0.16, lies + 0.04, snow * 1.22);
+		float soft = value_noise((p + LIGHT_TO * 5.0) / 23.0) - value_noise(p / 23.0);
+		float e = FEELS * tile_px;
+		vec2 up = vec2(earth_at(p + vec2(e, 0.0)) - earth_at(p - vec2(e, 0.0)), earth_at(p + vec2(0.0, e)) - earth_at(p - vec2(0.0, e))) / (2.0 * FEELS);
+		vec3 white = vec3(0.88, 0.92, 0.97) * (0.96 + soft * 0.35 + dot(up, LIGHT_TO) * 0.34 + grain * 0.28);
+		white += vec3(0.12) * step(0.985, hash(floor(p * 1.4)));  // Here and there a crystal shines.
+		colour = mix(colour, white, cover);
+	}
 	for (int i = 0; i < entrance_count; i++) {
 		float out_from = distance(p, entrances[i].xy) / entrances[i].z;
 		if (out_from < TRODDEN + 0.3) {

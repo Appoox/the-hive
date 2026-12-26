@@ -127,6 +127,8 @@ func _found() -> void:
 	if daughter == null:
 		return  # It has been reported.
 	daughter.daytime.hour = mother.daytime.hour
+	daughter.daytime.days = mother.daytime.days
+	daughter.seasons().snow = mother.seasons().snow
 	daughter.surface.wind = mother.surface.wind
 	daughter.kin_side = side_from(1)
 	worlds.append(daughter)

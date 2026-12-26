@@ -36,6 +36,9 @@ var left := 0.0
 var next_in := 0.0
 # How wet the ground is outside, from 0 to 1.
 var wet := 0.0
+# Whether it snows instead of raining (Seasons), and how much melting snow is like rain now, from 0 to 1.
+var snows := false
+var melts := 0.0
 
 var rain_every := 1.0
 var rain_lasts := 1.0
@@ -103,9 +106,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_go_by(world, dt, rng)
 	_get_everything_wet(world)
 	_until_look -= dt
-	var is_time := _until_look <= 0.0 and (rain > 0.0 or has_gaps)
-	if is_time or (rain > 0.0 and open_shares.size() < world.nest.entrances.size()):
-		_until_look = LOOKS_EVERY if rain > 0.0 else LOOKS_AFTERWARD
+	var is_time := _until_look <= 0.0 and (pours() > 0.0 or has_gaps)
+	if is_time or (pours() > 0.0 and open_shares.size() < world.nest.entrances.size()):
+		_until_look = LOOKS_EVERY if pours() > 0.0 else LOOKS_AFTERWARD
 		has_gaps = false
 		open_shares.resize(world.nest.entrances.size())
 		openings.resize(world.nest.entrances.size() * DIRECTIONS)
@@ -127,11 +130,15 @@ func _go_by(world: World, dt: float, rng: Rng) -> void:
 			next_in = rain_every * rng.float_between(UNEVEN.x, UNEVEN.y)
 			world.report(SimEvent.Type.RAIN_ENDED, SceneSim.SceneId.SURFACE, world.surface.size / 2.0, -1)
 	else:
-		next_in -= dt
+		# The season says how often. But once there are clouds, everybody has the usual time to get ready.
+		next_in -= dt * (world.seasons().rain() if next_in > clouds_before else 1.0)
 		if next_in <= 0.0:
 			begin(world, rng)
 	rain = move_toward(rain, 1.0 if left > 0.0 else 0.0, dt / SWELLS_IN)
-	wet = minf(wet + rain * dt / SOAKS_IN, 1.0) if rain > 0.0 else maxf(wet - dt / dries_in, 0.0)
+	snows = world.seasons().is_winter()
+	melts = world.seasons().melt()
+	var comes_down := pours()
+	wet = minf(wet + comes_down * dt / SOAKS_IN, 1.0) if comes_down > 0.0 else maxf(wet - dt / dries_in, 0.0)
 
 
 # It begins to rain now.
@@ -149,6 +156,11 @@ func clouds() -> float:
 		return 0.0
 	var coming := 1.0 - next_in / clouds_before if clouds_before > 0.0 and left <= 0.0 else 0.0
 	return clampf(maxf(coming, rain), 0.0, 1.0)
+
+
+# How much water comes down or runs along the ground now, as a share of what a hard rain brings. Snow is none.
+func pours() -> float:
+	return maxf(0.0 if snows else rain, melts)
 
 
 # How many ants go out now, as a share of those that do when it is dry.
@@ -193,21 +205,21 @@ func gaps_at(entrance_id: int) -> PackedFloat32Array:
 func _get_everything_wet(world: World) -> void:
 	var surface := world.surface
 	for scent: PheromoneField in [surface.forage_scent, surface.alarm_scent, surface.worm_scent]:
-		scent.rained_on = pow(0.5, rain * PheromoneField.ROUND_TIME[scent.kind] / scent_in_rain)
+		scent.rained_on = pow(0.5, pours() * PheromoneField.ROUND_TIME[scent.kind] / scent_in_rain)
 	world.nest.terrain.soak(wet, softens, soaks_down)
 
 
 func _run_in(world: World, dt: float) -> void:
 	var nest := world.nest
 	if nest.terrain.water == null:
-		if rain <= 0.0:
+		if pours() <= 0.0:
 			return
 		nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
 	var water := nest.terrain.water
 	for entrance in nest.entrances:
 		var share := maxf(open_shares[entrance.id], FALLS_IN) if entrance.id < open_shares.size() else 0.0
-		water.run_in(nest.terrain, entrance, share * runs_in * rain * dt)
-	water.update(nest.terrain, seeps * lerpf(1.0, SEEPS_IN_RAIN, rain), dt)
+		water.run_in(nest.terrain, entrance, share * runs_in * pours() * dt)
+	water.update(nest.terrain, seeps * lerpf(1.0, SEEPS_IN_RAIN, pours()), dt)
 
 
 # What is stored under water rots, whatever it is.
@@ -231,3 +243,5 @@ func follow(other: Weather) -> void:
 	left = other.left
 	next_in = other.next_in
 	wet = other.wet
+	snows = other.snows
+	melts = other.melts

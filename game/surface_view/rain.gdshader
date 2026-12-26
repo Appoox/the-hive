@@ -9,6 +9,8 @@ uniform bool are_drops = false;
 uniform float rain = 0.0;
 uniform float clouds = 0.0;
 uniform float seconds = 0.0;
+// Whether it snows instead.
+uniform bool snows = false;
 uniform vec4 drop_colour : source_color = vec4(0.85, 0.93, 1.0, 1.0);
 // What the light is like under clouds: laid over everything, as thick as its alpha says.
 uniform vec4 cloud_colour : source_color = vec4(0.2, 0.25, 0.32, 0.3);
@@ -70,14 +72,41 @@ float layer(vec2 place, float square, float own_layer) {
 	return seen;
 }
 
+// Flakes that sink toward the ground, seen from above: they sway, get smaller, and are gone.
+float flakes(vec2 place, float square, float own_layer) {
+	float seen = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 cell = floor(place / square) + vec2(float(x), float(y));
+			float own = hash(cell + own_layer * 17.3);
+			float round_time = 2.4 + own * 1.6;
+			float turn = seconds / round_time + own * 13.0;
+			float number = floor(turn);
+			float down = turn - number;
+			if (hash(cell + number * 3.7 + own_layer) > rain * 0.85) {
+				continue;
+			}
+			vec2 at = (cell + 0.25 + 0.5 * vec2(hash(cell + number * 1.9 + 4.1), hash(cell + number * 2.3 + 8.6))) * square;
+			at += vec2(sin(seconds * 1.7 + own * 20.0) * 0.07, 0.0) + vec2(-0.16, -0.36) * (1.0 - down);
+			float size = mix(0.062, 0.022, down);
+			seen = max(seen, (1.0 - smoothstep(size * 0.45, size, distance(place, at))) * smoothstep(0.0, 0.15, down) * (1.0 - smoothstep(0.88, 1.0, down)));
+		}
+	}
+	return seen;
+}
+
 void fragment() {
 	float seen = 0.0;
 	for (int i = 0; i < 3; i++) {
-		seen = max(seen, layer(UV + float(i) * 5.3, SQUARES[i], float(i)));
+		if (snows) {
+			seen = max(seen, are_drops ? flakes(UV + float(i) * 5.3, SQUARES[i], float(i)) : 0.0);
+		} else {
+			seen = max(seen, layer(UV + float(i) * 5.3, SQUARES[i], float(i)));
+		}
 	}
 	if (are_drops) {
 		float shade = cloud_colour.a * clouds;
-		float light = seen * 0.7;
+		float light = seen * (snows ? 0.95 : 0.7);
 		COLOR = vec4(mix(cloud_colour.rgb, drop_colour.rgb, light / max(light + shade * (1.0 - light), 1e-4)), light + shade * (1.0 - light));
 	} else {
 		COLOR = vec4(drop_colour.rgb, seen * 0.6);

@@ -151,6 +151,7 @@ res://
     surface_sim.gd          #   The surface: open ground with food on it
     obstacle.gd             #   A stone or a twig that lies there
     entrance.gd             #   One opening between the two
+    seasons.gd              #   The year, and what each season does (§10.6)
     weather.gd              #   Clouds and rain, and what they do (§10.5)
     water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
@@ -865,6 +866,25 @@ Since v0.10 (`sim/weather.gd`, `sim/water.gd`). It rains for about 45 seconds, f
 
 The other nest has the same sky (§8.7). The Colony panel has a button that makes it rain at once.
 
+### 10.6 The year
+
+Since v0.10 (`sim/seasons.gd`). **A season is one day with its night,** ten minutes, and the next begins at sunrise. So a year takes 40 minutes. A new colony begins in spring. The sign beside the sun at the top says what season it is: a sprout, a flower, a red leaf or a snowflake.
+
+| | Outside | What it is for |
+|---|---|---|
+| **Spring** | It rains often, and food grows back twice as fast (`spring_growth`) | Dig: the soil is soft. Look after your walls: melting snow runs in like a light rain |
+| **Summer** | Dry, and 1.6 times as many insects and sweet drops (`summer_insects`) | Meat for the larvae. Young queens fly now or in spring |
+| **Autumn** | Food grows back 1.8 times as fast (`autumn_growth`), and more of it is seeds and nuts. It rains often | Fill the stores with what keeps |
+| **Winter** | Snow. Nothing grows, and what still lies about disappears under it within a few minutes. No worm and no thieves come | Live on what you have |
+
+**In winter nobody goes out.** Whoever is still outside comes home, even hungry ants stay in, and loose dirt lies in the nest until spring. The queen does not lay. At home ants need seven tenths as much food as usual (`winter_hunger`). Your ant can go out into the snow, but there it is slow (`winter_speed`) and gets hungry five times as fast (`cold_drains`), so it does not get far. Real harvester ants [stay inside in winter as well, and live on the seeds they have stored](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5331987/).
+
+So the stores decide. Berries, mushrooms and bread go bad after five minutes (§8.1), and what gets a colony through the winter is the seeds and nuts of autumn.
+
+**The numbers.** After 30 minutes, when winter begins, a colony has about 40 ants with the scripted player, at its end about 43, and hardly a crumb left in the stores. Left alone it has 27 at the beginning and 19 ten minutes into the next spring, because it has stored too little. (Three colonies with a player and one alone.)
+
+**What it looks like** (`game/surface_view/ground.gdshader`). In spring the ground is a fresh green, in summer yellow and dry. All through autumn leaves fall, until they lie everywhere. In winter snow covers the ground in patches first and then all of it, lies on stones, twigs and hills, and along the top of the ground in the nest. Instead of rain flakes fall, and melting it comes off in patches again. When the view tips over (§10.2) all of that is there as well.
+
 ---
 
 ## 11. Input and presentation
@@ -1346,7 +1366,7 @@ Recorded so they are not forgotten, and not built. What the user took off this l
 
 - Designation-based digging. Since v0.7 workers finish the tunnel that the player has begun (§4.4), which is part of it
 - Follower squad
-- Weather and seasons. Decided on 26 December 2026: in v0.10 (§15.9)
+- Weather and seasons. Built in v0.10 (§10.5, §10.6)
 - **Three ways of bringing food in, each with a food of its own.** Built in v0.9 (§8.8, §15.8), but for the seeds, which are still carried all the way. Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)

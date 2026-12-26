@@ -28,6 +28,8 @@ const FONT_SIZE := 40
 const DIGITS := 3
 # How far the sky is from what the ant carries.
 const SKY_GAP := 30.0
+# And between that and the sign for the season.
+const SEASON_GAP := 14.0
 # The place for what the ant carries: a frame, and the crumb in it.
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
@@ -49,6 +51,11 @@ var has_days: bool:
 	get:
 		return driver.world.daytime.length > 0.0
 
+# Whether there are any seasons.
+var has_seasons: bool:
+	get:
+		return driver.world.seasons().is_on
+
 # Whether there are more kinds of food than one.
 var has_foods: bool:
 	get:
@@ -57,7 +64,7 @@ var has_foods: bool:
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
 # how far the sun or the moon has got, pieces of meat, what kind of crumb the ant has, how thick the clouds are,
-# and whether it rains.
+# whether it rains, what season it is, and whether it snows.
 var _said: Array = []
 var _signs := Signs.new()
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
@@ -75,7 +82,7 @@ func _ready() -> void:
 	_signs.larva_colour = larva_colour
 	_signs.meat_colour = meat_colour
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (4.0 if has_foods else 3.0) + SIGN_SIZE \
-		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0), HEIGHT)
+		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -131,7 +138,7 @@ func _read() -> void:
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
 		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
-		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0]
+		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter()]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -172,8 +179,11 @@ func _draw() -> void:
 	elif _said[3] == Ant.Carried.SPOIL:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
 	if has_days:
-		_signs.draw_sky(self, middle + Vector2(SIGN_SIZE + SKY_GAP, 0.0), _said[7], _said[8])
-		_signs.draw_clouds(self, middle + Vector2(SIGN_SIZE + SKY_GAP, 0.0), _said[11], _said[12])
+		middle.x += SIGN_SIZE + SKY_GAP
+		_signs.draw_sky(self, middle, _said[7], _said[8])
+		_signs.draw_clouds(self, middle, _said[11], _said[12], _said[14])
+	if has_seasons:
+		_signs.draw_season(self, middle + Vector2(SIGN_SIZE + SEASON_GAP, 0.0), _said[13])
 
 
 func _draw_number(middle: Vector2, number: int, is_what_it_lacks: bool) -> void:

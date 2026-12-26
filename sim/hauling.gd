@@ -95,6 +95,8 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 	if ant.caste != Ant.Caste.WORKER or nest.spoil.is_empty():
 		return false
 	var is_cut_off := nest.is_cut_off(ant)
+	if nest.is_winter and not is_cut_off:
+		return false  # Nobody goes out. The dirt lies there until spring.
 	if not is_cut_off and (ant.carried != Ant.Carried.NOTHING or ant.hunger() > nest.hungry_from or rng.next_float() >= haul_chance):
 		return false
 	var fetching := 0
