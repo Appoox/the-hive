@@ -80,7 +80,8 @@ func test_the_first_worm_comes_after_first_arrival_at_the_edge_of_the_map():
 	assert_not_null(worm)
 	var size := world.surface.size
 	var to_edge := minf(minf(worm.head.position.x, size.x - worm.head.position.x), minf(worm.head.position.y, size.y - worm.head.position.y))
-	assert_lt(to_edge, 1.0)
+	# Where a tree stands it comes out from under its bark.
+	assert_true(to_edge < 1.0 or world.surface.trunks.any(func(trunk: Trunk) -> bool: return trunk.distance_to(worm.head.position) < 1.0))
 	var events := world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_SPAWNED)
 	assert_eq(events.size(), 1)
 
