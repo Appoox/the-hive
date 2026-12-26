@@ -50,6 +50,8 @@ var meal_time := 0.0
 var share_time := 0.0
 # How many times as much there is in a crumb that is fresh (Crumb). Foods says so.
 var fresh_fills := 1.0
+# The same for a violet's seed. Plants says so.
+var violet_fills := 1.0
 # How long the queen lives without food, in seconds, from which hunger on somebody brings her a
 # crumb whether she is to lay or not, as a share, and how many eggs she lays for one.
 var queen_starve_time := 0.0
@@ -108,7 +110,7 @@ func update(world: World, dt: float) -> void:
 		for ant in scene.ants:
 			ant.busy_left = maxf(ant.busy_left - dt, 0.0)
 			if ant.meal_left > 0.0 and ant.meal_left <= dt:
-				world.waste().leave_husk(ant, world.nest)
+				world.waste().leave_husk(ant, scene, world.nest)
 			ant.meal_left = maxf(ant.meal_left - dt, 0.0)
 			ant.share_left = maxf(ant.share_left - dt, 0.0)
 			ant.drinks_left = maxf(ant.drinks_left - dt, 0.0)
@@ -169,7 +171,9 @@ func give_from_crop(ant: Ant) -> void:
 
 # How much food there is in a crumb of this kind, or in a piece of meat (Ant.MEAT_MEAL).
 func worth(kind: int, colony: Colony) -> float:
-	return colony.food_per_crumb() * (fresh_fills if kind >= Crumb.FIRST_FRESH else 1.0)
+	if kind == Crumb.Kind.VIOLET_SEED:
+		return colony.food_per_crumb() * violet_fills  # Only the small sweet piece on it, and not the seed.
+	return colony.food_per_crumb() * (fresh_fills if kind >= 0 and Crumb.is_fresh(kind as Crumb.Kind) else 1.0)
 
 
 # So much food goes into an ant: first what it needs, and the rest into its crop.

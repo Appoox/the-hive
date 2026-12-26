@@ -11,6 +11,9 @@
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
+# And all leaves and blossoms (plant_pictures.gdshader), with `plants` after it. How to put pictures of your own in their place is in
+# ART.md.
+#
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
 # uses it.
 extends SceneTree
@@ -65,10 +68,15 @@ func _initialize() -> void:
 func _draw_all() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	if "plants" in OS.get_cmdline_user_args():
+		await _draw_plants()
+		quit()
+		return
 	await _draw_food()
 	if "food" in OS.get_cmdline_user_args():
 		quit()
 		return
+	await _draw_plants()
 	_look = load(VIEW).instantiate()  # Only for its colours.
 	await _draw_splash()
 	await _draw_icon()
@@ -89,6 +97,23 @@ func _draw_food() -> void:
 	await _wait(6)
 	_finer_food = ImageTexture.create_from_image(viewport.get_texture().get_image())
 	_picture(viewport, FoodPictures.SIZE).save_png(PICTURES + "food.png")
+	viewport.queue_free()
+
+
+# --- The plants -----------------------------------------------------------------------------------
+
+# Its size is not taken from PlantPictures, because that needs the picture to be there already.
+func _draw_plants() -> void:
+	var size := Vector2i(2048, 2048)
+	var viewport := _viewport(size, true)
+	var sheet := ColorRect.new()
+	sheet.size = Vector2(size * FINER)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://tools/plant_pictures.gdshader")
+	sheet.material = skin
+	viewport.add_child(sheet)
+	await _wait(4)
+	_picture(viewport, size).save_png(PICTURES + "plants.png")
 	viewport.queue_free()
 
 

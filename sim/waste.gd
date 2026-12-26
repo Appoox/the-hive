@@ -8,7 +8,7 @@
 class_name Waste
 extends RefCounted
 
-enum Of { HUSK, BAD_FOOD, SPROUT, DEAD_ANT }
+enum Of { HUSK, BAD_FOOD, SPROUT, DEAD_ANT, SEED }
 
 # The keys this class reads from the "waste" section of data/tuning.json: those that must be above 0, and
 # those that may be 0 too.
@@ -114,9 +114,12 @@ func add(what: Of, scene: SceneSim, place: Vector2, kind := Crumb.Kind.GRASS_SEE
 	return piece
 
 
-# An ant has finished a crumb in the nest. Of seeds and nuts the husk is left.
-func leave_husk(ant: Ant, nest: NestSim) -> void:
-	if is_on and ant.scene_id == nest.id and ant.meal_kind >= 0 and not Crumb.is_fresh(ant.meal_kind as Crumb.Kind):
+# An ant has finished a crumb in the nest. Of seeds and nuts the husk is left. Of a violet's seed ants only eat the small sweet piece that sits
+# on it, and throw the rest away as it is, as real ones do. So a new violet grows on the heap (Plants), or wherever else they have eaten it.
+func leave_husk(ant: Ant, scene: SceneSim, nest: NestSim) -> void:
+	if is_on and ant.meal_kind == Crumb.Kind.VIOLET_SEED:
+		add(Of.SEED, scene, nest.floor_below(NestSim.nose_of(ant)) if scene == nest else ant.position, Crumb.Kind.VIOLET_SEED)
+	elif is_on and ant.scene_id == nest.id and ant.meal_kind >= 0 and not Crumb.is_fresh(ant.meal_kind as Crumb.Kind):
 		add(Of.HUSK, nest, nest.floor_below(NestSim.nose_of(ant)), ant.meal_kind as Crumb.Kind)
 
 

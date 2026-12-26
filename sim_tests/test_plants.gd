@@ -4,7 +4,9 @@ extends GutTest
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
-const SUNFLOWER := Crumb.Kind.SUNFLOWER_SEED
+const SEED := Crumb.Kind.SUNFLOWER_SEED
+const SUNFLOWER := Plant.Species.SUNFLOWER
+const HAZEL := Plant.Species.HAZEL
 
 var tuning: Dictionary
 var world: World
@@ -19,7 +21,7 @@ func before_each():
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["weather"]["first_rain"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
-	tuning["plants"].merge({"wild": 0, "roots_in": 10.0, "grows_in": 100.0, "widest": 4.0, "carries": 12.0, "seeds_differ": 0.0, "rich_ground": 2.0,
+	tuning["plants"].merge({"wild": 0, "wild_flowers": 0, "flowers_spread": 0.0, "draws_insects": 0.0, "violet_fills": 0.5, "roots_in": 10.0, "grows_in": 100.0, "widest": 4.0, "carries": 12.0, "seeds_differ": 0.0, "rich_ground": 2.0,
 		"enriches": 0.1, "survives_winter": 1.0, "dies_below": 0.35, "withers_in": 20.0, "loses": 0.0}, true)
 	_build()
 
@@ -63,12 +65,12 @@ func _place(x: float, y := 0.0) -> Vector2:
 # --- Taking root ---------------------------------------------------------------------------------------
 
 func test_a_seed_that_lies_outside_for_a_while_takes_root():
-	surface.drop_crumb(_place(20.0, 6.0), SUNFLOWER)
+	surface.drop_crumb(_place(20.0, 6.0), SEED)
 	_tick(8.0)
 	assert_eq(plants.all.size(), 0)
 	_tick(4.0)
 	assert_eq(plants.all.size(), 1)
-	assert_eq(plants.all[0].kind, SUNFLOWER)
+	assert_eq(plants.all[0].species, SUNFLOWER)
 	assert_eq(plants.all[0].place, _place(20.0, 6.0))
 	assert_eq(surface.loose_crumbs.size(), 0, "the seed is gone")
 
@@ -77,13 +79,14 @@ func test_nuts_and_berries_do_too_but_bread_and_mushrooms_do_not():
 	for i in range(6):
 		surface.drop_crumb(_place(12.0 + i * 5.0, 8.0), i as Crumb.Kind)
 	_tick(15.0)
-	assert_eq(plants.all.map(func(plant: Plant) -> int: return plant.kind), [3, 2, 1, 0])
+	assert_eq(plants.all.map(func(plant: Plant) -> int: return plant.species),
+		[Plant.Species.BLUEBERRY, HAZEL, SUNFLOWER, Plant.Species.GRASS])
 	assert_eq(surface.loose_crumbs.size(), 2)
 
 
 func test_in_autumn_and_winter_nothing_takes_root_and_in_spring_it_does():
 	_in(2)
-	surface.drop_crumb(_place(20.0, 6.0), SUNFLOWER)
+	surface.drop_crumb(_place(20.0, 6.0), SEED)
 	_tick(30.0)
 	assert_eq(plants.all.size(), 0)
 	_in(4)
@@ -110,7 +113,7 @@ func test_sprouts_that_have_been_thrown_out_grow_on_the_heap():
 	world.waste().add(Waste.Of.HUSK, surface, _place(8.4, 4.0), Crumb.Kind.NUT)
 	_tick(14.0)
 	assert_eq(plants.all.size(), 1)
-	assert_eq(plants.all[0].kind, Crumb.Kind.NUT)
+	assert_eq(plants.all[0].species, HAZEL)
 	assert_eq(surface.waste.size(), 1, "the husk is still there")
 
 
@@ -119,7 +122,7 @@ func test_workers_leave_a_seed_alone_that_you_have_put_down():
 	worker.entrance_id = 0
 	world.go_out(worker)
 	worker.state = Ant.State.FORAGING
-	surface.drop_crumb(_place(8.0, 3.0), SUNFLOWER, true)
+	surface.drop_crumb(_place(8.0, 3.0), SEED, true)
 	assert_eq(surface.crumb_for_worker(_place(8.0, 3.0), 1.0), -1)
 	assert_eq(surface.loose_crumb_near(_place(8.0, 3.0), 1.0), 0, "but you can take it up again")
 	for i in range(240):
@@ -127,14 +130,14 @@ func test_workers_leave_a_seed_alone_that_you_have_put_down():
 		world.tick(TickInput.away())
 	assert_eq(plants.all.size(), 1, "so it takes root")
 	# One that somebody else has lost they take.
-	surface.drop_crumb(_place(12.0, 3.0), SUNFLOWER)
+	surface.drop_crumb(_place(12.0, 3.0), SEED)
 	assert_eq(surface.crumb_for_worker(_place(12.0, 3.0), 1.0), 0)
 
 
 # --- Growing, and light ---------------------------------------------------------------------------------
 
 func test_it_grows_in_spring_and_summer_and_not_in_autumn():
-	var plant := plants.add(Crumb.Kind.NUT, _place(20.0, 6.0))
+	var plant := plants.add(HAZEL, _place(20.0, 6.0))
 	_tick(50.0)
 	assert_almost_eq(plant.grown, Plant.SEEDLING + 0.5, 0.03, "a hundred seconds are enough for all of it")
 	_in(2)
@@ -150,8 +153,9 @@ func test_two_that_stand_close_take_half_of_what_they_share():
 	for plant in plants.all:
 		plant.grown = 1.0
 	assert_eq(plants.light_of(alone), 1.0)
-	assert_almost_eq(plants.light_of(one), 1.0 - 0.75 * 0.5, 1e-4, "three quarters of the way across, and half of that each")
-	assert_almost_eq(plants.light_of(other), plants.light_of(one), 1e-6)
+	assert_between(plants.light_of(one), 0.5, 0.75, "three quarters of the way across, and about half of that each")
+	assert_between(plants.light_of(other), 0.5, 0.75)
+	assert_eq(plants.light_of(one) > plants.light_of(other), plants.reach(one) > plants.reach(other), "no two are alike, and the larger gets more")
 	other.grown = 0.3
 	assert_gt(plants.light_of(one), 0.9, "a large one hardly notices a small one")
 	assert_lt(plants.light_of(other), 0.2, "but the small one hardly gets any light")
@@ -181,15 +185,15 @@ func test_a_thick_patch_thins_out_by_itself():
 
 func test_there_is_no_limit_to_how_many_there_can_be():
 	for i in range(140):
-		plants.add(Crumb.Kind.GRASS_SEED, Vector2(5.0 + (i % 20) * 5.5, 5.0 + floori(i / 20.0) * 10.0))
+		plants.add(Plant.Species.GRASS, Vector2(5.0 + (i % 20) * 5.5, 5.0 + floori(i / 20.0) * 10.0))
 	_tick(30.0)
 	assert_eq(plants.all.size(), 140)
 
 
 # --- Seeds, and the year -------------------------------------------------------------------------------
 
-func _full_grown(kind: Crumb.Kind, at := Vector2(20.0, 6.0)) -> Plant:
-	var plant := plants.add(kind, _place(at.x, at.y))
+func _full_grown(species: Plant.Species, at := Vector2(20.0, 6.0)) -> Plant:
+	var plant := plants.add(species, _place(at.x, at.y))
 	plant.grown = 1.0
 	return plant
 
@@ -287,7 +291,7 @@ func test_only_some_of_what_lay_under_the_snow_comes_up():
 
 func test_grass_and_sunflowers_die_in_winter_and_bushes_come_back():
 	var sunflower := _full_grown(SUNFLOWER)
-	var hazel := _full_grown(Crumb.Kind.NUT, Vector2(30.0, 6.0))
+	var hazel := _full_grown(HAZEL, Vector2(30.0, 6.0))
 	_in(3)
 	_tick(60.0)
 	assert_eq(sunflower.withered, 1.0)
@@ -303,12 +307,12 @@ func test_grass_and_sunflowers_die_in_winter_and_bushes_come_back():
 
 
 func test_it_carries_again_every_year():
-	var hazel := _full_grown(Crumb.Kind.NUT)
+	var hazel := _full_grown(HAZEL)
 	for year in range(2):
 		_in(year * 4 + 2)
 		_tick(3.0)
-		assert_eq(hazel.full, 12)
-		assert_between(hazel.seeds, 11, 12)
+		assert_eq(hazel.full, 11, "a hazel has a tenth fewer than others")
+		assert_between(hazel.seeds, 10, 11)
 		_in(year * 4 + 3)
 		_tick(3.0)
 		assert_eq(hazel.seeds, 0, "the last fall when winter comes")
@@ -337,7 +341,7 @@ func test_what_nobody_has_fetched_lies_under_the_snow_and_grows_in_spring():
 
 
 func test_berries_do_not_keep():
-	_full_grown(Crumb.Kind.BERRY)
+	_full_grown(Plant.Species.BLUEBERRY)
 	_in(3)
 	_tick(90.0)
 	assert_eq(surface.loose_crumbs.size(), 0)
@@ -347,10 +351,117 @@ func test_berries_do_not_keep():
 func test_without_seasons_it_carries_whenever_it_is_grown():
 	tuning.erase("seasons")
 	_build()
-	var plant := _full_grown(Crumb.Kind.NUT)
-	_tick(130.0)
-	assert_gt(surface.loose_crumbs.size() + plants.all.size() - 1, 1)
+	var plant := _full_grown(HAZEL)
+	_tick(200.0)
+	assert_lt(plant.seeds, plant.full - 2)
 	assert_eq(plant.leaves, 1.0)
+
+
+# --- Many kinds -----------------------------------------------------------------------------------------
+
+func test_everything_is_known_about_every_species():
+	var many := Plant.Species.size()
+	for table: Array in [Plant.CARRIES, Plant.SEEDS, Plant.WIDTHS, Plant.HEIGHTS, Plant.STEMS, Plant.LIVES_ON, Plant.BLOOMS, Plant.RIPENS]:
+		assert_eq(table.size(), many)
+	for species in range(many):
+		var plant := Plant.new(0, species, Vector2.ZERO)
+		if not plant.is_flower():
+			assert_eq(Plant.from_crumb(plant.crumb()), species, "it grows from what it carries")
+			assert_gt(Plant.SEEDS[species], 0.0)
+	assert_eq(Plant.from_crumb(Crumb.Kind.BREAD), -1)
+	assert_eq(Plant.from_crumb(Crumb.Kind.MUSHROOM), -1)
+	assert_eq(Crumb.FRESH.size(), Crumb.Kind.size())
+
+
+func test_no_two_are_alike():
+	var tall := {}
+	for i in range(12):
+		var plant := plants.add(SUNFLOWER, _place(-30.0 + i * 6.0, 20.0))
+		plant.grown = 1.0
+		assert_between(plant.stature(), Plant.STATURE.x, Plant.STATURE.y)
+		tall[snappedf(plant.height(), 0.01)] = true
+	assert_gt(tall.size(), 9)
+	assert_eq(plants.all[3].height(), plants.all[3].height(), "but each stays as it is")
+
+
+func test_flowers_carry_nothing_and_sow_themselves_with_the_wind():
+	var daisy := _full_grown(Plant.Species.DAISY)
+	plants.flowers_spread = 1.0
+	_in(2)
+	_tick(20.0)
+	assert_eq(daisy.seeds, 0)
+	assert_eq(surface.loose_crumbs.size(), 0)
+	_in(4)
+	_tick(3.0)
+	assert_eq(plants.all.size(), 2, "it is still there, and so is one more")
+	assert_eq(plants.all[1].species, Plant.Species.DAISY)
+	assert_between(plants.all[1].place.distance_to(daisy.place), Plants.FLIES.x, Plants.FLIES.y)
+
+
+func test_a_poppy_dies_in_winter_and_its_seeds_come_up():
+	_full_grown(Plant.Species.POPPY)
+	plants.flowers_spread = 1.0
+	_in(3)
+	_tick(60.0)
+	_in(4)
+	_tick(3.0)
+	assert_eq(plants.all.size(), Plants.ANNUALS_NEED)
+	for poppy in plants.all:
+		assert_lt(poppy.grown, 0.3)
+	assert_true(surface.litter.lying.is_empty(), "its thin stalk is no stick")
+
+
+func test_a_flower_lives_for_three_winters():
+	var clover := _full_grown(Plant.Species.CLOVER)
+	for year in range(Plants.FLOWERS_LAST):
+		assert_true(clover in plants.all)
+		_in(year * 4 + 3)
+		_tick(2.0)
+		_in(year * 4 + 4)
+		_tick(2.0)
+	_tick(Plants.WITHERS + 3.0)
+	assert_false(clover in plants.all)
+
+
+func test_insects_come_to_flowers():
+	plants.draws_insects = 1.0
+	assert_eq(plants.insects_come(1.2), 1.0)
+	assert_eq(plants.beside_flower(1.2, surface, world._rng), Vector2.INF)
+	for i in range(8):
+		_full_grown(Plant.Species.POPPY, Vector2(-30.0 + i * 8.0, 20.0))
+	assert_eq(plants.insects_come(1.2), 1.5, "with eight in bloom half of what they can do")
+	assert_eq(plants.insects_come(3.2), 1.0, "in winter none is")
+	var beside := 0
+	for i in range(200):
+		var place := plants.beside_flower(1.2, surface, world._rng)
+		if place != Vector2.INF:
+			beside += 1
+			assert_true(plants.all.any(func(plant: Plant) -> bool: return plant.place.distance_to(place) <= Plants.BESIDE_FLOWER.y))
+	assert_between(beside, 70, 130)
+
+
+# Ants eat the small sweet piece on it, and throw away the rest.
+func test_ants_plant_violets():
+	var ant := world.nest.ants[2]
+	world._movement.place(ant, world.nest.terrain, world.nest.floor_below(world.nest.granary))
+	world.eating()._begin_meal(ant, world.colony, Crumb.Kind.VIOLET_SEED)
+	assert_almost_eq(world.eating().worth(Crumb.Kind.VIOLET_SEED, world.colony), world.colony.food_per_crumb() * 0.5, 1e-6)
+	_tick(world.eating().meal_time + 0.2)
+	assert_eq(world.nest.waste.size(), 1)
+	assert_eq(world.nest.waste[0].of, Waste.Of.SEED)
+	assert_eq(world.nest.waste[0].kind, Crumb.Kind.VIOLET_SEED)
+	# Somebody has carried it out.
+	world.nest.waste.clear()
+	world.waste().add(Waste.Of.SEED, surface, _place(9.0, 5.0), Crumb.Kind.VIOLET_SEED)
+	_tick(13.0)
+	assert_eq(plants.all.map(func(plant: Plant) -> int: return plant.species), [Plant.Species.VIOLET])
+	assert_eq(surface.waste.size(), 0)
+
+
+func test_nobody_has_to_walk_around_small_ones():
+	var strawberry := _full_grown(Plant.Species.STRAWBERRY)
+	assert_eq(strawberry.stem(), 0.0)
+	assert_eq(plants.beside_stems(strawberry.place), strawberry.place)
 
 
 # --- Ants -----------------------------------------------------------------------------------------------
@@ -358,7 +469,7 @@ func test_without_seasons_it_carries_whenever_it_is_grown():
 func test_ants_smell_what_has_fallen_and_bring_it_home():
 	var plant := _full_grown(SUNFLOWER, Vector2(9.0, 4.0))
 	for i in range(5):
-		surface.drop_crumb(plant.place + Vector2.from_angle(i * 1.3) * 1.2, SUNFLOWER)
+		surface.drop_crumb(plant.place + Vector2.from_angle(i * 1.3) * 1.2, SEED)
 	plants.roots_in = 1e9
 	surface.wind = 0.0
 	surface._wind_goal = 0.0
@@ -388,7 +499,7 @@ func test_some_ants_lose_a_seed_on_the_way_home():
 	world.go_out(ant)
 	ant.state = Ant.State.FORAGING
 	ant.position = _place(30.0, 5.0)
-	surface.drop_crumb(_place(30.0, 5.0), SUNFLOWER)
+	surface.drop_crumb(_place(30.0, 5.0), SEED)
 	world.tick(TickInput.away())
 	assert_eq(ant.carried, Ant.Carried.FOOD)
 	assert_lt(ant.loses_after, 30.0)
@@ -423,11 +534,11 @@ func test_nobody_walks_through_a_stem():
 
 func test_the_more_plants_there_are_the_less_comes_from_nowhere():
 	_tick(2.0)
-	assert_eq(surface.fewer[SUNFLOWER], 1.0)
+	assert_eq(surface.fewer[SEED], 1.0)
 	for i in range(3):
 		_full_grown(SUNFLOWER, Vector2(20.0 + i * 6.0, 6.0))
 	_tick(2.0)
-	assert_eq(surface.fewer[SUNFLOWER], 0.5)
+	assert_eq(surface.fewer[SEED], 0.5)
 	assert_eq(surface.fewer[Crumb.Kind.BREAD], 1.0)
 
 
@@ -439,10 +550,24 @@ func test_a_few_wild_ones_stand_far_out():
 	assert_eq(plants.all.size(), 6)
 	for plant in plants.all:
 		assert_gte(plant.place.distance_to(surface.entrances[0].place), Plants.WILD_FROM)
-		assert_true(plant.grown > 0.6 if plant.is_bush() else plant.grown < 0.3)
+		assert_true(plant.grown > 0.6 if plant.lives_on() else plant.grown < 0.3)
 	var places := plants.all.map(func(plant: Plant) -> Vector2: return plant.place)
 	_build()
 	assert_eq(plants.all.map(func(plant: Plant) -> Vector2: return plant.place), places, "always the same on the same ground")
+	assert_eq(plants.all.map(func(plant: Plant) -> int: return plant.species), Array(Plants.WILD.slice(0, 6)), "one of each")
+
+
+func test_flowers_stand_in_patches():
+	tuning["plants"]["wild_flowers"] = 25
+	_build()
+	assert_between(plants.all.size(), 20, 25)
+	var kinds := {}
+	for plant in plants.all:
+		assert_gte(plant.place.distance_to(surface.entrances[0].place), Plants.FLOWERS_FROM - Plants.PATCH_REACH)
+		kinds[plant.species] = kinds.get(plant.species, 0) + 1
+		assert_true(plants.all.any(func(other: Plant) -> bool:
+			return other != plant and other.species == plant.species and other.place.distance_to(plant.place) <= Plants.PATCH_REACH * 2.0), "none stands alone")
+	assert_eq(kinds.size(), 5)
 
 
 func test_an_entrance_that_opens_under_it_kills_it():
@@ -460,8 +585,8 @@ func test_an_entrance_that_opens_under_it_kills_it():
 
 
 func test_all_of_it_is_kept():
-	var plant := _full_grown(Crumb.Kind.NUT)
-	surface.drop_crumb(_place(8.0, 3.0), SUNFLOWER, true)
+	var plant := _full_grown(HAZEL)
+	surface.drop_crumb(_place(8.0, 3.0), SEED, true)
 	_in(2)
 	_tick(60.0)
 	var again := WorldState.give_back(WorldState.keep(world))
@@ -478,7 +603,7 @@ func test_without_a_section_there_are_none():
 	tuning.erase("plants")
 	_build()
 	assert_null(surface.plants)
-	surface.drop_crumb(_place(20.0, 6.0), SUNFLOWER)
+	surface.drop_crumb(_place(20.0, 6.0), SEED)
 	_tick(20.0)
 	assert_eq(surface.loose_crumbs.size(), 1)
 

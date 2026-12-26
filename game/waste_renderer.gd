@@ -83,6 +83,9 @@ static func draw_piece(canvas: CanvasItem, piece: Waste.Piece, middle: Vector2, 
 			if not is_shadow:
 				draw_shoot(canvas, radius)
 			FoodPictures.draw(canvas, piece.kind, piece.number, Vector2.ZERO, radius, SHADOW_COLOUR if is_shadow else Color.WHITE)
+		Waste.Of.SEED:
+			canvas.draw_set_transform_matrix(there)
+			FoodPictures.draw(canvas, piece.kind, piece.number, Vector2.ZERO, radius * 0.9, SHADOW_COLOUR if is_shadow else Color.WHITE.darkened(0.15))
 
 
 # A shell that has been cracked open: its two halves lie side by side, and one looks into them.

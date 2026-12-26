@@ -97,7 +97,7 @@ func update(world: World, dt: float) -> void:
 	snow = move_toward(snow, 1.0 if is_cold else 0.0, dt / (SNOWS_IN if is_cold else MELTS_IN))
 	world.surface.pace = lerpf(1.0, winter_speed, snow)
 	world.surface.is_winter = is_cold
-	for kind in range(Crumb.Kind.size()):
+	for kind in range(world.surface.pulls.size()):
 		var pull := 0.0
 		for season in range(4):
 			pull += share(season) * float(GROWS[season][kind])
@@ -176,7 +176,7 @@ func _cover(world: World, dt: float) -> void:
 	_covered = 0.0
 	for source in world.surface.sources + world.surface.drops:
 		# What keeps is still there in spring, and can be dug out (Snow).
-		if not world.snow().is_on or source.kind >= Crumb.FIRST_FRESH or source in world.surface.drops:
+		if not world.snow().is_on or Crumb.is_fresh(source.kind) or source in world.surface.drops:
 			source.crumbs = maxi(source.crumbs - 1, 0)
 	if snow >= 1.0:
 		for insect: Insect in world.surface.insects.duplicate():

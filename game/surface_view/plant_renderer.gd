@@ -225,8 +225,11 @@ func _draw_stems() -> void:
 	if scene_sim.plants == null:
 		return
 	for plant in scene_sim.plants.all:
-		var stem := Plant.STEMS[plant.kind] * plant.grown * tile_render_size
+		var stem := Plant.STEMS[plant.species] * plant.grown * tile_render_size
+		if stem <= 0.0:
+			continue
 		var at := plant.place * tile_render_size
+		var colour := PlantShape.WOOD if plant.species in [Plant.Species.HAZEL, Plant.Species.BLUEBERRY, Plant.Species.RASPBERRY] else PlantShape.GREEN[plant.species]
 		ground.draw_circle(at, stem * 1.35, Color(0.0, 0.0, 0.0, 0.3), true, -1.0, true)
-		ground.draw_circle(at, stem, Color(PlantShape.WOOD, 1.0) if plant.is_bush() else PlantShape.GREEN[plant.kind] * 0.8, true, -1.0, true)
-		ground.draw_circle(at - Vector2(0.2, 0.25) * stem, stem * 0.55, (PlantShape.WOOD if plant.is_bush() else PlantShape.GREEN[plant.kind]) * 1.15, true, -1.0, true)
+		ground.draw_circle(at, stem, colour.darkened(0.2), true, -1.0, true)
+		ground.draw_circle(at - Vector2(0.2, 0.25) * stem, stem * 0.55, colour.lightened(0.12), true, -1.0, true)

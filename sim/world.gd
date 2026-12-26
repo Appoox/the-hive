@@ -860,6 +860,7 @@ func _take_plants(tuning: Dictionary) -> void:
 		surface.plants.lay_out(surface, world_seed, _seasons.year if _seasons != null and _seasons.is_on else 0.0)
 	else:
 		surface.plants.retune(plants_tuning)
+	_eating.violet_fills = surface.plants.violet_fills if surface.plants != null else 1.0
 
 
 # Whether the next egg is one for a queen: the colony is large enough, and there are not as many

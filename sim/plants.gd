@@ -8,22 +8,22 @@
 # smallest die in the end. There is no limit to how many there can be: a thick patch thins out by itself, as in nature.
 #
 # Once a year, in autumn, they drop their seeds, one after the other. How many there are is up to chance, and on rich ground there are more
-# (Soil). Then grass and sunflowers die, and bushes lose their leaves. What nobody has fetched lies under the snow (Snow), and some of
-# that grows in spring.
+# (Soil). In winter some species die, and the others lose their leaves. What nobody has fetched lies under the snow (Snow), and some of that
+# grows in spring.
+#
+# Some are only flowers. Their seeds fly with the wind, and insects come to them, so there is more meat to be found around them (Foods). And
+# of the seeds of violets ants only eat a small sweet piece, and throw them on the waste heap, where new ones grow.
 class_name Plants
 extends RefCounted
 
 # The keys this class reads from the "plants" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["widest", "grows_in", "withers_in"]
+const ABOVE_ZERO: Array[String] = ["widest", "grows_in", "withers_in", "violet_fills"]
 # What WorldState leaves out, because it is worked out again.
 const NOT_KEPT: Array[String] = ["_stems_noted", "_is_stem_near"]
-const ZERO_OR_MORE: Array[String] = ["wild", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
+const ZERO_OR_MORE: Array[String] = ["wild", "wild_flowers", "flowers_spread", "draws_insects", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
 # Every plant has its turn once in so many seconds, and so has whatever lies on the ground.
 const LOOKS_EVERY := 1.0
-# From this size on, as a share, it carries seeds.
-const CARRIES_FROM := 0.35
-# They are ripe when this much of summer has gone by, and they fall in the course of so many seconds of autumn.
-const RIPE_AT := 0.45
+# Without seasons what it carries has all fallen after so many seconds.
 const FALLS_IN := 480.0
 # So long it takes for leaves to come or go, and for a plant to wither, in seconds.
 const LEAVES_IN := 50.0
@@ -39,13 +39,28 @@ const FROM_EDGE := 1.5
 const FROM_ENTRANCE := 1.3
 const FROM_STONE := 0.3
 const FROM_STEM := 0.45
-# Where the wild ones stand at the beginning: at least so far from the first entrance, and from each other. Which kinds there are, one
-# after the other, and how large each is in its first spring: bushes stand there already.
+# Where the wild ones stand at the beginning: at least so far from the first entrance, and from each other. There is one of each species that
+# carries something, one after the other. How large each is in its first spring: those that live for years stand there already.
 const WILD_FROM := 19.0
 const WILD_APART := 9.0
-const WILD_KINDS: Array[Crumb.Kind] = [Crumb.Kind.BERRY, Crumb.Kind.SUNFLOWER_SEED, Crumb.Kind.NUT, Crumb.Kind.GRASS_SEED, Crumb.Kind.BERRY, Crumb.Kind.SUNFLOWER_SEED]
-const WILD_BUSH := Vector2(0.7, 1.0)
+const WILD: Array[Plant.Species] = [Plant.Species.BLUEBERRY, Plant.Species.SUNFLOWER, Plant.Species.HAZEL, Plant.Species.STRAWBERRY, Plant.Species.WHEAT,
+	Plant.Species.RASPBERRY, Plant.Species.GRASS]
+const WILD_OLD := Vector2(0.7, 1.0)
 const WILD_SEEDLING := Vector2(0.1, 0.22)
+# Flowers stand in patches of so many of one species, no further from the middle of theirs than this, in tiles. They may be closer to the nest.
+const PATCH := 5
+const PATCH_REACH := 3.4
+const FLOWERS_FROM := 8.0
+const PATCHES: Array[Plant.Species] = [Plant.Species.DAISY, Plant.Species.VIOLET, Plant.Species.POPPY, Plant.Species.CLOVER, Plant.Species.DANDELION]
+# The seeds of flowers fly so far, in tiles, and those of dandelions much further. A flower that lives on dies after so many winters.
+const FLIES := Vector2(1.5, 9.0)
+const DANDELIONS_FLY := Vector2(6.0, 40.0)
+const FLOWERS_LAST := 3
+# Those that die in winter need more seeds to be there again, by so many times.
+const ANNUALS_NEED := 3
+# With so many flowers in bloom insects come half as often again as they can at the most.
+const HALF_OF_INSECTS := 8.0
+const BESIDE_FLOWER := Vector2(0.6, 2.4)
 const TRIES := 60
 # What is left of the food that comes from nowhere, once so many plants of a kind carry seeds: half of it.
 const HALF_OF_IT := 3.0
@@ -56,9 +71,15 @@ const LOST_AT := Vector2(0.1, 0.85)
 # In spring so many seeds of a place where food has lain all winter grow beside it.
 const WILD_SPROUTS := 2
 
-# How many wild ones there are at the beginning, and how wide the widest of all gets, in tiles.
+# How many wild ones there are at the beginning that carry something, and how many flowers. And how wide the widest of all gets, in tiles.
 var wild := 0.0
+var wild_flowers := 0.0
 var widest := 1.0
+# How many seeds of each flower take root in spring, on average. How much more often insects come at the most because of flowers, as a
+# share, and how many times as much food as in a crumb there is on the seed of a violet.
+var flowers_spread := 0.0
+var draws_insects := 0.0
+var violet_fills := 1.0
 # After how many seconds on the ground a seed takes root. In how many a plant is as large as it gets, with all the light there is.
 var roots_in := 0.0
 var grows_in := 1.0
@@ -115,27 +136,48 @@ func retune(plants_tuning: Dictionary) -> void:
 		set(key, float(plants_tuning[key]))
 
 
-# The wild ones, always the same on the same ground: they come from its seed.
+# The wild ones, always the same on the same ground: they come from its seed. A colony from before there were plants may be in any season.
 func lay_out(surface: SurfaceSim, seed_number: int, year: float) -> void:
 	_width = int(surface.size.x)
 	_tiles = _width * int(surface.size.y)
 	soil = Soil.of(surface.size, seed_number)
 	var chance := Rng.new(seed_number + 1613)
 	for i in range(roundi(wild)):
-		for turn in range(TRIES):
-			var place := Vector2(chance.float_between(4.0, surface.size.x - 4.0), chance.float_between(4.0, surface.size.y - 4.0))
-			if place.distance_to(surface.entrances[0].place) < WILD_FROM or not is_ground(place, surface) \
-					or all.any(func(other: Plant) -> bool: return other.place.distance_to(place) < WILD_APART):
-				continue
-			var plant := add(WILD_KINDS[i % WILD_KINDS.size()], place)
-			var sizes := WILD_BUSH if plant.is_bush() else WILD_SEEDLING
-			# A colony from before there were plants may be in any season.
-			plant.grown = minf(chance.float_between(sizes.x, sizes.y) + (0.0 if plant.is_bush() else minf(year, 2.0) * 0.4), 1.0)
-			break
+		var place := _find_place(surface, chance, WILD_FROM, WILD_APART)
+		if place != Vector2.INF:
+			_settle(add(WILD[i % WILD.size()], place), chance, year)
+	for i in range(roundi(wild_flowers)):
+		var species := PATCHES[floori(i / float(PATCH)) % PATCHES.size()]
+		var place := Vector2.INF
+		if i % PATCH == 0 or all.is_empty() or all[-1].species != species:
+			place = _find_place(surface, chance, FLOWERS_FROM, WILD_APART * 0.6)
+		else:
+			var middle := all[-1 - (i % PATCH - 1)].place
+			for turn in range(TRIES):
+				var there := middle + Vector2.from_angle(chance.float_between(-PI, PI)) * chance.float_between(1.0, PATCH_REACH)
+				if is_ground(there, surface) and all.all(func(other: Plant) -> bool: return other.place.distance_to(there) >= 0.9):
+					place = there
+					break
+		if place != Vector2.INF:
+			_settle(add(species, place), chance, year)
 
 
-func add(kind: Crumb.Kind, place: Vector2) -> Plant:
-	var plant := Plant.new(_next_id, kind, place)
+func _find_place(surface: SurfaceSim, chance: Rng, from: float, apart: float) -> Vector2:
+	for turn in range(TRIES):
+		var place := Vector2(chance.float_between(4.0, surface.size.x - 4.0), chance.float_between(4.0, surface.size.y - 4.0))
+		if place.distance_to(surface.entrances[0].place) >= from and is_ground(place, surface) \
+				and all.all(func(other: Plant) -> bool: return other.place.distance_to(place) >= apart):
+			return place
+	return Vector2.INF
+
+
+func _settle(plant: Plant, chance: Rng, year: float) -> void:
+	var sizes := WILD_OLD if plant.lives_on() else WILD_SEEDLING
+	plant.grown = minf(chance.float_between(sizes.x, sizes.y) + (0.0 if plant.lives_on() else minf(year, 2.0) * 0.4), 1.0)
+
+
+func add(species: Plant.Species, place: Vector2) -> Plant:
+	var plant := Plant.new(_next_id, species, place)
 	_next_id += 1
 	all.append(plant)
 	changes += 1
@@ -144,7 +186,7 @@ func add(kind: Crumb.Kind, place: Vector2) -> Plant:
 
 # How far the leaves of a plant reach, in tiles.
 func reach(plant: Plant) -> float:
-	return widest / 2.0 * Plant.WIDTHS[plant.kind] * plant.grown
+	return widest / 2.0 * Plant.WIDTHS[plant.species] * plant.grown * plant.stature()
 
 
 # --- One tick --------------------------------------------------------------------------------------
@@ -192,34 +234,41 @@ func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
 		if plant.dark_for >= withers_in or _is_undermined(plant, world.surface):
 			plant.is_dying = true
 	var is_cold := seasons.is_on and seasons.share(Seasons.Season.WINTER) > 0.4
-	if plant.is_bush():
+	if plant.lives_on():
 		plant.leaves = move_toward(plant.leaves, 0.0 if is_cold else 1.0, LOOKS_EVERY / LEAVES_IN)
 	elif is_cold:
 		# It stands there dry until the snow is gone.
 		plant.withered = minf(plant.withered + LOOKS_EVERY / WITHERS, 1.0)
 	_carry(plant, seasons, rng)
-	if plant.seeds > 0 and (is_cold or not seasons.is_on or seasons.share(Seasons.Season.AUTUMN) > 0.5):
-		_let_fall(plant, world.surface, is_cold, rng)
+	if plant.seeds > 0 and (is_cold or not seasons.is_on or (seasons.year >= Plant.RIPENS[plant.species].y and seasons.year < 3.0)):
+		_let_fall(plant, world, is_cold, rng)
 	plant.fallen = _fallen_around(plant, world.surface)
 
 
-# Late in summer it has got its seeds, more of them the larger it is and the richer its ground. Without seasons when it is full-grown.
+# When it is time it has got its seeds, more of them the larger it is and the richer its ground. Without seasons when it is full-grown.
 func _carry(plant: Plant, seasons: Seasons, rng: Rng) -> void:
-	if plant.has_carried or plant.grown < CARRIES_FROM:
+	if plant.has_carried or plant.is_flower() or plant.grown < Plant.BLOOMS_FROM:
 		return
-	if (seasons.year < 1.0 + RIPE_AT or seasons.year >= 3.0) if seasons.is_on else plant.grown < 1.0:
+	if (seasons.year < Plant.RIPENS[plant.species].x or seasons.year >= 3.0) if seasons.is_on else plant.grown < 1.0:
 		return
 	plant.has_carried = true
-	plant.full = roundi(carries * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ))
+	plant.full = roundi(carries * Plant.SEEDS[plant.species] * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ))
 	plant.seeds = plant.full
 
 
-# In autumn its seeds fall, one by one, and the last of them when winter comes.
-func _let_fall(plant: Plant, surface: SurfaceSim, is_cold: bool, rng: Rng) -> void:
-	plant._falls_due += plant.full * LOOKS_EVERY / FALLS_IN if not is_cold else float(plant.seeds)
-	while plant._falls_due >= 1.0 and plant.seeds > 0:
-		plant._falls_due -= 1.0
-		drop_seed(plant, surface, rng)
+# Then its seeds fall, one by one, and the last of them when winter comes at the latest.
+func _let_fall(plant: Plant, world: World, is_cold: bool, rng: Rng) -> void:
+	var ripens := Plant.RIPENS[plant.species]
+	var lasts := (ripens.z - ripens.y) * _season_length(world) if world.seasons().is_on else FALLS_IN
+	plant.falls_due += plant.full * LOOKS_EVERY / lasts if not is_cold else float(plant.seeds)
+	while plant.falls_due >= 1.0 and plant.seeds > 0:
+		plant.falls_due -= 1.0
+		drop_seed(plant, world.surface, rng)
+
+
+# In seconds.
+func _season_length(world: World) -> float:
+	return (world.daytime.length if world.daytime.length > 0.0 else Seasons.DAY) * maxf(world.seasons().days, 0.01)
 
 
 # One of its seeds falls down, somewhere under its leaves. Returns where it lies.
@@ -227,7 +276,7 @@ func drop_seed(plant: Plant, surface: SurfaceSim, rng: Rng) -> Vector2:
 	plant.seeds -= 1
 	var out := maxf(sqrt(rng.next_float()) * reach(plant) * FALLS_WITHIN, plant.stem() + 0.25)
 	var place := (plant.place + Vector2.from_angle(rng.float_between(-PI, PI)) * out).clamp(Vector2.ONE, surface.size - Vector2.ONE)
-	surface.drop_crumb(place, plant.kind)
+	surface.drop_crumb(place, plant.crumb() as Crumb.Kind)
 	return place
 
 
@@ -280,13 +329,13 @@ func _look_at_ground(world: World, is_growing: bool) -> void:
 		return
 	for i in range(surface.loose_crumbs.size() - 1, -1, -1):
 		var place := surface.loose_crumbs[i]
-		if surface.loose_ages[i] >= roots_in and Plant.grows_from(surface.loose_kinds[i]) and is_ground(place, surface):
-			add(surface.take_loose_crumb(i), place)
+		if surface.loose_ages[i] >= roots_in and Plant.from_crumb(surface.loose_kinds[i]) >= 0 and is_ground(place, surface):
+			add(Plant.from_crumb(surface.take_loose_crumb(i)) as Plant.Species, place)
 	for i in range(surface.waste.size() - 1, -1, -1):
 		var piece := surface.waste[i]
-		if piece.of == Waste.Of.SPROUT and piece.carrier_id < 0 and piece.age >= roots_in and is_ground(piece.place, surface):
+		if piece.of in [Waste.Of.SPROUT, Waste.Of.SEED] and piece.carrier_id < 0 and piece.age >= roots_in and Plant.from_crumb(piece.kind) >= 0 and is_ground(piece.place, surface):
 			surface.waste.remove_at(i)
-			add(piece.kind, piece.place)
+			add(Plant.from_crumb(piece.kind) as Plant.Species, piece.place)
 
 
 # Whether something can take root at this place.
@@ -306,30 +355,36 @@ func _lie_under_snow(surface: SurfaceSim) -> void:
 		return
 	_has_snowed = true
 	for plant in all:
+		if plant.is_flower():
+			continue
+		var kind := plant.crumb() as Crumb.Kind
 		var count := 0
 		for i in range(surface.loose_crumbs.size() - 1, -1, -1):
-			if surface.loose_crumbs[i].distance_to(plant.place) <= reach(plant) + 0.5 and surface.loose_kinds[i] == plant.kind:
+			if surface.loose_crumbs[i].distance_to(plant.place) <= reach(plant) + 0.5 and surface.loose_kinds[i] == kind:
 				surface.take_loose_crumb(i)
 				count += 1
-		if count > 0 and not Crumb.is_fresh(plant.kind):
-			surface.sources.append(SurfaceSim.FoodSource.under(plant.place + Vector2(0.0, plant.stem() + 0.4), plant.kind, count))
+		if count > 0 and not Crumb.is_fresh(kind):
+			surface.sources.append(SurfaceSim.FoodSource.under(plant.place + Vector2(0.0, plant.stem() + 0.4), kind, count))
 
 
-# It is spring. What is still there from last year begins to grow, grass and sunflowers from the year before fall over, and
-# bushes are a year older.
+# It is spring. What is still there from last year begins to grow, whatever has died in winter falls over, and the others are a year older.
+# Flowers have sent out their seeds.
 func _wake(world: World, rng: Rng) -> void:
 	var surface := world.surface
 	_has_snowed = false
 	for plant: Plant in all.duplicate():
-		if plant.is_bush():
+		if plant.is_flower() and plant.grown >= Plant.BLOOMS_FROM:
+			_send_seeds(plant, surface, rng)
+		if plant.lives_on():
 			plant.winters += 1
 			plant.has_carried = false
+			plant.is_dying = plant.is_dying or (plant.is_flower() and plant.winters >= FLOWERS_LAST)
 		elif plant.withered > 0.5:
 			_remove(plant)
-			if surface.litter != null:
+			if surface.litter != null and Plant.STEMS[plant.species] > 0.0:
 				surface.litter.let_stalk_fall(plant.place, plant.height(), plant.id)
 	for source: SurfaceSim.FoodSource in surface.sources.duplicate():
-		if source.crumbs <= 0 or not Plant.grows_from(source.kind) or Crumb.is_fresh(source.kind):
+		if source.crumbs <= 0 or Plant.from_crumb(source.kind) < 0 or Crumb.is_fresh(source.kind):
 			continue
 		for i in range(source.crumbs if source.is_plants else mini(WILD_SPROUTS, source.crumbs)):
 			source.crumbs -= 1
@@ -340,13 +395,43 @@ func _wake(world: World, rng: Rng) -> void:
 			surface.sources.erase(source)
 
 
+# With the wind, wherever that carries them.
+func _send_seeds(plant: Plant, surface: SurfaceSim, rng: Rng) -> void:
+	for i in range(1 if plant.lives_on() else ANNUALS_NEED):
+		if rng.next_float() >= flowers_spread:
+			continue
+		var far := DANDELIONS_FLY if plant.species == Plant.Species.DANDELION else FLIES
+		var place := plant.place + Vector2.from_angle(surface.wind + rng.float_between(-1.2, 1.2)) * rng.float_between(far.x, far.y)
+		if is_ground(place, surface):
+			add(plant.species, place)
+
+
 # The more plants of a kind carry seeds the less of it comes from anywhere else.
 func _tell_what_grows_less(surface: SurfaceSim) -> void:
-	for kind in range(Plant.WIDTHS.size()):
+	for kind in range(surface.fewer.size()):
+		var species := Plant.from_crumb(kind)
 		var carriers := 0
 		for plant in all:
-			carriers += 1 if plant.kind == kind and plant.grown >= CARRIES_FROM else 0
+			carriers += 1 if plant.species == species and plant.grown >= Plant.BLOOMS_FROM else 0
 		surface.fewer[kind] = HALF_OF_IT / (HALF_OF_IT + carriers)
+
+
+# How much more often insects come now because of the flowers, from 1 up.
+func insects_come(year: float) -> float:
+	var blooming := 0
+	for plant in all:
+		blooming += 1 if plant.is_flower() and plant.is_blooming(year) else 0
+	return 1.0 + draws_insects * blooming / (blooming + HALF_OF_INSECTS)
+
+
+# Where the next one lies, beside a flower, or Vector2.INF if that has nothing to do with flowers. The more there are the likelier.
+func beside_flower(year: float, surface: SurfaceSim, rng: Rng) -> Vector2:
+	var blooming := all.filter(func(one: Plant) -> bool: return one.is_flower() and one.is_blooming(year))
+	if blooming.is_empty() or rng.next_float() >= blooming.size() / (blooming.size() + HALF_OF_INSECTS):
+		return Vector2.INF
+	var plant: Plant = blooming[rng.int_between(0, blooming.size() - 1)]
+	var place := plant.place + Vector2.from_angle(rng.float_between(-PI, PI)) * rng.float_between(BESIDE_FLOWER.x, BESIDE_FLOWER.y)
+	return place if is_ground(place, surface) else Vector2.INF
 
 
 # --- Ants and plants -------------------------------------------------------------------------------
@@ -358,7 +443,7 @@ func enrich(place: Vector2) -> void:
 
 # An ant has taken up a crumb: how far it gets with it until it loses it, in tiles, or INF if it does not.
 func loses_after(kind: int, way: float, rng: Rng) -> float:
-	if loses <= 0.0 or not Plant.grows_from(kind) or rng.next_float() >= loses:
+	if loses <= 0.0 or Plant.from_crumb(kind) < 0 or rng.next_float() >= loses:
 		return INF
 	return way * rng.float_between(LOST_AT.x, LOST_AT.y)
 

@@ -145,7 +145,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_mix_kinds(surface, rng)  # A colony from before there were any.
 	if fresh_lasts > 0.0 and world.tick_count % SPOILS_EVERY == 0:
 		_let_spoil(world, dt * SPOILS_EVERY)
-	_bring_new_ones(surface, dt * world.seasons().insects(), rng)
+	_bring_new_ones(surface, dt * world.seasons().insects(), rng, world.seasons().year if world.seasons().is_on else 1.5)
 	surface.is_meat_wanted = not has_enough_meat(world.colony)
 	surface.thirsty_below = drink_crumbs * world.colony.food_per_crumb() * THIRSTY
 	for ant in surface.ants:
@@ -200,7 +200,7 @@ func _let_spoil(world: World, dt: float) -> void:
 					world.waste().add(Waste.Of.BAD_FOOD, world.nest, world.nest.floor_below(store.place + Vector2(aside, 0.0)), kind)
 
 
-func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng) -> void:
+func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng, year: float) -> void:
 	while surface.drops.size() < drop_count:
 		_new_drop(surface, rng)
 	for drop in surface.drops:
@@ -211,10 +211,10 @@ func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng) -> void:
 				_fill(drop, surface, rng)
 			break
 	if surface.insects.size() < insect_count:
-		_insect_due += dt
+		_insect_due += dt * (surface.plants.insects_come(year) if surface.plants != null else 1.0)
 		if _insect_due >= insect_interval:
 			_insect_due = 0.0
-			_new_insect(surface, rng)
+			_new_insect(surface, rng, surface.plants.beside_flower(year, surface, rng) if surface.plants != null else Vector2.INF)
 
 
 func _new_drop(surface: SurfaceSim, rng: Rng) -> void:
@@ -228,9 +228,9 @@ func _fill(drop: SurfaceSim.FoodSource, surface: SurfaceSim, rng: Rng) -> void:
 	drop.crumbs = drop_drinks
 
 
-# The further from the nest the larger it is.
-func _new_insect(surface: SurfaceSim, rng: Rng) -> void:
-	var place := surface.place_for_food(rng)
+# The further from the nest the larger it is. It lies `beside` a flower, if there is one that it has come to.
+func _new_insect(surface: SurfaceSim, rng: Rng, beside := Vector2.INF) -> void:
+	var place := beside if beside != Vector2.INF else surface.place_for_food(rng)
 	var share := surface.farness(place)
 	var insect := Insect.new(_next_insect_id, rng.int_between(0, Insect.Kind.size() - 1) as Insect.Kind, place,
 		maxi(roundi(lerpf(insect_pieces, insect_pieces_far, share)), 1), share)

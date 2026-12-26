@@ -50,7 +50,10 @@ void fragment() {
 	if (is_shadow) {
 		COLOR = vec4(0.0, 0.0, 0.0, shown * 0.2);
 	} else {
-		bool is_in_colour = is_fruit || (UV.x > 0.5 && UV.y < 0.5) || (UV.x > 0.625 && UV.x < 0.75 && UV.y > 0.75);
+		// Which small cell of the picture this is, out of eight by eight (PlantPictures). Blossoms are in colour, and leaves are not.
+		vec2 cell = floor(UV * 8.0);
+		bool is_in_colour = is_fruit || (cell.x > 3.5 && cell.y < 1.5) || (cell.x == 5.0 && cell.y == 3.0)
+			|| (cell.y == 4.0 && (cell.x == 1.0 || cell.x == 4.0 || cell.x > 5.5)) || (cell.y == 5.0 && cell.x > 3.5);
 		vec3 colour = seen.rgb * tint;
 		if (!is_in_colour) {
 			// Which way along the leaf goes on the screen, and which way across it.

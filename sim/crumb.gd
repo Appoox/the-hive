@@ -7,10 +7,11 @@
 class_name Crumb
 extends RefCounted
 
-enum Kind { GRASS_SEED, SUNFLOWER_SEED, NUT, BERRY, MUSHROOM, BREAD }
+# The first six are found anywhere. The others only come from plants (Plant).
+enum Kind { GRASS_SEED, SUNFLOWER_SEED, NUT, BERRY, MUSHROOM, BREAD, WHEAT, STRAWBERRY, RASPBERRY, VIOLET_SEED }
 
-# From this one on they are fresh.
-const FIRST_FRESH := Kind.BERRY
+# Which of them are fresh, and which keep.
+const FRESH: Array[bool] = [false, false, false, true, true, true, false, true, true, false]
 # How far out each kind is found most, on the scale of SurfaceSim.farness, and how much more seldom it is
 # further from there. So the small ones lie near the nest, and nuts and bread in the corners.
 const FOUND_AT: Array[float] = [0.0, 0.45, 0.85, 0.15, 0.55, 1.0]
@@ -21,7 +22,7 @@ const KEPT: Array[Kind] = [Kind.GRASS_SEED, Kind.SUNFLOWER_SEED, Kind.GRASS_SEED
 
 
 static func is_fresh(kind: Kind) -> bool:
-	return kind >= FIRST_FRESH
+	return FRESH[kind]
 
 
 # What grows or lies in a place that is so far out. `likelier` is how much likelier than usual each kind is now

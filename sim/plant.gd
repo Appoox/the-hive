@@ -1,26 +1,45 @@
 # sim/plant.gd
-# A plant that stands on the surface (DESIGN.md §10.8), as data: of what it has grown, where it stands, how large it is, and what it
+# A plant that stands on the surface (DESIGN.md §10.8), as data: of which species it is, where it stands, how large it is, and what it
 # carries. What becomes of it is up to Plants.
 #
-# There are four kinds, by the seed that each comes from (Crumb.Kind): grass, sunflowers, hazels from nuts, and blueberries. The first
-# two die in winter, and the other two are bushes, which only lose their leaves.
+# Those that carry something to eat grow from what they carry (Crumb.Kind). The seeds of the last four are of no use to ants, and fly
+# with the wind.
 class_name Plant
 extends RefCounted
 
-# By Crumb.Kind: how wide each gets, as a share of the widest, how high, in tiles, and how thick its stem is at the ground, from the
-# middle to the side.
-const WIDTHS: Array[float] = [0.62, 1.0, 1.0, 0.76]
-const HEIGHTS: Array[float] = [1.7, 4.4, 3.2, 1.7]
-const STEMS: Array[float] = [0.22, 0.24, 0.36, 0.24]
+enum Species { GRASS, SUNFLOWER, HAZEL, BLUEBERRY, WHEAT, STRAWBERRY, RASPBERRY, VIOLET, DANDELION, CLOVER, DAISY, POPPY }
+
+# What each carries, and grows from: a Crumb.Kind, or -1.
+const CARRIES: Array[int] = [Crumb.Kind.GRASS_SEED, Crumb.Kind.SUNFLOWER_SEED, Crumb.Kind.NUT, Crumb.Kind.BERRY, Crumb.Kind.WHEAT, Crumb.Kind.STRAWBERRY,
+	Crumb.Kind.RASPBERRY, Crumb.Kind.VIOLET_SEED, -1, -1, -1, -1]
+# How many of them, as a share of what Plants says.
+const SEEDS: Array[float] = [1.0, 1.0, 0.9, 1.0, 1.2, 0.6, 1.0, 0.4, 0.0, 0.0, 0.0, 0.0]
+# How wide each gets, as a share of the widest, how high, in tiles, and how thick its stem is at the ground, from the middle to the side.
+# Small ones have none that anybody would have to walk around.
+const WIDTHS: Array[float] = [0.62, 1.0, 1.0, 0.76, 0.52, 0.5, 0.88, 0.36, 0.48, 0.4, 0.36, 0.46]
+const HEIGHTS: Array[float] = [1.7, 4.4, 3.2, 1.7, 3.2, 0.8, 2.6, 0.7, 1.3, 0.8, 1.0, 2.3]
+const STEMS: Array[float] = [0.22, 0.24, 0.36, 0.24, 0.2, 0.0, 0.26, 0.0, 0.0, 0.0, 0.0, 0.0]
+# Which live for several years, and only lose their leaves in winter. The others die.
+const LIVES_ON: Array[bool] = [false, false, true, true, false, true, true, true, true, true, true, false]
+# When it blooms, from and to, when what it carries is ripe, and when that begins to fall and has all fallen: in seasons since the last
+# winter ended, so 1.5 is the middle of summer.
+const BLOOMS: Array[Vector2] = [Vector2(1.0, 1.5), Vector2(1.0, 1.75), Vector2(0.0, 0.2), Vector2(0.45, 1.15), Vector2(1.0, 1.4), Vector2(0.4, 1.0), Vector2(0.7, 1.2),
+	Vector2(0.3, 0.95), Vector2(0.35, 1.0), Vector2(0.85, 2.2), Vector2(0.3, 2.4), Vector2(0.95, 1.7)]
+const RIPENS: Array[Vector3] = [Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8),
+	Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8), Vector3(1.45, 2.0, 2.8), Vector3(1.0, 1.05, 1.5), Vector3(2.0, 2.1, 2.8), Vector3(2.0, 2.1, 2.8), Vector3(1.7, 1.75, 2.4)]
 # One that has just come up is this large, as a share of what it may become.
 const SEEDLING := 0.06
 # A stem is only in the way from this size on. Whatever is smaller bends.
 const STIFF_FROM := 0.3
+# From this size on it blooms, and carries something.
+const BLOOMS_FROM := 0.35
+# No two are alike: each gets so much smaller or larger than others of its species.
+const STATURE := Vector2(0.8, 1.15)
 
 var id: int
-var kind: Crumb.Kind
+var species: Species
 var place: Vector2
-# How large it is, as a share of the largest of its kind, and how much light it has got lately, as a share.
+# How large it is, as a share of what it can get to, and how much light it has got lately, as a share.
 var grown := SEEDLING
 var light := 1.0
 # For how many seconds it has had too little of that.
@@ -39,29 +58,53 @@ var is_dying := false
 var winters := 0
 # How many of its seeds lie on the ground around it.
 var fallen := 0
-var _falls_due := 0.0
+# How much of the next seed has come off already, from 0 to 1.
+var falls_due := 0.0
 
 
-func _init(plant_id: int, of: Crumb.Kind, where: Vector2) -> void:
+func _init(plant_id: int, of: Species, where: Vector2) -> void:
 	id = plant_id
-	kind = of
+	species = of
 	place = where
 
 
-# Whether something can grow from a crumb of this kind.
-static func grows_from(crumb: int) -> bool:
-	return crumb < WIDTHS.size()
+# What grows from a crumb of this kind: a Species, or -1 if nothing does.
+static func from_crumb(kind: int) -> int:
+	return CARRIES.find(kind) if kind >= 0 else -1
 
 
-# Bushes live for many years, and the others for one.
-func is_bush() -> bool:
-	return kind == Crumb.Kind.NUT or kind == Crumb.Kind.BERRY
+func crumb() -> int:
+	return CARRIES[species]
+
+
+# Whether it is there for what it looks like, and for the insects that it draws.
+func is_flower() -> bool:
+	return CARRIES[species] < 0
+
+
+func lives_on() -> bool:
+	return LIVES_ON[species]
+
+
+# Something about it that is its own, from 0 to 1, and always the same: `which` tells one such thing from another.
+func own(which: int) -> float:
+	return (hash(Vector2i(id * 31 + 7, which)) % 9973) / 9972.0
+
+
+# How much larger it gets than others of its species, or smaller, as a share.
+func stature() -> float:
+	return lerpf(STATURE.x, STATURE.y, own(0))
 
 
 func height() -> float:
-	return HEIGHTS[kind] * grown
+	return HEIGHTS[species] * grown * stature()
 
 
 # How thick its stem is, from the middle to the side, in tiles, as far as anybody has to walk around it.
 func stem() -> float:
-	return STEMS[kind] * grown if grown >= STIFF_FROM else 0.0
+	return STEMS[species] * grown if grown >= STIFF_FROM else 0.0
+
+
+# Whether it is in bloom, `year` seasons after the last winter.
+func is_blooming(year: float) -> bool:
+	return grown >= BLOOMS_FROM and not is_dying and year >= BLOOMS[species].x and year < BLOOMS[species].y

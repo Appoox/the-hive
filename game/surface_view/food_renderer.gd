@@ -11,9 +11,12 @@ const SOURCE_SHADER := preload("res://game/surface_view/food_source.gdshader")
 # A crumb's size, and how far apart they lie, in tiles, for each kind (Crumb.Kind). A full source is about as
 # wide as an ant reaches from its middle (food_reach).
 const CRUMB_RADIUS := 0.115
-const SPACING: Array[float] = [0.15, 0.142, 0.19, 0.18, 0.2, 0.19]
+const SPACING: Array[float] = [0.15, 0.142, 0.19, 0.18, 0.2, 0.19, 0.145, 0.19, 0.18, 0.15]
 # How far what they come from reaches beyond the outermost of them, as a share and in tiles.
-const AROUND: Array[Vector2] = [Vector2(1.0, 0.45), Vector2(1.38, 0.12), Vector2(1.05, 0.5), Vector2(1.05, 0.5), Vector2(1.12, 0.35), Vector2(1.0, 0.4)]
+const AROUND: Array[Vector2] = [Vector2(1.0, 0.45), Vector2(1.38, 0.12), Vector2(1.05, 0.5), Vector2(1.05, 0.5), Vector2(1.12, 0.35), Vector2(1.0, 0.4),
+	Vector2(1.0, 0.45), Vector2(1.05, 0.5), Vector2(1.05, 0.5), Vector2(1.0, 0.45)]
+# What the kinds that only plants carry look as if they came from, as the shader has it. They lie there when the snow has covered them.
+const COMES_FROM: Array[int] = [0, 1, 2, 3, 4, 5, 0, 3, 3, 0]
 # Each crumb lies this much further round than the one before and a little further
 # out, as the seeds of a sunflower do. That fills a round patch evenly however many
 # there are, and the last crumb is always the outermost.
@@ -78,7 +81,7 @@ func _draw_sources() -> void:
 		var bearing := own * TAU * 3.0
 		for is_shadow: bool in [true, false]:
 			var middle: Vector2 = source[0] + (ObstacleRenderer.SHADOW_FALL * LIES_HIGH if is_shadow else Vector2.ZERO)
-			var told := Color((kind + (0.5 if is_shadow else 0.0)) / 8.0, source[1] / float(source[2]), own, fposmod(bearing / TAU, 1.0))
+			var told := Color((COMES_FROM[kind] + (0.5 if is_shadow else 0.0)) / 8.0, source[1] / float(source[2]), own, fposmod(bearing / TAU, 1.0))
 			var points := PackedVector2Array()
 			var uvs := PackedVector2Array([Vector2(-1.05, -1.05), Vector2(1.05, -1.05), Vector2(1.05, 1.05), Vector2(-1.05, 1.05)])
 			for uv in uvs:

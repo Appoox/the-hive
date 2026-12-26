@@ -45,7 +45,7 @@ static func _classes() -> Dictionary:
 		"Piece": [Waste.Piece, [Waste.Of.HUSK, Vector2.ZERO]],
 		"Stick": [Litter.Stick, [Vector2.ZERO, 0.0, 1.0]],
 		"Plants": [Plants, []],
-		"Plant": [Plant, [0, Crumb.Kind.GRASS_SEED, Vector2.ZERO]],
+		"Plant": [Plant, [0, Plant.Species.GRASS, Vector2.ZERO]],
 		"Soil": [Soil, []],
 		"Water": [Water, []],
 		"Ant": [Ant, [0]],

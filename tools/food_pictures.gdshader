@@ -6,7 +6,7 @@
 shader_type canvas_item;
 
 const float ACROSS = 4.0;
-const float DOWN = 6.0;
+const float DOWN = 10.0;
 const vec3 LIGHT_FROM = vec3(-0.5, -0.62, 0.6);
 
 float hash(vec2 p) {
@@ -168,6 +168,62 @@ vec4 bread(vec2 p, float own, float soft, vec3 light) {
 	return edged(lit(of, clamp(up, vec2(-0.75), vec2(0.75)), 0.08, light), inside, soft);
 }
 
+vec4 wheat_grain(vec2 p, float own, float soft, vec3 light) {
+	// Plump, with a crease along it, and a tuft of fine hair at one end.
+	float x = p.x / 0.88;
+	float half_width = 0.4 * pow(max(1.0 - x * x, 0.0), 0.6) * (1.0 + 0.12 * x);
+	float across = p.y / max(half_width, 0.001);
+	vec3 of = mix(vec3(0.85, 0.62, 0.3), vec3(0.76, 0.52, 0.24), hash(vec2(own, 4.0)));
+	of *= 0.88 + 0.24 * rough(vec2(p.x * 4.0, p.y * 13.0) + own * 30.0);
+	float crease = abs(across - 0.06 * sin(p.x * 4.0 + own * 9.0));
+	of *= 1.0 - 0.55 * (1.0 - smoothstep(0.03, 0.2, crease)) * smoothstep(0.98, 0.7, abs(x));
+	of = mix(of, vec3(0.93, 0.83, 0.6), smoothstep(0.66, 0.9, x) * 0.6);
+	return edged(lit(of, vec2(x * 0.45, across * 0.86 + 0.3 * sign(across) * (1.0 - smoothstep(0.0, 0.3, crease))), 0.25, light), abs(x) > 0.985 ? -0.1 : (half_width - abs(p.y)) * 0.9, soft);
+}
+
+vec4 strawberry(vec2 p, float own, float soft, vec3 light) {
+	// A wild one, its tip to the right, with little seeds on it and its green collar on the left.
+	float s = clamp((p.x + 0.7) / 1.5, 0.0, 1.0);
+	float half_width = 0.66 * pow(max(sin(PI * pow(s, 0.62)), 0.0), 0.62);
+	float across = p.y / max(half_width, 0.001);
+	float inside = p.x < -0.7 || p.x > 0.8 ? -0.2 : (half_width - abs(p.y)) * 0.8;
+	vec3 of = mix(vec3(0.84, 0.1, 0.1), vec3(0.92, 0.2, 0.12), hash(vec2(own, 6.0)));
+	of = mix(of, vec3(0.95, 0.5, 0.4), smoothstep(-0.45, -0.72, p.x) * 0.5);
+	vec2 dots = pores(vec2(p.x * 5.2, across * 3.4 * half_width * 1.5) + own * 20.0);
+	of = mix(of, vec3(0.97, 0.8, 0.36), 1.0 - smoothstep(0.1, 0.17, dots.x));
+	of *= 1.0 - 0.28 * (1.0 - smoothstep(0.1, 0.34, abs(dots.x - 0.26)));
+	vec4 seen = edged(lit(of, vec2((s - 0.45) * 1.1, across * 0.9), 0.4, light), inside, soft);
+	vec2 q = p - vec2(-0.6, 0.0);
+	float way = atan(q.y, q.x);
+	float star = 0.24 + 0.2 * abs(sin(way * 3.5 + own * 6.0));
+	return over(seen, edged(lit(vec3(0.36, 0.55, 0.2), q * 0.9, 0.1, light), (star - length(q)) * 0.7, soft));
+}
+
+vec4 raspberry(vec2 p, float own, float soft, vec3 light) {
+	// Many small drops in one, each round by itself.
+	vec4 seen = vec4(0.42, 0.04, 0.12, smoothstep(0.76 + soft, 0.76 - soft, length(p)));
+	for (int n = 26; n >= 0; n--) {
+		float out_from = sqrt((float(n) + 0.3) / 27.0) * 0.66;
+		float way = float(n) * 2.399963 + own * 6.0;
+		vec2 at = out_from * vec2(cos(way), sin(way));
+		vec2 q = (p - at) / 0.2;
+		vec3 of = mix(vec3(0.86, 0.12, 0.25), vec3(0.72, 0.08, 0.22), hash(vec2(float(n), own))) * (1.0 - 0.32 * out_from);
+		float inside = 1.0 - length(q);
+		seen = over(seen, vec4(lit(of, q * 0.86 + at * 0.4, 0.55, light) * (0.62 + 0.38 * smoothstep(0.0, 0.3, inside)), smoothstep(-soft * 5.0, soft * 5.0, inside)));
+	}
+	return seen;
+}
+
+vec4 violet_seed(vec2 p, float own, float soft, vec3 light) {
+	// Smooth and brown, with the pale, sweet piece on its left that ants are after.
+	vec2 e = (p - vec2(0.17, 0.0)) / vec2(0.62, 0.46);
+	vec3 of = mix(vec3(0.62, 0.42, 0.22), vec3(0.5, 0.32, 0.16), hash(vec2(own, 9.0))) * (0.9 + 0.2 * rough(p * 5.0 + own * 11.0));
+	vec4 seen = edged(lit(of, e * 0.93, 0.5, light), (1.0 - length(e)) * 0.46, soft);
+	vec2 q = (p - vec2(-0.52, 0.06 * sin(own * 9.0))) / vec2(0.36, 0.3);
+	float lump = 1.0 + 0.12 * sin(atan(q.y, q.x) * 3.0 + own * 7.0);
+	return over(edged(lit(vec3(0.95, 0.93, 0.84) * (0.92 + 0.12 * rough(p * 7.0)), q * 0.85, 0.2, light), (lump - length(q)) * 0.3, soft), seen);
+}
+
 void fragment() {
 	vec2 cell = vec2(UV.x * ACROSS, UV.y * DOWN);
 	float which = floor(cell.x);
@@ -189,7 +245,15 @@ void fragment() {
 		COLOR = berry(p, own, soft, light);
 	} else if (kind == 4.0) {
 		COLOR = mushroom(p, own, soft, light);
-	} else {
+	} else if (kind == 5.0) {
 		COLOR = bread(p, own, soft, light);
+	} else if (kind == 6.0) {
+		COLOR = wheat_grain(p, own, soft, light);
+	} else if (kind == 7.0) {
+		COLOR = strawberry(p, own, soft, light);
+	} else if (kind == 8.0) {
+		COLOR = raspberry(p, own, soft, light);
+	} else {
+		COLOR = violet_seed(p, own, soft, light);
 	}
 }

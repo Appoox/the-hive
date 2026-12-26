@@ -87,9 +87,12 @@ func test_small_seeds_lie_near_the_nest_and_nuts_and_bread_far_out():
 	assert_gt(near[Crumb.Kind.BERRY], far[Crumb.Kind.BERRY] * 3)
 	assert_gt(far[Crumb.Kind.NUT], near[Crumb.Kind.NUT] * 3)
 	assert_gt(far[Crumb.Kind.BREAD], near[Crumb.Kind.BREAD] * 3)
-	for kind: Crumb.Kind in Crumb.Kind.values():
-		assert_gt(near[kind], 0, "but any of them may be anywhere")
-		assert_gt(far[kind], 0)
+	for kind in range(Crumb.Kind.size()):
+		if kind < Crumb.FOUND_AT.size():
+			assert_gt(near[kind], 0, "but any of them may be anywhere")
+			assert_gt(far[kind], 0)
+		else:
+			assert_eq(near[kind] + far[kind], 0, "the others only come from plants")
 
 
 func test_a_colony_begins_with_food_of_several_kinds_outside():
