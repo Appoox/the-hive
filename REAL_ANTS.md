@@ -16,17 +16,17 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | Animal | Where it lives | What ours have from it |
 |---|---|---|
-| **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds. Decided: sprouting seeds for the larvae, winter in the lowest chambers, husks on a heap |
-| **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Decided: ants that go stiff in the cold, and wake up again |
+| **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds, and those that sprout for the larvae. Winter in the lowest chambers, husks on a heap |
+| **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again |
 | **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Decided: a waste heap on which plants grow |
 | **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Decided: plant parts that are dropped for others to gather, and the fungus |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
-| **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food. Decided: only when food is short, a roof of plant pieces, and felling plants |
+| **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short. Decided: a roof of plant pieces, and felling plants |
 | **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus* | Middle East; North America | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun |
 | **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
 | **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Decided: the rival colony |
 | **Thief ant**, *Solenopsis molesta* | North America | Our thief ants |
-| **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm |
+| **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm. It follows trails, and digs in where the earth is loose |
 
 ---
 
@@ -68,7 +68,16 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | The hungrier the colony, the more go out | *Camponotus sanctus*: [the same](https://elifesciences.org/articles/77659) | |
 | Several carry an insect, or cut it up | Red fire ant: [does both, by size](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/) | You pull like two |
 | Stores of seeds | Florida harvester ant: [58 kinds of seeds in its nests](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5331987/) | **Not as real as it looks.** When Florida harvester ants cannot go out for up to two months [they leave their stores alone, and larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). Another kind, *Veromessor pergandei*, is thought to have lived through a drought of twelve years on its seeds (same source) |
-| The dead as food | Wood ant: [eats its dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/) | Ours always do. Decided: only when meat is short |
+| The dead as food, but only when meat is short | Wood ant: [eats its dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/) | A dead worm is always food |
+| Sprouted seeds for the larvae | Florida harvester ant: [cannot open large seeds, waits until they sprout, and gives them to the larvae](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). What has sprouted too far it throws out | Ours sprout in spring only, and are good for a minute and a half |
+
+### What is left over
+
+| In the game | The real one | Our change |
+|---|---|---|
+| A waste heap outside, with husks | Florida harvester ant: [drops the husks on heaps around its nest](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907) | One heap, and you can choose the place |
+| Good seeds end up there too | *Messor barbarus*: [throws away good seeds by mistake, and so spreads plants](https://doi.org/10.1007/s11258-005-9083-2) | Decided: plants will grow there |
+| The dead on the heap | Many ants: [carry them out of the nest](https://ijbs.com/v09p0313.htm) | Eaten when meat is short |
 
 ### Queen and brood
 
@@ -93,7 +102,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | The worm follows your trails, and eats the brood | Texas blind snake: [follows the scent of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/) | Ours gets larger every time |
 | Soldiers shy away from it at first | Texas blind snake: [gives off something that keeps ants away](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/) | That ends when you raise the alarm |
 | It comes mostly at night | Texas blind snake: [is out at night, and by day when it is cool or wet](https://animaldiversity.org/accounts/Leptotyphlops_dulcis) | |
-| How the large ones dig | Shield-nosed cobra, *Aspidelaps scutatus*: [thrusts its head into the ground from a body in loose bends](https://zendy.io/title/10.1002/jmor.20743) | A blind snake [only pushes through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/), and ours dig anywhere. Decided: they look for loose earth |
+| How the large ones dig | Shield-nosed cobra, *Aspidelaps scutatus*: [thrusts its head into the ground from a body in loose bends](https://zendy.io/title/10.1002/jmor.20743) | Ours leave a tunnel that is wider than they are, so ants can use it |
+| It noses about above the nest for loose earth, and digs in there | Texas blind snake: [can only push through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/) | Once it is in, ours dig on through firm ground, and dig straight out again if they get away. No blind snake does that |
 | Thief ants with a gallery of their own | Thief ant: [its galleries are too small for others, and it gives off something that keeps them from guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/) | |
 
 ### Weather and seasons
@@ -105,7 +115,10 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Wet soil is easier to dig | Leaf-cutting ant *Atta vollenweideri*: [digs faster the moister the clay is](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3991694/) | |
 | Water collects in the lowest chamber | *Harpegnathos saltator* in India: [has a chamber for rainwater, away from the brood](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/) | You have to dig yours |
 | They carry the brood out of the water | *Diacamma indicum*: [leaves a flooded nest for a higher place](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/) | Ours stay in the nest |
-| In winter everybody stays at home | Florida harvester ant: [no larvae in winter, and less active ants in the lowest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907) | |
+| In winter everybody stays at home | Florida harvester ant: [no larvae in winter, and less active ants in the lowest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907) | Ours have larvae then |
+| Frost comes from above, and deep chambers stay warm | *Temnothorax crassispinus*: [88 percent live through winter five centimetres down, and 48 percent at the top](https://www.eje.cz/pdfs/eje/2013/01/26.pdf) | Larvae die of it, and open shafts let it in |
+| Ants get stiff in the cold | Western harvester ant: [stiff, and quickly awake again when it is warm](https://antwiki.org/wiki/Pogonomyrmex_occidentalis) | You carry yours home |
+| Food under the snow | Nobody that I found. Most ants stay in, and one, the winter ant *Prenolepis imparis*, [goes on until the ground freezes](https://antwiki.org/wiki/Prenolepis_imparis) | All of it |
 
 ---
 
@@ -113,12 +126,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | What | The real one | What will be ours |
 |---|---|---|
-| **Winter:** frost comes from above, deep chambers stay warm | Florida harvester ant: [in the lowest chambers in winter](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). *Temnothorax crassispinus*: [88 percent live through winter five centimetres down, and 48 percent at the top](https://www.eje.cz/pdfs/eje/2013/01/26.pdf) | Open shafts let the cold in, and larvae die of it |
-| **Stiff ants** that wake up when it is warm | Western harvester ant: [stiff in the cold, and quickly awake again](https://antwiki.org/wiki/Pogonomyrmex_occidentalis) | You carry yours home |
-| **Food under the snow** | Nobody that I found. Most ants stay in, and one, the winter ant *Prenolepis imparis*, [goes on until the ground freezes](https://antwiki.org/wiki/Prenolepis_imparis) | All of it |
-| **Sprouted seeds** for the larvae | Florida harvester ant: [cannot open large seeds, waits until they sprout, and gives them to the larvae](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). What has sprouted too far it throws out | |
-| **A waste heap** with husks | Florida harvester ant: [drops the husks on its heaps](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). *Messor barbarus*: [good seeds end up there as well, and are spread that way](https://doi.org/10.1007/s11258-005-9083-2) | You can choose the place |
-| **The dead** on the heap | Many ants: [carry them out of the nest](https://ijbs.com/v09p0313.htm) | Eaten when meat is short, as wood ants do |
+| **Plants that grow from lost seeds** | *Messor barbarus*: [good seeds end up on its waste heaps, and are spread that way](https://doi.org/10.1007/s11258-005-9083-2) | Any seed that lies outside takes root, so you can plant one |
 | **Plants that are felled** | Thatching ant: [chews through the bark of plants that shade its nest](https://en.wikipedia.org/wiki/Formica_obscuripes) | You do it with strokes of the thumb |
 | **Seeds that fall, and others gather** | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
 | **Sweet sap from a cut** | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
@@ -154,4 +162,6 @@ Things that no real ant does, or that I found no study of. If one of them turns 
 - **Trails that rain washes away** within half a minute, and **fresh food that goes bad** after five.
 - **A worm that is larger every time,** and the same one coming back hungry.
 - **Dirt that blocks the way** until somebody has carried it out.
-- **Digging for food in the snow** (decided).
+- **Digging for food in the snow.**
+- **Water that stands in the way, leaves that slow everybody down, and twigs that rot within two years.**
+- **Holes that worms leave,** and that fall in after some rains.

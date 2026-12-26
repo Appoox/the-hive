@@ -251,11 +251,18 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 2 — a view that tips over between nest and surface, instead of going dark (`game/nest_view/tipping.gd`, `DESIGN.md` §10.2)
 - [x] Item 3 — rain that washes trails away, softens the soil, and runs into entrances without a wall of earth (`sim/weather.gd`, `sim/water.gd`, `DESIGN.md` §10.5)
 - [x] Item 4 — seasons: a year of four days, and a winter in which nobody goes out (`sim/seasons.gd`, `DESIGN.md` §10.6)
-- [ ] Item 5 — what changes the ground for good: seeds that sprout, cleared paths, rain that shapes it, things that grow over and rot, holes that worms leave
-- [ ] Item 6 — a third way to begin, where you choose what is in the game
-- [ ] Item 7 — play it
+- [x] Item 5 — ground that changes for good: rain that wears hills down, grass that holds them, puddles, leaves and sticks that ants clear off their paths, you too, and twigs that rot (`sim/earth_field.gd`, `sim/litter.gd`, `DESIGN.md` §10.7)
+- [x] Item 6 — winter: frost that comes from above and through open shafts, larvae that freeze, stiff ants that can be carried home, and seeds under the snow (`sim/frost.gd`, `sim/wintering.gd`, `sim/snow.gd`, `DESIGN.md` §10.6)
+- [x] Item 7 — husks, bad food, sprouts and the dead, and a heap outside for them (`sim/waste.gd`, `DESIGN.md` §8.9)
+- [x] Item 8 — big worms that dig in where the earth is loose, and straight out again, and holes that fall in (`sim/raids.gd`, `DESIGN.md` §9)
+- [ ] Item 9 — plants that grow from lost seeds and on the waste heap, and carry seeds in autumn
+- [ ] Item 10 — climbing plants, and cutting them: sap, and a roof for the hill
+- [ ] Item 11 — a third way to begin, where you choose what is in the game
+- [ ] Item 12 — play it
 
-After that comes v0.11, a full rival colony (`DESIGN.md` §15.10).
+After that comes v0.11, a full rival colony (`DESIGN.md` §15.10), and v0.12, a fungus and a choice of ants at the beginning.
+
+Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
 ### v0.4 — done
 

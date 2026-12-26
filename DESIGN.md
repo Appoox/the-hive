@@ -153,6 +153,11 @@ res://
     obstacle.gd             #   A stone or a twig that lies there
     entrance.gd             #   One opening between the two
     seasons.gd              #   The year, and what each season does (§10.6)
+    frost.gd                #   How cold it gets in the nest in winter (§10.6)
+    wintering.gd            #   What the workers do about that
+    snow.gd                 #   Ants out in the snow, and what lies under it
+    earth_field.gd          #   How high the ground is outside: hills of earth, and grass on them (§4.3, §10.7)
+    litter.gd               #   Leaves and sticks that lie about, and the paths through them (§10.7)
     weather.gd              #   Clouds and rain, and what they do (§10.5)
     water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
@@ -183,6 +188,7 @@ res://
     finds.gdshader
     brood_renderer.gd       #   Draws eggs, larvae and pupae, seeds, and crumbs that lie about
     thief_renderer.gd       #   Draws thief ants and their gallery
+    waste_renderer.gd       #   Draws husks, bad food and sprouts (§8.9)
     worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
     worm.gdshader
     worm_head.gd            #   Its head from the side, and how it eats
@@ -775,7 +781,11 @@ One enemy type in v1. One.
 - **It comes by your trails.** It makes for the nearest entrance until it crosses a trail. Then it goes to the entrance that the trails there lead to, more or less along them. The nearer that is and the more is carried in there, the likelier.
 - **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and after that there will be no more larvae (§8.5). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
 - **If the way to what it is after gets closed** (§4.6), it digs through if the brood is behind there (since 25 December 2026). That holds it up for `through_time`, 20 seconds, longer if soldiers hang on to it, and then the tunnel is open again. If the brood is not there, it goes for the next thing on that list that it can still get at. If there is nothing to eat at all, it noses about along the walls for a quarter of a minute and then leaves.
-- **Big ones come through the ground** (since 25 December 2026). From the fourth on (`digs_from`), one in two does not follow your trails but digs, from the side of the nest's map straight to the larvae, past rocks if need be, at `dig_speed`, 0.6 tiles a second. The ground cracks and crumbles ahead of it (§11.3), and its tunnel stays: ants can use it afterwards, and it leaves by it. Nobody sees it in there, but ants feel the ground tremble from `worm_felt`, 5 tiles away, and raise the alarm. That is about eight seconds before it breaks through. Real wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia).
+- **Big ones dig** (since 25 December 2026). From the fourth on (`digs_from`) one in two means to come in through the ground (`digs_chance`), at `dig_speed`, 0.6 tiles a second and past rocks if need be. The ground cracks and crumbles ahead of it (§11.3). Nobody in the nest sees it in there, but ants feel the ground tremble from `worm_felt`, 5 tiles away, and raise the alarm. That is about eight seconds before it breaks through. Real wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia).
+  - **In where the earth is loose** (since v0.10; until then it came from the side of the nest's map). It follows a trail to the nest like any other, and then noses about above the nest for 9 to 30 seconds (`searches_for`), until it has found loose earth: a hill that no grass holds, or any ground after rain. A real blind snake [can only push through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/). There it breaks in, which tears the hill open, and digs down to the larvae. So the deeper these lie the longer it takes, and whoever is outside sees and smells it in time. If it finds no loose earth it goes in by the entrance.
+  - **And out again, straight up.** Any big one that gets away does not go back through the tunnels but digs its way out from where it is, one and a half times as fast. Soldiers can hang on to its tail meanwhile.
+  - **Each leaves a hole,** and that is an entrance without a wall: rain runs in, frost too, and the next worm can use it as well as the ants. It can be closed like any shaft (§4.6).
+  - **Old holes fall in.** Every rain washes earth into those that hardly any ant has gone through since the last one, and after two and a half rains (`falls_in`) nobody gets through any more. Ants that use one keep it clear, and with a wall of earth around it it is an entrance for good. One that has fallen in can be dug open again.
 - **It goes half as fast in the narrow tunnels** as outside. The nest is small and ants are quick, and otherwise a raid would be over before anybody could come home for it.
 - **It leaves when it has had its fill,** three larvae, the way it came. Or when it has less than a fifth of its health left, or finds nothing that it can get at. Then it goes back into the ground at the edge of the map. A larva that it still has in its mouth it drops, and that one lives.
 - **It gets hungry** (third round of v0.8). A worm lives `starve_time`, five minutes, without a bite.
@@ -918,6 +928,26 @@ So the stores decide. Berries, mushrooms and bread go bad after five minutes (§
 
 **What it looks like** (`game/surface_view/ground.gdshader`). In spring the ground is a fresh green, in summer yellow and dry. All through autumn leaves fall, until they lie everywhere. In winter snow covers the ground in patches first and then all of it, lies on stones, twigs and hills, and along the top of the ground in the nest. Instead of rain flakes fall, and melting it comes off in patches again. When the view tips over (§10.2) all of that is there as well.
 
+### 10.7 The ground changes for good
+
+Since v0.10. What happens outside leaves something behind, and most of it goes by the year (§10.6).
+
+**Hills of earth wear down** (`sim/earth_field.gd`). A rain washes about an eighth off every hill (`washes_off`). Most of that comes to lie right beside, so hills get flatter and wider. After about ten rains, 50 minutes, the wall around an entrance has gaps, and water runs in. Then the workers mend it, and you can at any time. That it lasts about an hour, and that the workers only begin when water has run in once, is decided.
+
+**Grass grows over them** where nobody has dropped anything for twenty minutes (`overgrown_in`), and holds the earth: rain takes nothing off there any more. Nor can a worm dig in there. In winter it does not grow.
+
+**Water stands in hollows** for two and a half minutes after a rain, up to twelve of them (`puddles`). There one walks less than half as fast (`in_puddle`). In winter they are frozen, and one walks across.
+
+**Leaves fall in autumn** (`sim/litter.gd`), until they lie everywhere after seven minutes, and in them everybody walks two thirds as fast (`leaves_pace`). In spring and summer they rot. A few small sticks lie about as well, and it takes a moment to climb over one.
+
+**Where many ants go there are paths.** A tile that ants have walked four tiles on lately (`busy`) is part of one, and there workers drag leaves and sticks aside, one by one, as they come by (`tidies`). Real leaf-cutting ants do that, and [walk 2.6 times as fast on a path that is clear](https://repositorio.unesp.br/entities/publication/a04691c1-be00-47c5-99e6-1de346c6e53a/full). Your ant can do it anywhere, with the button: it takes some leaves or a stick in its jaws, and drops them where you press again.
+
+**Twigs rot** within about two years (`twigs_last`). They get thinner first. Every autumn new ones fall somewhere else, so there are always about as many.
+
+**Worms leave holes** (§9), and most of those fall in after some rains.
+
+Still to come: plants that grow from seeds (§15.9).
+
 ---
 
 ## 11. Input and presentation
@@ -969,6 +999,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - **Earth that has been carried out is brown,** and lit from one side like the stones, so that one sees how high it lies (third round of v0.8, `game/surface_view/ground.gdshader`). A load tumbles apart as it is dropped. The nest is a slice through the ground, and so whatever lies along that line is seen from the side there, on top of the ground: a hill that you make beside the entrance as well.
   - **Rain** (v0.10, §10.5). From above one sees the drops come down and the rings that they make, the ground gets dark and here and there shiny, and the light is that of a cloudy day (`game/surface_view/rain.gdshader`). In the nest it falls before a grey sky and into the shaft. Water runs down as a few strands that wind round each other (`game/rill.gd`), and stands in the chambers with small waves, over everything that is in it (`game/water.gdshader`).
   - **It digs by thrusts** (third round of v0.8, `game/worm_renderer.gd`, `game/moving_earth.gd`). A real burrowing snake [thrusts its head into the ground from a body that lies in loose bends and so holds on to the walls, and shovels from side to side](https://zendy.io/title/10.1002/jmor.20743) (only the summary of that paper was read). So it bends against both walls, draws its head back, strikes, and swings its head to and fro. With every thrust the ground cracks, and a piece of it breaks to crumbs, which are pushed aside, slide back along its body and fall. And before it breaks into a tunnel or a chamber, crumbs trickle from the wall there, more and more of them: whoever stands on the other side sees it coming. That is so with a tunnel that you have closed, too.
+  - **At a hole** (v0.10) its body sinks into the dark outside, and in the nest one sees it crawl over the rim: what lies on the ground within two tiles of the hole is shown there from the side, and fades further off. When it breaks through the ground earth flies all around.
   - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
@@ -1329,7 +1360,13 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Food of many kinds** (§8.1): seeds, nuts, berries, mushrooms and bread instead of yellow balls, and what is fresh goes bad. The other choice was that they only look different.
 - **The view tips over** when your ant goes through an entrance, instead of going dark. The other choice was to zoom out with two fingers, but then you would always see what happens at home, and going far out would be less of a bet.
 - **Rain and seasons.** Rain washes trails away, makes digging easier, and runs into entrances that have no hill of dirt around them. A season is one day of the game, so a year is about 40 minutes. In winter nobody goes out, and the colony lives on what it has stored.
-- **What changes the ground for good:** seeds that sprout, ants that clear their paths, rain that washes hills flat and leaves puddles, things that grow over and rot, and holes that worms leave. Worn paths were offered as well, and left out.
+- **What changes the ground for good** (§10.7): seeds that sprout, ants that clear their paths, rain that washes hills flat and leaves puddles, things that grow over and rot, and holes that worms leave. Worn paths were offered as well, twice, and left out.
+- **Winter in detail** (§10.6): frost comes from above and through open shafts, larvae die of it and ants only get stiff, workers close the shafts late, and in spring they open them. Your ant can fetch what lay outside in autumn, gets stiff if it stays out too long, and can be carried home. Nothing shows where it lies: "You have to remember".
+- **Waste** (§8.9): husks, food that has gone bad, and seeds that have sprouted too far go to a heap outside, and you can choose its place. Larvae get the sprouts first. The dead go there too, but are eaten when meat is short.
+- **Holes of worms** (§9): "Both", so big ones come in from above and dig out again as well. They look for loose earth. Old holes fall in if nobody uses them.
+- **Hills wear down** in about an hour, and workers mend a wall only after water has run in. Leaves in the way are cleared by "both player ants and NPCs".
+- **Plants, still to be built:** any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries 15 to 25 of its kind. They are large, up to four tiles wide, with leaves above the ants. One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
+- **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).
 
@@ -1390,6 +1427,11 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **What lies on the surface** (§10.1) — the decision was stones and twigs that ants have to walk around, and bigger finds further out. How many there are, how large, that they lie by chance, and that the furthest finds have four times as much as the nearest are defaults I added. So is how ants find their way round a sharp bend in a trail, and that they hardly ever follow one back home (§6.3).
 - **A number that turns amber** (§11.2) — the decision was that food, ants, larvae and what the ant carries are on the screen. That the first two change colour when they are what the colony lacks is a default I added. Without it nobody could tell that the queen is waiting for room, and that digging is what helps.
 - **Which entrance ants go out by** (§10.3) — the decision was that they go home by the one they came out of. That followers choose by how strong the trail through each is, that scouts take the nearest, and that the notch beside the player's ant points to the nearest are defaults I added.
+- **Rain and the year in detail** (§10.5, §10.6) — the decisions were that rain washes trails away, softens the soil and runs into entrances without a wall, and that a season is a day. How often it rains, how high a wall has to be, that larvae drown and stores rot, and what each season does to food and insects are defaults I added.
+- **Winter in detail** (§10.6) — the decisions are in §15.9. How fast the frost comes, that ants warm each other, that the workers wait for a minute, that it takes three strokes to dig a seed out of the snow, and that stiff ants can be saved until a night has gone by are defaults I added.
+- **How the ground changes in detail** (§10.7) — the decisions are in §15.9. How fast hills wear down is decided as well. That grass holds the earth, that puddles and leaves slow everybody and by how much, when a path counts as one, and how long twigs last are defaults I added.
+- **Waste in detail** (§8.9) — the decisions are in §15.9. That two workers at a time carry it out, how far from the entrance they begin the heap, and that everything outside has rotted after 25 minutes are defaults I added.
+- **How worms dig in and out in detail** (§9) — the decisions are in §15.9. That one searches for at least nine seconds, that grass keeps it out, that it tears the hill open, that it digs out faster than in, that soldiers can hang on to its tail, and that a hole counts as used if six ants have gone through since the last rain are defaults I added.
 
 ---
 
