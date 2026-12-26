@@ -1,7 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
 # a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
-# take hold of an insect, clear a leaf or a stick away, carry a stiff ant home, or close a tunnel.
+# take hold of an insect, clear a leaf or a stick away, carry a stiff ant home or waste out, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -50,6 +50,8 @@ var _deed := Handling.Deed.NONE
 var _gives_meat := false
 # Whether it is a stick that it clears away, and not a leaf.
 var _is_stick := false
+# The waste that it is about, or null.
+var _piece: Waste.Piece
 # What the crumb is of that it is about (Crumb.Kind).
 var _kind := 0
 # How far the ant has got with closing a tunnel, from 0 to 1.
@@ -88,8 +90,12 @@ func _read() -> void:
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
 	var kind := driver.world.crumb_kind_here(deed)
 	var is_stick := ant != null and (ant.carried == Ant.Carried.STICK or (deed == Handling.Deed.TAKE_LITTER and driver.world.surface.litter.has_stick_at(ant.position)))
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick) or _is_held:
+	var piece := ant.piece if ant != null else null
+	if deed == Handling.Deed.TAKE_WASTE:
+		piece = driver.world.waste().piece_near(driver.world.scenes[ant.scene_id], ant.position, driver.world.handling().take_reach)
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece) or _is_held:
 		return
+	_piece = piece
 	_is_stick = is_stick
 	_deed = deed
 	_kind = kind
@@ -184,6 +190,12 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_LITTER:
 			_draw_litter(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.TAKE_WASTE:
+			_draw_waste(middle + Vector2(0.0, 24.0))
+			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
+		Handling.Deed.PUT_DOWN_WASTE:
+			_draw_waste(middle - Vector2(0.0, 22.0))
+			_draw_arrow(middle + Vector2(0.0, 34.0), 1.0)
 		Handling.Deed.TAKE_ANT:
 			draw_mesh(_stiff_sign, null, Transform2D(0.0, middle + Vector2(0.0, 24.0)), frosty_colour)
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
@@ -207,6 +219,17 @@ func _draw_litter(at: Vector2) -> void:
 		LitterRenderer.draw_sign(self, at, STICK_LENGTH, stick_colour)
 	else:
 		Signs.draw_leaf(self, at + Vector2(-0.46, 0.2) * LEAF_LENGTH, Vector2.from_angle(-0.4), LEAF_LENGTH, leaf_colour)
+
+
+# A dead ant lies on its side, so to speak: seen from above it is as good as any other, but pale.
+func _draw_waste(at: Vector2) -> void:
+	if _piece == null:
+		return
+	if _piece.of == Waste.Of.DEAD_ANT:
+		draw_mesh(_stiff_sign, null, Transform2D(0.7, at), soil_colour)
+		return
+	WasteRenderer.draw_piece(self, _piece, at, 0.0, CRUMB_RADIUS)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # What the ant has in its jaws to give away.

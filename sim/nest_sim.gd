@@ -141,6 +141,8 @@ var hungry_from := 0.0
 var is_out_of_food := false
 # Whether there is a piece of meat in any larder (Foods).
 var has_meat := false
+# Whether a seed has sprouted in a store that larvae can eat instead of that (Waste).
+var has_sprout := false
 # How many crumbs there are for the ants and the larvae. The last one is for the queen if she is
 # hungry: without her there is no colony.
 var crumbs_to_spare := 0
@@ -243,7 +245,7 @@ func look_for_food(movement: Movement) -> void:
 		if stores[i].food >= crumb_size:
 			there.append(i)
 	is_out_of_food = there.size() == 1
-	has_meat = larders.any(func(larder: Store) -> bool: return larder.food >= crumb_size)
+	has_meat = has_sprout or larders.any(func(larder: Store) -> bool: return larder.food >= crumb_size)
 	_food_way_age += 1
 	if is_out_of_food or there.size() == stores.size() + 1:
 		way_to_food = way_in

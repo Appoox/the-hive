@@ -192,7 +192,12 @@ func _let_spoil(world: World, dt: float) -> void:
 			if store.ages[i] >= fresh_lasts and store.food >= crumb:
 				store.food -= crumb
 				world.colony.food = maxf(world.colony.food - crumb, 0.0)
-				world.report(SimEvent.Type.CRUMB_SPOILED, world.nest.id, store.place, store.remove(i))
+				var kind := store.remove(i)
+				world.report(SimEvent.Type.CRUMB_SPOILED, world.nest.id, store.place, kind)
+				if world.waste().is_on:
+					# It lies beside the heap until somebody carries it out.
+					var aside := world.nest.heap_edge(store) * (1.0 if world.nest.waste.size() % 2 == 0 else -1.0)
+					world.waste().add(Waste.Of.BAD_FOOD, world.nest, world.nest.floor_below(store.place + Vector2(aside, 0.0)), kind)
 
 
 func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng) -> void:

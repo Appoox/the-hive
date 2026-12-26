@@ -123,6 +123,7 @@ res://
     crumb.gd                #   The six kinds that crumbs are of (§8.1)
     foods.gd                #   Sweet drops, seeds and meat: how each comes home (§8.8)
     insect.gd               #   A dead insect outside, and where ants take hold of it
+    waste.gd                #   Husks, bad food, sprouts and the dead, and the heap for them (§8.9)
     remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
     handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
@@ -629,7 +630,7 @@ Soldiers are idle as long as there is no alarm.
 
 ### 7.5 The dead
 
-Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store, and since v0.9 to the larder, because it is meat (§8.8). A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
+Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. (Since v0.10 dead ants are eaten only when there is hardly any meat, and carried to the waste heap otherwise, §8.9.) An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store, and since v0.9 to the larder, because it is meat (§8.8). A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
 
 So a worm that you kill is worth a lot: the first one eight crumbs, more than a colony starts with.
 
@@ -744,6 +745,19 @@ Since v0.9 (`sim/foods.gd`, `sim/insect.gd`). Until then there were only crumbs,
 **Two numbers at the top** instead of one (§11.2), and three colours on the wind (§5.5): what you smell tells you what is there.
 
 A colony begins with some meat, 16 pieces, or 8 in a small nest, and with two drops and two insects outside. In the tuning file all of this is one section, `foods`. Without it there are only crumbs, and everything is as it was.
+
+### 8.9 What is left over
+
+Since v0.10 (`sim/waste.gd`), decided by cards on 26 December 2026. Until then food that had gone bad and the dead were simply gone sooner or later.
+
+- **A husk is left of every seed and nut** that is eaten at a store. It lies there, cracked open, until somebody carries it out.
+- **Fresh food that has gone bad** (§8.1) lies beside the heap, with mould on it.
+- **In spring seeds and nuts sprout in the stores** (`sprouts_in`). For a minute and a half (`sprout_keeps`) the larvae can eat them instead of meat, and nurses fetch those first. Real Florida harvester ants [cannot open large seeds, wait until they sprout, and give them to the larvae](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). What nobody has fetched by then is waste.
+- **Dead ants are carried out,** as [many real ants do](https://ijbs.com/v09p0313.htm). Only when there are fewer than five pieces of meat in the larder (`meat_is_short`) are they eaten (§7.5), as wood ants [do when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/). A dead worm is always food, because it is not one of them.
+
+**Two workers at a time carry it out** (`tidiers`), a piece at a time, to a **waste heap**. They begin that seven tiles from the entrance (`heap_from`). Your ant can take a piece up with the button as well, and wherever it drops one outside, there the heap is from then on. Real harvester ants throw [the husks on heaps around their nest](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907), and [good seeds get spread that way too](https://doi.org/10.1007/s11258-005-9083-2). Outside it bleaches, and is gone after 25 minutes (`rots_in`). In winter, in the rain and during alarm nobody carries anything out, so husks pile up in the nest until spring.
+
+A colony makes 30 to 60 husks in a year, and that costs it a worker for about a quarter of its time. It has as many ants as without.
 
 ---
 
@@ -892,7 +906,7 @@ Since v0.10 (`sim/seasons.gd`). **A season is one day with its night,** ten minu
 **Out in the snow** (`sim/snow.gd`) your ant can go, but not for long.
 
 - In the snow everybody walks three quarters as fast (`winter_speed`), and gets hungry one and a half times as fast (`cold_drains`; five times until there was the cold itself to look out for).
-- **It gets cold,** slower and paler, and after a minute it is stiff (`lasts_out`). In the sun it lasts one and a half times as long (`sun_helps`), and at night half as long (`night_share`). Then you go on as another ant.
+- **It gets cold,** slower and paler, and after a minute it is stiff (`lasts_out`). In the sun it lasts one and a half times as long (`sun_helps`), and at night half as long (`dark_share`). Then you go on as another ant.
 - **A stiff ant is not dead yet.** You can carry it home with the button, at three quarters of the usual pace (`burden_speed`), and put it down in the warm, where it wakes up within seconds. Left out there it is dead after two minutes of darkness (`dies_after`), so after a night. If it lives to see the snow melt it wakes up by itself.
 - **You have to remember where it lies.** Nothing points to it. There are only the tracks that ants leave in the snow, and new snow covers them (`covers_in`).
 - **Seeds and nuts that nobody fetched in autumn are still there,** under the snow. One smells them only from two tiles away (`smells_from`), so it pays to remember where they were. Three strokes of the thumb toward them dig them out (`strokes`). New snow covers that too. Nobody else goes out for them. I found no real ant that does: that part is made up.

@@ -35,6 +35,8 @@ enum Deed {
 	PUT_DOWN_LITTER,
 	TAKE_ANT,        # One that is stiff from the cold, to carry it home.
 	PUT_DOWN_ANT,
+	TAKE_WASTE,      # A husk or whatever else nobody needs, to carry it out.
+	PUT_DOWN_WASTE,  # Outside that is where the waste heap is from then on.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -48,6 +50,8 @@ const FROM_BROOD := 4.0
 const MOST_STORES := 4
 # A larva takes something from the player when what it has been given last is down to this share.
 const HUNGRY_FROM := 0.8
+# From so far beside a heap on, in tiles from its edge, the button takes up waste rather than food.
+const BESIDE_HEAP := 0.25
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
 # how close it gets at the store and at the queen's mouth. And from how close it takes up a
@@ -106,6 +110,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_LITTER
 	if ant.carried == Ant.Carried.ANT:
 		return Deed.PUT_DOWN_ANT
+	if ant.carried == Ant.Carried.WASTE:
+		return Deed.PUT_DOWN_WASTE
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
@@ -122,11 +128,18 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.TAKE_FOOD
 		if world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony):
 			return Deed.DRINK
+		if world.waste().piece_near(world.surface, ant.position, take_reach) != null and world.seasons().snow < 0.5:
+			return Deed.TAKE_WASTE
 		# Under the snow nobody gets at it.
 		var litter := world.surface.litter
 		return Deed.TAKE_LITTER if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position) else Deed.NONE
 	var store := world.nest.store_near(ant.position)
-	if ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food):
+	var is_at_food := ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)
+	# What nobody needs lies mostly around the heap. Right at the heap it is the food that counts.
+	if world.waste().piece_near(world.nest, ant.position, take_reach) != null \
+			and (not is_at_food or ant.position.distance_to(world.nest.floor_below(store.place)) > world.nest.heap_edge(store) + BESIDE_HEAP):
+		return Deed.TAKE_WASTE
+	if is_at_food:
 		return Deed.TAKE_FOOD
 	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
 	# While there is danger, closing the tunnel is what matters.
@@ -191,6 +204,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.snow().take(ant, world.snow().stiff_near(scene, ant.position, take_reach), scene)
 		Deed.PUT_DOWN_ANT:
 			world.snow().let_go(ant, world)
+		Deed.TAKE_WASTE:
+			world.waste().take(ant, world.waste().piece_near(scene, ant.position, take_reach), scene)
+		Deed.PUT_DOWN_WASTE:
+			world.waste().put_down(ant, world)
 		Deed.TAKE_MEAT:
 			_take_piece(ant, world)
 		Deed.PUT_DOWN_MEAT:

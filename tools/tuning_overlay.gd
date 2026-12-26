@@ -389,9 +389,19 @@ const SLIDERS := {
 		"snow": [
 			["snow", "lasts_out", 10.0, 300.0, 5.0, " s"],
 			["snow", "sun_helps", 1.0, 5.0, 0.1, "x"],
-			["snow", "night_share", 0.1, 1.0, 0.05, "x"],
+			["snow", "dark_share", 0.1, 1.0, 0.05, "x"],
 			["snow", "dies_after", 0.0, 600.0, 10.0, " s"],
 			["snow", "wakes_in", 1.0, 60.0, 1.0, " s"],
+		],
+		"waste": [
+			["waste", "tidiers", 0, 8, 1, ""],
+			["waste", "heap_from", 3.0, 25.0, 0.5, " tiles"],
+			["waste", "rots_in", 60.0, 7200.0, 60.0, " s"],
+			["waste", "meat_is_short", 0, 40, 1, ""],
+		],
+		"sprouts": [
+			["waste", "sprouts_in", 0.0, 10000.0, 100.0, " s"],
+			["waste", "sprout_keeps", 0.0, 600.0, 10.0, " s"],
 		],
 		"buried": [
 			["snow", "smells_from", 0.0, 12.0, 0.5, " tiles"],

@@ -1,4 +1,4 @@
-# What a tick costs, in a nest that has grown by itself. args: ants=
+# What a tick costs, in a nest that has grown by itself. args: ants= season=0..3
 extends SceneTree
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
@@ -6,7 +6,7 @@ func _init() -> void:
 	var many := 80
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("ants="): many = int(a.get_slice("=", 1))
-	tuning["colony"]["starting_ants"] = many; tuning["colony"]["starting_food"] = 1e6
+	tuning["colony"]["starting_ants"] = many; tuning["colony"]["starting_food"] = 4000.0  # Not much more than there ever is: every crumb in a store is looked at now and then.
 	var world := World.from_dict(map, tuning)
 	var rng := Rng.new(3); var pieces := 0
 	while world.room() <= many + 3 and pieces < 60:
@@ -31,6 +31,8 @@ func _init() -> void:
 			var a := Time.get_ticks_usec(); world.tick(TickInput.away()); ticks.append((Time.get_ticks_usec() - a) / 1000.0)
 		ticks.sort()
 		print("with a bite a second and %d entrances: %.2f ms a tick, 95%% under %.1f, 99%% under %.1f, at most %.1f" % [world.nest.entrances.size(), ticks.reduce(func(x, y): return x + y) / ticks.size(), ticks[570], ticks[594], ticks[-1]])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("season="): world.daytime.days = int(a.get_slice("=", 1)); world.daytime.hour = 0.2; world.seasons().snow = 1.0 if a.ends_with("3") else 0.0
 	var all: Array[float] = []; var by := {}; var opened := world.nest.terrain.cells_opened; var built := 0
 	for k in range(2400):
 		var before := world.nest.ways_built

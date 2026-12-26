@@ -37,7 +37,7 @@ func update(world: World, dt: float) -> void:
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
-		var ends := world.nest.floor_ends(world.nest.nursery)
+		var ends := world.nest.floor_ends(world.nest.floor_below(world.nest.nursery))
 		world.nest.huddle = Vector2(maxf(ends.x + AT_THE_ENDS, world.nest.nursery.x - Foraging.HUDDLE), minf(ends.y - AT_THE_ENDS, world.nest.nursery.x + Foraging.HUDDLE))
 	if not frost.is_on:
 		return

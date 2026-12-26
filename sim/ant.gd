@@ -10,12 +10,12 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last ten does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods and Wintering say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last eleven does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering and Waste say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -33,6 +33,7 @@ enum State {
 	PULLING,         # Dragging a dead insect home together with others, or biting a piece off it.
 	BRINGING_MEAT,   # Taking a piece of one to the larder beside the brood.
 	CLOSING_UP,      # Closing a shaft against the cold, or on its way there.
+	TIDYING,         # Carrying waste out to the heap, or on its way to fetch it, or home again.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -82,6 +83,10 @@ var dark_for := 0.0
 var wakes_for := 0.0
 # The stiff ant that it carries home, or null. And where it left its last track in the snow.
 var burden: Ant
+# The piece of waste that it has in its jaws, or is going to fetch, or null (Waste). And whether what it carries for the
+# larvae is not meat, but a seed that has sprouted: what `load_kind` is of.
+var piece: Waste.Piece
+var is_load_sprouted := false
 var last_track := Vector2.INF
 # If it drags a leaf or a stick off a path (Litter): where to, for how many seconds more it tries, and how long the
 # stick is, in tiles.

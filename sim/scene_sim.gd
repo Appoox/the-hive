@@ -39,6 +39,8 @@ var loose_meat := PackedVector2Array()
 var remains: Array[Remains] = []
 # Ants that are stiff from the cold (Snow). They are not among `ants`, because they do nothing.
 var stiff: Array[Ant] = []
+# Husks and the like that nobody has any use for (Waste).
+var waste: Array[Waste.Piece] = []
 
 
 func _init(scene_id: SceneId) -> void:

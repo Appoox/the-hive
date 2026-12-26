@@ -187,6 +187,8 @@ var _gaits: Dictionary[int, Gait] = {}
 # This frame's ants, worked out in _process and drawn in _draw.
 var _drawn: Array[DrawnAnt] = []
 var _shape := AntShape.new()
+# What it draws from now (_set_out_from).
+var _placed := Transform2D.IDENTITY
 var _notch: ArrayMesh
 var _notch_length_px := 0.0
 # How long it has been drawing, without the pauses.
@@ -236,6 +238,8 @@ class DrawnAnt:
 	var carried: Ant.Carried
 	var stick_length := 0.0  # Of the stick that it drags, in tiles.
 	var burden: Ant = null  # The stiff one that it carries.
+	var piece: Waste.Piece = null  # What it carries to the waste heap.
+	var is_sprout := false  # Whether what it has for the larvae is a seed that has sprouted.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
 	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
@@ -309,6 +313,8 @@ func _process(delta: float) -> void:
 		drawn.number = ant.id
 		drawn.stick_length = ant.stick_length
 		drawn.burden = ant.burden
+		drawn.piece = ant.piece
+		drawn.is_sprout = ant.is_load_sprouted
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
@@ -453,12 +459,13 @@ func _draw() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty()):
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and scene_sim.waste.is_empty()):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
 	_shape.begin_frame()
 	_draw_the_dead(zoom)
+	_draw_dead_waste(zoom)
 	_draw_the_stiff(zoom, length_px)
 	if _drawn.is_empty():
 		draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -548,7 +555,8 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			# It goes along with the slice through the nest, and fades with that.
 			place.y += tipping.cut()
 			tint.a *= tipping.nest_shows()
-		draw_set_transform_matrix(unsquashed * Transform2D(0.0, Vector2.ONE / zoom, 0.0, place * tile_render_size))
+		_placed = unsquashed * Transform2D(0.0, Vector2.ONE / zoom, 0.0, place * tile_render_size)
+		draw_set_transform_matrix(_placed)
 		drawn.seen = tipping.lies(turned, _shape.size_of(drawn.look), drawn.footing.larger() if drawn.footing != null else 1.0)
 		if drawn.is_marked:
 			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
@@ -635,6 +643,23 @@ func _draw_the_dead(zoom: float) -> void:
 		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, Color(colour.lerp(spoil_colour, DEAD_PALER), clampf(body.left_for / DEAD_FADE_FOR, 0.0, 1.0)))
 
 
+# And those that lie about until somebody carries them out (Waste).
+func _draw_dead_waste(zoom: float) -> void:
+	var view := _view().grow(body_length)
+	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
+	for piece in scene_sim.waste:
+		if piece.of != Waste.Of.DEAD_ANT or not view.has_point(piece.place):
+			continue
+		var place := piece.place - (Vector2.ZERO if is_from_above else Vector2(0.0, LIES_HIGH * body_length))
+		draw_set_transform(place * tile_render_size, piece.bearing if is_from_above else 0.0, Vector2.ONE / zoom)
+		_draw_dead(piece, is_from_above, Transform2D.IDENTITY)
+
+
+func _draw_dead(piece: Waste.Piece, is_from_above: bool, there: Transform2D) -> void:
+	var look := AntShape.look(is_from_above, piece.is_soldier, AntShape.Pose.REST, 0, 0.0 if piece.facing_sign > 0 else PI, 0.0 if is_from_above else PI)
+	draw_mesh(_shape.mesh(look), null, there, colour.lerp(spoil_colour, DEAD_PALER))
+
+
 # Ants that are stiff from the cold (Snow). They stand as they stopped, pale with frost, and outside snow lies on their
 # backs, the more the longer they have been there. One that is waking up trembles.
 func _draw_the_stiff(zoom: float, length_px: float) -> void:
@@ -692,12 +717,19 @@ func _view() -> Rect2:
 # `bow` is how far it is tipped forward over its feet, in radians. That is only seen from the side.
 func _place(pose: AntPose, zoom: float, bow := 0.0) -> void:
 	if pose.scene_id == SceneSim.SceneId.SURFACE:
-		draw_set_transform(pose.position * tile_render_size, pose.bearing, Vector2.ONE / zoom)
+		_set_out_from(pose.position * tile_render_size, pose.bearing, zoom)
 		return
 	var turned := pose.normal.angle() + PI / 2.0
 	# Its front feet stay where they are, and the rest of it comes up behind them.
 	var feet := Vector2.from_angle(turned) * FRONT_FEET * body_length * signf(bow)
-	draw_set_transform((pose.position + feet - feet.rotated(bow)) * tile_render_size, turned + bow, Vector2.ONE / zoom)
+	_set_out_from((pose.position + feet - feet.rotated(bow)) * tile_render_size, turned + bow, zoom)
+
+
+# From now on everything is drawn from here, turned like this, in pixels on the screen. Whoever draws something that is
+# turned in itself needs to know that.
+func _set_out_from(place: Vector2, turned: float, zoom: float) -> void:
+	_placed = Transform2D(turned, Vector2.ONE / zoom, 0.0, place)
+	draw_set_transform_matrix(_placed)
 
 
 # The earth that an ant rakes back under its body while it digs: along the ground with each
@@ -796,6 +828,14 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.STICK or drawn.carried == Ant.Carried.LEAF:
 		_draw_litter(drawn, centre, length_px)
 		return
+	if drawn.carried == Ant.Carried.WASTE:
+		_draw_waste(drawn, centre, length_px)
+		return
+	if drawn.carried == Ant.Carried.MEAT and drawn.is_sprout:
+		var sprout := Waste.Piece.new(Waste.Of.SPROUT, Vector2.ZERO, drawn.kind)
+		WasteRenderer.draw_piece(self, sprout, centre, 0.0, CRUMB_RADIUS * length_px, 0.0, false, _placed)
+		draw_set_transform_matrix(_placed)
+		return
 	if drawn.carried == Ant.Carried.ANT:
 		if drawn.burden != null:
 			# Held by its middle, across the way that it goes.
@@ -820,6 +860,19 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# Something that it carries out to the waste heap.
+func _draw_waste(drawn: DrawnAnt, centre: Vector2, length_px: float) -> void:
+	if drawn.piece == null:
+		return
+	var is_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+	if drawn.piece.of == Waste.Of.DEAD_ANT:
+		var ahead := signf(centre.x) if centre.x != 0.0 else 1.0
+		_draw_dead(drawn.piece, is_above, Transform2D(PI / 2.0 if is_above else -0.45 * ahead, Vector2.ONE * 0.92, 0.0, centre + Vector2(0.14 * ahead, 0.0 if is_above else 0.1) * length_px))
+		return
+	WasteRenderer.draw_piece(self, drawn.piece, centre, 0.0, CRUMB_RADIUS * length_px, 0.0, false, _placed)
+	draw_set_transform_matrix(_placed)
 
 
 # A stick across its jaws, or a leaf that it pulls along by its stalk (Litter). That is only seen outside, from above.

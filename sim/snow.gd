@@ -11,7 +11,7 @@ extends RefCounted
 
 # The keys this class reads from the "snow" section of data/tuning.json: those that must be above 0, and
 # those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["lasts_out", "sun_helps", "night_share", "wakes_in", "covers_in", "strokes", "burden_speed"]
+const ABOVE_ZERO: Array[String] = ["lasts_out", "sun_helps", "dark_share", "wakes_in", "covers_in", "strokes", "burden_speed"]
 const ZERO_OR_MORE: Array[String] = ["dies_after", "smells_from"]
 # From how much snow on one can lie buried in it.
 const LIES := 0.5
@@ -45,7 +45,7 @@ var is_on := false
 # at night.
 var lasts_out := 1.0
 var sun_helps := 1.0
-var night_share := 1.0
+var dark_share := 1.0
 # How long a stiff ant lies in the dark until it is dead, and how long it takes to wake up in the warm, in seconds.
 var dies_after := 0.0
 var wakes_in := 1.0
@@ -113,7 +113,7 @@ func does_it_lie(world: World) -> bool:
 # How long an ant lasts out there now, in seconds.
 func lasts(world: World) -> float:
 	var dark := world.daytime.darkness()
-	return lasts_out * lerpf(1.0, sun_helps, (1.0 - dark) * (1.0 - world.weather().clouds())) * lerpf(1.0, night_share, dark)
+	return lasts_out * lerpf(1.0, sun_helps, (1.0 - dark) * (1.0 - world.weather().clouds())) * lerpf(1.0, dark_share, dark)
 
 
 func _chill(world: World, dt: float, lies: bool) -> void:

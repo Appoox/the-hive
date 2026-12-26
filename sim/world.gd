@@ -76,6 +76,7 @@ var _seasons: Seasons
 var _frost: Frost
 var _snow: Snow
 var _wintering := Wintering.new()
+var _waste: Waste
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -143,8 +144,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	world._frost = Frost.from_dict(tuning.get("frost", {}))
 	world._snow = Snow.from_dict(tuning.get("snow", {}))
+	world._waste = Waste.from_dict(tuning.get("waste", {}))
 	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null \
-			or world._seasons == null or world._frost == null or world._snow == null:
+			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -304,6 +306,7 @@ func tick(input: TickInput) -> void:
 	_swarming.update(self, tick_seconds)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
+	_waste.update(self, tick_seconds, _rng)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -364,7 +367,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) \
-			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -408,6 +411,9 @@ func retune(tuning: Dictionary) -> bool:
 	_frost.retune(tuning.get("frost", {}))
 	_snow.retune(tuning.get("snow", {}))
 	nest.frost = _frost
+	if _waste == null:
+		_waste = Waste.new()
+	_waste.retune(tuning.get("waste", {}))
 	_take_litter(tuning, surface.litter == null)
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
@@ -528,6 +534,10 @@ func frost() -> Frost:
 
 func snow() -> Snow:
 	return _snow
+
+
+func waste() -> Waste:
+	return _waste
 
 
 func eating() -> Eating:
@@ -884,8 +894,11 @@ func take_anybody() -> void:
 func _die(ant: Ant, is_eaten := false) -> void:
 	_brood.let_go(ant)
 	_snow.let_go(ant, self)
+	_waste.let_go(ant, self)
 	scenes[ant.scene_id].ants.erase(ant)
-	if colony.crumbs_per_dead_ant > 0 and not is_eaten:
+	if colony.crumbs_per_dead_ant > 0 and not is_eaten and not _waste.is_meat_short(colony):
+		_waste.add_dead(ant, scenes[ant.scene_id], nest)
+	elif colony.crumbs_per_dead_ant > 0 and not is_eaten:
 		var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
 		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id,
 			nest.floor_below(ant.position + ant.normal * 0.2) if is_in_nest else ant.position, colony.crumbs_per_dead_ant, colony.remains_last)

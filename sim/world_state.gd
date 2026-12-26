@@ -41,6 +41,8 @@ static func _classes() -> Dictionary:
 		"Frost": [Frost, []],
 		"Snow": [Snow, []],
 		"Wintering": [Wintering, []],
+		"Waste": [Waste, []],
+		"Piece": [Waste.Piece, [Waste.Of.HUSK, Vector2.ZERO]],
 		"Stick": [Litter.Stick, [Vector2.ZERO, 0.0, 1.0]],
 		"Water": [Water, []],
 		"Ant": [Ant, [0]],

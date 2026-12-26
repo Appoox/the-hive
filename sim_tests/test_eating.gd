@@ -16,6 +16,7 @@ func before_each():
 	# A start of its own: how many the game begins with may change.
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.
+	tuning.erase("waste")  # And no seed sprouts.
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0

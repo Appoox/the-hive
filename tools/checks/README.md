@@ -55,6 +55,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
+| `touch.sh waste` (`out=<dir>`) | a husk taken up and dropped outside with the button, and workers that bring theirs there | 7 |
 | `touch.sh winter` (`out=<dir>`) | frost in the nest, nuts dug out of the snow by strokes, an ant that goes stiff, and carrying it home with the button | 17 |
 | `touch.sh year` (`out=<dir>`) | the four seasons: the sign at the top, what the ground looks like in each, and snow that falls and melts | 10 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
@@ -71,7 +72,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `measure.sh alarm ants=12 run=1` | how fast one tap of alarm rouses the nest, if the player's ant runs down to the brood (`run=0`: it stays) | 84% after 6 seconds, 18% if it stays |
 | `measure.sh entrance second=1 trips=1` | what an entrance dug 30 tiles toward a find brings in | 193 crumbs in 10 minutes, and 195 with `second=0` |
 | `measure.sh trail`, `measure.sh answer`, `measure.sh bends` | how well trails are followed, and how the colony answers yours | 83% of the ants on a fresh trail of yours get there from upwind (93% before there was wind) |
-| `measure.sh cost ants=80` | milliseconds per tick, also while somebody digs | about 1 ms, and 15 to 25 at most while digging |
+| `measure.sh cost ants=80` (`season=3`) | milliseconds per tick, also while somebody digs, or in winter | about 1 ms, and 15 to 25 at most while digging |
 | `measure.sh anything seed=1 minutes=20` | a player who does anything at all; looks for errors and stuck ants | nothing wrong |
 | `touch.sh stone_pics out=DIR name=x at=all` (`stone`, `twig`, `small`) | pictures of the surface with its stones and twigs | |
 | `touch.sh draw_calls minute=12` | how much is drawn per frame in each view | 60 to 140 draw calls with 28 ants |

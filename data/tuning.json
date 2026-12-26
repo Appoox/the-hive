@@ -227,16 +227,25 @@
     "closes_in": 25.0
   },
   "snow": {
-    "_comment": "Winter outside (DESIGN.md §10.6). An ant out in the snow is stiff after lasts_out seconds under clouds, sun_helps times as long in the sun, and night_share times as long at night. In the warm nest a stiff one wakes up within wakes_in seconds. One that has lain outside in the dark for dies_after seconds is dead. Whoever carries one is burden_speed times as fast as with anything else. Seeds and nuts that lie under the snow can be smelled from smells_from tiles away and dug out with `strokes` strokes. Tracks and pits are covered after it has snowed for covers_in seconds.",
+    "_comment": "Winter outside (DESIGN.md §10.6). An ant out in the snow is stiff after lasts_out seconds under clouds, sun_helps times as long in the sun, and dark_share times as long at night. In the warm nest a stiff one wakes up within wakes_in seconds. One that has lain outside in the dark for dies_after seconds is dead. Whoever carries one is burden_speed times as fast as with anything else. Seeds and nuts that lie under the snow can be smelled from smells_from tiles away and dug out with `strokes` strokes. Tracks and pits are covered after it has snowed for covers_in seconds.",
     "lasts_out": 60.0,
     "sun_helps": 1.5,
-    "night_share": 0.5,
+    "dark_share": 0.5,
     "dies_after": 120.0,
     "wakes_in": 6.0,
     "burden_speed": 0.75,
     "covers_in": 60.0,
     "smells_from": 2.0,
     "strokes": 3
+  },
+  "waste": {
+    "_comment": "What nobody has any use for (DESIGN.md §8.9): husks, food that has gone bad, seeds that have sprouted, and dead ants. `tidiers` workers at a time carry it out, to a heap that they begin heap_from tiles from the entrance, or where the player has dropped a piece. In spring a seed in a store sprouts within sprouts_in seconds, on average, and is as good as meat for the larvae for sprout_keeps seconds. Outside everything has rotted after rots_in seconds. With fewer than meat_is_short pieces in the larder dead ants are eaten instead.",
+    "tidiers": 2,
+    "heap_from": 7.0,
+    "sprouts_in": 1200.0,
+    "sprout_keeps": 90.0,
+    "rots_in": 1500.0,
+    "meat_is_short": 5
   },
   "litter": {
     "_comment": "What lies about outside and is in the way (DESIGN.md §10.7). In autumn leaves lie everywhere after leaves_fall_in seconds, and in spring and summer they have rotted after leaves_rot_in seconds. In them everybody walks leaves_pace times as fast, and over one of the small sticks sticks_pace times. There are `sticks` of those. A tile is part of a path if ants have walked `busy` tiles on it lately: half of that is forgotten after traffic_lasts seconds. For every tile that a worker walks there it takes up a leaf or a stick with the chance tidies, and drags it aside. A large twig rots within about twigs_last seasons, and in autumn new ones fall.",

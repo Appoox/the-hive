@@ -852,6 +852,7 @@ func _build_nest() -> void:
 	_colony_renderer.tile_render_size = _tile_size
 	_colony_renderer.meat_colour = meat_colour
 	layer.add_child(_colony_renderer)
+	_add_waste(layer, nest)
 	_queen_renderer = QueenRenderer.new()
 	_add_brood(layer, nest).queen_renderer = _queen_renderer
 	var queen_renderer := _queen_renderer
@@ -959,6 +960,7 @@ func _build_surface() -> void:
 	litter_renderer.colour = stick_colour
 	litter_renderer.shadow_colour = shadow_colour
 	layer.add_child(litter_renderer)
+	_add_waste(layer, surface)
 	_add_finds(layer, surface)
 	_add_brood(layer, surface)
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
@@ -1048,6 +1050,14 @@ func _add_finds(layer: Node2D, scene_sim: SceneSim) -> void:
 	var renderer := FindsRenderer.new()
 	renderer.driver = _driver
 	renderer.scene_sim = scene_sim
+	renderer.tile_render_size = _tile_size
+	layer.add_child(renderer)
+
+
+func _add_waste(layer: Node2D, scene_sim: SceneSim) -> void:
+	var renderer := WasteRenderer.new()
+	renderer.scene_sim = scene_sim
+	renderer.world = _driver.world
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 

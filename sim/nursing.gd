@@ -138,11 +138,28 @@ func _fetch_meat(ant: Ant, larder: NestSim.Store, world: World, dt: float) -> vo
 		ant.carried = Ant.Carried.MEAT
 
 
+# One tick on her way to a seed that has sprouted beside a store: real harvester ants give those to their larvae, and for
+# them it is as good as meat (Waste). Returns whether there is one.
+func _fetch_sprout(ant: Ant, world: World, dt: float) -> bool:
+	var nest := world.nest
+	var sprout := world.waste().fresh_sprout(nest) if nest.has_sprout else null
+	if sprout == null:
+		return false
+	if world.brood().go_to(ant, sprout.place, world, dt, nest.store_near(sprout.place).place) or ant.position.distance_to(sprout.place) <= Waste.TAKES_FROM:
+		nest.waste.erase(sprout)
+		ant.carried = Ant.Carried.MEAT
+		ant.load_kind = sprout.kind
+		ant.is_load_sprouted = true
+	return true
+
+
 # One tick on her way to the nearest store. There she takes a crumb, or gives up if there is none. If
 # there is meat she fetches that instead: larvae grow on nothing else, nor does the queen lay for it. But
 # if the queen is only hungry, a crumb will do as well.
 func _fetch_crumb(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
+	if not ant.serves_queen and _fetch_sprout(ant, world, dt):
+		return
 	var larder := world.foods().larder_with_meat(nest) if world.foods().is_on else null
 	if larder != null and not (ant.serves_queen and nest.is_queen_hungry and world.colony.has_crumb()):
 		_fetch_meat(ant, larder, world, dt)

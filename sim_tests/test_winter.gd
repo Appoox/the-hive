@@ -22,7 +22,7 @@ func before_each():
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["frost"].merge({"creeps_down": 1.5, "draught_takes": 4.0, "draught_loses": 0.01, "ant_warms": 0.0, "thaws_in": 20.0, "larva_dies_in": 60.0,
 		"stiff_speed": 0.2, "closes_after": 1e9, "closes_in": 10.0}, true)
-	tuning["snow"].merge({"lasts_out": 60.0, "sun_helps": 1.5, "night_share": 0.5, "dies_after": 100.0, "wakes_in": 6.0, "burden_speed": 0.75, "covers_in": 40.0,
+	tuning["snow"].merge({"lasts_out": 60.0, "sun_helps": 1.5, "dark_share": 0.5, "dies_after": 100.0, "wakes_in": 6.0, "burden_speed": 0.75, "covers_in": 40.0,
 		"smells_from": 2.0, "strokes": 3}, true)
 	_build()
 

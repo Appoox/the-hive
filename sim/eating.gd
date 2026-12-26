@@ -107,6 +107,8 @@ func update(world: World, dt: float) -> void:
 	for scene in world.scenes:
 		for ant in scene.ants:
 			ant.busy_left = maxf(ant.busy_left - dt, 0.0)
+			if ant.meal_left > 0.0 and ant.meal_left <= dt:
+				world.waste().leave_husk(ant, world.nest)
 			ant.meal_left = maxf(ant.meal_left - dt, 0.0)
 			ant.share_left = maxf(ant.share_left - dt, 0.0)
 			ant.drinks_left = maxf(ant.drinks_left - dt, 0.0)

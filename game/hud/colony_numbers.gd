@@ -185,6 +185,13 @@ func _draw() -> void:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
 	elif _said[3] == Ant.Carried.LEAF:
 		Signs.draw_leaf(self, middle + Vector2(-0.4, 0.2) * SIGN_SIZE, Vector2.from_angle(-0.45), SIGN_SIZE * 0.9, leaf_colour)
+	elif _said[3] == Ant.Carried.WASTE:
+		var ant := driver.possessed_ant()
+		if ant != null and ant.piece != null and ant.piece.of != Waste.Of.DEAD_ANT:
+			WasteRenderer.draw_piece(self, ant.piece, middle, 0.0, CARRIED_RADIUS)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+		else:
+			draw_mesh(_stiff_sign, null, Transform2D(0.7, middle), soil_colour)
 	elif _said[3] == Ant.Carried.ANT:
 		draw_mesh(_stiff_sign, null, Transform2D(0.0, middle), frosty_colour)
 	elif _said[3] == Ant.Carried.STICK:
