@@ -102,8 +102,8 @@ const SLIDERS := {
 	"nest": {
 		"food": [
 			["surface", "food_respawn_interval", 20.0, 600.0, 10.0, " s"],
-			["surface", "food_per_source", 0.0, 100.0, 5.0, ""],
-			["surface", "food_per_source_far", 0.0, 200.0, 10.0, ""],
+			["surface", "food_per_source", 0.0, 100.0, 2.0, ""],
+			["surface", "food_per_source_far", 0.0, 200.0, 4.0, ""],
 			["surface", "food_distance_min", 0.0, 50.0, 5.0, " tiles"],
 			["colony", "food_per_crumb", 1.0, 30.0, 1.0, ""],
 		],
