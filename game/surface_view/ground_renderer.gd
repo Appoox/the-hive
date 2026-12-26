@@ -73,7 +73,7 @@ func show_drop(place: Vector2, reach: float) -> void:
 func show_burst(place: Vector2) -> void:
 	_has_earth_moved = true
 	for i in range(BURSTS):
-		_loads.spill(place + Vector2.from_angle(i * TAU / BURSTS) * BURST_REACH * 0.5, BURST_REACH, CLODS)
+		_loads.spill(place + Vector2.from_angle(i * TAU / BURSTS) * BURST_REACH * 0.5, BURST_REACH, roundi(CLODS))
 
 
 func _process(delta: float) -> void:
