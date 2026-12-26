@@ -1,6 +1,6 @@
 # game/hud/colony_numbers.gd
 # How the colony is doing, always on the screen (DESIGN.md §11.2): how many crumbs are in
-# the granary and how many pieces of meat in the larder, how many ants and larvae there are, what the
+# the granary and how many pieces of meat in the larder, how much all ants have in their crops together, how many ants and larvae there are, what the
 # player's ant has in its jaws, and how far the day has got. In signs and numbers, without a word (NOT_IN_V1 #25).
 #
 # A number changes colour if that is what holds the colony back: food and meat when there is
@@ -43,6 +43,7 @@ const NOBODY := -2  # Touch indices count up from 0, and the mouse is TouchContr
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
 var meat_colour := Color.WHITE
+var drop_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
 var clay_colour := Color.WHITE
@@ -68,7 +69,8 @@ var has_foods: bool:
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
 # how far the sun or the moon has got, pieces of meat, what kind of crumb the ant has, how thick the clouds are,
-# whether it rains, what season it is, whether it snows, and whether the dirt that the ant has is clay.
+# whether it rains, what season it is, whether it snows, whether the dirt that the ant has is clay, and how many crumbs' worth there is in all
+# crops.
 var _said: Array = []
 var _signs := Signs.new()
 var _stiff_sign: ArrayMesh
@@ -87,7 +89,7 @@ func _ready() -> void:
 	_stiff_sign = AntShape.sign_from_above(SIGN_SIZE * 0.86)
 	_signs.larva_colour = larva_colour
 	_signs.meat_colour = meat_colour
-	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (4.0 if has_foods else 3.0) + SIGN_SIZE \
+	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (5.0 if has_foods else 3.0) + SIGN_SIZE \
 		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
 	driver.ticked.connect(_read)
 	_read()
@@ -144,7 +146,8 @@ func _read() -> void:
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
 		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
-		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false]
+		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false,
+		world.crumbs_in_crops()]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -163,6 +166,10 @@ func _draw() -> void:
 	if has_foods:
 		_signs.draw_meat(self, middle)
 		_draw_number(middle, _said[9], _said[9] == 0)
+		middle.x += step
+		# That is no store that could be empty, so nobody lacks anything if it is.
+		Signs.draw_drop(self, middle + Vector2(0.0, SIGN_SIZE * 0.17), SIGN_SIZE * 0.27, drop_colour)
+		_draw_number(middle, _said[16], false)
 		middle.x += step
 	_signs.draw_ant(self, middle)
 	_draw_number(middle, _said[1], _said[5])

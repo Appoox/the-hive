@@ -73,6 +73,17 @@ func draw_meat(canvas: CanvasItem, middle: Vector2) -> void:
 		draw_piece(canvas, middle + PIECES[i], PIECE_RADIUS, meat_colour.darkened(CRUMB_SHADE * i))
 
 
+# A drop of something sweet, with the light on it: round below, where `at` is its middle, and pointed on top.
+static func draw_drop(canvas: CanvasItem, at: Vector2, radius: float, colour: Color) -> void:
+	var outline := PackedVector2Array([at - Vector2(0.0, radius * 1.9)])
+	for i in range(25):
+		outline.append(at + Vector2.from_angle(lerpf(-0.18 * PI, 1.18 * PI, i / 24.0)) * radius)
+	canvas.draw_colored_polygon(outline, colour)
+	outline.append(outline[0])
+	canvas.draw_polyline(outline, colour.darkened(0.35), 2.0, true)
+	canvas.draw_circle(at + Vector2(-0.35, -0.17) * radius, radius * 0.22, Color(1.0, 1.0, 1.0, 0.8), true, -1.0, true)
+
+
 func draw_piece(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:
 	canvas.draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(middle, radius), false, colour)
 

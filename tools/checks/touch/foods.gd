@@ -38,6 +38,19 @@ func run() -> void:
 	ok(view._deed_button.shown_deed() == Handling.Deed.DRINK and view._deed_button.visible, "beside a drop the button shows one"); await shot("drop")
 	await press(); await frames(20); ok(ant.has_drunk and drop.crumbs == 1 and ant.crop > 0.0, "a tap, and it drinks", [ant.crop, drop.crumbs]); await shot("drinks")
 	drop.position += Vector2(40.0, 0.0); await frames(40); await shot("leaf_blown_away")
+	print("--- for the others"); var crops: int = numbers._said[16]; ok(crops >= 2, "the top counts what all have in their crops", crops); world.surface.ants.erase(ant); var hall := world.nest.floor_below(world.nest.stores[0].place + Vector2(-1.6, 0.0)); world._enter_nest(ant, hall)
+	var k := 0
+	for other in world.nest.ants:
+		if other != ant: other.crop = 0.0; other.reserve = other.full_reserve; other.state = Ant.State.IDLE; other.rest_left = 100.0; world.movement().place(other, world.nest.terrain, hall + Vector2(1.2 + 0.4 * k, -0.1)); k += 1
+	view._show_scene(0); view._camera.jump(); await frames(6); await shot("home_full"); var most := 0
+	for i in range(24): await frames(10); most = maxi(most, world.nest.ants.filter(func(one): return one.state == Ant.State.COMING_TO_DRINK or one.share_left > 0.0).size()); if i in [4, 9, 14]: await shot("sips%d" % i)
+	ok(most >= 2, "at home others come to it", most); await frames(200); ok(ant.crop < 0.6 * world.sharing().sip(world), "until its crop is empty", ant.crop); ok(world.nest.ants.filter(func(one): return one != ant and one.crop > 0.0).size() >= 3, "and they have some of it"); await shot("shared")
+	ant.crop = 2.0 * world.colony.food_per_crumb(); ant.has_brought = true
+	for other in world.nest.ants: if other != ant: other.refuses_for = 60.0; other.crop = 0.0
+	var queen := world.nest.queen; queen.place = queen.home; world.movement().place(ant, world.nest.terrain, queen.home + Vector2(-3.2, -0.1)); queen.reserve = queen.lasts * 0.4; view._camera.jump(); await frames(240)
+	ok(view._deed_button.shown_deed() == Handling.Deed.GIVE_SIP and view._deed_button._taker == Sharing.Taker.QUEEN, "beside the queen the button gives her a sip", view._deed_button.shown_deed()); await shot("queen_sip"); await press(); ok(world.nest.queen.reserve > world.nest.queen.lasts * 0.8, "a tap, and she has had some", world.nest.queen.reserve / world.nest.queen.lasts)
+	for other in world.nest.ants: other.busy_left = 0.0; other.share_left = 0.0
+	ant.crop = 0.0; ant.has_brought = false; world.nest.ants.erase(ant); ant.entrance_id = 0; world.go_out(ant); view._show_scene(1); view._camera.jump(); await frames(4)
 	print("--- an insect"); var beetle := insect(home + Vector2(12.0, 0.5), Insect.Kind.BEETLE, 30, 0.6); ant.position = beetle.position + Vector2(-0.2, 1.3); await frames(10)
 	ok(view._deed_button.shown_deed() == Handling.Deed.TAKE_MEAT, "alone at one that is too heavy: a piece of it", view._deed_button.shown_deed()); await press(); ok(ant.carried == Ant.Carried.MEAT and beetle.pieces == 29 and numbers._said[3] == Ant.Carried.MEAT, "a tap, and it has one in its jaws"); await shot("piece")
 	ant.carried = Ant.Carried.NOTHING; helpers(3, beetle.position); await frames(40); ok(beetle.holders == 3, "three others have come and pull", beetle.holders); ant.position = beetle.position + Vector2(-0.2, 1.3); await frames(8)

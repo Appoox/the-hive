@@ -866,6 +866,7 @@ func _build_hud() -> void:
 	_colony_numbers = ColonyNumbers.new()
 	_colony_numbers.driver = _driver
 	_colony_numbers.meat_colour = meat_colour
+	_colony_numbers.drop_colour = drop_colour
 	_colony_numbers.larva_colour = larva_colour
 	_colony_numbers.soil_colour = spoil_load_colour
 	_colony_numbers.clay_colour = clay_load_colour

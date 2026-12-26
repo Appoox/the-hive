@@ -1,7 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
 # a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
-# take hold of an insect, clear a leaf or a stick away, lay a small stone, press clay into a wall, fetch resin, carry a stiff ant home or waste out, or close a tunnel.
+# give a sip of that to others, take hold of an insect, clear a leaf or a stick away, lay a small stone, press clay into a wall, fetch resin, carry a stiff ant home or waste out, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -59,6 +59,8 @@ var _is_clay := false
 var _piece: Waste.Piece
 # What the crumb is of that it is about (Crumb.Kind).
 var _kind := 0
+# Who would get a sip (Sharing.Taker).
+var _taker := Sharing.Taker.NOBODY
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
@@ -99,8 +101,10 @@ func _read() -> void:
 	if deed == Handling.Deed.TAKE_WASTE:
 		piece = driver.world.waste().piece_near(driver.world.scenes[ant.scene_id], ant.position, driver.world.handling().take_reach)
 	var is_clay := ant != null and (Clay.share_of(ant) > 0.5 or (deed == Handling.Deed.TAKE_DIRT and driver.world.nest.is_clay_near(NestSim.nose_of(ant), Hauling.GRASP)))
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay) or _is_held:
+	var taker := driver.world.sharing().taker_for(ant, driver.world) if deed == Handling.Deed.GIVE_SIP else Sharing.Taker.NOBODY
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker) or _is_held:
 		return
+	_taker = taker
 	_is_clay = is_clay
 	_piece = piece
 	_is_stick = is_stick
@@ -178,8 +182,17 @@ func _draw() -> void:
 			_draw_dirt(middle - Vector2(0.0, 20.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
 		Handling.Deed.DRINK:
-			_draw_drop(middle + Vector2(0.0, 26.0))
+			Signs.draw_drop(self, middle + Vector2(0.0, 26.0), DROP_RADIUS, drop_colour)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
+		Handling.Deed.GIVE_SIP:
+			# A drop, and who gets it.
+			Signs.draw_drop(self, middle + Vector2(-48.0, 9.0), DROP_RADIUS * 0.8, drop_colour)
+			if _taker == Sharing.Taker.QUEEN:
+				draw_mesh(_queen_sign, null, Transform2D(PI, middle + Vector2(22.0, 0.0)), queen_colour)
+			elif _taker == Sharing.Taker.LARVAE:
+				_draw_larva(middle + Vector2(20.0, 6.0))
+			else:
+				draw_mesh(_stiff_sign, null, Transform2D(PI, middle + Vector2(22.0, 0.0)), TEXT_COLOUR)
 		Handling.Deed.TAKE_MEAT:
 			_draw_piece(middle + Vector2(0.0, 20.0), PIECE_RADIUS)
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
@@ -269,17 +282,6 @@ func _draw_food(at: Vector2) -> void:
 
 func _draw_piece(at: Vector2, radius: float, colour := meat_colour) -> void:
 	draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at, radius), false, colour)
-
-
-# A drop of something sweet, with the light on it.
-func _draw_drop(at: Vector2) -> void:
-	var outline := PackedVector2Array([at - Vector2(0.0, DROP_RADIUS * 1.9)])
-	for i in range(25):
-		outline.append(at + Vector2.from_angle(lerpf(-0.18 * PI, 1.18 * PI, i / 24.0)) * DROP_RADIUS)
-	draw_colored_polygon(outline, drop_colour)
-	outline.append(outline[0])
-	draw_polyline(outline, drop_colour.darkened(0.35), 2.0, true)
-	draw_circle(at + Vector2(-8.0, -4.0), 5.0, Color(1.0, 1.0, 1.0, 0.8), true, -1.0, true)
 
 
 # An insect from above, as something to drag.
