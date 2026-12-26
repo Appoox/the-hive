@@ -117,7 +117,8 @@ func _found() -> void:
 	var tuning := _tuning.duplicate(true)
 	for start: String in ["small_start", "daughter_start"]:
 		for section: String in tuning.get(start, {}):
-			if tuning[start][section] is Dictionary:
+			# Without a section of its own there is none of that in this game (Foods).
+			if tuning[start][section] is Dictionary and tuning.has(section):
 				tuning[section].merge(tuning[start][section], true)
 	tuning["sim"]["default_seed"] = mother.world_seed + NEXT_SEED
 	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning)
