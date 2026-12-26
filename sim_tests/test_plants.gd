@@ -469,6 +469,15 @@ func test_ants_plant_violets():
 	assert_eq(surface.waste.size(), 0)
 
 
+func test_whoever_walks_straight_at_a_stem_goes_round_it():
+	var hazel := _full_grown(HAZEL)
+	var place := hazel.place + Vector2(-2.0, 0.0)
+	for i in range(60):
+		place = plants.beside_stems(place + Vector2(0.1, 0.0), 0.0)
+		assert_gte(place.distance_to(hazel.place), hazel.stem() + Plants.HALF_ANT - 1e-4)
+	assert_gt(place.x, hazel.place.x + 1.5, "and loses hardly any time")
+
+
 func test_nobody_has_to_walk_around_small_ones():
 	var strawberry := _full_grown(Plant.Species.STRAWBERRY)
 	assert_eq(strawberry.stem(), 0.0)

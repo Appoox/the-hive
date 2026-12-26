@@ -485,8 +485,9 @@ func loses_after(kind: int, way: float, rng: Rng) -> float:
 	return way * rng.float_between(LOST_AT.x, LOST_AT.y)
 
 
-# Nobody walks through a stem: this place, or if one is there the nearest beside it.
-func beside_stems(place: Vector2) -> Vector2:
+# Nobody walks through a stem: this place, or if one is there the nearest beside it. Whoever comes up against one, on its way to `bearing`,
+# goes round it as fast as it would have gone on, on the side that leads more nearly there.
+func beside_stems(place: Vector2, bearing := INF) -> Vector2:
 	if all.is_empty():
 		return place
 	_note_all()
@@ -500,5 +501,9 @@ func beside_stems(place: Vector2) -> Vector2:
 		var off := place - plant.place
 		gap += HALF_ANT
 		if off.length_squared() < gap * gap:
-			place = plant.place + (off.normalized() if off != Vector2.ZERO else Vector2.RIGHT) * gap
+			var out := off.normalized() if off != Vector2.ZERO else Vector2.RIGHT
+			if bearing != INF:
+				var side := 1.0 if out.cross(Vector2.from_angle(bearing)) >= 0.0 else -1.0
+				out = out.rotated(side * (gap - off.length()) / gap)
+			place = plant.place + out * gap
 	return place

@@ -384,7 +384,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			movement.walk(ant, 1.0, dt, self)
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		if plants != null:
-			ant.position = plants.beside_stems(ant.position)
+			ant.position = plants.beside_stems(ant.position, ant.bearing)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		var had_food := ant.carried == Ant.Carried.FOOD
 		foraging.pick_up(ant, self)

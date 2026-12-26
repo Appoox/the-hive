@@ -59,6 +59,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh waste` (`out=<dir>`) | a husk taken up and dropped outside with the button, and workers that bring theirs there | 7 |
 | `touch.sh winter` (`out=<dir>`) | frost in the nest, nuts dug out of the snow by strokes, an ant that goes stiff, and carrying it home with the button | 17 |
 | `touch.sh year` (`out=<dir>`) | the four seasons: the sign at the top, what the ground looks like in each, and snow that falls and melts | 10 |
+| `touch.sh plants` (`out=<dir>`) | a seed that is put down with the button and takes root, seeing through leaves around your ant, going round a stem, and seeds that fall in autumn | 13 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh eating` (`out=<dir>`) | an ant that eats at the heap, feeds another, a larva that is fed, a queen who is fed and one who starves, and yours that gets faint | 9 |
