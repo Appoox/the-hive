@@ -181,7 +181,7 @@ res://
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
-    pictures/               #   The pictures that it draws with: food, leaves and blossoms (§11.3)
+    pictures/               #   The pictures that it draws with: food, leaves and blossoms, bark and needles (§11.3)
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -996,7 +996,7 @@ Still to come: climbing and cutting them (§15.9).
 
 ### 10.9 Trees
 
-Decided on 26 December 2026. The rules are there (`sim/trunk.gd`), but switched off until the trees are drawn: `data/tuning.json` has no section "trees" yet.
+Since v0.10 (`sim/trunk.gd`, `game/surface_view/trunk_renderer.gd`), decided by cards on 26 December 2026.
 
 **An oak stands at one edge of the map and a pine at the opposite one,** in the north and in the south, and which is where differs from game to game. To an ant a trunk is as wide as a house, so its middle lies far outside the map. What there is of it is a wall of bark, about 35 tiles long, that comes six tiles onto the map (`sticks_out`), and five to ten roots that reach up to 19 tiles further. No root comes near the line on which entrances open.
 
@@ -1007,6 +1007,8 @@ Decided on 26 December 2026. The rules are there (`sim/trunk.gd`), but switched 
 **It is darker there** (`shade`), so plants stay smaller.
 
 A colony from before there were trees gets them, and whatever stood there makes room.
+
+**How they look** (`game/surface_view/trunk.gdshader`). The bark of the oak has long ridges that run into each other, with moss and lichen on them, and that of the pine thick plates that flake off. Both are pictures that go on without a seam (`game/pictures/`), and code lights them by how deep the cracks are. Up the trunk one looks into the dark. Under the leaves the light falls through in spots that move with the wind, and under the oak there are fewer of them in winter. Needles lie under the pine, the thicker the closer to it. Snow lies on the roots, but not on the wall.
 
 ---
 
@@ -1429,7 +1431,7 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Hills wear down** in about an hour, and workers mend a wall only after water has run in. Leaves in the way are cleared by "both player ants and NPCs".
 - **Plants** (§10.8): any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries more of its kind: "Make the number of seeds random as in nature, but fertile land should have more". They are large, up to four tiles wide, with leaves above the ants. A few wild ones stand far out from the beginning. Close together they stay smaller, the smallest die, and there is no limit to how many there can be.
 - **Variety in the plants:** violets, flowers that carry nothing, more plants with food, no two alike, and "different leafs as well".
-- **Trees at the edge of the map** (§10.9), still to be drawn. One sees the foot of each: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
+- **Trees at the edge of the map** (§10.9). One sees the foot of each: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
 - **Building materials, still to be built:** small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
 - **Each worm is 1.3 times as strong as the last** instead of 1.2. First it was to be 1.4, but longer games showed that no colony would last with that (§9).
 - **Two trees instead of one:** an oak at one edge of the map and a pine at the opposite one, because resin comes from pines, and leaves and acorns do not. And **no worm digs in** where a hill is covered with small stones.
@@ -1503,6 +1505,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Waste in detail** (§8.9) — the decisions are in §15.9. That two workers at a time carry it out, how far from the entrance they begin the heap, and that everything outside has rotted after 25 minutes are defaults I added.
 - **How worms dig in and out in detail** (§9) — the decisions are in §15.9. That one searches for at least nine seconds, that grass keeps it out, that it tears the hill open, that it digs out faster than in, that soldiers can hang on to its tail, and that a hole counts as used if six ants have gone through since the last rain are defaults I added.
 - **Plants in detail** (§10.8) — the decisions are in §15.9. How long everything takes, that every tenth seed gets lost, that workers leave alone what you have just put down, that a quarter of the seeds under the snow come up, which ground is rich from the beginning, that waste enriches it, which species there are and which die in winter, that dandelions fly furthest, that flowers live for three years, and by how much more insects come are defaults I added.
+- **Trees in detail** (§10.9) — the decisions were two trees at opposite edges, one sees the foot of each, and nuts, leaves and twigs fall mostly there. How large they are, how many roots they have, that they stand in the north and in the south, that ants climb over the roots and not up the bark, that nuts from nowhere become acorns, that those are fetched piece by piece, that mushrooms stand there, and the shade are defaults I added.
 
 ---
 

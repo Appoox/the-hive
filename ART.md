@@ -26,6 +26,8 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 |---|---|---|
 | `game/pictures/food.png` | 512 × 1280 | All food, four pictures of each kind, each 128 × 128 |
 | `game/pictures/plants.png` | 2048 × 2048 | All leaves, blossoms, blades and ears |
+| `game/pictures/bark_oak.png`, `bark_pine.png` | 1024 × 1024 each | The bark of both trees |
+| `game/pictures/needles.png` | 1024 × 1024 | Needles that lie under the pine |
 | `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
 | `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
 | `art/splash.png` | 2400 × 1080 | What one sees while the game starts. On some screens the sides are cut off |
@@ -35,7 +37,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
 2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
 3. Commit the `.png` together with its `.import`.
-4. Never run `tools/draw_art.gd` with `food` or `plants` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+4. Never run `tools/draw_art.gd` with `food`, `plants` or `bark` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
 **Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
 
@@ -59,6 +61,13 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 
 `tools/draw_art.gd -- guides` makes both labelled pictures anew.
 
+### Bark and needles
+
+- They are laid beside themselves again and again, so the left edge has to go on at the right one, and the top at the bottom. Painting programs call that a seamless or tileable picture.
+- **Bark runs from left to right,** from the ground up the tree. One picture is six tiles wide, about eight ants.
+- **How see-through a place is says how high it is.** Cracks are nearly clear, and ridges solid. By that code lights them. A picture without any clear places works too: then the bark looks flat, and you paint light and cracks yourself.
+- Needles have a clear ground, and their shadows are painted in.
+
 ---
 
 ## 3. What code draws
@@ -81,7 +90,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 |---|---|---|
 | Pieces of meat | `game/morsel_texture.gd` | `meat_colour` |
 | Sweet drops, each on a leaf | `game/finds.gdshader` | `drop_colour` |
-| What food outside lies on: an ear, a sunflower's head, a twig of nuts, a blueberry twig, a mushroom, a crust | `game/surface_view/food_source.gdshader` | In the file |
+| What food outside lies on: an ear, a sunflower's head, hazel leaves, a blueberry twig, a cushion of moss, a slice of bread, a split acorn | `game/surface_view/food_source.gdshader` | In the file |
 | Husks, mould, shoots | `game/waste_renderer.gd`, out of `food.png` | In the file |
 
 ### The world outside
@@ -89,6 +98,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | What | Where | Colours |
 |---|---|---|
 | The ground: grass, dry and rich places, hills of earth, puddles, snow, leaves that lie about, and the entrances | `game/surface_view/ground.gdshader` | `ground_colour`, `ground_dark_colour`, `ground_dry_colour`, `heap_colour`, `hole_colour`, `fallen_leaf_colour` |
+| The foot of both trees: roots, the wall of bark, shade with spots of light | `game/surface_view/trunk_renderer.gd`, `trunk.gdshader`, out of the pictures of bark and needles. How the roots run: `sim/trunk.gd` | In the pictures |
 | Stones and twigs | `game/surface_view/obstacle.gdshader` | `stone_colour`, `lichen_colour`, `twig_colour` |
 | Small sticks | `game/surface_view/litter_renderer.gd` | `stick_colour` |
 | Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |

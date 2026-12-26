@@ -199,8 +199,8 @@ screen, so without `--headless`:
 "$GODOT" --path . -s res://tools/draw_art.gd
 ```
 
-With `-- food` or `-- plants` at the end of that line it draws the pictures of the food or of all leaves and
-blossoms instead, in `game/pictures/`. **Not if you have put pictures of your own there:** it draws over them.
+With `-- food`, `-- plants` or `-- bark` at the end of that line it draws the pictures of the food, of all leaves
+and blossoms, or of bark and needles instead, in `game/pictures/`. **Not if you have put pictures of your own there:** it draws over them.
 `ART.md` lists everything that is drawn, and how to replace it.
 
 ## After deleting or renaming a scene or script
