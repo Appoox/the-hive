@@ -1,0 +1,157 @@
+# The real ants behind The Hive
+
+No real ant does everything that ours do. They are put together from many kinds, and from a few other animals. This page says which behaviour comes from whom, what the real ones do, and what we changed.
+
+It is for choosing new behaviour, and for the version in which you choose at the start what ants you are (§4). How each thing works in the game is in `DESIGN.md`. Whoever adds a behaviour adds a line here.
+
+**How to read it:**
+
+- Every statement about a real animal has its source beside it. Of some studies only the summary was read.
+- **"Decided"** means that it is agreed on but not built yet. Everything else is in the game.
+- "Our change" is what we do differently on purpose, or what nobody seems to have studied.
+
+---
+
+## 1. Who gave us what
+
+| Animal | Where it lives | What ours have from it |
+|---|---|---|
+| **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds. Decided: sprouting seeds for the larvae, winter in the lowest chambers, husks on a heap |
+| **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Decided: ants that go stiff in the cold, and wake up again |
+| **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Decided: a waste heap on which plants grow |
+| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Decided: plant parts that are dropped for others to gather, and the fungus |
+| **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
+| **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food. Decided: only when food is short, a roof of plant pieces, and felling plants |
+| **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus* | Middle East; North America | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun |
+| **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
+| **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Decided: the rival colony |
+| **Thief ant**, *Solenopsis molesta* | North America | Our thief ants |
+| **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm |
+
+---
+
+## 2. Behaviour by behaviour
+
+### The nest, and digging
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Low, flat chambers on a steep shaft | Florida harvester ant: [level floors, slightly domed ceilings, about a centimetre high](https://www.bio.fsu.edu/~tschink/publications/2004-2.pdf). A small woodland ant, *Aphaenogaster*: [chambers one below another on one shaft](https://www.bio.fsu.edu/~tschink/publications/2003-3.pdf) | A real nest can be metres deep and have far more chambers |
+| Stores in the middle, brood at the bottom, and a nursery that moves down | Florida harvester ant: [seeds in the middle depths, nearly all of the brood in the deepest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0188630) | |
+| Workers dig more when it gets crowded | *Messor sancta*: [the more workers, the more they dig](https://pubmed.ncbi.nlm.nih.gov/15517133/) | One of ours digs at a time |
+| One worker does most of the digging | Red fire ant: [30 percent of them do 70 percent of the work](https://qbios.gatech.edu/node/351) | |
+| Workers dig on where you have begun | Black carpenter ant: [each digs here and there at first, and then all at one spot](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9894586/) | |
+| How an ant digs | Red fire ant: [with its jaws, and it pushes the earth back with its front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/) | |
+| Loose dirt that is carried out, and heaps around the entrance | Leaf-cutting ant *Atta vollenweideri*: [up in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/) | Ours carry each load all the way |
+| Closing a tunnel | *Forelius pusillus* in Brazil: [some stay outside in the evening and kick sand into the hole](https://phys.org/news/2008-09-puzzle-ants-suicide-mission.html). *Stenamma*: [plugs its nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | Ours bring down the ceiling, and inside the nest |
+
+### Finding the way
+
+| In the game | The real one | Our change |
+|---|---|---|
+| The stronger of two trails is likelier, but never certain | Argentine ant, *Linepithema humile*: [turns by how strong the scent is on either side](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3400603/) | |
+| Nobody follows a trail the wrong way for long | Pharaoh's ant, *Monomorium pharaonis*: [tells it from the angles of the forks](https://pubmed.ncbi.nlm.nih.gov/15602563/) | Ours know where home is instead |
+| Straight home without a trail | Desert ants, *Cataglyphis*: [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) | |
+| Food is smelled on the wind | Desert ant *Cataglyphis fortis*: [searches across the wind until it meets the smell](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) | You can see the smell |
+| Along the edge of what is in the way | Black garden ant, *Lasius niger*: [follows walls](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1602045/) | |
+| Slow up a stone, and faster down | Desert ants, *Cataglyphis*: [slowest on steep ways up](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2430559/) | |
+| Home by the entrance that it came out of | Red ant, *Myrmica rubra*: [keeps to its own entrance](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7290572/) | |
+| One that finds nothing stays at home for a while | Clonal raider ant, *Ooceraea biroi*: [those that always failed went out less and less, and nursed in the end](https://pubmed.ncbi.nlm.nih.gov/17629482/) | Ours try again after some minutes |
+| Paths without leaves and sticks | Leaf-cutting ants clear theirs, and [walk 2.6 times as fast there](https://repositorio.unesp.br/entities/publication/a04691c1-be00-47c5-99e6-1de346c6e53a/full) | |
+
+### Food
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Sweet for the ants, meat for the larvae | *Rhytidoponera*, an Australian ant: [sugars for the workers, protein for the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/) | |
+| Drinks that are carried in the crop, and passed on from mouth to mouth | *Camponotus sanctus*: [stored in the crop and given on](https://pubmed.ncbi.nlm.nih.gov/29506650/) | |
+| The hungrier the colony, the more go out | *Camponotus sanctus*: [the same](https://elifesciences.org/articles/77659) | |
+| Several carry an insect, or cut it up | Red fire ant: [does both, by size](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/) | You pull like two |
+| Stores of seeds | Florida harvester ant: [58 kinds of seeds in its nests](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5331987/) | **Not as real as it looks.** When Florida harvester ants cannot go out for up to two months [they leave their stores alone, and larvae starve](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). Another kind, *Veromessor pergandei*, is thought to have lived through a drought of twelve years on its seeds (same source) |
+| The dead as food | Wood ant: [eats its dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/) | Ours always do. Decided: only when meat is short |
+
+### Queen and brood
+
+| In the game | The real one | Our change |
+|---|---|---|
+| What the queen looks like | Black garden ant: [up to 9 mm long, with brown stripes](https://en.wikipedia.org/wiki/Black_garden_ant) | |
+| She is fed all the time, and her eggs are carried off | Red fire ant: [the same](https://www.eurekalert.org/multimedia/917367) | |
+| She walks about in the nest | The *Diacamma* of Japan: [its queen often roams the nest](https://pmc.ncbi.nlm.nih.gov/articles/PMC10075462/) | Ours runs from the worm, and comes to you for a crumb |
+| Young ants nurse, old ones go out | Little fire ant, *Wasmannia auropunctata*: [the same](https://pmc.ncbi.nlm.nih.gov/articles/PMC8388608/) | |
+| A colony lives on without its queen | *Temnothorax crassispinus*: [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/) | Ours raises no males |
+| Young queens with wings, and a second nest | Most ants: [new colonies begin with a queen that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html) | Hers joins ours at the edge of the map |
+
+### Danger
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Soldiers are called by scent | *Pheidole dentata*: [workers fetch them with a trail when fire ants come](https://pubmed.ncbi.nlm.nih.gov/1198097/) | |
+| Soldiers wait inside the entrance | *Pheidole obtusospinosa*: [the largest block it with their heads](https://pmc.ncbi.nlm.nih.gov/articles/PMC3014660/) | |
+| More soldiers after more alarm | *Pheidole pallidula*: [raises more of them when strangers are near](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc) | Any alarm counts, a false one too |
+| Workers carry the larvae to safety | *Stenamma*: [pours out of the nest, each with a larva, and comes back when the raid is over](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | |
+| An ant that fetches you | *Temnothorax albipennis*: [leads another one, and waits until it has caught up](https://www.scientificamerican.com/article/teacher-ants-show-student/) | The real one leads to food or to a new nest, not to a fight |
+| The worm follows your trails, and eats the brood | Texas blind snake: [follows the scent of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/) | Ours gets larger every time |
+| Soldiers shy away from it at first | Texas blind snake: [gives off something that keeps ants away](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/) | That ends when you raise the alarm |
+| It comes mostly at night | Texas blind snake: [is out at night, and by day when it is cool or wet](https://animaldiversity.org/accounts/Leptotyphlops_dulcis) | |
+| How the large ones dig | Shield-nosed cobra, *Aspidelaps scutatus*: [thrusts its head into the ground from a body in loose bends](https://zendy.io/title/10.1002/jmor.20743) | A blind snake [only pushes through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/), and ours dig anywhere. Decided: they look for loose earth |
+| Thief ants with a gallery of their own | Thief ant: [its galleries are too small for others, and it gives off something that keeps them from guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/) | |
+
+### Weather and seasons
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Few go out in the rain | Leaf-cutting ant *Atta cephalotes*: [stops, among other things because wet loads are heavy](https://link.springer.com/article/10.1007/s00040-018-0605-z) | |
+| A wall of earth keeps the water out | Five kinds of ant on a flood plain in South America: [build one after heavy rain](https://pmc.ncbi.nlm.nih.gov/articles/PMC3059759), and it works | Ours build it by accident, from what they dig, and mend it after a flood |
+| Wet soil is easier to dig | Leaf-cutting ant *Atta vollenweideri*: [digs faster the moister the clay is](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3991694/) | |
+| Water collects in the lowest chamber | *Harpegnathos saltator* in India: [has a chamber for rainwater, away from the brood](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/) | You have to dig yours |
+| They carry the brood out of the water | *Diacamma indicum*: [leaves a flooded nest for a higher place](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/) | Ours stay in the nest |
+| In winter everybody stays at home | Florida harvester ant: [no larvae in winter, and less active ants in the lowest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907) | |
+
+---
+
+## 3. Decided, but not built yet
+
+| What | The real one | What will be ours |
+|---|---|---|
+| **Winter:** frost comes from above, deep chambers stay warm | Florida harvester ant: [in the lowest chambers in winter](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). *Temnothorax crassispinus*: [88 percent live through winter five centimetres down, and 48 percent at the top](https://www.eje.cz/pdfs/eje/2013/01/26.pdf) | Open shafts let the cold in, and larvae die of it |
+| **Stiff ants** that wake up when it is warm | Western harvester ant: [stiff in the cold, and quickly awake again](https://antwiki.org/wiki/Pogonomyrmex_occidentalis) | You carry yours home |
+| **Food under the snow** | Nobody that I found. Most ants stay in, and one, the winter ant *Prenolepis imparis*, [goes on until the ground freezes](https://antwiki.org/wiki/Prenolepis_imparis) | All of it |
+| **Sprouted seeds** for the larvae | Florida harvester ant: [cannot open large seeds, waits until they sprout, and gives them to the larvae](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). What has sprouted too far it throws out | |
+| **A waste heap** with husks | Florida harvester ant: [drops the husks on its heaps](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). *Messor barbarus*: [good seeds end up there as well, and are spread that way](https://doi.org/10.1007/s11258-005-9083-2) | You can choose the place |
+| **The dead** on the heap | Many ants: [carry them out of the nest](https://ijbs.com/v09p0313.htm) | Eaten when meat is short, as wood ants do |
+| **Plants that are felled** | Thatching ant: [chews through the bark of plants that shade its nest](https://en.wikipedia.org/wiki/Formica_obscuripes) | You do it with strokes of the thumb |
+| **Seeds that fall, and others gather** | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
+| **Sweet sap from a cut** | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
+| **A roof of plant pieces** on the hill | Thatching ant: [its hills are made of them](https://animaldiversity.org/accounts/Formica_obscuripes/). Wood ants' hills [hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | That it keeps rain out is our guess |
+| **The fungus** (v0.12) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
+| **The rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
+
+---
+
+## 4. For choosing a kind of ant
+
+Agreed on 26 December 2026 for the version with the fungus: at the start you choose harvester ants, leaf-cutting ants, or ants that do both. What the two real ones have, and what not:
+
+| | Harvester ants | Leaf-cutting ants |
+|---|---|---|
+| What they bring home | Seeds, and dead insects | Pieces of leaves and blossoms |
+| What larvae eat | Seeds that have sprouted, and insects | [Nothing but the fungus](https://en.wikipedia.org/wiki/Fungus-growing_ants) |
+| What they live on when they stay at home | Seeds, perhaps (§2) | The fungus |
+| In the rain | | [Drop their load and go home](https://link.springer.com/article/10.1007/s00040-018-0605-z) |
+| In winter | Sit in the lowest chambers | Carry the fungus into deeper chambers |
+| Waste | Husks, on heaps around the nest | What is left of the leaves |
+
+What that means for the game is still to be decided.
+
+---
+
+## 5. Made up
+
+Things that no real ant does, or that I found no study of. If one of them turns out to be wrong, this is where to look first:
+
+- **You.** No ant is steered, raises the alarm on purpose, or goes on as another one when it dies.
+- **How fast anything happens.** A real larva takes weeks, and a real year is a year.
+- **Trails that rain washes away** within half a minute, and **fresh food that goes bad** after five.
+- **A worm that is larger every time,** and the same one coming back hungry.
+- **Dirt that blocks the way** until somebody has carried it out.
+- **Digging for food in the snow** (decided).

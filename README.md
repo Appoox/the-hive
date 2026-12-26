@@ -3,7 +3,8 @@
 A game about an ant colony, in which the player inhabits a single worker ant.
 Android, landscape, developed desktop-first on Linux.
 
-Read `DESIGN.md` for the specification, `NOT_IN_V1.md` for what is deferred,
+Read `DESIGN.md` for the specification, `REAL_ANTS.md` for which real ant each
+behaviour comes from, `NOT_IN_V1.md` for what is deferred,
 and `CLAUDE.md` for the working agreement.
 
 ## Pinned environment
