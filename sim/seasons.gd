@@ -56,6 +56,8 @@ var winter_hunger := 1.0
 var cold_drains := 1.0
 var winter_speed := 1.0
 
+# How many seasons have been skipped, for trying things out.
+var skipped := 0
 # If there is no day and night: how many days have gone by.
 var _clock := 0.0
 var _covered := 0.0
@@ -90,7 +92,7 @@ func update(world: World, dt: float) -> void:
 		return
 	_clock += dt / DAY
 	var gone := world.daytime.days + world.daytime.hour if world.daytime.length > 0.0 else _clock
-	year = fposmod(begins_in + gone / days, 4.0)
+	year = fposmod(begins_in + skipped + gone / days, 4.0)
 	var is_cold := is_winter()
 	snow = move_toward(snow, 1.0 if is_cold else 0.0, dt / (SNOWS_IN if is_cold else MELTS_IN))
 	world.surface.pace = lerpf(1.0, winter_speed, snow)
@@ -102,6 +104,11 @@ func update(world: World, dt: float) -> void:
 		world.surface.pulls[kind] = pull
 	if is_cold:
 		_cover(world, dt)
+
+
+# Goes on to the next season at once, at the same time of its day.
+func skip() -> void:
+	skipped += 1
 
 
 # How much of this season there is now, from 0 to 1. While one turns into the next both have a share, and all

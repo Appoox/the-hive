@@ -285,6 +285,8 @@ func tick(input: TickInput) -> void:
 		_raids.hole_at = INF if entrance.is_worms else _raids.hole_at
 	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
+	if input.send_season:
+		_seasons.skip()
 	_seasons.update(self, tick_seconds)
 	if input.send_rain:
 		_weather.begin(self, _rng)

@@ -139,6 +139,21 @@ func test_one_of_them_founds_a_nest_a_while_later():
 	assert_eq(world.queens_wanted, 0, "one daughter is enough")
 
 
+func test_both_have_the_same_sky_and_the_same_season():
+	_with_two()
+	for here in [0, 1]:
+		kin.here = here
+		var input := TickInput.new()
+		input.send_season = true
+		input.send_rain = true
+		kin.tick(input)
+		kin.tick(TickInput.new())
+		assert_almost_eq(kin.worlds[0].seasons().year, kin.worlds[1].seasons().year, 0.01)
+		assert_eq(kin.worlds[0].seasons().skipped, here + 1)
+		assert_gt(kin.worlds[0].weather().left, 0.0)
+		assert_almost_eq(kin.worlds[0].weather().left, kin.worlds[1].weather().left, 0.1)
+
+
 func test_the_player_walks_over_the_edge_and_back():
 	_with_two()
 	var way := kin.side

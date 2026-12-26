@@ -49,6 +49,7 @@ var _is_alarm_due := false
 var _is_going_on := false
 var _is_worm_due := false
 var _is_rain_due := false
+var _is_season_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
 # Whether the world ticks at all. False when the engine's physics tick rate is
@@ -163,6 +164,10 @@ func send_rain() -> void:
 	_is_rain_due = true
 
 
+func send_season() -> void:
+	_is_season_due = true
+
+
 # What the ant is told on the next tick: what the thumb says, and the buttons. Always a new
 # one, so that each stays a record of what the ant was told.
 func _next_input() -> TickInput:
@@ -175,11 +180,13 @@ func _next_input() -> TickInput:
 	next.go_on = _is_going_on
 	next.send_worm = _is_worm_due
 	next.send_rain = _is_rain_due
+	next.send_season = _is_season_due
 	_has_acted = false
 	_is_alarm_due = false
 	_is_going_on = false
 	_is_worm_due = false
 	_is_rain_due = false
+	_is_season_due = false
 	return next
 
 

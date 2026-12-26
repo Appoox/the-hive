@@ -53,6 +53,17 @@ func test_a_season_lasts_a_day_and_changes_at_sunrise():
 	assert_eq(world.seasons().current(), Seasons.Season.SPRING, "and then all over again")
 
 
+func test_the_button_goes_on_to_the_next_one():
+	var hour := world.daytime.hour
+	var next := TickInput.away()
+	next.send_season = true
+	for season in [1, 2, 3, 0]:
+		world.tick(next)
+		assert_eq(world.seasons().current(), season)
+	assert_almost_eq(world.daytime.hour, hour, 0.01, "at the same time of its day")
+	assert_eq(world.daytime.days, 0)
+
+
 func test_all_four_together_are_always_one():
 	for i in range(80):
 		world.seasons().year = i * 0.05

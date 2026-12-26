@@ -924,6 +924,8 @@ Since v0.10 (`sim/seasons.gd`). **A season is one day with its night,** ten minu
 
 So the stores decide. Berries, mushrooms and bread go bad after five minutes (§8.1), and what gets a colony through the winter is the seeds and nuts of autumn.
 
+The Colony panel has a button that goes on to the next season at once, for both nests (§8.7).
+
 **The numbers.** After 30 minutes, when winter begins, a colony has about 40 ants with the scripted player, at its end about 43, and hardly a crumb left in the stores. Left alone it has 27 at the beginning and 19 ten minutes into the next spring, because it has stored too little. (Three colonies with a player and one alone.)
 
 **What it looks like** (`game/surface_view/ground.gdshader`). In spring the ground is a fresh green, in summer yellow and dry. All through autumn leaves fall, until they lie everywhere. In winter snow covers the ground in patches first and then all of it, lies on stones, twigs and hills, and along the top of the ground in the nest. Instead of rain flakes fall, and melting it comes off in patches again. When the view tips over (§10.2) all of that is there as well.

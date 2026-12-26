@@ -88,7 +88,10 @@ func tick(input: TickInput) -> void:
 	for i in range(worlds.size()):
 		if i > 0:
 			worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
-		worlds[i].tick(input if i == here else TickInput.away())
+		var told := input if i == here else TickInput.away()
+		told.send_rain = input.send_rain
+		told.send_season = input.send_season
+		worlds[i].tick(told)
 	for i in range(worlds.size()):
 		if i != here:
 			worlds[i].drain_events()  # Nobody is there to see it.
@@ -129,6 +132,7 @@ func _found() -> void:
 	daughter.daytime.hour = mother.daytime.hour
 	daughter.daytime.days = mother.daytime.days
 	daughter.seasons().snow = mother.seasons().snow
+	daughter.seasons().skipped = mother.seasons().skipped
 	daughter.surface.wind = mother.surface.wind
 	daughter.kin_side = side_from(1)
 	worlds.append(daughter)
