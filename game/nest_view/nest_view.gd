@@ -100,6 +100,8 @@ const KEEPS_EVERY := 60.0
 @export var twig_colour := Color(0.46, 0.345, 0.235)
 @export var stick_colour := Color(0.52, 0.4, 0.27)
 @export var fallen_leaf_colour := Color(0.76, 0.44, 0.16)
+# What an ant turns to that is stiff from the cold, and the edge around the player's.
+@export var frosty_colour := Color(0.7, 0.82, 0.93)
 @export var shadow_colour := Color(0.05, 0.08, 0.04, 0.45)
 # Forage scent: the strands of vapour, and the plain picture from weak to strong.
 @export var scent_wisp_colour := Color(1.0, 1.0, 0.97)
@@ -179,6 +181,10 @@ var _worm_renderers: Dictionary[SceneSim.SceneId, WormRenderer] = {}
 var _brood_renderers: Dictionary[int, BroodRenderer] = {}
 var _colony_renderer: ColonyRenderer
 var _food_smell_renderer: FoodSmellRenderer
+var _buried_smell_renderer: BuriedSmellRenderer
+var _snow_renderer: SnowRenderer
+# For which of its changes the pits in the snow are drawn.
+var _pits_show := 0
 var _wind_renderer: WindRenderer
 var _night_renderer: NightRenderer
 # What the sky has been drawn for last: how dark it is, how thick the clouds are, and how wet the ground is. How
@@ -685,6 +691,10 @@ func _process(delta: float) -> void:
 func _show_weather(delta: float) -> void:
 	var weather := _driver.world.weather()
 	_show_season()
+	_terrain_renderer.take_frost(_driver.world.frost(), delta * _driver.speed)
+	if _driver.world.snow().pit_changes != _pits_show:
+		_pits_show = _driver.world.snow().pit_changes
+		_ground_renderer.take_pits(_driver.world.snow().pits)
 	var shows := Vector3(_driver.world.daytime.darkness(), weather.clouds(), weather.wet)
 	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
 		_sky_shows = shows
@@ -741,6 +751,7 @@ func _build_hud() -> void:
 	_colony_numbers.larva_colour = larva_colour
 	_colony_numbers.soil_colour = spoil_load_colour
 	_colony_numbers.leaf_colour = fallen_leaf_colour
+	_colony_numbers.frosty_colour = frosty_colour
 	_colony_numbers.stick_colour = stick_colour.lightened(0.35)
 	_colony_numbers.held_long.connect(_toggle_tools)
 	hud.add_child(_colony_numbers)
@@ -752,6 +763,7 @@ func _build_hud() -> void:
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
 	_deed_button.leaf_colour = fallen_leaf_colour
+	_deed_button.frosty_colour = frosty_colour
 	_deed_button.stick_colour = stick_colour.lightened(0.35)
 	_deed_button.thief_colour = thief_colour.lightened(0.35)
 	_thumb_buttons = Control.new()
@@ -930,6 +942,16 @@ func _build_surface() -> void:
 	food_renderer.scene_sim = surface
 	food_renderer.tile_render_size = _tile_size
 	layer.add_child(food_renderer)
+	_buried_smell_renderer = BuriedSmellRenderer.new()
+	_buried_smell_renderer.scene_sim = surface
+	_buried_smell_renderer.driver = _driver
+	_buried_smell_renderer.tile_render_size = _tile_size
+	_buried_smell_renderer.set_look({"smell_colour": food_smell_colour})
+	layer.add_child(_buried_smell_renderer)
+	_snow_renderer = SnowRenderer.new()
+	_snow_renderer.driver = _driver
+	_snow_renderer.tile_render_size = _tile_size
+	layer.add_child(_snow_renderer)
 	_add_rain(layer, false)
 	var litter_renderer := LitterRenderer.new()
 	litter_renderer.scene_sim = surface
@@ -946,7 +968,7 @@ func _build_surface() -> void:
 	_night_renderer.driver = _driver
 	_night_renderer.tile_render_size = _tile_size
 	_night_renderer.colour = night_colour
-	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _worm_smell_renderer]
+	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _buried_smell_renderer, _worm_smell_renderer]
 	layer.add_child(_night_renderer)
 
 
@@ -1060,6 +1082,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.spoil_colour = spoil_load_colour
 	renderer.stick_colour = stick_colour
 	renderer.leaf_colour = fallen_leaf_colour
+	renderer.frosty_colour = frosty_colour
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
 	renderer.alarm_colour = alarm_colour
@@ -1123,6 +1146,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_worm_smell_renderer.opacity = float(presentation["worm_scent_opacity"])
 	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
+	_buried_smell_renderer.opacity = _food_smell_renderer.opacity
 	_wind_renderer.opacity = float(presentation["wind_opacity"])
 	_night_renderer.opacity = float(presentation["night_opacity"])
 
@@ -1153,6 +1177,9 @@ func _show_events(events: Array[SimEvent]) -> void:
 		elif event.type == SimEvent.Type.EARTH_WASHED:
 			_ground_renderer.earth_has_moved()
 			_terrain_renderer.earth_has_moved()
+		elif event.type == SimEvent.Type.SNOW_DUG:
+			var digger := _driver.world.find_ant(event.subject_id)
+			_snow_renderer.show_stroke(event.position, digger.bearing if digger != null else 0.0)
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
 		elif event.type == SimEvent.Type.QUEEN_FED:

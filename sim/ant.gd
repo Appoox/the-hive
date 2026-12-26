@@ -10,12 +10,12 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last nine does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating and Foods say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last ten does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods and Wintering say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -32,6 +32,7 @@ enum State {
 	EATING,          # Hungry, and on its way to a store.
 	PULLING,         # Dragging a dead insect home together with others, or biting a piece off it.
 	BRINGING_MEAT,   # Taking a piece of one to the larder beside the brood.
+	CLOSING_UP,      # Closing a shaft against the cold, or on its way there.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -72,6 +73,16 @@ var heading := 0.0
 var is_in_dirt := false
 # Whether it is in water (Water), and slow because of that.
 var is_in_water := false
+# How stiff it is from the cold, from 0 to 1, and so how slow (Frost, Snow). How warm it still is after a while in the snow,
+# from 1 to 0. Once that is used up it is quite stiff, and lies in SceneSim.stiff: how long it has done so in the dark, and
+# how long it has been warm again, in seconds.
+var chill := 0.0
+var warmth := 1.0
+var dark_for := 0.0
+var wakes_for := 0.0
+# The stiff ant that it carries home, or null. And where it left its last track in the snow.
+var burden: Ant
+var last_track := Vector2.INF
 # If it drags a leaf or a stick off a path (Litter): where to, for how many seconds more it tries, and how long the
 # stick is, in tiles.
 var drags_to := Vector2.ZERO

@@ -44,6 +44,10 @@ enum Type {
 	RAIN_ENDED,
 	LARVA_DROWNED,
 	EARTH_WASHED,
+	LARVA_FROZE,
+	ANT_GOT_STIFF,
+	ANT_WOKE_UP,
+	SNOW_DUG,
 }
 
 var type: Type

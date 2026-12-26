@@ -37,6 +37,8 @@ var loose_kinds := PackedByteArray()
 var loose_meat := PackedVector2Array()
 # What has died here and has neither been carried off nor withered, the oldest first.
 var remains: Array[Remains] = []
+# Ants that are stiff from the cold (Snow). They are not among `ants`, because they do nothing.
+var stiff: Array[Ant] = []
 
 
 func _init(scene_id: SceneId) -> void:

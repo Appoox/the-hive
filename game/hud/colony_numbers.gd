@@ -47,6 +47,7 @@ var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
 var leaf_colour := Color.WHITE
 var stick_colour := Color.WHITE
+var frosty_colour := Color.WHITE
 
 # Whether there is any night at all.
 var has_days: bool:
@@ -69,6 +70,7 @@ var has_foods: bool:
 # whether it rains, what season it is, and whether it snows.
 var _said: Array = []
 var _signs := Signs.new()
+var _stiff_sign: ArrayMesh
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
 var _finger := NOBODY
 var _came_down_at := Vector2.ZERO
@@ -81,6 +83,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_stiff_sign = AntShape.sign_from_above(SIGN_SIZE * 0.86)
 	_signs.larva_colour = larva_colour
 	_signs.meat_colour = meat_colour
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (4.0 if has_foods else 3.0) + SIGN_SIZE \
@@ -182,6 +185,8 @@ func _draw() -> void:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
 	elif _said[3] == Ant.Carried.LEAF:
 		Signs.draw_leaf(self, middle + Vector2(-0.4, 0.2) * SIGN_SIZE, Vector2.from_angle(-0.45), SIGN_SIZE * 0.9, leaf_colour)
+	elif _said[3] == Ant.Carried.ANT:
+		draw_mesh(_stiff_sign, null, Transform2D(0.0, middle), frosty_colour)
 	elif _said[3] == Ant.Carried.STICK:
 		LitterRenderer.draw_sign(self, middle, SIGN_SIZE * 0.86, stick_colour)
 	if has_days:

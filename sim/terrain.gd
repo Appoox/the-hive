@@ -364,6 +364,47 @@ func changes() -> int:
 	return cells_opened + cells_closed + dirt_changes
 
 
+# Which tiles air from outside gets to, and which way: [tiles, from]. The tiles are in the order in which it gets there, as
+# places in open_tiles, and `from` has the one that it comes from for each, or -1 at the top of the ground. It goes from
+# cell to cell, so a tunnel that has been closed really keeps it out.
+func tiles_with_air() -> Array[PackedInt32Array]:
+	var tiles := PackedInt32Array()
+	var from := PackedInt32Array()
+	var is_reached := PackedByteArray()
+	is_reached.resize(open_tiles.size())
+	var is_seen := PackedByteArray()
+	is_seen.resize(_materials.size())
+	var cells := PackedInt32Array()
+	var across := width_tiles()
+	for x in range(width):
+		if is_solid(Vector2i(x, 0)):
+			continue
+		is_seen[x] = 1
+		cells.append(x)
+		var tile := floori(x / float(cells_per_tile))
+		if is_reached[tile] == 0:
+			is_reached[tile] = 1
+			tiles.append(tile)
+			from.append(-1)
+	var next := 0
+	while next < cells.size():
+		var cell := cells[next]
+		next += 1
+		var x := cell % width
+		var here := floori(cell / float(width * cells_per_tile)) * across + floori(x / float(cells_per_tile))
+		for other: int in [cell - width, cell + width, cell - 1 if x > 0 else -1, cell + 1 if x < width - 1 else -1]:
+			if other < 0 or other >= _materials.size() or is_seen[other] == 1 or _materials[other] == TileMaterial.SOIL or _materials[other] == TileMaterial.ROCK:
+				continue
+			is_seen[other] = 1
+			cells.append(other)
+			var tile := floori(other / float(width * cells_per_tile)) * across + floori((other % width) / float(cells_per_tile))
+			if is_reached[tile] == 0:
+				is_reached[tile] = 1
+				tiles.append(tile)
+				from.append(here)
+	return [tiles, from]
+
+
 # Fills every open cell with soil whose centre lies within `radius` tiles of `centre`, for a
 # tunnel that is closed. Returns those cells, in row-major order.
 func fill_in(centre: Vector2, radius: float) -> Array[Vector2i]:

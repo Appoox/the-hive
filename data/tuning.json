@@ -211,8 +211,32 @@
     "summer_insects": 1.6,
     "autumn_growth": 1.8,
     "winter_hunger": 0.7,
-    "cold_drains": 5.0,
-    "winter_speed": 0.6
+    "cold_drains": 1.5,
+    "winter_speed": 0.75
+  },
+  "frost": {
+    "_comment": "Winter in the nest (DESIGN.md §10.6). The frost gets creeps_down tiles deeper into the ground every minute. Cold air comes in much faster through every shaft that is open: it takes draught_takes seconds for each tile of its way, and is draught_loses warmer after each, on a scale from 0 to 1 on which it is frozen from 0.5 on. Each ant makes the place around it ant_warms warmer. When it is cut off, a chamber is warm again after thaws_in seconds, more or less. A larva dies after larva_dies_in seconds in the frost, and ants get stiff there, down to stiff_speed times their speed. When it has been frozen inside for closes_after seconds workers begin to close the shafts that the player has left open. Each takes closes_in seconds.",
+    "creeps_down": 1.5,
+    "draught_takes": 3.0,
+    "draught_loses": 0.006,
+    "ant_warms": 0.004,
+    "thaws_in": 45.0,
+    "larva_dies_in": 60.0,
+    "stiff_speed": 0.2,
+    "closes_after": 60.0,
+    "closes_in": 25.0
+  },
+  "snow": {
+    "_comment": "Winter outside (DESIGN.md §10.6). An ant out in the snow is stiff after lasts_out seconds under clouds, sun_helps times as long in the sun, and night_share times as long at night. In the warm nest a stiff one wakes up within wakes_in seconds. One that has lain outside in the dark for dies_after seconds is dead. Whoever carries one is burden_speed times as fast as with anything else. Seeds and nuts that lie under the snow can be smelled from smells_from tiles away and dug out with `strokes` strokes. Tracks and pits are covered after it has snowed for covers_in seconds.",
+    "lasts_out": 60.0,
+    "sun_helps": 1.5,
+    "night_share": 0.5,
+    "dies_after": 120.0,
+    "wakes_in": 6.0,
+    "burden_speed": 0.75,
+    "covers_in": 60.0,
+    "smells_from": 2.0,
+    "strokes": 3
   },
   "litter": {
     "_comment": "What lies about outside and is in the way (DESIGN.md §10.7). In autumn leaves lie everywhere after leaves_fall_in seconds, and in spring and summer they have rotted after leaves_rot_in seconds. In them everybody walks leaves_pace times as fast, and over one of the small sticks sticks_pace times. There are `sticks` of those. A tile is part of a path if ants have walked `busy` tiles on it lately: half of that is forgotten after traffic_lasts seconds. For every tile that a worker walks there it takes up a leaf or a stick with the chance tidies, and drags it aside. A large twig rots within about twigs_last seasons, and in autumn new ones fall.",

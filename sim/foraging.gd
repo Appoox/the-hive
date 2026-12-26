@@ -15,6 +15,10 @@ extends RefCounted
 
 # The keys this class reads from the "foraging" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
+# In winter ants sit no further than this from the middle of the nursery, in tiles along the walls.
+const HUDDLE := 5.0
+# As long as there are no more of them than this they all sit on the floor.
+const ON_THE_FLOOR_ONLY := 16
 const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "scent_floor", "join_scent", "idle_walk", "idle_rest"]
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
 	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull", "crosswind_pull"]
@@ -130,6 +134,8 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging
 		ant.state = Ant.State.RETURNING
 		return
 	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
+	if nest.is_winter and _huddles(ant, nest, movement, dt):
+		return
 	if ant.rest_left > 0.0:
 		ant.rest_left -= dt
 		movement.amble(ant, nest.terrain, 0.0, dt)
@@ -146,6 +152,30 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging
 		_leave_by_trail(ant, nest, rng)
 	elif rng.next_float() < stride / idle_walk:
 		ant.rest_left = idle_rest * rng.float_between(0.5, 1.5)
+
+
+# In winter they all sit close together around the brood, and warm it (Frost). Each has a place of its own there, on the
+# floor, or if there are many on the walls and under the ceiling. Returns whether an ant is still on its way there.
+func _huddles(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> bool:
+	if not ant.is_on_surface():
+		return false
+	var way := nest.way_to_brood.distance_from(ant.square, ant.segment_index)
+	if way == INF:
+		return false
+	var own := fposmod(ant.id * 0.618034, 1.0)
+	if ant.id % 3 == 2 and nest.ants.size() > ON_THE_FLOOR_ONLY:
+		if way <= 1.0 + own * HUDDLE:
+			return false
+	elif way <= HUDDLE and ant.normal.y < -0.7 and absf(ant.position.y - nest.floor_below(nest.nursery).y) < 0.5:
+		var off := lerpf(nest.huddle.x, nest.huddle.y, own) - ant.position.x
+		if absf(off) < 0.2 or nest.huddle.y <= nest.huddle.x:
+			return false
+		ant.move_intent = Vector2(signf(off), 0.0)
+		movement.step(ant, nest.terrain, dt)
+		ant.move_intent = Vector2.ZERO
+		return true
+	movement.follow(ant, nest.terrain, nest.way_to_brood, dt)
+	return true
 
 
 # An idle worker that comes across a crumb that somebody has put down takes it to the store.

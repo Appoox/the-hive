@@ -32,6 +32,13 @@ var _has_earth_moved := true
 # change a few cells of it and leave the rest as they are.
 var _image: Image
 var _texture: ImageTexture
+# How cold it is in every tile, now and before that, for which look of the sim that is, and how long ago that was, in
+# seconds.
+var _frost: ImageTexture
+var _frost_before: ImageTexture
+var _frost_image: Image
+var _frost_shows := -1
+var _frost_for := 0.0
 
 
 func _init() -> void:
@@ -56,6 +63,30 @@ func texture() -> Texture2D:
 func set_look(look: Dictionary) -> void:
 	for uniform_name in look:
 		_material.set_shader_parameter(uniform_name, look[uniform_name])
+
+
+# How cold it is in there now. `seconds` have gone by in the game since this was called last.
+func take_frost(frost: Frost, seconds: float) -> void:
+	_frost_for += seconds
+	_material.set_shader_parameter("frost_share", clampf(_frost_for / Frost.LOOKS_EVERY, 0.0, 1.0))
+	if frost.changes == _frost_shows or frost.felt.is_empty():
+		return
+	_frost_shows = frost.changes
+	_frost_for = 0.0
+	var size := Vector2i(terrain.width_tiles(), terrain.height_tiles())
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, frost.felt.to_byte_array())
+	image.convert(Image.FORMAT_R8)
+	if _frost == null:
+		_frost = ImageTexture.create_from_image(image)
+		_frost_before = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("frost", _frost)
+		_material.set_shader_parameter("frost_before", _frost_before)
+	else:
+		_frost_before.update(_frost_image)
+		_frost.update(image)
+	_frost_image = image
+	_material.set_shader_parameter("frost_share", 0.0)
+	_material.set_shader_parameter("has_frost", frost.is_any)
 
 
 # Somebody has dropped a load outside.

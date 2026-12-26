@@ -5,7 +5,8 @@
 # - Dragged along the ground, or away from it, it steers. Where it landed is the centre of a
 #   floating stick: the ant crawls in the direction dragged, faster the further from the
 #   centre.
-# - Dragged into the ground under the ant it digs, by strokes: each one is a bite, that way.
+# - Dragged into the ground under the ant it digs, by strokes: each one is a bite, that way. Outside the same goes for
+#   something that lies under the snow right beside it (Snow).
 #   The thumb can lift in between, or rub to and fro. (Until v0.5 it dug while it was held
 #   still. The player tried both, and strokes feel better.)
 #
@@ -173,7 +174,13 @@ func _is_into_ground(drag: Vector2) -> bool:
 	if _is_stroking() and absf(_aim.angle_to(drag)) <= SAME_WAY:
 		return true
 	var ant := driver.possessed_ant()
-	return ant != null and ant.is_on_surface() and absf((-ant.normal).angle_to(drag)) <= stroke_angle
+	if ant == null:
+		return false
+	if ant.scene_id == SceneSim.SceneId.SURFACE:
+		# Outside there is nothing to dig but what lies under the snow, and only right beside the ant.
+		var way := driver.world.snow().way_to_dig(ant, driver.world)
+		return way != Vector2.ZERO and absf(way.angle_to(drag)) <= stroke_angle
+	return ant.is_on_surface() and absf((-ant.normal).angle_to(drag)) <= stroke_angle
 
 
 # The thumb has gone as far as a stroke is long, and is here now. Its way is where the ant digs.

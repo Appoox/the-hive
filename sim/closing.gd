@@ -1,7 +1,8 @@
 # sim/closing.gd
-# Closing a tunnel (DESIGN.md §4.6, §15.4). Only the player's ant can do that: it brings the
+# Closing a tunnel (DESIGN.md §4.6, §15.4). The player's ant can do that: it brings the
 # earth down behind it, and nothing gets past there any more, neither the worm nor any ant.
 # When all is quiet again the workers dig the tunnel open, as slowly as they dig anything.
+# In winter workers close the shafts by themselves, if the player has not (Wintering).
 class_name Closing
 extends RefCounted
 
@@ -86,8 +87,22 @@ func plug_behind(ant: Ant, world: World) -> Plug:
 		return null
 	var here := {"square": ant.square, "index": ant.segment_index, "point": ant.position}
 	var behind := Surface.along(nest.terrain, here, plug_radius + BEHIND, ant.facing_sign < 0)
-	if behind.is_empty():
+	return _plug_across(behind, world) if not behind.is_empty() else null
+
+
+# The same for the shaft below an entrance, about so deep down.
+func plug_in_shaft(entrance: Entrance, depth: float, world: World) -> Plug:
+	var nest := world.nest
+	var way := entrance.way
+	var there := Surface.nearest(nest.terrain, Vector2(entrance.x, depth))
+	if there.is_empty() or absf(there["point"].y - depth) > 1.0 or way.distance_from(there["square"], there["index"]) == INF:
 		return null
+	return _plug_across(there, world)
+
+
+# From this place on a wall across to the other side, if that is a tunnel.
+func _plug_across(behind: Dictionary, world: World) -> Plug:
+	var nest := world.nest
 	var segment: Surface.Segment = Surface.segments_in(nest.terrain, behind["square"])[behind["index"]]
 	var far_side := Surface.first_hit(nest.terrain, behind["point"], segment.normal(), tunnel_width_most)
 	if far_side.is_empty() or _is_dead_end(nest.terrain, behind, far_side["point"], true) \

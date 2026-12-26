@@ -316,6 +316,10 @@ func _values():
 		users[name] = func(): return float(_driver.world.foods().get(name))
 	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots", "washes_off", "overgrown_in", "puddles", "in_puddle"]:
 		users[name] = func(): return float(_driver.world.weather().get(name))
+	for name in Frost.ABOVE_ZERO + Frost.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.frost().get(name))
+	for name in Snow.ABOVE_ZERO + Snow.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.snow().get(name))
 	for name in ["leaves_fall_in", "leaves_rot_in", "leaves_pace", "sticks", "sticks_pace", "busy", "traffic_lasts", "tidies", "twigs_last"]:
 		users[name] = func(): return float(_driver.world.surface.litter.get(name))
 	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:

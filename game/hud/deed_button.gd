@@ -1,7 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
 # a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
-# take hold of an insect, clear a leaf or a stick away, or close a tunnel.
+# take hold of an insect, clear a leaf or a stick away, carry a stiff ant home, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -43,6 +43,7 @@ var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE
 var leaf_colour := Color.WHITE
 var stick_colour := Color.WHITE
+var frosty_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # Whether it is meat that the ant has in its jaws, and not a crumb.
@@ -56,6 +57,7 @@ var _progress := 0.0
 var _queen_sign: ArrayMesh
 var _thief_sign: ArrayMesh
 var _beetle_sign: ArrayMesh
+var _stiff_sign: ArrayMesh
 
 
 func _init() -> void:
@@ -69,6 +71,7 @@ func _ready() -> void:
 	_queen_sign = AntShape.sign_from_above(QUEEN_LENGTH)
 	_thief_sign = AntShape.sign_from_above(ANT_LENGTH * 0.5)
 	_beetle_sign = _beetle()
+	_stiff_sign = AntShape.sign_from_above(ANT_LENGTH * 0.85)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -180,6 +183,12 @@ func _draw() -> void:
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
 		Handling.Deed.PUT_DOWN_LITTER:
 			_draw_litter(middle - Vector2(0.0, 22.0))
+			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.TAKE_ANT:
+			draw_mesh(_stiff_sign, null, Transform2D(0.0, middle + Vector2(0.0, 24.0)), frosty_colour)
+			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
+		Handling.Deed.PUT_DOWN_ANT:
+			draw_mesh(_stiff_sign, null, Transform2D(0.0, middle - Vector2(0.0, 24.0)), frosty_colour)
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
 		Handling.Deed.TAKE_HOLD:
 			draw_mesh(_beetle_sign, null, Transform2D(0.0, middle + Vector2(0.0, 20.0)), TEXT_COLOUR)

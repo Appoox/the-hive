@@ -60,6 +60,8 @@ class FoodSource:
 	var kind := Crumb.Kind.GRASS_SEED
 	# How many there were when it was full.
 	var full := 0
+	# Whether it lies under the snow (Snow). Then nobody gets at it, and nobody smells it from afar.
+	var is_buried := false
 
 
 var size := Vector2.ZERO
@@ -208,7 +210,7 @@ func food_near(place: Vector2, reach: float) -> FoodSource:
 	var nearest: FoodSource = null
 	for source in sources:
 		var distance := place.distance_to(source.position)
-		if source.crumbs > 0 and distance <= reach:
+		if source.crumbs > 0 and not source.is_buried and distance <= reach:
 			nearest = source
 			reach = distance
 	return nearest
@@ -273,7 +275,7 @@ func food_smelled(place: Vector2) -> FoodSource:
 	var found: FoodSource = null
 	var strongest := 0.0
 	for source in sources:
-		if source.crumbs > 0 and smell_of(source, place) > strongest:
+		if source.crumbs > 0 and not source.is_buried and smell_of(source, place) > strongest:
 			strongest = smell_of(source, place)
 			found = source
 	return found

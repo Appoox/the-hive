@@ -160,14 +160,17 @@ func _mix(spring: float, summer: float, autumn: float, winter: float) -> float:
 	return share(Season.SPRING) * spring + share(Season.SUMMER) * summer + share(Season.AUTUMN) * autumn + share(Season.WINTER) * winter
 
 
-# What still lies outside disappears under the snow, crumb by crumb.
+# What still lies outside disappears under the snow, crumb by crumb. Berries, mushrooms and bread rot there, and sweet drops
+# are gone.
 func _cover(world: World, dt: float) -> void:
 	_covered += dt
 	if _covered < COVERED_EVERY:
 		return
 	_covered = 0.0
 	for source in world.surface.sources + world.surface.drops:
-		source.crumbs = maxi(source.crumbs - 1, 0)
+		# What keeps is still there in spring, and can be dug out (Snow).
+		if not world.snow().is_on or source.kind >= Crumb.FIRST_FRESH or source in world.surface.drops:
+			source.crumbs = maxi(source.crumbs - 1, 0)
 	if snow >= 1.0:
 		for insect: Insect in world.surface.insects.duplicate():
 			# Not one that somebody is just dragging home.

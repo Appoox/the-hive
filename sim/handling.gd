@@ -33,6 +33,8 @@ enum Deed {
 	LET_GO,
 	TAKE_LITTER,     # A leaf or a small stick, to clear the way.
 	PUT_DOWN_LITTER,
+	TAKE_ANT,        # One that is stiff from the cold, to carry it home.
+	PUT_DOWN_ANT,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -102,6 +104,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_DIRT
 	if ant.carried == Ant.Carried.LEAF or ant.carried == Ant.Carried.STICK:
 		return Deed.PUT_DOWN_LITTER
+	if ant.carried == Ant.Carried.ANT:
+		return Deed.PUT_DOWN_ANT
+	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
+		return Deed.TAKE_ANT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
 	var scene := world.scenes[ant.scene_id]
@@ -181,6 +187,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.surface.litter.take(ant)
 		Deed.PUT_DOWN_LITTER:
 			world.surface.litter.let_go(ant)
+		Deed.TAKE_ANT:
+			world.snow().take(ant, world.snow().stiff_near(scene, ant.position, take_reach), scene)
+		Deed.PUT_DOWN_ANT:
+			world.snow().let_go(ant, world)
 		Deed.TAKE_MEAT:
 			_take_piece(ant, world)
 		Deed.PUT_DOWN_MEAT:

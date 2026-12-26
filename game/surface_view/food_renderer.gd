@@ -50,7 +50,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var now: Array[Array] = []
 	for source in scene_sim.sources:
-		if source.crumbs > 0:
+		if source.crumbs > 0 and not source.is_buried:
 			now.append([source.position, source.crumbs, maxi(source.full, source.crumbs), source.kind])
 	if now != _drawn:
 		_drawn = now

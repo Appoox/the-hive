@@ -116,9 +116,15 @@ func test_nobody_goes_out_and_whoever_is_out_comes_home():
 
 func test_what_lies_outside_is_gone_and_comes_back_in_spring():
 	assert_gt(surface.crumbs_left(), 20)
+	for source in surface.sources.slice(0, 2):
+		source.kind = Crumb.Kind.BERRY
+	for source in surface.sources.slice(2):
+		source.kind = Crumb.Kind.NUT
 	_in(3, 0.1)
 	_tick(260.0)
-	assert_eq(surface.crumbs_left(), 0)
+	# Berries are gone for good, and nuts lie under the snow (Snow).
+	for source in surface.sources:
+		assert_true(source.crumbs == 0 if source.kind == Crumb.Kind.BERRY else source.is_buried or source.crumbs == 0)
 	assert_eq(surface.insects.size(), 0)
 	assert_eq(world.seasons().snow, 1.0)
 	_in(4, 0.2)
@@ -165,8 +171,8 @@ func test_the_players_ant_freezes_outside():
 	var had := ant.reserve
 	for i in range(20):
 		world.tick(TickInput.new(Vector2.RIGHT))
-	assert_almost_eq(had - ant.reserve, 5.0, 0.2)
-	assert_almost_eq(surface.pace, 0.6, 1e-3)
+	assert_almost_eq(had - ant.reserve, float(tuning["seasons"]["cold_drains"]), 0.2)
+	assert_almost_eq(surface.pace, float(tuning["seasons"]["winter_speed"]), 1e-3)
 
 
 func test_no_worm_comes_in_winter():

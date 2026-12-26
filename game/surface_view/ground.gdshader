@@ -38,6 +38,9 @@ uniform vec3 season = vec3(0.0);
 uniform sampler2D leaves : hint_default_black, filter_linear, repeat_disable;
 uniform bool has_leaves = false;
 uniform float snow = 0.0;
+// Pits that somebody has dug in it: the middle of each (x, y), and how large it is, half across (z), in pixels at 1x zoom.
+uniform vec3 pits[16];
+uniform int pit_count = 0;
 // While the view tips over (Tipping): how far up something is seen for every tile that it is high, in the
 // ground's own squashed pixels; between which lines there is any ground, from the horizon to the cut; the
 // colour of the air, and how much of that lies over what is far away; and how flat it all is seen, as a share.
@@ -279,6 +282,16 @@ void fragment() {
 		vec2 up = vec2(earth_at(p + vec2(e, 0.0)) - earth_at(p - vec2(e, 0.0)), earth_at(p + vec2(0.0, e)) - earth_at(p - vec2(0.0, e))) / (2.0 * FEELS);
 		vec3 white = vec3(0.88, 0.92, 0.97) * (0.96 + soft * 0.35 + dot(up, LIGHT_TO) * 0.34 + grain * 0.28);
 		white += vec3(0.12) * step(0.985, hash(floor(p * 1.4)));  // Here and there a crystal shines.
+		for (int i = 0; i < pit_count; i++) {
+			// Its edge is ragged, dark on the side that the light comes from, and bright on the other.
+			vec2 off = p - pits[i].xy;
+			float out_from = length(off) / max(pits[i].z, 0.1) + (value_noise(p / 7.0) - 0.5) * 0.5;
+			if (out_from < 1.7) {
+				white *= 1.0 - 0.34 * smoothstep(1.45, 0.95, out_from) * smoothstep(-0.2, 0.9, dot(normalize(off + 0.001), LIGHT_TO));
+				white += 0.08 * smoothstep(1.5, 1.05, out_from) * smoothstep(0.2, 0.9, -dot(normalize(off + 0.001), LIGHT_TO));
+				cover *= smoothstep(0.78, 0.96, out_from);
+			}
+		}
 		colour = mix(colour, white, cover);
 	}
 	for (int i = 0; i < entrance_count; i++) {

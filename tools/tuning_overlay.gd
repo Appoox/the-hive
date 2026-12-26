@@ -371,6 +371,34 @@ const SLIDERS := {
 			["litter", "twigs_last", 1.0, 40.0, 1.0, " days"],
 		],
 	},
+	"winter": {
+		"frost": [
+			["frost", "creeps_down", 0.0, 6.0, 0.1, "/min"],
+			["frost", "draught_takes", 1.0, 30.0, 0.5, " s/tile"],
+			["frost", "draught_loses", 0.0, 0.1, 0.002, "/tile"],
+			["frost", "ant_warms", 0.0, 0.1, 0.002, ""],
+			["frost", "thaws_in", 5.0, 240.0, 5.0, " s"],
+		],
+		"stiff": [
+			["frost", "larva_dies_in", 10.0, 300.0, 5.0, " s"],
+			["frost", "stiff_speed", 0.05, 1.0, 0.05, "x"],
+			["frost", "closes_after", 0.0, 300.0, 5.0, " s"],
+			["frost", "closes_in", 1.0, 120.0, 1.0, " s"],
+			["snow", "burden_speed", 0.2, 1.0, 0.05, "x"],
+		],
+		"snow": [
+			["snow", "lasts_out", 10.0, 300.0, 5.0, " s"],
+			["snow", "sun_helps", 1.0, 5.0, 0.1, "x"],
+			["snow", "night_share", 0.1, 1.0, 0.05, "x"],
+			["snow", "dies_after", 0.0, 600.0, 10.0, " s"],
+			["snow", "wakes_in", 1.0, 60.0, 1.0, " s"],
+		],
+		"buried": [
+			["snow", "smells_from", 0.0, 12.0, 0.5, " tiles"],
+			["snow", "strokes", 1, 12, 1, ""],
+			["snow", "covers_in", 5.0, 600.0, 5.0, " s"],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -387,7 +415,9 @@ const BUTTON_SIZE := Vector2(130.0, 90.0)
 # Tabs share the width of the panel. This is for six of them side by side.
 const NARROWEST_TAB := 100.0
 # There are eight groups, so their tabs are narrower.
-const NARROWEST_GROUP := 78.0
+const NARROWEST_GROUP := 66.0
+# And so little room on either side of their words.
+const GROUP_PADDING := 7.0
 # A group with more pages than this has such narrow tabs for them too. There is room for eight.
 const MOST_WIDE_TABS := 6
 const ROW_HEIGHT := 135.0
@@ -471,9 +501,10 @@ func _build_panel() -> void:
 	top.add_child(_reset_button)
 
 	var group_row := _new_row(column)
-	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are eight of them.
+	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are nine of them.
 	for group: String in SLIDERS:
 		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group), NARROWEST_GROUP)
+		_group_tabs[group].padding = GROUP_PADDING
 		_last_page[group] = SLIDERS[group].keys()[0]
 		_tab_rows[group] = _new_row(column)
 	for group: String in SLIDERS:
@@ -482,6 +513,8 @@ func _build_panel() -> void:
 			_tab_rows[group].add_theme_constant_override("separation", GROUP_GAP)
 		for page_name: String in SLIDERS[group]:
 			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name), NARROWEST_GROUP if is_full else NARROWEST_TAB)
+			if is_full:
+				_tabs[page_name].padding = GROUP_PADDING
 			var page := VBoxContainer.new()
 			page.add_theme_constant_override("separation", 0)
 			column.add_child(page)

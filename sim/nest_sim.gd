@@ -161,6 +161,10 @@ var queen_nurse_id := -1
 var outings := 1.0
 # Whether it is winter, and nobody goes out at all (Seasons).
 var is_winter := false
+# How cold it is in every part of it (Frost), or null.
+var frost: Frost
+# From where to where on the nursery's floor ants sit in winter, in tiles from the left (Wintering).
+var huddle := Vector2.ZERO
 # The larvae that somebody should feed, the hungriest first (Nursing).
 var wards: Array[Colony.Larva] = []
 # Whether all the beds are taken (Brood.room_in). And where they are, from the middle outward,
@@ -558,7 +562,15 @@ func _way_to_dirt(movement: Movement) -> DistanceField:
 # Whether loose dirt cuts an ant off from the stores or from the way out. Then nothing is more
 # urgent than to clear it away.
 func is_cut_off(ant: Ant) -> bool:
-	return not spoil.is_empty() and ant.is_on_surface() and (way_in.distance_from(ant.square, ant.segment_index) == INF or distance_to(nearest_entrance(ant), ant) == INF)
+	if spoil.is_empty() or not ant.is_on_surface():
+		return false
+	# In winter nobody wants to get out, and it is closed on purpose.
+	return way_in.distance_from(ant.square, ant.segment_index) == INF or (not is_winter and distance_to(nearest_entrance(ant), ant) == INF)
+
+
+# Whether the brood cannot stay at a place: it is under water, or it is getting too cold.
+func is_unfit(place: Vector2) -> bool:
+	return terrain.is_under_water(place) or (frost != null and frost.is_too_cold(place))
 
 
 # Whether there is any loose dirt within reach of a place.

@@ -55,6 +55,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
+| `touch.sh winter` (`out=<dir>`) | frost in the nest, nuts dug out of the snow by strokes, an ant that goes stiff, and carrying it home with the button | 17 |
 | `touch.sh year` (`out=<dir>`) | the four seasons: the sign at the top, what the ground looks like in each, and snow that falls and melts | 10 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |

@@ -120,6 +120,16 @@ func _take_leaves() -> void:
 		_leaves.update(image)
 
 
+# Where somebody has dug in the snow, from Snow.pits.
+func take_pits(pits: PackedVector3Array) -> void:
+	var shown := PackedVector3Array()
+	for pit in pits.slice(0, Snow.MOST_PITS):
+		shown.append(pit * tile_render_size)
+	_material.set_shader_parameter("pit_count", shown.size())
+	shown.resize(Snow.MOST_PITS)
+	_material.set_shader_parameter("pits", shown)
+
+
 # How large the puddles are now.
 func _take_puddles(delta: float) -> void:
 	if scene_sim.puddle_level > 0.05:

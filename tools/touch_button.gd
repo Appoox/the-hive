@@ -8,9 +8,13 @@ signal tapped
 
 const FONT_SIZE := 28
 const CORNER_RADIUS := 12
-# Room on either side of the words.
+# Room on either side of the words, unless somebody sets another.
 const PADDING := 14.0
 
+var padding := PADDING:
+	set(new_padding):
+		padding = new_padding
+		update_minimum_size()
 var text := "":
 	set(new_text):
 		text = new_text
@@ -35,7 +39,7 @@ var is_enabled := true:
 
 func _get_minimum_size() -> Vector2:
 	var words := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
-	return Vector2(words.x + PADDING * 2.0, words.y)
+	return Vector2(words.x + padding * 2.0, words.y)
 
 
 func _landed(_at: Vector2) -> void:

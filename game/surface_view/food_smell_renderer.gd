@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 func _origins() -> Array[Vector4]:
 	var origins: Array[Vector4] = []
 	for source in scene_sim.sources:
-		if source.crumbs > 0:
+		if source.crumbs > 0 and not source.is_buried:
 			origins.append(Vector4(source.position.x, source.position.y, 0.0, _own(hash(source.position))))
 	for drop in scene_sim.drops:
 		if drop.crumbs > 0:

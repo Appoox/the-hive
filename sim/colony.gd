@@ -49,8 +49,9 @@ class Larva:
 	var growth := 0.0
 	# Seconds it has gone without food: dead at larva_starve_time.
 	var hunger := 0.0
-	# For how long it has been under water, in seconds (Brood).
+	# For how long it has been under water, in seconds (Brood), and in the frost (Frost).
 	var under_water := 0.0
+	var frozen_for := 0.0
 	# How much longer what a nurse has given it lasts, in seconds, and the nurse that is on her way
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0
@@ -533,7 +534,9 @@ func _feed_ants(ants: Array[Ant]) -> void:
 func _feed_larvae(dt: float) -> void:
 	var eaters: Array[Larva] = []
 	for larva in larvae:
-		if not larva.is_at_home():
+		if larva.frozen_for > 0.0:
+			pass  # It neither grows nor eats, until it has got over that.
+		elif not larva.is_at_home():
 			larva.hunger += dt
 		elif stage_of(larva) != Stage.LARVA:
 			larva.growth += dt  # Eggs and pupae do not eat.

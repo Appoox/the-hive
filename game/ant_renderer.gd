@@ -117,6 +117,10 @@ const TAKES_IN := Vector2(0.08, 0.26)
 const LARGEST_LOAD := 1.9
 # A piece of meat is so much larger than a crumb.
 const MEAT_LARGER := 1.35
+# STIFF. So much paler than the living, and where snow lies on its back: ahead of its middle, aside, and how large, in
+# body lengths.
+const STIFF_PALER := 0.5
+const SNOWED_ON: Array[Vector3] = [Vector3(-0.3, 0.03, 0.15), Vector3(-0.13, -0.05, 0.07), Vector3(0.05, 0.01, 0.08), Vector3(0.22, -0.02, 0.07), Vector3(-0.37, -0.07, 0.07)]
 # With how many points the outline of a leaf is drawn that an ant drags.
 const LEAF_POINTS := 14
 # From how full on its crop shows, as a share, between how many plates of its hind part, and how often
@@ -159,6 +163,7 @@ var body_length: float = 0.0
 var colour := Color.BLACK
 var stick_colour := Color.WHITE
 var leaf_colour := Color.WHITE
+var frosty_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
@@ -230,6 +235,7 @@ class DrawnAnt:
 	var look: Vector3i  # Which mesh it is (AntShape.look).
 	var carried: Ant.Carried
 	var stick_length := 0.0  # Of the stick that it drags, in tiles.
+	var burden: Ant = null  # The stiff one that it carries.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
 	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
@@ -302,6 +308,7 @@ func _process(delta: float) -> void:
 		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
 		drawn.number = ant.id
 		drawn.stick_length = ant.stick_length
+		drawn.burden = ant.burden
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
@@ -328,6 +335,7 @@ func _process(delta: float) -> void:
 			var full := driver.world.raids().soldier_health
 			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste == Ant.Caste.SOLDIER else mark_colour
 			drawn.mark.a *= lerpf(1.0, FAINT_MARK, driver.world.eating().faintness(ant))
+			drawn.mark = drawn.mark.lerp(Color(frosty_colour, drawn.mark.a * 0.75), ant.chill)
 		else:
 			_drawn.append(drawn)
 	# Over all the others, so that no crowd hides it.
@@ -445,12 +453,13 @@ func _draw() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty()):
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty()):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
 	_shape.begin_frame()
 	_draw_the_dead(zoom)
+	_draw_the_stiff(zoom, length_px)
 	if _drawn.is_empty():
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
@@ -602,13 +611,14 @@ func _held(drawn: DrawnAnt) -> Vector2:
 	return _shape.held_at(drawn.look) if drawn.footing == null else drawn.footing.seen(_shape.held_in_space(drawn.look))
 
 
-# What colour an ant has at its age.
+# What colour an ant has at its age, and when it is cold.
 func _tint(ant: Ant) -> Color:
-	if ant.life <= 0.0:
-		return colour
-	if ant.age < YOUNG_FOR:
-		return colour.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
-	return colour.lerp(spoil_colour, OLD_GREYER * smoothstep(OLD_FROM, 1.0, ant.age_share()))
+	var tint := colour
+	if ant.life > 0.0 and ant.age < YOUNG_FOR:
+		tint = colour.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
+	elif ant.life > 0.0:
+		tint = colour.lerp(spoil_colour, OLD_GREYER * smoothstep(OLD_FROM, 1.0, ant.age_share()))
+	return tint.lerp(frosty_colour, STIFF_PALER * 0.75 * ant.chill) if ant.chill > 0.0 else tint
 
 
 # Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer
@@ -623,6 +633,29 @@ func _draw_the_dead(zoom: float) -> void:
 		draw_set_transform(place * tile_render_size, body.bearing if is_from_above else 0.0, Vector2.ONE / zoom)
 		var look := AntShape.look(is_from_above, body.of == Remains.Of.SOLDIER, AntShape.Pose.REST, 0, 0.0 if body.facing_sign > 0 else PI, 0.0 if is_from_above else PI)
 		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, Color(colour.lerp(spoil_colour, DEAD_PALER), clampf(body.left_for / DEAD_FADE_FOR, 0.0, 1.0)))
+
+
+# Ants that are stiff from the cold (Snow). They stand as they stopped, pale with frost, and outside snow lies on their
+# backs, the more the longer they have been there. One that is waking up trembles.
+func _draw_the_stiff(zoom: float, length_px: float) -> void:
+	var view := _view().grow(body_length)
+	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
+	for ant in scene_sim.stiff:
+		if not view.has_point(ant.position):
+			continue
+		var trembles := sin(_seconds * 61.0 + ant.id) * 0.035 if ant.wakes_for > 0.0 else 0.0
+		draw_set_transform(ant.position * tile_render_size, (ant.bearing if is_from_above else 0.0) + trembles, Vector2.ONE / zoom)
+		_draw_stiff(ant, is_from_above, length_px, clampf(0.35 + ant.dark_for / 60.0, 0.0, 1.0) if is_from_above else 0.0)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# One of them around the origin, or `there`. `snowed_on` is how much snow lies on it, from 0 to 1.
+func _draw_stiff(ant: Ant, is_from_above: bool, length_px: float, snowed_on: float, there := Transform2D.IDENTITY) -> void:
+	var look := AntShape.look(is_from_above, ant.caste == Ant.Caste.SOLDIER, AntShape.Pose.REST, 0, 0.0 if ant.facing_sign > 0 else PI)
+	draw_mesh(_shape.mesh(look), null, there, colour.lerp(frosty_colour, STIFF_PALER))
+	for flake: Vector3 in SNOWED_ON if snowed_on > 0.0 else []:
+		var half := Vector2(flake.z, flake.z * 0.72) * length_px * snowed_on
+		draw_texture_rect(CrumbTexture.get_texture(), Rect2(Vector2(flake.x, flake.y) * length_px - half, half * 2.0), false, Color(0.95, 0.97, 1.0))
 
 
 # The waves of alarm round the head of an ant that calls the player's.
@@ -762,6 +795,14 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		return
 	if drawn.carried == Ant.Carried.STICK or drawn.carried == Ant.Carried.LEAF:
 		_draw_litter(drawn, centre, length_px)
+		return
+	if drawn.carried == Ant.Carried.ANT:
+		if drawn.burden != null:
+			# Held by its middle, across the way that it goes.
+			var is_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+			var ahead := signf(centre.x) if centre.x != 0.0 else 1.0
+			_draw_stiff(drawn.burden, is_above, length_px, 0.0, Transform2D(PI / 2.0 if is_above else -0.45 * ahead, Vector2.ONE * 0.92, 0.0,
+				centre + Vector2(0.14 * ahead, 0.0 if is_above else 0.1) * length_px))
 		return
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
 	var load_colour := spoil_colour

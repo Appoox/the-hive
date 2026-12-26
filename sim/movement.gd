@@ -78,6 +78,9 @@ var loose_dirt_share: float
 var climb_share: float
 # The same for water. The weather says how much (Weather).
 var in_water_share := 1.0
+# The same for one that is quite stiff from the cold (Frost), and for one that carries another ant (Snow).
+var stiff_share := 1.0
+var burden_share := 1.0
 # Radius of a dig bite, in tiles.
 var dig_bite_radius: float
 # How much of a bite's width lies behind the ant's feet, over the hole it came
@@ -407,7 +410,8 @@ func step_cost() -> float:
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
 func _full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
-		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour
+		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour \
+		* lerpf(1.0, stiff_share, ant.chill) * (burden_share if ant.burden != null else 1.0)
 
 
 # Whether loose dirt fills the way where the ant is now, or water.

@@ -73,6 +73,9 @@ var _eating: Eating
 var _foods: Foods
 var _weather: Weather
 var _seasons: Seasons
+var _frost: Frost
+var _snow: Snow
+var _wintering := Wintering.new()
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -138,8 +141,10 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._foods = Foods.from_dict(tuning.get("foods", {}))
 	world._weather = Weather.from_dict(tuning.get("weather", {}))
 	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
+	world._frost = Frost.from_dict(tuning.get("frost", {}))
+	world._snow = Snow.from_dict(tuning.get("snow", {}))
 	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null \
-			or world._seasons == null:
+			or world._seasons == null or world._frost == null or world._snow == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -178,6 +183,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 		world._hauling.heap_up(entrance, world.nest.open_area() / world.nest.entrances.size())
 	for entrance in world.nest.entrances:
 		world._hauling.strew(entrance, world.surface, chance)
+	world.nest.frost = world._frost
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
 		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
@@ -278,6 +284,9 @@ func tick(input: TickInput) -> void:
 		_weather.begin(self, _rng)
 	_weather.update(self, tick_seconds, _rng)
 	_movement.in_water_share = _weather.in_water
+	_frost.update(self, tick_seconds)
+	_movement.stiff_share = _frost.stiff_speed if _frost.is_on else 1.0
+	_movement.burden_share = _snow.burden_speed
 	nest.outings = lerpf(1.0, daytime.outings_at_night, daytime.darkness()) * _weather.outings() * (1.0 - _seasons.cold())
 	nest.is_winter = _seasons.is_winter()
 	# 5. Update the worm, if there is one, or how long it is until the next.
@@ -290,6 +299,7 @@ func tick(input: TickInput) -> void:
 	_defence.update(self, tick_seconds)
 	_messenger.update(self, tick_seconds)
 	_brood.update(self, tick_seconds)
+	_wintering.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
 	_swarming.update(self, tick_seconds)
 	_eating.update(self, tick_seconds)
@@ -304,6 +314,7 @@ func tick(input: TickInput) -> void:
 		surface.litter.update(self, tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
+	_snow.update(self, tick_seconds)
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead:
@@ -352,7 +363,8 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -389,6 +401,13 @@ func retune(tuning: Dictionary) -> bool:
 	if _seasons == null:
 		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	_seasons.retune(tuning.get("seasons", {}))
+	if _frost == null:
+		_frost = Frost.new()
+		_snow = Snow.new()
+		_wintering = Wintering.new()
+	_frost.retune(tuning.get("frost", {}))
+	_snow.retune(tuning.get("snow", {}))
+	nest.frost = _frost
 	_take_litter(tuning, surface.litter == null)
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
@@ -501,6 +520,14 @@ func weather() -> Weather:
 
 func seasons() -> Seasons:
 	return _seasons
+
+
+func frost() -> Frost:
+	return _frost
+
+
+func snow() -> Snow:
+	return _snow
 
 
 func eating() -> Eating:
@@ -730,6 +757,11 @@ func _update_colony() -> void:
 		report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
 	for larva in _brood.take_drowned(self, tick_seconds):
 		report(SimEvent.Type.LARVA_DROWNED, larva.scene_id, larva.place, larva.id)
+	for larva in _frost.take_frozen(self, tick_seconds):
+		var bearer := find_ant(larva.carrier_id) if larva.is_carried else null
+		if bearer != null:
+			_brood.let_go(bearer)
+		report(SimEvent.Type.LARVA_FROZE, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
 		ant.age += tick_seconds
 		# The player's ant lives on for as long as the player is at it, and nobody drops a larva.
@@ -826,6 +858,8 @@ func welcome(ant: Ant, place: Vector2, larva: Colony.Larva) -> void:
 	ant.smelled_worm = -1
 	ant.alarm_left = 0.0
 	ant.position = place
+	if ant.burden != null:
+		ant.burden.id = _take_ant_id()
 	surface.add_ant(ant)
 	possessed_id = ant.id
 	if larva != null:
@@ -849,6 +883,7 @@ func take_anybody() -> void:
 # larva lies where it was. What is left of the ant itself is food (Remains).
 func _die(ant: Ant, is_eaten := false) -> void:
 	_brood.let_go(ant)
+	_snow.let_go(ant, self)
 	scenes[ant.scene_id].ants.erase(ant)
 	if colony.crumbs_per_dead_ant > 0 and not is_eaten:
 		var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
@@ -860,9 +895,34 @@ func _die(ant: Ant, is_eaten := false) -> void:
 		if is_in_nest:
 			nest.way_to_remains = null
 	report(SimEvent.Type.ANT_DIED, ant.scene_id, ant.position, ant.id)
+	go_on_after(ant)
+
+
+# If this was the player's ant, the player goes on as another at once: it has died, or it cannot move any more (Snow).
+func go_on_after(ant: Ant) -> void:
 	if ant.id == possessed_id:
 		report(SimEvent.Type.POSSESSED_ANT_DIED, ant.scene_id, ant.position, ant.id)
 		_possess_another(ant)
+
+
+# A stiff ant has got warm again and goes on living (Snow). Outside it goes home.
+func wake(ant: Ant, scene: SceneSim) -> void:
+	if scene == nest:
+		_enter_nest(ant, ant.position)
+	else:
+		surface.add_ant(ant)
+	_foraging.take_over(ant)
+	if scene != nest:
+		ant.state = Ant.State.RETURNING
+	report(SimEvent.Type.ANT_WOKE_UP, scene.id, ant.position, ant.id)
+	if possessed_id < 0:
+		possessed_id = ant.id
+
+
+# One that has been stiff for too long is dead. It lies there like any other.
+func bury(ant: Ant, scene: SceneSim) -> void:
+	scene.ants.append(ant)
+	_die(ant)
 
 
 # The ant that the player could go on as now, or null (Handling).

@@ -47,6 +47,12 @@ uniform float soaks_px = 1.0;
 // How much snow lies on the ground, from 0 to 1, and whether it snows instead of raining.
 uniform float snow = 0.0;
 uniform bool snows = false;
+// How cold it is in each tile, from 0 to 1 (Frost), and whether it is cold anywhere. The sim looks at that once a second,
+// so this is what it was before as well, and how far it has gone from the one to the other.
+uniform sampler2D frost : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D frost_before : hint_default_black, filter_linear, repeat_disable;
+uniform float frost_share = 1.0;
+uniform bool has_frost = false;
 
 // Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
 // a few tiles across, and a slight wave along the ground. Art, not feel or balance, so
@@ -242,6 +248,16 @@ void fragment() {
 	vec3 stone = mix(rock_colour.rgb, rock_edge_colour.rgb, rock_edge) * (1.0 + grain * 0.5);
 	soil = mix(soil, stone, rock);
 
+	float cold = 0.0;
+	if (has_frost && uv.y >= 0.0) {
+		cold = mix(texture(frost_before, clamp(uv, 0.0, 1.0)).r, texture(frost, clamp(uv, 0.0, 1.0)).r, frost_share);
+		// Frozen ground is paler and bluer, and crystals of ice glitter in it. It ends in rags, not along the tiles.
+		vec2 ragged = clamp(uv + (vec2(value_noise(p / 19.0), value_noise(p / 19.0 + 9.0)) - 0.5) * tile_px * 1.9 / map_size_px, 0.0, 1.0);
+		float hard = smoothstep(0.2, 0.75, mix(texture(frost_before, ragged).r, texture(frost, ragged).r, frost_share));
+		soil = mix(soil, soil * vec3(0.78, 0.92, 1.12) + vec3(0.05, 0.075, 0.11), hard * 0.75);
+		soil += vec3(0.2, 0.24, 0.3) * hard * step(0.986, hash(floor(p * 1.1)));
+	}
+
 	// Air, with loose dug dirt where there is spoil.
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
 	float light_in = daylight(p);
@@ -250,11 +266,22 @@ void fragment() {
 	air = mix(air, drop_colour.rgb, drops * light_in * 0.7);
 	float spoil = smoothstep(0.45, 0.6, density.b);
 	air = mix(air, loose_dirt * 0.94, spoil * 0.92);
+	if (cold > 0.0) {
+		air = mix(air, air * vec3(0.74, 0.88, 1.06) + vec3(0.02, 0.05, 0.09), smoothstep(0.15, 0.8, cold) * 0.85);
+	}
 
 	// Antialiased edge between air and ground at the outline (density 0.5).
 	float aa = max(fwidth(density.r), 1e-4);
 	float solid = smoothstep(0.5 - aa, 0.5 + aa, density.r);
 	vec3 colour = mix(mix(air, soil, solid), plain, closes);
+	if (cold > 0.0 && closes < 1.0) {
+		// Hoarfrost grows from the walls into the air: a crust, and needles that stand out from it, longer the colder it is.
+		float grown = smoothstep(0.3, 0.85, cold);
+		float needles = value_noise(p / 1.5) * 0.5 + value_noise(p / 3.7 + 7.0) * 0.5;
+		float reach = mix(0.5, 0.2, grown) + (needles - 0.5) * 0.42 * grown;
+		float rime = smoothstep(reach, reach + 0.06, density.r) * (1.0 - smoothstep(0.52, 0.8, density.r + (needles - 0.5) * 0.3));
+		colour = mix(colour, vec3(0.84, 0.92, 1.0) * (0.8 + 0.32 * needles), rime * smoothstep(0.0, 0.35, grown) * 0.92 * (1.0 - closes));
+	}
 
 	// Snow lies on top of it, thinner where it is steep.
 	if (snow > 0.0 && p.y < 4.0) {
