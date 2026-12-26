@@ -71,8 +71,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var kept: Variant = JSON.parse_string(FileAccess.get_file_as_string(MEMORY_PATH)) if FileAccess.file_exists(MEMORY_PATH) else null
 	if kept is Array:
-		for name: Variant in kept:
-			_done[name] = true
+		for lesson_name: Variant in kept:
+			_done[lesson_name] = true
 	driver.events_drained.connect(_hear)
 
 

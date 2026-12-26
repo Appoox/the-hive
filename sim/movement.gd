@@ -508,14 +508,14 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO, f
 # round. Only where that would turn it back does it step across to whatever
 # faces it there.
 func _step_over(ant: Ant, terrain: Terrain, drag: Vector2, is_against: bool) -> bool:
-	var place := _place_over(ant, terrain, drag, is_against)
-	if place.is_empty() and is_against:
+	var spot := _place_over(ant, terrain, drag, is_against)
+	if spot.is_empty() and is_against:
 		var far_side := _facing_side(ant, terrain, drag)
 		if not far_side.is_empty():
-			place = _place_across(ant, terrain, drag, far_side)
-	if place.is_empty():
+			spot = _place_across(ant, terrain, drag, far_side)
+	if spot.is_empty():
 		return false
-	_set_off(ant, terrain, place)
+	_set_off(ant, terrain, spot)
 	return true
 
 
@@ -569,20 +569,20 @@ func _place_over(ant: Ant, terrain: Terrain, drag: Vector2, is_against: bool) ->
 		if feeler.dot(ant.normal) <= 0.0:
 			break  # Down to the ground it stands on.
 		var far_side := Surface.first_hit(terrain, ant.position, feeler, step_across_reach)
-		var place := {} if far_side.is_empty() else _way_on(ant, terrain, far_side, drag)
-		if place.is_empty():
+		var spot := {} if far_side.is_empty() else _way_on(ant, terrain, far_side, drag)
+		if spot.is_empty():
 			continue
 		# An ant that would turn back cannot walk there, however near it is.
-		var gap := ant.position.distance_to(place["point"])
-		if not is_against and _is_walk(ant, terrain, place, gap * GAP_RATIO):
+		var gap := ant.position.distance_to(spot["point"])
+		if not is_against and _is_walk(ant, terrain, spot, gap * GAP_RATIO):
 			break
-		return place
+		return spot
 	return {}
 
 
-# Whether following the surface takes the ant to `place` within `length` tiles.
-func _is_walk(ant: Ant, terrain: Terrain, place: Dictionary, length: float) -> bool:
-	var way := Surface.way_to(terrain, place, ant.position, length, place["facing_sign"] > 0)
+# Whether following the surface takes the ant to `spot` within `length` tiles.
+func _is_walk(ant: Ant, terrain: Terrain, spot: Dictionary, length: float) -> bool:
+	var way := Surface.way_to(terrain, spot, ant.position, length, spot["facing_sign"] > 0)
 	return way["distance"] <= ON_SURFACE_TOLERANCE
 
 
@@ -598,9 +598,9 @@ func _facing_side(ant: Ant, terrain: Terrain, drag: Vector2) -> Dictionary:
 # Where an ant lands that steps straight across to `far_side`, which
 # _facing_side() found, as _place_over() returns one.
 func _place_across(ant: Ant, terrain: Terrain, drag: Vector2, far_side: Dictionary) -> Dictionary:
-	var place := _way_on(ant, terrain, far_side, drag)
-	if not place.is_empty():
-		return place
+	var spot := _way_on(ant, terrain, far_side, drag)
+	if not spot.is_empty():
+		return spot
 	# Nothing there runs on along the drag, so it goes on the way it was going,
 	# which on a surface that faces its own is the other way along the outline,
 	# unless the drag leans enough to choose.
@@ -615,23 +615,23 @@ func _place_across(ant: Ant, terrain: Terrain, drag: Vector2, far_side: Dictiona
 func _way_on(ant: Ant, terrain: Terrain, far_side: Dictionary, drag: Vector2) -> Dictionary:
 	var best := {}
 	for facing_sign: int in [1, -1]:
-		var place := Surface.where_it_runs(terrain, far_side, drag, step_across_reach, facing_sign > 0)
-		if place.is_empty() or ant.position.distance_to(place["point"]) > step_across_reach:
+		var spot := Surface.where_it_runs(terrain, far_side, drag, step_across_reach, facing_sign > 0)
+		if spot.is_empty() or ant.position.distance_to(spot["point"]) > step_across_reach:
 			continue
-		if best.is_empty() or place["distance"] < best["distance"]:
-			best = place
+		if best.is_empty() or spot["distance"] < best["distance"]:
+			best = spot
 			best["facing_sign"] = facing_sign
 	return best
 
 
-# Sends the ant straight across a gap to `place`, one that _place_over() or
+# Sends the ant straight across a gap to `spot`, one that _place_over() or
 # _place_across() found.
-func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
+func _set_off(ant: Ant, terrain: Terrain, spot: Dictionary) -> void:
 	ant.crossing = true
-	ant.landing = place["point"]
+	ant.landing = spot["point"]
 	ant.segment_index = -1
 	ant.facing_gap_time = 0.0
-	if place["facing_sign"] == ant.facing_sign:
+	if spot["facing_sign"] == ant.facing_sign:
 		# The ground stays on the same side of it, so it goes nose first, as if on a
 		# floor that ran straight across. Over a hole that keeps it level.
 		var along := ant.position.direction_to(ant.landing) * ant.facing_sign
@@ -640,11 +640,11 @@ func _set_off(ant: Ant, terrain: Terrain, place: Dictionary) -> void:
 		# The ground is on its other side there, so it rolls over on the way. Seen
 		# from the surface it is making for, it now stands upside down and faces the
 		# other way along the outline: said like that, it looks just as it did.
-		ant.facing_sign = place["facing_sign"]
+		ant.facing_sign = spot["facing_sign"]
 		ant.heading = PI - ant.heading
 		ant.display_normal = -ant.display_normal
 		ant.roll = PI - ant.roll
-		ant.normal = _piece(terrain, place).normal()
+		ant.normal = _piece(terrain, spot).normal()
 
 
 # Takes a bite out of the ground under the ant's feet: a disc reaching into the
@@ -714,8 +714,8 @@ func dig_at(ant: Ant, terrain: Terrain, centre: Vector2, radius: float, directio
 func _is_open_ahead(terrain: Terrain, centre: Vector2, direction: Vector2) -> bool:
 	var cells := 0.0
 	while cells <= LOOK_AHEAD_CELLS:
-		var place := centre + direction * (dig_bite_radius + cells / terrain.cells_per_tile)
-		if terrain.density_at(terrain.cell_at(place)) > Surface.LEVEL:
+		var spot := centre + direction * (dig_bite_radius + cells / terrain.cells_per_tile)
+		if terrain.density_at(terrain.cell_at(spot)) > Surface.LEVEL:
 			return false
 		cells += LOOK_AHEAD_STEP
 	return true
@@ -814,5 +814,5 @@ func _segment(ant: Ant, terrain: Terrain) -> Surface.Segment:
 
 
 # The piece of outline that a place lies on, as Surface.nearest() returns one.
-func _piece(terrain: Terrain, place: Dictionary) -> Surface.Segment:
-	return Surface.segments_in(terrain, place["square"])[place["index"]]
+func _piece(terrain: Terrain, spot: Dictionary) -> Surface.Segment:
+	return Surface.segments_in(terrain, spot["square"])[spot["index"]]

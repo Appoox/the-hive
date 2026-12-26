@@ -325,18 +325,18 @@ func retune(tuning: Dictionary) -> bool:
 		push_error("World: tick_hz and default_seed cannot change while the world runs.")
 		return false
 	var terrain_tuning: Dictionary = tuning.get("terrain", {})
-	var movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
-	if movement == null:
+	var new_movement := Movement.from_dict(tuning.get("movement", {}), terrain_tuning)
+	if new_movement == null:
 		return false  # Movement has already reported why.
-	var foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
-	var hauling := Hauling.from_dict(tuning.get("nestwork", {}), terrain_tuning)
-	var digging := Digging.from_dict(tuning.get("nestwork", {})) if hauling != null else null
-	var handling := Handling.from_dict(tuning.get("foraging", {})) if foraging != null else null
-	var alarm := Alarm.from_dict(tuning.get("pheromone", {})) if handling != null else null
-	var defence := Defence.from_dict(tuning.get("combat", {})) if alarm != null else null
-	var messenger := Messenger.from_dict(tuning["combat"]) if defence != null else null
-	var closing := Closing.from_dict(tuning["nestwork"]) if digging != null else null
-	if messenger == null or closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
+	var new_foraging := Foraging.from_dict(tuning.get("foraging", {}), tuning.get("pheromone", {}))
+	var new_hauling := Hauling.from_dict(tuning.get("nestwork", {}), terrain_tuning)
+	var new_digging := Digging.from_dict(tuning.get("nestwork", {})) if new_hauling != null else null
+	var new_handling := Handling.from_dict(tuning.get("foraging", {})) if new_foraging != null else null
+	var new_alarm := Alarm.from_dict(tuning.get("pheromone", {})) if new_handling != null else null
+	var new_defence := Defence.from_dict(tuning.get("combat", {})) if new_alarm != null else null
+	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
+	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
+	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -345,18 +345,18 @@ func retune(tuning: Dictionary) -> bool:
 	if not nest.terrain.retune(terrain_tuning):
 		return false  # Terrain has already reported why.
 	# How far ants step across, and what that costs them, is part of every way.
-	var are_ways_outdated := movement.step_across_reach != _movement.step_across_reach \
-			or movement.step_cost() != _movement.step_cost()
-	_movement = movement
-	_foraging = foraging
-	_hauling = hauling
-	_digging = digging
-	_handling = handling
-	_alarm = alarm
-	_closing = closing
-	_defence.roused_time = defence.roused_time
-	_defence.heal_time = defence.heal_time
-	_defence.dares_from = defence.dares_from
+	var are_ways_outdated := new_movement.step_across_reach != _movement.step_across_reach \
+			or new_movement.step_cost() != _movement.step_cost()
+	_movement = new_movement
+	_foraging = new_foraging
+	_hauling = new_hauling
+	_digging = new_digging
+	_handling = new_handling
+	_alarm = new_alarm
+	_closing = new_closing
+	_defence.roused_time = new_defence.roused_time
+	_defence.heal_time = new_defence.heal_time
+	_defence.dares_from = new_defence.dares_from
 	_raids.retune(tuning["worm"], tuning["combat"])
 	_messenger.retune(tuning["combat"])
 	daytime.retune(tuning.get("day", {}))

@@ -64,8 +64,8 @@ func test_in_a_tunnel_the_button_closes_it_and_in_a_chamber_it_does_not():
 	_put(Vector2(35.0, 5.3), true)
 	assert_eq(world.deed(), Handling.Deed.NONE, "in the middle of the top chamber")
 	_put(Vector2(37.2, 5.3), true)
-	for sign: int in [1, -1]:
-		ant.facing_sign = sign
+	for facing: int in [1, -1]:
+		ant.facing_sign = facing
 		assert_eq(world.deed(), Handling.Deed.NONE, "nor at its low end, which leads nowhere")
 
 

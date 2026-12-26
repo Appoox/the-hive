@@ -110,7 +110,10 @@ func retune(foods_tuning: Dictionary) -> void:
 	if not is_on:
 		return
 	for key: String in ABOVE_ZERO + ZERO_OR_MORE:
-		set(key, int(foods_tuning[key]) if key in WHOLE else float(foods_tuning[key]))
+		if key in WHOLE:
+			set(key, int(foods_tuning[key]))
+		else:
+			set(key, float(foods_tuning[key]))
 
 
 # What there is when a colony begins: every drop is full, every insect is there, and there is some

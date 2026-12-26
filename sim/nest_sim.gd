@@ -639,10 +639,10 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				ant.state = Ant.State.IDLE
 				ant.stride_left = 0.0
 				continue
-			var before := ant.position
+			var was_at := ant.position
 			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and (ant.carried == Ant.Carried.FOOD or ant.has_drunk) and is_at_heap(ant)):
 				arrived.append(ant)
-			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
+			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(was_at))
 			continue
 		var before := ant.position
 		var dug := movement.step(ant, terrain, dt)

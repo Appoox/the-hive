@@ -191,6 +191,7 @@ func _died_out(colonies: Array[Dictionary], minute: int) -> Array:
 
 
 func _middle(sorted_numbers: Array) -> float:
+	@warning_ignore("integer_division")
 	return sorted_numbers[sorted_numbers.size() / 2]
 
 

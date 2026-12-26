@@ -122,8 +122,8 @@ func test_the_way_round_a_loop_is_the_shorter_one():
 func test_the_way_goes_across_a_tunnel_where_that_is_shorter():
 	var terrain := _terrain(TUNNEL_MAP)
 	var below := Surface.nearest(terrain, Vector2(6.0, 2.5))
-	var round := DistanceField.to(terrain, Vector2(6.0, 1.5), 0.0, 0.0)
-	assert_gt(round.distance_from(below["square"], below["index"]), 10.0, "5 tiles to an end, and 5 back")
+	var around := DistanceField.to(terrain, Vector2(6.0, 1.5), 0.0, 0.0)
+	assert_gt(around.distance_from(below["square"], below["index"]), 10.0, "5 tiles to an end, and 5 back")
 	var across := DistanceField.to(terrain, Vector2(6.0, 1.5), 1.2, 0.5)
 	assert_eq(across.way_from(below["square"], below["index"]), DistanceField.Way.ACROSS)
 	assert_almost_eq(across.distance_from(below["square"], below["index"]), 1.0 + 0.5, PIECE,

@@ -312,14 +312,14 @@ static func first_hit(terrain: Terrain, pos: Vector2, direction: Vector2, length
 		var goes_in := false
 		var segments := segments_in(terrain, square)
 		for index in range(segments.size()):
-			var along := segments[index].to - segments[index].from
+			var piece := segments[index].to - segments[index].from
 			# Below 0 where the line goes into the ground, because the ground is on
 			# the segment's right; above 0 where it comes out.
-			var facing := direction.cross(along)
+			var facing := direction.cross(piece)
 			if facing == 0.0:
 				continue  # The line runs beside this piece.
 			var offset := segments[index].from - pos
-			var distance := offset.cross(along) / facing
+			var distance := offset.cross(piece) / facing
 			var share := offset.cross(direction) / facing
 			# A little over at both ends, so the line cannot slip between two pieces.
 			if distance < LINE_START or distance > length or share < -LINE_START or share > 1.0 + LINE_START:
@@ -406,12 +406,12 @@ static func _crossing(terrain: Terrain, square: Vector2i, values: Array[float], 
 	return start + (end - start) * t
 
 
-# A segment between two crossings, pointed so `reference` is on its right when
-# `reference_is_solid`, and on its left otherwise.
-static func _pointed(p: Vector2, q: Vector2, p_edge: int, q_edge: int, reference: Vector2, reference_is_solid: bool) -> Segment:
+# A segment between two crossings, pointed so `known` is on its right when
+# `known_is_solid`, and on its left otherwise.
+static func _pointed(p: Vector2, q: Vector2, p_edge: int, q_edge: int, known: Vector2, known_is_solid: bool) -> Segment:
 	var d := q - p
 	var right := Vector2(-d.y, d.x)
-	var on_right := (reference - (p + q) * 0.5).dot(right) > 0.0
-	if on_right == reference_is_solid:
+	var on_right := (known - (p + q) * 0.5).dot(right) > 0.0
+	if on_right == known_is_solid:
 		return Segment.new(p, q, p_edge, q_edge)
 	return Segment.new(q, p, q_edge, p_edge)

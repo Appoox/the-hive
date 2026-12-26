@@ -93,7 +93,7 @@ func test_your_ant_scares_one_away_and_it_drops_the_larva():
 		if one.place.distance_to(thieves.mouth()) > furthest.place.distance_to(thieves.mouth()):
 			furthest = one
 	world.colony.larvae.assign([furthest])
-	assert_lt(_until(func() -> bool: return thieves.thieves.any(func(thief: Thieves.Thief) -> bool: return thief.is_leaving and thief.larva != null), 60.0), INF)
+	assert_lt(_until(func() -> bool: return thieves.thieves.any(func(one: Thieves.Thief) -> bool: return one.is_leaving and one.larva != null), 60.0), INF)
 	var thief: Thieves.Thief = thieves.thieves.filter(func(one: Thieves.Thief) -> bool: return one.is_leaving and one.larva != null)[0]
 	var larva := thief.larva
 	var yours := world.find_ant(world.possessed_id)

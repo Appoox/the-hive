@@ -121,13 +121,13 @@ func test_alarm_that_comes_from_outside_is_known_to():
 # --- Passing it on --------------------------------------------------------------------
 
 func test_a_second_alarm_elsewhere_does_not_call_soldiers_away():
-	var ant := world.find_ant(world.possessed_id)
+	var yours := world.find_ant(world.possessed_id)
 	var first := Vector2(29.0, 1.0)
-	world._movement.place(ant, world.nest.terrain, first)
+	world._movement.place(yours, world.nest.terrain, first)
 	_tap()
 	assert_lt(world.nest.alarm_place.distance_to(first), 1.0)
 	_tick(3.0)
-	world._movement.place(ant, world.nest.terrain, Vector2(33.0, 13.9))
+	world._movement.place(yours, world.nest.terrain, Vector2(33.0, 13.9))
 	_tap()
 	assert_lt(world.nest.alarm_place.distance_to(first), 1.0, "nobody has seen a worm down there")
 	_tick(9.0)
@@ -136,7 +136,7 @@ func test_a_second_alarm_elsewhere_does_not_call_soldiers_away():
 
 
 func test_the_player_makes_an_uproar_alone_and_a_single_worker_does_not():
-	var worker: Ant = world.living_ants().filter(func(ant: Ant) -> bool: return ant.id != world.possessed_id and ant.caste == Ant.Caste.WORKER)[0]
+	var worker: Ant = world.living_ants().filter(func(one: Ant) -> bool: return one.id != world.possessed_id and one.caste == Ant.Caste.WORKER)[0]
 	world.alarm().raise(worker, world)
 	for i in range(20 * 6):
 		_tick(0.05)

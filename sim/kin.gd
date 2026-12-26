@@ -31,12 +31,12 @@ var _tuning := {}
 
 # A family of one so far. `tuning` is the whole parsed tuning.json. Null if the "kin" section is
 # bad: that has been reported. Without one there will never be another colony.
-static func of(world: World, tuning: Dictionary) -> Kin:
-	if world == null or not is_tuning_valid(tuning.get("kin", {})):
+static func of(first: World, tuning: Dictionary) -> Kin:
+	if first == null or not is_tuning_valid(tuning.get("kin", {})):
 		return null
 	var kin := Kin.new()
-	kin.worlds.append(world)
-	kin.side = 1 if world.world_seed % 2 == 0 else -1
+	kin.worlds.append(first)
+	kin.side = 1 if first.world_seed % 2 == 0 else -1
 	kin._take(tuning)
 	return kin
 
@@ -49,8 +49,8 @@ static func is_tuning_valid(kin_tuning: Dictionary) -> bool:
 func retune(tuning: Dictionary) -> bool:
 	if not is_tuning_valid(tuning.get("kin", {})):
 		return false
-	for world in worlds:
-		if not world.retune(_with_seed_of(world, tuning)):
+	for one in worlds:
+		if not one.retune(_with_seed_of(one, tuning)):
 			return false  # The first has refused, so the others have not been asked.
 	_take(tuning)
 	return true
@@ -66,10 +66,10 @@ func _take(tuning: Dictionary) -> void:
 
 
 # World.retune() refuses another seed than the one it began with.
-static func _with_seed_of(world: World, tuning: Dictionary) -> Dictionary:
+static func _with_seed_of(one: World, tuning: Dictionary) -> Dictionary:
 	var own := tuning.duplicate()
 	own["sim"] = (tuning.get("sim", {}) as Dictionary).duplicate()
-	own["sim"]["default_seed"] = world.world_seed
+	own["sim"]["default_seed"] = one.world_seed
 	return own
 
 

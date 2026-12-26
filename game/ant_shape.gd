@@ -230,6 +230,7 @@ static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
 
 func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 	var is_soldier := of_look.x & 2 == 2
+	@warning_ignore("integer_division")
 	var pose := of_look.y / 100 as Pose
 	var frame := of_look.y % 100
 	var view := _view(of_look)

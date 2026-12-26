@@ -296,6 +296,7 @@ func test_ants_stay_on_the_map():
 			assert_true(Rect2(0, 0, 100, 60).has_point(ant.position) or ant.position.x == 100.0 or ant.position.y == 60.0)
 			if ant.position.x in [0.0, 100.0] or ant.position.y in [0.0, 60.0]:
 				at_the_edge += 1
+	@warning_ignore("integer_division")
 	assert_lt(at_the_edge, steps / 50, "they turn away from the edge rather than walk along it")
 
 

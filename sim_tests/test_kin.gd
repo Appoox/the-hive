@@ -213,13 +213,13 @@ func test_both_are_kept():
 
 
 func test_the_same_seed_gives_the_same_family():
-	var prints := []
+	var families := []
 	for i in range(2):
 		_build()
 		world.flown = 1
 		_tick(30.0)
-		prints.append([Fingerprint.of(kin.worlds[0]), Fingerprint.of(kin.worlds[1])])
-	assert_true(prints[0] == prints[1])
+		families.append([Fingerprint.of(kin.worlds[0]), Fingerprint.of(kin.worlds[1])])
+	assert_true(families[0] == families[1])
 
 
 func test_it_refuses_bad_numbers():

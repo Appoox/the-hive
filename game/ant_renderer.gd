@@ -436,7 +436,7 @@ func _draw() -> void:
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
 	_shape.begin_frame()
-	_draw_the_dead(zoom, length_px)
+	_draw_the_dead(zoom)
 	if _drawn.is_empty():
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
@@ -536,7 +536,7 @@ func _tint(ant: Ant) -> Color:
 
 # Ants that have died and that nobody has carried off yet. What is left of a worm WormRenderer
 # draws, seeds BroodRenderer does, and insects FindsRenderer.
-func _draw_the_dead(zoom: float, length_px: float) -> void:
+func _draw_the_dead(zoom: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
 	for body in scene_sim.remains:

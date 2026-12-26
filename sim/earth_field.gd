@@ -80,17 +80,17 @@ func is_any_near(place: Vector2) -> bool:
 # Pours so many cubic tiles of it out here. It fills up a cone with its top above this place, so high
 # that just so much fits between that and what lies there already. Of what would come to lie in one of
 # these holes, or so close to it that it would slide in, nothing stays.
-func pour(place: Vector2, amount: float, entrances: Array[Entrance]) -> void:
-	if amount <= 0.0:
+func pour(place: Vector2, poured: float, entrances: Array[Entrance]) -> void:
+	if poured <= 0.0:
 		return
-	var reach := LOOKS_AROUND * pow(3.0 * amount / (PI * steepness), 1.0 / 3.0) + 1.0 / CELLS_PER_TILE
-	while not _pour_within(reach, place, amount, entrances):
+	var reach := LOOKS_AROUND * pow(3.0 * poured / (PI * steepness), 1.0 / 3.0) + 1.0 / CELLS_PER_TILE
+	while not _pour_within(reach, place, poured, entrances):
 		reach *= 1.6
 
 
 # The same, if it all comes to lie no further away than this. Otherwise it does nothing, and returns
 # false.
-func _pour_within(reach: float, place: Vector2, amount: float, entrances: Array[Entrance]) -> bool:
+func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[Entrance]) -> bool:
 	var cells := _cells_around(place, reach)
 	if not cells.has_area():
 		return true
@@ -108,7 +108,7 @@ func _pour_within(reach: float, place: Vector2, amount: float, entrances: Array[
 	# is added all the while.
 	var sorted := from.duplicate()
 	sorted.sort()
-	var left := amount * CELLS_PER_TILE * CELLS_PER_TILE
+	var left := poured * CELLS_PER_TILE * CELLS_PER_TILE
 	var top := sorted[0]
 	for i in range(1, sorted.size()):
 		var more := (sorted[i] - sorted[i - 1]) * i
