@@ -24,10 +24,12 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 
 | File | Size | What is in it |
 |---|---|---|
-| `game/pictures/food.png` | 512 × 1280 | All food, four pictures of each kind, each 128 × 128 |
+| `game/pictures/food.png` | 512 × 1408 | All food, four pictures of each kind, each 128 × 128 |
 | `game/pictures/plants.png` | 2048 × 2048 | All leaves, blossoms, blades and ears |
 | `game/pictures/bark_oak.png`, `bark_pine.png` | 1024 × 1024 each | The bark of both trees |
 | `game/pictures/needles.png` | 1024 × 1024 | Needles that lie under the pine |
+| `game/pictures/wounds.png` | 512 × 512 | What has hurt the bark of the pine, each 256 × 256: a broken branch above, beetle holes below. Those on the left are for a pine in the north, where resin runs down, and those on the right for one in the south |
+| `game/pictures/pebbles.png` | 512 × 512 | Sixteen small stones, each 128 × 128, for the hills around the entrances |
 | `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
 | `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
 | `art/splash.png` | 2400 × 1080 | What one sees while the game starts. On some screens the sides are cut off |
@@ -37,7 +39,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
 2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
 3. Commit the `.png` together with its `.import`.
-4. Never run `tools/draw_art.gd` with `food`, `plants` or `bark` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles` or `wounds` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
 **Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
 
@@ -101,6 +103,8 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | The foot of both trees: roots, the wall of bark, shade with spots of light | `game/surface_view/trunk_renderer.gd`, `trunk.gdshader`, out of the pictures of bark and needles. How the roots run: `sim/trunk.gd` | In the pictures |
 | Stones and twigs | `game/surface_view/obstacle.gdshader` | `stone_colour`, `lichen_colour`, `twig_colour` |
 | Small sticks | `game/surface_view/litter_renderer.gd` | `stick_colour` |
+| Small stones that lie about or cover a hill | `game/surface_view/pebble_renderer.gd`, out of `pebbles.png` | In the picture |
+| Resin: a broken branch or beetle holes in the bark, how it runs down from there, a drop of it in the jaws, and above a store | `game/resin_shape.gd`, and `wounds.png` for what has hurt the bark. Where they are: `game/resin_renderer.gd` | In the file |
 | Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |
 | Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
 | Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |
@@ -110,6 +114,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | What | Where | Colours |
 |---|---|---|
 | Soil, the dark edge around tunnels, stones, daylight in a shaft | `game/terrain.gdshader` | `soil_colour`, `soil_deep_colour`, `open_colour`, `open_deep_colour`, `rim_colour`, `rock_colour`, `rock_edge_colour` |
+| Clay: in the ground, dug up, on a wall, in the jaws. Dug up it colours the hill outside too | `game/terrain.gdshader` | `clay_colour`, `loose_clay_colour`, `clay_coat_colour`, `clay_load_colour` |
 | Loose dirt, and earth that flies when a worm digs | `game/terrain.gdshader`, `game/moving_earth.gd` | `spoil_colour`, `spoil_load_colour` |
 | Water, and how it runs down | `game/water.gdshader`, `game/rill.gd` | `water_colour`, `water_light_colour` |
 | The sky | `game/nest_view/nest_view.gd` | `sky_colour`, `night_sky_colour`, `cloudy_sky_colour` |

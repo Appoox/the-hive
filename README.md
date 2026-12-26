@@ -74,6 +74,16 @@ is a use for a stroke, a small hand shows it.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
+- **Small stones** lie about outside. Workers lay them on the hill around the entrance by
+  themselves, and you can help with the button. Rain washes less of a hill away that is covered
+  with them, and no worm digs in there.
+- **Clay** lies deep in the ground, and you see it by its red colour. Take some up like loose dirt,
+  hold the button, and run along a wall: that coats it. A worm that digs takes longer to break
+  through a coated wall, and less water runs in where the top of the shaft is coated. Workers coat
+  the walls beside their way up as well.
+- **Resin** drips from the pine at the edge of the map, where a branch has broken off or beetles have
+  bored holes. Take a drop to a store, and berries, mushrooms and bread stay good there four times
+  as long. The others go on along your trail. After a season a wound closes, and another opens.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take something up, put it down, drink, take hold of an insect, or close the
@@ -101,7 +111,8 @@ is a use for a stroke, a small hand shows it.
   red glow at the entrance is alarm in the nest. If you are far out, one of the others
   comes to fetch you.
 - **A closed tunnel** only holds a worm up, for about 20 seconds. And from the fourth on,
-  some come through the ground, from the side straight to the larvae. You see it crack
+  some come through the ground: they dig in from above where the earth is loose, on a bare hill or
+  after rain, and go straight down to the larvae. You see it crack
   open, and the others feel it. Where crumbs trickle from a wall, one is about to come through.
 - **A worm gets hungry too.** One that has hardly found anything comes back after a minute or
   two, thinner and weaker. After five minutes without a bite it dies, wherever it is, and is

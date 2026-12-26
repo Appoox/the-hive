@@ -162,6 +162,9 @@ res://
     plant.gd                #   One plant: its species, and how large it is
     soil.gd                 #   How rich the ground is, tile by tile (§10.8)
     trunk.gd                #   The foot of a tree at the edge of the map, with its roots (§10.9)
+    paving.gd               #   Small stones on the hills outside (§4.9)
+    clay.gd                 #   Clay from deep ground, and walls that are coated with it
+    resin.gd                #   Resin from the pine, for the stores
     weather.gd              #   Clouds and rain, and what they do (§10.5)
     water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
@@ -181,7 +184,7 @@ res://
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
-    pictures/               #   The pictures that it draws with: food, leaves and blossoms, bark and needles (§11.3)
+    pictures/               #   The pictures that it draws with: food, leaves and blossoms, bark and needles, small stones, wounds in the bark (§11.3)
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -196,6 +199,8 @@ res://
     waste_renderer.gd       #   Draws husks, bad food and sprouts (§8.9)
     food_pictures.gd        #   Where every crumb is in pictures/food.png
     plant_pictures.gd       #   Where every leaf and blossom is in pictures/plants.png
+    pebble_pictures.gd      #   Where every small stone is in pictures/pebbles.png
+    resin_shape.gd          #   What a drop of resin looks like, and resin_renderer.gd where they are (§4.9)
     plant_shape.gd          #   Which leaves, blossoms and fruit a plant has, by its species and the time of the year (§10.8)
     worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
     worm.gdshader
@@ -407,6 +412,28 @@ Note: air pockets create open regions disconnected from the nest. The distance f
 - **Food lies above the brood.** In harvester ant nests [seeds are stored in the middle depths and nearly all brood is in the deepest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0188630). So the granary is the second chamber and the nursery the lowest.
 
 Until v0.4 ours had five chambers. Now it is the nest of a young colony, with the upper three, and the brood in the third. The workers dig the rest as the colony grows (§4.4): by about 40 ants it has five to seven.
+
+### 4.9 What they build with
+
+Since v0.10 ants use three more things than the earth that they dig out. None of them is counted anywhere: one sees them where they are. What was decided is in §15.9, and which real ants do it is in `REAL_ANTS.md`.
+
+**Small stones on the hill** (`sim/paving.gd`). They lie about outside, and every rain washes about ten more of them free (`washed_free`). Every minute and a half (`goes_every`) a worker goes out by itself and lays up to four on the hill around an entrance, the bare places beside the hole first. So a hill is covered after 15 to 20 minutes, for a fifth of one worker's time. That is what the western harvester ant does, [probably against wind and heavy rain](https://antwiki.org/wiki/Pogonomyrmex_occidentalis).
+
+- **Rain takes hardly anything off** where they lie (`holds`), so the wall around the entrance stays whole.
+- **No worm digs in there** (§9), wet or dry. It has to find another place, or come through the entrance.
+- **Fresh earth buries them** (`buried_by`), and rain washes that off again. So a hill that still grows is never quite covered. A worm that breaks through tears them away for good.
+- Your ant can take up a stone and lay it with the button, anywhere.
+
+**Clay on the walls** (`sim/clay.gd`). The lowest third of the ground is clay (`share_of_ground`), about six tiles below the chambers that a colony begins with. Whoever digs there gets clay instead of loose dirt. Ants do not look for it. In a study the Florida harvester ant reached red clay at 1.5 metres, and [some of what it brought up ended in the walls further up](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0139922).
+
+- **A worker presses two fifths of its load into the walls beside its way up** (`pressed`), and drops the rest on the hill. That turns red there, so one sees outside how deep a nest goes.
+- **You press yours against any wall** for as long as the button is held, and your ant can run along it meanwhile. Where all walls near it are coated the button puts the clay down.
+- **A coated wall holds up a worm that digs** for up to 15 seconds (`worm_takes`), and the less of it is coated the shorter. With that you can guard the brood.
+- **Where the top of a shaft is coated less water runs in,** down to three tenths (`holds_water`).
+
+**Resin in the store** (`sim/resin.gd`). It only comes out where the bark of the pine (§10.9) is hurt: where a branch has broken off, or beetles have bored holes. A real pine keeps it under pressure in thin ducts in its wood, and [these carry it to a wound](https://research.fs.usda.gov/treesearch/50793), which it washes out and closes. There are six wounds at a time (`wounds`). Each bleeds for about a season (`bleeds_for`), and then a new one opens somewhere else, so one has to look for them again. In winter nothing flows. A drop that has been taken comes again after a minute and a half (`oozes_in`). Brought to a store it hangs from the ceiling there for eight minutes (`lasts`), and meanwhile berries, mushrooms and bread get old only a quarter as fast (`ages_by`). A wood ant brings such drops into its nest, and they [keep bacteria and fungus down](https://pmc.ncbi.nlm.nih.gov/articles/PMC2275180).
+
+- **You bring the first,** and lay a trail with it as with food. Whoever follows that to the pine brings one as well, for as long as there is fresh food at home and fewer than two drops (`wanted`). After that the trail fades. Nobody goes there without one.
 
 ---
 
@@ -792,7 +819,7 @@ One enemy type in v1. One.
 - **What it eats, in this order:** larvae that lie in the nest, then those that workers have in their jaws: it follows them to where they are taken, and takes a larva from whoever is cornered. Then crumbs from the store, and if there is nothing else, the queen. It takes about ten seconds to kill her, she flinches at every bite, and each leaves a wound that can be seen, and after that there will be no more larvae (§8.5). A worker that comes too close to its head is eaten in passing, but fills it only a quarter as much as a larva.
 - **If the way to what it is after gets closed** (§4.6), it digs through if the brood is behind there (since 25 December 2026). That holds it up for `through_time`, 20 seconds, longer if soldiers hang on to it, and then the tunnel is open again. If the brood is not there, it goes for the next thing on that list that it can still get at. If there is nothing to eat at all, it noses about along the walls for a quarter of a minute and then leaves.
 - **Big ones dig** (since 25 December 2026). From the fourth on (`digs_from`) one in two means to come in through the ground (`digs_chance`), at `dig_speed`, 0.6 tiles a second and past rocks if need be. The ground cracks and crumbles ahead of it (§11.3). Nobody in the nest sees it in there, but ants feel the ground tremble from `worm_felt`, 5 tiles away, and raise the alarm. That is about eight seconds before it breaks through. Real wormsnakes [are burrowers](https://en.wikipedia.org/wiki/Scolecophidia).
-  - **In where the earth is loose** (since v0.10; until then it came from the side of the nest's map). It follows a trail to the nest like any other, and then noses about above the nest for 9 to 30 seconds (`searches_for`), until it has found loose earth: a hill that no grass holds, or any ground after rain. A real blind snake [can only push through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/). There it breaks in, which tears the hill open, and digs down to the larvae. So the deeper these lie the longer it takes, and whoever is outside sees and smells it in time. If it finds no loose earth it goes in by the entrance.
+  - **In where the earth is loose** (since v0.10; until then it came from the side of the nest's map). It follows a trail to the nest like any other, and then noses about above the nest for 9 to 30 seconds (`searches_for`), until it has found loose earth: a hill that neither grass nor small stones hold (§4.9), or any ground after rain. A real blind snake [can only push through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/). There it breaks in, which tears the hill open, and digs down to the larvae. So the deeper these lie the longer it takes, and whoever is outside sees and smells it in time. If it finds no loose earth it goes in by the entrance.
   - **And out again, straight up.** Any big one that gets away does not go back through the tunnels but digs its way out from where it is, one and a half times as fast. Soldiers can hang on to its tail meanwhile.
   - **Each leaves a hole,** and that is an entrance without a wall: rain runs in, frost too, and the next worm can use it as well as the ants. It can be closed like any shaft (§4.6).
   - **Old holes fall in.** Every rain washes earth into those that hardly any ant has gone through since the last one, and after two and a half rains (`falls_in`) nobody gets through any more. Ants that use one keep it clear, and with a wall of earth around it it is an entrance for good. One that has fallen in can be dug open again.
@@ -946,7 +973,7 @@ Since v0.10. What happens outside leaves something behind, and most of it goes b
 
 **Hills of earth wear down** (`sim/earth_field.gd`). A rain washes about an eighth off every hill (`washes_off`). Most of that comes to lie right beside, so hills get flatter and wider. After about ten rains, 50 minutes, the wall around an entrance has gaps, and water runs in. Then the workers mend it, and you can at any time. That it lasts about an hour, and that the workers only begin when water has run in once, is decided.
 
-**Grass grows over them** where nobody has dropped anything for twenty minutes (`overgrown_in`), and holds the earth: rain takes nothing off there any more. Nor can a worm dig in there. In winter it does not grow.
+**Grass grows over them** where nobody has dropped anything for twenty minutes (`overgrown_in`), and holds the earth: rain takes nothing off there any more. Nor can a worm dig in there. In winter it does not grow. Small stones that ants lay on a hill do the same (§4.9), and between them no grass comes up.
 
 **Water stands in hollows** for two and a half minutes after a rain, up to twelve of them (`puddles`). There one walks less than half as fast (`in_puddle`). In winter they are frozen, and one walks across.
 
@@ -1071,7 +1098,7 @@ Everything that is drawn, and how to put something else in its place, is listed 
   - **While the view tips over** (§10.2) every ant is drawn as it is seen from there, point by point, instead of by one of the meshes made for the side and for above (`AntShape.draw_from`). At both ends that is the very same picture.
   - **An ant on a stone or a twig is seen to climb** (third round of v0.8, `game/surface_view/footing.gd`). It tilts with the ground under it: seen from above its body gets shorter on the way up and down, and lies back from its feet. It is a little larger the higher it is. And every ant outside has a shadow, which begins at its feet and falls on the stone, or down beside it. It is the same for the worm.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
-- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.
+- **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots. Since v0.10 the lowest third is red clay with pale patches, a coat of it on a wall is smooth and lumpy, and dug up it is lighter and redder than other dirt (§4.9). Still procedural coloured shapes, not final art.
 
 ### 11.4 Audio
 
@@ -1433,15 +1460,16 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Plants** (§10.8): any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries more of its kind: "Make the number of seeds random as in nature, but fertile land should have more". They are large, up to four tiles wide, with leaves above the ants. A few wild ones stand far out from the beginning. Close together they stay smaller, the smallest die, and there is no limit to how many there can be.
 - **Variety in the plants:** violets, flowers that carry nothing, more plants with food, no two alike, and "different leafs as well".
 - **Trees at the edge of the map** (§10.9). One sees the foot of each: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
-- **Building materials, still to be built:** small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
+- **Building materials** (§4.9): small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
 - **Each worm is 1.3 times as strong as the last** instead of 1.2. First it was to be 1.4, but longer games showed that no colony would last with that (§9).
 - **Two trees instead of one:** an oak at one edge of the map and a pine at the opposite one, because resin comes from pines, and leaves and acorns do not. And **no worm digs in** where a hill is covered with small stones.
-- **Climbing and cutting plants, still to be built.** One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
+- **Climbing and cutting plants, still to be built.** One can climb them, "all twelve", seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. What lives for several years grows again from the root in the next spring, and what lives for one year is gone. But "repeatedly cutting should kill the plants", and so it is in nature: [each cut uses up what the root has stored](https://www.butbn.cas.cz/klimes/2002c.pdf). A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. The roof is laid by "workers by themselves", out of needles, fallen leaves and what you cut. They go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
 - **3D: not in this game.** "For now, just curious. Maybe we will push that to a V3 of the game", and "Later, finish v0.10 first". What was laid out is in §17.
 - **Stones on the hill** are laid by "workers by themselves", as the western harvester ant does it.
 - **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
-- **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there.
+- **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there. And it comes "from wounds you can see", which close after about a season, while new ones open somewhere else.
 - **Thief ants stay silent** (§9.1), as they are in nature.
+- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them, so a scene is made in Blender to see what that would give. Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
 - **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).
@@ -1509,6 +1537,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Waste in detail** (§8.9) — the decisions are in §15.9. That two workers at a time carry it out, how far from the entrance they begin the heap, and that everything outside has rotted after 25 minutes are defaults I added.
 - **How worms dig in and out in detail** (§9) — the decisions are in §15.9. That one searches for at least nine seconds, that grass keeps it out, that it tears the hill open, that it digs out faster than in, that soldiers can hang on to its tail, and that a hole counts as used if six ants have gone through since the last rain are defaults I added.
 - **Plants in detail** (§10.8) — the decisions are in §15.9. How long everything takes, that every tenth seed gets lost, that workers leave alone what you have just put down, that a quarter of the seeds under the snow come up, which ground is rich from the beginning, that waste enriches it, which species there are and which die in winter, that dandelions fly furthest, that flowers live for three years, and by how much more insects come are defaults I added.
+- **What ants build with, in detail** (§4.9) — the decisions are in §15.9. How many stones a hill takes, that one worker goes for some every minute and a half, that fresh earth buries them and rain brings them back, how much of its clay a worker presses into walls, that water is kept out by the top of the shaft alone and by how much, how long a coated wall holds up a worm, how many wounds the pine has, that resin hangs from the ceiling and dries up, how long that takes, and that nobody goes for it without a trail are defaults I added.
 - **Trees in detail** (§10.9) — the decisions were two trees at opposite edges, one sees the foot of each, and nuts, leaves and twigs fall mostly there. How large they are, how many roots they have, that they stand in the north and in the south, that ants climb over the roots and not up the bark, that nuts from nowhere become acorns, that those are fetched piece by piece, that mushrooms stand there, and the shade are defaults I added.
 
 ---

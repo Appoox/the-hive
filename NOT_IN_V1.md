@@ -25,7 +25,8 @@ list, say so instead of building it.
    paths stay out.
 5. **No roots, clay layers, or buried food** in the dirt. Soil, rock and air
    pockets only. Decided on 25 December 2026: there are seeds to dig up now
-   (`DESIGN.md` §4.7).
+   (`DESIGN.md` §4.7). Decided on 26 December 2026: the lowest third of the ground is
+   clay (§4.9). Roots are only to be seen outside (§10.9).
 6. **No hard bedrock layer.** Depth-scaled dig time instead.
 
 ## Colony
@@ -44,7 +45,7 @@ list, say so instead of building it.
     Decided on 25 December 2026: there are three kinds of food now, seeds, sweet drops and
     insects (`DESIGN.md` §8.8). Building material and water stay out. Decided on 26 December
     2026: in v0.10 ants lay small stones on their hill, bring in resin, and coat walls with
-    clay (`DESIGN.md` §15.9). None of it is counted.
+    clay (`DESIGN.md` §4.9). None of it is counted.
 13. **No hard population cap.** The ceiling emerges from food and map size.
 
 ## Player and control

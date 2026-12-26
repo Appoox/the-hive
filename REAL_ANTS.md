@@ -17,12 +17,13 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Animal | Where it lives | What ours have from it |
 |---|---|---|
 | **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds, and those that sprout for the larvae. Winter in the lowest chambers, husks on a heap |
-| **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again |
+| **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again. Small stones on the hill |
 | **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Seeds that get lost on the way home, and a waste heap on which plants grow |
 | **Red ant**, *Myrmica rubra* | Europe | Keeps to its own entrance. Plants violets |
-| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Decided: plant parts that are dropped for others to gather, and the fungus |
+| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Decided: plant parts that are dropped for others to gather, and the fungus |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
 | **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short. Decided: a roof of plant pieces, and felling plants |
+| **Another wood ant**, *Formica paralugubris* | The Alps and the Jura | Resin in the store |
 | **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus* | Middle East; North America | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun |
 | **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
 | **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Decided: the rival colony |
@@ -45,6 +46,16 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | How an ant digs | Red fire ant: [with its jaws, and it pushes the earth back with its front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/) | |
 | Loose dirt that is carried out, and heaps around the entrance | Leaf-cutting ant *Atta vollenweideri*: [up in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/) | Ours carry each load all the way |
 | Closing a tunnel | *Forelius pusillus* in Brazil: [some stay outside in the evening and kick sand into the hole](https://phys.org/news/2008-09-puzzle-ants-suicide-mission.html). *Stenamma*: [plugs its nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | Ours bring down the ceiling, and inside the nest |
+
+### What they build with
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Small stones on the hill around the entrance | Western harvester ant: [covers its hill with them, probably against wind and heavy rain](https://antwiki.org/wiki/Pogonomyrmex_occidentalis). Nobody seems to have tested that | They keep big worms out as well |
+| Clay from deep down, some of which ends up in walls further up | Florida harvester ant: it does not look for it. What it digs below is dropped and picked up again on the way up, and [some of it stays in the walls and floors there](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0139922). In that study a nest reached red clay at a depth of about 1.5 metres | Ours press a part of each load into the walls beside them |
+| Walls that are coated with clay | Leaf-cutting ant *Atta vollenweideri*: [coats loose, sandy walls with clay that it is offered](https://link.springer.com/article/10.1007/s10905-011-9290-8), in a lab | It holds up worms, and keeps water out |
+| Resin in the store | Wood ant *Formica paralugubris*: drops of it among the needles of its nest [keep bacteria and fungus down](https://pmc.ncbi.nlm.nih.gov/articles/PMC2275180) | It keeps food good. The real ones bring it by themselves, and ours only along your trail |
+| Resin comes only from wounds in the bark | Pines, not ants: they keep it under pressure in ducts in their wood, and [these carry it to a wound](https://research.fs.usda.gov/treesearch/50793) | A wound of ours bleeds for a season |
 
 ### Finding the way
 
@@ -160,17 +171,13 @@ Agreed on 26 December 2026 for the version with the fungus: at the start you cho
 
 What that means for the game is still to be decided.
 
-### What they build with
+### What else ants build with
 
-Asked about on 26 December 2026. Ours only use the earth that they dig out, and a roof of plant pieces is decided. The rest is here to choose from.
+Asked about on 26 December 2026. Ours use small stones, clay and resin now, besides the earth that they dig out (§2, "What they build with"), and a roof of plant pieces is decided. The rest is here to choose from.
 
 | Ant | Material | What for |
 |---|---|---|
-| Western harvester ant | Earth, covered with small stones from around the nest | [Probably against wind and heavy rain](https://antwiki.org/wiki/Pogonomyrmex_occidentalis). Nobody seems to have tested that |
 | Wood ants, thatching ant | Needles, twigs and stalks | [Hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) |
-| Wood ant *Formica paralugubris* | Drops of tree resin among the needles | [Keep bacteria and fungus in the nest down](https://pmc.ncbi.nlm.nih.gov/articles/PMC2275180) |
-| Leaf-cutting ant *Atta vollenweideri* | Clay that it was offered in a lab | [Coats loose, sandy walls with it](https://link.springer.com/article/10.1007/s10905-011-9290-8) |
-| Florida harvester ant | Soil from deep down | It does not look for it. What it digs below is dropped and picked up again on the way up, and [some of it ends up in the walls and floors further up](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0139922). In that study a nest reached red clay at a depth of about 1.5 metres |
 | Jet ant, *Lasius fuliginosus* | Cardboard from crumbs of wood, spit and honeydew | [The walls of its nest, inside hollow trees](https://link.springer.com/article/10.1007/s13592-023-01037-5) |
 | Weaver ants, *Oecophylla* | Living leaves, glued with silk from their larvae | [Nests up in the trees](https://en.wikipedia.org/wiki/Weaver_ant) |
 | Carpenter ants, *Camponotus* | None: they [hollow out wood, and do not eat it](https://ohioline.osu.edu/factsheet/hyg-2063) | Galleries inside a trunk |

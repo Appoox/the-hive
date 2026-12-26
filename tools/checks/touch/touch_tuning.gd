@@ -327,6 +327,12 @@ func _values():
 		users[name] = func(): return float(_driver.world.surface.litter.get(name))
 	for name in ["roots_in", "grows_in", "widest", "dies_below", "withers_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "loses", "young_ones", "draws_insects", "violet_fills"]:
 		users[name] = func(): return float(_driver.world.surface.plants.get(name))
+	for name in ["goes_every", "fetches_from", "washed_free", "holds", "buried_by"]:
+		users[name] = func(): return float(_driver.world.paving().get(name))
+	for name in ["share_of_ground", "pressed", "covers", "press_speed", "holds_water", "worm_takes"]:
+		users[name] = func(): return float(_driver.world.clay().get(name))
+	for name in ["wounds", "oozes_in", "bleeds_for", "lasts", "ages_by", "wanted"]:
+		users[name] = func(): return float(_driver.world.resin().get(name))
 	for name in ["crown", "falls_near", "shade", "leaves_far"]:
 		users[name] = func(): return float(_driver.world.surface.get(name))
 	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:
