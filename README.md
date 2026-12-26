@@ -61,8 +61,8 @@ leave the app, and stands still until you are back.
 You are the ant with the cyan outline, one of the colony's workers. The first time there
 is a use for a stroke, a small hand shows it.
 
-- **Drag** to crawl, and up the shaft to go out. On the surface you walk
-  wherever you drag. Walk onto the dark hole to go back in. While it is off
+- **Drag** to crawl, and up the shaft to go out: the view tips over until you see the ground
+  from above. On the surface you walk wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
 - **Golden, light green and reddish strands** are the smell of food: of seeds, of something
   sweet, and of a dead insect. The wind carries it off, and turns every few minutes. Go

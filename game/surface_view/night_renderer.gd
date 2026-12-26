@@ -55,7 +55,7 @@ func _process(_delta: float) -> void:
 
 # All of the screen, and a little more.
 func _draw() -> void:
-	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(tile_render_size)
+	var view := (get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).grow(tile_render_size)
 	var corners := PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
 	var places := PackedVector2Array()
 	for corner in corners:

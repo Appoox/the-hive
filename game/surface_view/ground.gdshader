@@ -21,6 +21,13 @@ uniform vec4 ground_dry_colour : source_color;    // dry, bare patches
 uniform vec4 soil_colour : source_color;          // what the ants have brought up
 uniform vec4 hole_colour : source_color;
 uniform float grain_strength = 0.16;
+// While the view tips over (Tipping): how far up something is seen for every tile that it is high, in the
+// ground's own squashed pixels; between which lines there is any ground, from the horizon to the cut; the
+// colour of the air, and how much of that lies over what is far away; and how flat it all is seen, as a share.
+uniform float slant = 0.0;
+uniform vec2 between = vec2(-1e9, 1e9);
+uniform vec4 haze_colour : source_color = vec4(0.0);
+uniform float flatness = 1.0;
 
 // Look constants in pixels at 1x zoom: grain a pixel or two across, tufts about a
 // tile across, and patches of many tiles. Art, not feel or balance, so they live
@@ -39,6 +46,14 @@ const vec2 COVERS = vec2(0.015, 0.075);
 const vec2 LIGHT_TO = vec2(0.61, 0.79);
 const float FEELS = 0.16;
 const float SHADES = 0.62;
+// No heap is higher than this, in tiles. In how many steps it is looked for along a line that comes down from
+// above, and from how far away at most, in tiles: seen almost from the side that line is so flat that it
+// would step over whole hills otherwise.
+const float HIGHEST = 1.4;
+const int STEPS = 24;
+const float LOOKS_AHEAD = 6.0;
+// How far down from the horizon the haze reaches, in tiles of the picture.
+const float HAZE_REACHES = 1.3;
 // Around a hole the ground is trodden bare and full of crumbs, out to so many of its radii.
 const float TRODDEN = 2.1;
 
@@ -122,8 +137,28 @@ vec3 with_hole(vec2 p, vec3 colour, float out_from, float edge) {
 	return mix(colour, mix(hole_colour.rgb, soil_colour.rgb * 0.45, smoothstep(0.55, 1.0, out_from)), hole);
 }
 
+// Which place on the ground is seen here, if one looks at it aslant: the first that a line from whoever looks on
+// meets, and that comes down from the front.
+vec2 met_by(vec2 p) {
+	float step_high = min(HIGHEST, LOOKS_AHEAD / slant) / float(STEPS);
+	float above = 0.0;
+	for (int i = STEPS; i > 0; i--) {
+		float high = step_high * float(i);
+		vec2 there = p + vec2(0.0, high * slant * tile_px);
+		// What lies in front of the cut is not there.
+		float over = there.y > between.y ? high : high - earth_at(there);
+		if (over <= 0.0) {
+			// Between this step and the one before.
+			float back = i < STEPS ? step_high * -over / max(above - over, 1e-4) : 0.0;
+			return p + vec2(0.0, (high + back) * slant * tile_px);
+		}
+		above = over;
+	}
+	return p;
+}
+
 void fragment() {
-	vec2 p = local_px;
+	vec2 p = slant > 0.0 ? met_by(local_px) : local_px;
 	// How large a pixel of the screen is here. Asked outside the loop below: inside one,
 	// what neighbouring pixels do cannot be compared.
 	float pixel_size = max(length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071, 1e-4);
@@ -143,5 +178,7 @@ void fragment() {
 			colour = with_hole(p, colour, out_from, max(pixel_size / entrances[i].z, 1e-4));
 		}
 	}
-	COLOR = vec4(colour, 1.0);
+	float down = (p.y - between.x) / tile_px * flatness;
+	colour = mix(colour, haze_colour.rgb, haze_colour.a * (1.0 - smoothstep(0.0, HAZE_REACHES, down)));
+	COLOR = vec4(colour, step(between.x, p.y));
 }

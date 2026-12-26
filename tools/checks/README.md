@@ -53,6 +53,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh night` (`out=<dir>`) | the sun and the moon among the numbers, the sky over the nest, and the dark outside | 4 |
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
+| `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh eating` (`out=<dir>`) | an ant that eats at the heap, feeds another, a larva that is fed, a queen who is fed and one who starves, and yours that gets faint | 9 |

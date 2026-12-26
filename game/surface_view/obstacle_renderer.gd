@@ -1,7 +1,7 @@
 # game/surface_view/obstacle_renderer.gd
 # Draws the stones and twigs on the surface (DESIGN.md §10.1, §11.3), using
-# game/surface_view/obstacle.gdshader. They never change, so all of them are one mesh,
-# made once.
+# game/surface_view/obstacle.gdshader. They hardly ever change, so all of them are one mesh,
+# made once (rebuild).
 #
 # To the sim each is the ground within `radius` of a straight line (Obstacle). Here a
 # stone's edge wavers a little and a twig is slightly crooked, but never so much that an
@@ -38,6 +38,12 @@ const STUB_TURN := 0.75
 const SHADOW_FALL := Vector2(0.3, 0.42)
 const SHADOW_SPREAD := 0.28
 const STONE_HEIGHT := 0.6
+# How far out from its middle line a stone or a twig has points, as shares of the way to its edge, so that its
+# back is round while the view tips over. And what counts as 1 for how high a point is (obstacle.gdshader).
+const RINGS: Array[float] = [0.0, 0.45, 0.75, 0.93, 1.0]
+const SHADOW_RINGS: Array[float] = [0.0, 1.0]
+const ACROSS: Array[float] = [-1.0, -0.8, 0.0, 0.8, 1.0]
+const HIGHEST := 4.0
 
 # Set by the owning view before this enters the tree.
 var scene_sim: SurfaceSim
@@ -63,6 +69,18 @@ func set_look(look: Dictionary) -> void:
 
 
 func _ready() -> void:
+	material.set_shader_parameter("tile_px", tile_render_size)
+	rebuild()
+
+
+# Makes the mesh anew, after something has come, gone or moved.
+func rebuild() -> void:
+	_mesh.clear_surfaces()
+	_points.clear()
+	_out_from.clear()
+	_colours.clear()
+	_triangles.clear()
+	queue_redraw()
 	if scene_sim.obstacles.is_empty():
 		return
 	# All the shadows first, so that none falls on another thing.
@@ -86,7 +104,8 @@ func _draw() -> void:
 		draw_mesh(_mesh, null)
 
 
-# A stone is a band of triangles from its line out to its edge.
+# A stone is rings of triangles from its line out to its edge. Those on its far side come first, so that its near
+# side hides them when it is seen aslant.
 func _add_stone(stone: Obstacle, index: int, is_shadow: bool) -> void:
 	var half := (stone.to - stone.from) / 2.0
 	var middle := (stone.from + stone.to) / 2.0
@@ -96,19 +115,29 @@ func _add_stone(stone: Obstacle, index: int, is_shadow: bool) -> void:
 	var colour := Color(SHADOW if is_shadow else STONE, 0.0, _chance(index, 0))
 	var most := minf(stone.radius * WAVER, MOST_WAVER)
 	var count := maxi(ceili((TAU * stone.radius + half.length() * 4.0) / EDGE_STEP), 20)
+	var rings := SHADOW_RINGS if is_shadow else RINGS
 	var first := _points.size()
 	for i in range(count + 1):
-		var turn := TAU * i / count
+		# From the north round to the north.
+		var turn := TAU * i / count - PI / 2.0
 		var way := Vector2.from_angle(turn)
 		# Of the line's two ends the one on this side.
 		var from := middle + (half if way.dot(across) >= 0.0 else -half)
 		var waver := 0.0
 		for wave in range(WAVES.size()):
 			waver += sin(turn * WAVES[wave] + _chance(index, wave + 1) * TAU) * most / WAVES.size()
-		_add_point(from + off, Vector2.ZERO, colour)
-		_add_point(from + off + way * (stone.radius + waver + spread), way, colour)
-		if i > 0:
-			_add_square(first + i * 2 - 2)
+		for ring in rings:
+			var high := 0.0 if is_shadow else stone.height_at(from + way * stone.radius * ring)
+			_add_point(from + off + way * (stone.radius + waver + spread) * ring, way * ring, Color(colour, high / HIGHEST))
+	# From the outside in on its far side, which is hidden behind its top, and from the inside out on the near one.
+	var order: Array[int] = []
+	for i in range(1, count + 1):
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return absf(a - (count + 1) / 2.0) > absf(b - (count + 1) / 2.0))
+	for i in order:
+		var is_far := absf(i - (count + 1) / 2.0) > count / 4.0
+		for ring in range(rings.size() - 1):
+			_add_square(first + (i - 1) * rings.size() + (rings.size() - 2 - ring if is_far else ring), rings.size())
 
 
 # A twig is a row of straight pieces, thinner toward one end, with round ends and a few
@@ -141,20 +170,28 @@ func _add_branch(middles: PackedVector2Array, radius: float, index: int, is_shad
 	var first := _points.size()
 	for i in range(middles.size()):
 		var thickness := lerpf(1.0, THIN_END, i / float(middles.size() - 1)) * radius + spread
-		for side: float in [-1.0, 0.0, 1.0]:
-			var out := along.orthogonal() * side
-			_add_point(middles[i] + off + out * thickness, out, colour)
-		if i > 0:
-			_add_square(first + i * 3 - 3, 3)
-			_add_square(first + i * 3 - 2, 3)
+		for side in ACROSS:
+			# The far side first.
+			var out := along.orthogonal() * side * (1.0 if along.orthogonal().y > 0.0 else -1.0)
+			_add_point(middles[i] + off + out * thickness, out, Color(colour, 0.0 if is_shadow else _round(absf(side)) * thickness / HIGHEST))
+	for across in range(ACROSS.size() - 1):
+		for i in range(1, middles.size()):
+			_add_square(first + (i - 1) * ACROSS.size() + across, ACROSS.size())
 	for end in [[middles[0], -along, 1.0], [middles[-1], along, THIN_END]]:
 		var start := _points.size()
-		_add_point(end[0] + off, Vector2.ZERO, colour)
+		_add_point(end[0] + off, Vector2.ZERO, Color(colour, 0.0 if is_shadow else _round(0.0) * radius * end[2] / HIGHEST))
 		for i in range(CAP_POINTS + 1):
 			var way: Vector2 = end[1].rotated(PI * (i / float(CAP_POINTS) - 0.5))
-			_add_point(end[0] + off + way * (radius * end[2] + spread), way, colour)
+			_add_point(end[0] + off + way * (radius * end[2] + spread), way, Color(colour, 0.0))
 			if i > 0:
 				_triangles.append_array([start, start + i, start + i + 1])
+
+
+# How high the back of a twig is so far out from its middle, as a share of its radius (Obstacle.height_at).
+static func _round(out: float) -> float:
+	var up := sqrt(maxf(1.0 - out * out, 0.0))
+	var eased := Obstacle.EDGE_EASED[Obstacle.Kind.TWIG]
+	return Obstacle.STEEPNESS[Obstacle.Kind.TWIG] * (up - eased * log((up + eased) / eased))
 
 
 func _add_point(place: Vector2, out_from: Vector2, colour: Color) -> void:

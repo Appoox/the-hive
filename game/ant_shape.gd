@@ -96,6 +96,42 @@ const MOST_NEW := 4
 # In a key, that it is without its legs.
 const WITHOUT_LEGS := 4
 
+# How an ant lies to someone who looks on from anywhere, between the side and above: while the view tips over
+# (Tipping). At either end of that it looks just like its mesh.
+class Seen:
+	# Where one body length ahead, up and to its right is seen, in pixels, and how much nearer to whoever looks
+	# on that is, in body lengths.
+	var ahead := Vector2.ZERO
+	var up := Vector2.ZERO
+	var aside := Vector2.ZERO
+	var nearer := Vector3.ZERO
+	# From the side it is seen a little askew (OBLIQUE, FAR_IS_LOWER): which way, and how much of that is left.
+	var askew := Vector2.ZERO
+	var from_side := 0.0
+
+	# Where this point of the ant is seen, from its middle on the ground, in pixels.
+	func at(point: Vector3) -> Vector2:
+		var near := nearer.dot(point)
+		return ahead * point.x + up * point.y * (1.0 + minf(near, 0.0) * FAR_IS_LOWER * from_side) + aside * point.z + askew * near * OBLIQUE * from_side
+
+	# A part of its body, which is an ellipsoid, and so an ellipse from anywhere: as a transform from a circle
+	# with a radius of 1. The part's own length lies along x in that, as nearly as it can.
+	func part(of: Array, bob: float) -> Transform2D:
+		var axes: Array[Vector2] = [ahead * float(of[2]), up * float(of[3]), aside * float(of[4])]
+		var along := axes[0].normalized() if axes[0].length() > 0.1 * axes[1].length() else Vector2.RIGHT
+		var across := along.orthogonal() * -1.0
+		# What it measures along and across, and how much the one goes with the other.
+		var long := 0.0
+		var wide := 0.0
+		var both := 0.0
+		for axis in axes:
+			long += axis.dot(along) * axis.dot(along)
+			wide += axis.dot(across) * axis.dot(across)
+			both += axis.dot(along) * axis.dot(across)
+		var reach := sqrt(maxf(long, 1e-6))
+		return Transform2D(along * reach + across * both / reach, across * sqrt(maxf(wide - both * both / (reach * reach), 1e-6)), at(Vector3(of[0], float(of[1]) + bob, 0.0)))
+
+
 # A worker's length on screen, in pixels, and in tiles. A new size drops every mesh, because
 # they are made for one size.
 var length_px := 0.0:
@@ -206,6 +242,37 @@ func hind_part(of_look: Vector3i) -> Transform2D:
 	return Transform2D(ellipse_there[2], ellipse_there[1], 0.0, ellipse_there[0])
 
 
+# Draws an ant as it is seen from anywhere, with an edge of this width added all round. There are no meshes for
+# that, because it looks different in every frame.
+func draw_from(canvas: CanvasItem, of_look: Vector3i, seen: Seen, tint: Color, edge_px := 0.0) -> void:
+	for line: Array in _lines(of_look, 0.0):
+		var points := PackedVector2Array()
+		for point: Vector3 in line[0]:
+			points.append(seen.at(point))
+		canvas.draw_polyline(points, tint, _width(line[1], edge_px), true)
+		# Round ends and knees.
+		for point in points:
+			canvas.draw_circle(point, _width(line[1], edge_px) / 2.0, tint)
+	for part: Array in _parts(of_look):
+		var there := seen.part(part, _bob(of_look))
+		var outline := PackedVector2Array()
+		for unit in _circle:
+			outline.append(there * unit + (there.basis_xform(unit).normalized() * edge_px if edge_px > 0.0 else Vector2.ZERO))
+		canvas.draw_colored_polygon(outline, tint)
+		outline.append(outline[0])
+		canvas.draw_polyline(outline, tint, 1.0, true)
+
+
+# Its hind part as seen from there, like hind_part().
+func hind_part_from(of_look: Vector3i, seen: Seen) -> Transform2D:
+	return seen.part(BODY[-1], _bob(of_look))
+
+
+# How many pixels one of its body lengths is: a soldier is larger.
+func size_of(of_look: Vector3i) -> float:
+	return _scale(of_look)
+
+
 # How thick a leg is, in pixels, with an edge of this width all round.
 func leg_width(edge_px := 0.0) -> float:
 	return _width(LEG_WIDTH, edge_px)
@@ -229,39 +296,55 @@ static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
 # --- Building one ---------------------------------------------------------------------------
 
 func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
+	var view := _view(of_look)
+	for line: Array in _lines(of_look, view.z):
+		var points := PackedVector2Array()
+		for point: Vector3 in line[0]:
+			points.append(_seen_upright(point, of_look, view))
+		shape.add_line(points, _width(line[1], edge))
+	for part: Array in _parts(of_look):
+		_add_part(shape, part, of_look, view, Vector3(0.0, _bob(of_look), 0.0), edge)
+
+
+# The parts of its body.
+static func _parts(of_look: Vector3i) -> Array:
+	return BODY + [SOLDIER_HEAD if of_look.x & 2 == 2 else HEAD]
+
+
+# Its legs, feelers and jaws, where they are in space when it leans into the ground by so much. Each is a line
+# through three points, and how thick that is, in body lengths.
+func _lines(of_look: Vector3i, lean: float) -> Array[Array]:
 	var is_soldier := of_look.x & 2 == 2
 	@warning_ignore("integer_division")
 	var pose := of_look.y / 100 as Pose
 	var frame := of_look.y % 100
-	var view := _view(of_look)
 	var bob := Vector3(0.0, _bob(of_look), 0.0)
 	var jaws := SOLDIER_JAWS if is_soldier else 1.0
+	var lines: Array[Array] = []
 	for side: float in [1.0, -1.0]:
 		for i in range(LEGS.size() if of_look.x & WITHOUT_LEGS == 0 else 0):
 			var leg := _leg(i, side, pose, frame)
 			# The body rises and leans, and the feet stay on the ground.
-			var hip := _leaned(leg[0] + bob, view.z)
+			var hip := _leaned(leg[0] + bob, lean)
 			var knee := leg[1] + bob * 0.5
-			if view.z != 0.0:
-				knee.y = maxf(lerpf(knee.y, hip.y + LOW_KNEE, view.z / MOST_LEAN), leg[2].y + 0.05)
-			shape.add_line(PackedVector2Array([_seen_upright(hip, of_look, view), _seen_upright(knee, of_look, view),
-				_seen_upright(leg[2], of_look, view)]), _width(LEG_WIDTH, edge))
-		var feeler := PackedVector2Array()
-		var jaw := PackedVector2Array()
+			if lean != 0.0:
+				knee.y = maxf(lerpf(knee.y, hip.y + LOW_KNEE, lean / MOST_LEAN), leg[2].y + 0.05)
+			lines.append([PackedVector3Array([hip, knee, leg[2]]), LEG_WIDTH])
+		var feeler := PackedVector3Array()
+		var jaw := PackedVector3Array()
 		for k in range(3):
 			var tip := FEELER[k]
 			if is_soldier:
 				tip += Vector3(0.03, 0.03, 0.03)  # On a head that is larger.
-			feeler.append(_seen(Vector3(tip.x, tip.y, tip.z * side) + _feeler_swing(k, side, pose, frame) + bob, of_look, view))
+			feeler.append(_leaned(Vector3(tip.x, tip.y, tip.z * side) + _feeler_swing(k, side, pose, frame) + bob, lean))
 			var bite := JAW[0] + (JAW[k] - JAW[0]) * jaws
 			if is_soldier:
 				bite.x += SOLDIER_JAWS_AHEAD
 			bite.z += _gape(pose, frame) * jaws * k * 0.5
-			jaw.append(_seen(Vector3(bite.x, bite.y, bite.z * side) + bob, of_look, view))
-		shape.add_line(feeler, _width(FEELER_WIDTH, edge))
-		shape.add_line(jaw, _width(JAW_WIDTH * jaws, edge))
-	for part: Array in BODY + [SOLDIER_HEAD if is_soldier else HEAD]:
-		_add_part(shape, part, of_look, view, bob, edge)
+			jaw.append(_leaned(Vector3(bite.x, bite.y, bite.z * side) + bob, lean))
+		lines.append([feeler, FEELER_WIDTH])
+		lines.append([jaw, JAW_WIDTH * jaws])
+	return lines
 
 
 # One part of the body: an ellipsoid, and so an ellipse from any side.

@@ -5,13 +5,18 @@
 // UV says where on the thing a pixel is, seen from its middle line: which way out from
 // it, and how far, from 0 on that line to 1 at the edge. COLOR says what it is: r is
 // 0 for a stone, 0.5 for a twig and 1 for a shadow, g is which way a twig points, from
-// 0 to 1 for half a turn, and b is how light this one is among its kind.
+// 0 to 1 for half a turn, b is how light this one is among its kind, and a how high this place on it is, as a
+// share of HIGHEST tiles.
 shader_type canvas_item;
 
 uniform vec4 stone_colour : source_color;
 uniform vec4 lichen_colour : source_color;
 uniform vec4 twig_colour : source_color;
 uniform vec4 shadow_colour : source_color;
+// While the view tips over (Tipping), as in ground.gdshader.
+uniform float slant = 0.0;
+uniform vec2 between = vec2(-1e9, 1e9);
+uniform float tile_px = 100.0;
 
 const vec3 LIGHT_FROM = vec3(-0.46, -0.6, 0.65);
 // Look constants in pixels at 1x zoom: how large the facets of a stone are, its bumps
@@ -22,10 +27,13 @@ const float GRAIN_PX = 1.6;
 const float LICHEN_PX = 30.0;
 const vec2 STREAK_PX = vec2(34.0, 2.6);
 
+const float HIGHEST = 4.0;
+
 varying vec2 local_px;
 
 void vertex() {
 	local_px = VERTEX;
+	VERTEX.y -= COLOR.a * HIGHEST * tile_px * slant;
 }
 
 // As in terrain.gdshader: no sin(), which breaks up on mobile GPUs at large
@@ -118,4 +126,5 @@ void fragment() {
 		colour *= 1.0 - 0.35 * smoothstep(0.86, 1.0, rim);
 		COLOR = vec4(colour, clamp((1.0 - rim) / pixel_size, 0.0, 1.0));
 	}
+	COLOR.a *= step(between.x, local_px.y) * step(local_px.y, between.y);
 }

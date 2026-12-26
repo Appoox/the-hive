@@ -37,6 +37,11 @@ const FADE_LAYER := 1
 const HUD_LAYER := 2
 const TOOLS_LAYER := 3
 const START_LAYER := 4
+# While the view tips over the surface lies behind the nest, and the sky behind both.
+const BEHIND_NEST := -8
+const BEHIND_ALL := -9
+# How much air lies over the ground at the horizon, seen from the side.
+const HAZE := 0.75
 # Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
 const JAWS_AHEAD := 0.55
 const JAWS_HIGH := 0.24
@@ -132,9 +137,12 @@ const KEEPS_EVERY := 60.0
 # How often the front feet of an ant that goes on digging go round, in rounds a second. How
 # its legs step when it walks follows from how far it goes (AntShape).
 @export_range(0.0, 8.0) var rakes_per_second := 2.2
-# When the ant goes through the entrance the view of the other scene fades in from the
-# dark, in this many seconds.
+# When the view goes somewhere else at once, as to another ant or to the other nest, it fades in from
+# the dark, in this many seconds.
 @export_range(0.0, 2.0) var fade_time := 0.35
+# How long the view takes to tip over from the nest to the surface and back, in seconds. With 0 it goes dark
+# for a moment instead.
+@export_range(0.0, 3.0) var tip_time := 1.1
 @export var fade_colour := Color(0.06, 0.04, 0.03)
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
 # on tuning.json alone. On, they are still hidden until the numbers at the top have been
@@ -156,6 +164,7 @@ var _driver: WorldDriver
 var _tile_size := 1.0
 var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
+var _obstacle_renderer: ObstacleRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
@@ -185,6 +194,13 @@ var _hands: Hands
 var _is_steered_on_right := false
 var _thumb_input: ThumbInput
 var _camera: CameraController
+var _ant_renderers: Dictionary[SceneSim.SceneId, AntRenderer] = {}
+# While the view tips over from one scene to the other: how, or null. And the ant that it follows, by its ID:
+# it only tips over to go along with that one, and not to another one that you go on as.
+var _tipping: Tipping
+var _follows := -1
+# The sky, for as long as there is something between that and the nest.
+var _sky: Polygon2D
 var _fade: ColorRect
 var _colony_overlay: ColonyOverlay
 var _tuning_overlay: TuningOverlay
@@ -428,6 +444,9 @@ func _clear() -> void:
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
 	_brood_renderers.clear()
+	_ant_renderers.clear()
+	_tipping = null
+	_follows = -1
 	_start_picture = null
 	_end_picture = null
 	_hands = null
@@ -451,6 +470,10 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null) -> void:
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
+	_sky = Polygon2D.new()
+	_sky.visible = false
+	_sky.z_index = BEHIND_ALL
+	add_child(_sky)
 	_build_nest()
 	_build_surface()
 	_driver.events_drained.connect(_show_events)
@@ -517,13 +540,127 @@ func _watch(is_watching: bool) -> void:
 # has died and the nearest worker is in the other scene, that is the other scene.
 func _go_along() -> void:
 	var ant := _driver.possessed_ant()
-	if _is_watching or ant == null or ant.scene_id == _shown_scene:
+	if _is_watching or ant == null:
 		return
-	_show_scene(ant.scene_id)
-	_fade.color.a = 1.0
+	var is_the_same := ant.id == _follows
+	_follows = ant.id
+	if ant.scene_id == _shown_scene:
+		return
+	if is_the_same and tip_time > 0.0:
+		_tip_over(ant.scene_id)
+	else:
+		_show_scene(ant.scene_id)
+		_fade.color.a = 1.0
+
+
+# --- The view that tips over (Tipping) ----------------------------------------------------------
+
+# From where it is now, and that may be halfway.
+func _tip_over(scene_id: SceneSim.SceneId) -> void:
+	if _tipping == null:
+		_tipping = Tipping.new()
+		var entrance := _driver.world.surface.entrances[0]
+		_tipping.line_y = entrance.place.y
+		_tipping.offset_x = entrance.place.x - entrance.x
+		_tipping.share = 1.0 if _shown_scene == SceneSim.SceneId.SURFACE else 0.0
+		_tipping.is_surface_shown = _shown_scene == SceneSim.SceneId.SURFACE
+		_tipping.inward = _tipping.share
+		# How the ant was seen last, so that it goes on from there.
+		var was := _ant_renderers[_shown_scene].last_marked()
+		if was != null:
+			_tipping.come_over(Tipping.turned_in(was.pose, was.yaw, was.footing), _tipping.in_space(_shown_scene, was.pose.position, was.footing.height if was.footing != null else 0.0))
+		for id in _layers:
+			_layers[id].visible = true
+			_layers[id].process_mode = Node.PROCESS_MODE_INHERIT
+			_ant_renderers[id].tipping = _tipping
+		_camera.tipping = _tipping
+		_sky.visible = true
+		_layers[SceneSim.SceneId.SURFACE].z_index = BEHIND_NEST
+		# The ants outside stand up over the edge of the slice.
+		_ant_renderers[SceneSim.SceneId.SURFACE].z_index = -BEHIND_NEST + 1
+	_tipping.change_scene()
+	# The same place in the other scene.
+	var across := Vector2(_tipping.offset_x, _tipping.line_y) * _tile_size
+	_camera.position += across if scene_id == SceneSim.SceneId.SURFACE else -across
+	_shown_scene = scene_id
+	_tipping.is_surface_shown = scene_id == SceneSim.SceneId.SURFACE
+	_camera.has_sky = scene_id == SceneSim.SceneId.NEST
+	_camera.map_size = _map_size()
+	_cover_view()
+	_lay_out()
+
+
+# One frame further. In a pause it stands still like everything else.
+func _tip_on(delta: float) -> void:
+	if _tipping == null or _driver.speed == 0:
+		return
+	var goal := 1.0 if _shown_scene == SceneSim.SceneId.SURFACE else 0.0
+	_tipping.go_on(delta)
+	_tipping.share = move_toward(_tipping.share, goal, delta / tip_time)
+	if _tipping.share == goal:
+		_stop_tipping()
+	else:
+		_lay_out()
+
+
+# Lays both scenes out as they are seen now.
+func _lay_out() -> void:
+	_sky.color = sky_colour.lerp(night_sky_colour, maxf(_sky_darkness, 0.0))
+	var half := _camera.view_size().y / 2.0
+	var line := _tipping.line_at().y * _tile_size
+	_tipping.reach_up = (line - _camera.position.y + half) / _tile_size + 0.5
+	_tipping.reach_down = (_camera.position.y + half - line) / _tile_size + 0.5
+	for id in _layers:
+		_layers[id].transform = _tipping.layout(id, _tile_size)
+	# Of the surface one sees what lies between the horizon and the cut. The ants stand up from it, and so do hills,
+	# stones and twigs.
+	var shows := _tipping.surface_shows(_tile_size)
+	var stands_up := _tipping.surface_shows(_tile_size, Tipping.HIGHEST)
+	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
+		if shown != _ant_renderers[SceneSim.SceneId.SURFACE]:
+			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer] else shows)
+			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
+	var relief := _tipping.relief(_tile_size)
+	_obstacle_renderer.set_look(relief)
+	relief["haze_colour"] = Color(_sky.color, HAZE * cos(_tipping.angle()))
+	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
+	_ground_renderer.set_look(relief)
+	for shown in _layers[SceneSim.SceneId.NEST].get_children():
+		if shown != _terrain_renderer and shown != _ant_renderers[SceneSim.SceneId.NEST]:
+			shown.modulate.a = _tipping.nest_shows()
+	_terrain_renderer.set_look({"sky_opacity": 0.0, "closes": 1.0 - _tipping.nest_shows()})
+	var view := Rect2(_camera.position - _camera.view_size(), _camera.view_size() * 2.0)
+	_sky.polygon = PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
+
+
+# Only one of them is to be seen again, just as it always is.
+func _stop_tipping() -> void:
+	if _tipping == null:
+		return
+	_tipping = null
+	_camera.tipping = null
+	_sky.visible = false
+	for id in _layers:
+		_layers[id].transform = Transform2D.IDENTITY
+		_layers[id].z_index = 0
+		_ant_renderers[id].tipping = null
+		_ant_renderers[id].z_index = 0
+	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
+		RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), false)
+		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
+	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9)}
+	_obstacle_renderer.set_look(from_above)
+	from_above["haze_colour"] = Color(0.0, 0.0, 0.0, 0.0)
+	_ground_renderer.set_look(from_above)
+	for shown in _layers[SceneSim.SceneId.NEST].get_children():
+		shown.modulate.a = 1.0
+	_terrain_renderer.set_look({"sky_opacity": 1.0, "closes": 0.0})
+	_show_only(_shown_scene)
+	_cover_view()
 
 
 func _process(delta: float) -> void:
+	_tip_on(delta)
 	_until_keep -= delta
 	if _until_keep <= 0.0:
 		_keep()
@@ -708,16 +845,16 @@ func _build_surface() -> void:
 	_glow_renderer.tile_render_size = _tile_size
 	_glow_renderer.colour = alarm_colour
 	layer.add_child(_glow_renderer)
-	var obstacle_renderer := ObstacleRenderer.new()
-	obstacle_renderer.scene_sim = surface
-	obstacle_renderer.tile_render_size = _tile_size
-	obstacle_renderer.set_look({
+	_obstacle_renderer = ObstacleRenderer.new()
+	_obstacle_renderer.scene_sim = surface
+	_obstacle_renderer.tile_render_size = _tile_size
+	_obstacle_renderer.set_look({
 		"stone_colour": stone_colour,
 		"lichen_colour": lichen_colour,
 		"twig_colour": twig_colour,
 		"shadow_colour": shadow_colour,
 	})
-	layer.add_child(obstacle_renderer)
+	layer.add_child(_obstacle_renderer)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
 	_food_smell_renderer.tile_render_size = _tile_size
@@ -857,15 +994,14 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.kin_colour = kin_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
+	_ant_renderers[scene_sim.id] = renderer
 
 
 # Puts one of the two scenes on screen.
 func _show_scene(scene_id: SceneSim.SceneId) -> void:
+	_stop_tipping()
 	_shown_scene = scene_id
-	for id in _layers:
-		_layers[id].visible = id == scene_id
-		# A layer that nobody sees need not work out what it looks like.
-		_layers[id].process_mode = Node.PROCESS_MODE_INHERIT if id == scene_id else Node.PROCESS_MODE_DISABLED
+	_show_only(scene_id)
 	_camera.has_sky = scene_id == SceneSim.SceneId.NEST
 	_camera.map_size = _map_size()
 	_fit_view()
@@ -875,6 +1011,13 @@ func _show_scene(scene_id: SceneSim.SceneId) -> void:
 		var extent := _nest_extent()
 		_camera.position = Vector2(extent.get_center().x * _tile_size, extent.position.y * _tile_size + _camera.view_size().y / 2.0)
 	_camera.jump()
+
+
+func _show_only(scene_id: SceneSim.SceneId) -> void:
+	for id in _layers:
+		_layers[id].visible = id == scene_id
+		# A layer that nobody sees need not work out what it looks like.
+		_layers[id].process_mode = Node.PROCESS_MODE_INHERIT if id == scene_id else Node.PROCESS_MODE_DISABLED
 
 
 # The size of the scene on screen, in pixels at 1x zoom.
@@ -952,6 +1095,7 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
 			# The next one is somewhere else, so the view does not glide there.
+			_stop_tipping()
 			_fade.color.a = 1.0
 			_camera.jump()
 
@@ -1028,7 +1172,13 @@ func _zoom() -> Vector2:
 func _cover_view() -> void:
 	var view := _camera.view_size()
 	var cover := Rect2(-view, _map_size() + view * 2.0)
-	if _shown_scene == SceneSim.SceneId.NEST:
+	if _tipping != null:
+		# Both are to be seen.
+		_terrain_renderer.cover_rect = Rect2(-view, _terrain_renderer.pixel_size() + view * 2.0)
+		_ground_renderer.cover_rect = Rect2(-view, _ground_renderer.pixel_size() + view * 2.0)
+		_terrain_renderer.queue_redraw()
+		_ground_renderer.queue_redraw()
+	elif _shown_scene == SceneSim.SceneId.NEST:
 		_terrain_renderer.cover_rect = cover
 		_terrain_renderer.queue_redraw()
 	else:

@@ -150,6 +150,8 @@ var driver: WorldDriver
 var scene_sim: SceneSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
+# While the view tips over from one scene to the other: how, or null.
+var tipping: Tipping
 # The ant's length in tiles, and its colour: the owning view's exports.
 var body_length: float = 0.0
 var colour := Color.BLACK
@@ -246,6 +248,8 @@ class DrawnAnt:
 	# How full its crop is, from 0 to 1.
 	var full := 0.0
 	var footing: Footing = null  # on the surface: how it stands there
+	var yaw := 0.0  # How far it has turned round, as Gait has it.
+	var seen: AntShape.Seen = null  # How it lies to whoever looks on, while the view tips over.
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
 	var flight := 0.0
@@ -275,7 +279,7 @@ func _process(delta: float) -> void:
 	var gaits: Dictionary[int, Gait] = {}
 	var view := _view().grow(OUT_OF_VIEW)
 	for ant in scene_sim.ants:
-		if not view.has_point(ant.position):
+		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
 		var pose := driver.drawn_pose(ant)
 		var drop := _step_up_to_the_other(ant, pose)
@@ -296,6 +300,7 @@ func _process(delta: float) -> void:
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
+		drawn.yaw = gait.yaw
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
@@ -451,6 +456,10 @@ func _draw() -> void:
 		_shape.mesh(last.look, edge_px)
 		_shape.mesh(last.look)
 	var view := _view()
+	if tipping != null:
+		_draw_tipping(length_px, edge_px, zoom)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	if scene_sim.id == SceneSim.SceneId.SURFACE:
 		# All the shadows first, so that none falls on another ant.
 		for drawn in _drawn:
@@ -487,6 +496,61 @@ func _draw() -> void:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 			_draw_notch_to_kin(drawn.pose, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# All of them while the view tips over (Tipping). Everything flat in this scene is squashed then, but an ant is
+# not flat: each is drawn as it is seen from there, so that it stands up as one comes down to its side.
+func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
+	var is_outside := scene_sim.id == SceneSim.SceneId.SURFACE
+	var unsquashed := tipping.layout(scene_sim.id, tile_render_size).affine_inverse()
+	var seen_ants: Array[DrawnAnt] = []
+	for drawn in _drawn:
+		var below := tipping.seen(tipping.in_space(scene_sim.id, drawn.pose.position)).y - tipping.line_at().y
+		# Beyond the horizon, or in front of the cut, there is no ground to see for it to stand on.
+		if drawn.is_marked or (below > -tipping.horizon() and below < tipping.cut() if is_outside else tipping.nest_shows() > 0.0):
+			seen_ants.append(drawn)
+	if is_outside:
+		for drawn in seen_ants:
+			if not drawn.is_winged:
+				# On whatever it stands on.
+				var high := drawn.footing.height * cos(tipping.angle()) / tipping.squash(scene_sim.id)
+				draw_set_transform((drawn.pose.position - Vector2(0.0, high)) * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
+				_draw_shadow(drawn, length_px, zoom)
+	for drawn in seen_ants:
+		if drawn.is_winged:
+			_place(drawn.pose, zoom)
+			_draw_winged(drawn, zoom, length_px)
+			continue
+		var turned := Tipping.turned_in(drawn.pose, drawn.yaw, drawn.footing)
+		var at := tipping.in_space(scene_sim.id, drawn.pose.position, drawn.footing.height if drawn.footing != null else 0.0)
+		if drawn.is_marked:
+			var come := tipping.come_over(turned, at)
+			turned = come.basis
+			at = come.origin
+		var place := tipping.seen(at)
+		var tint := drawn.tint
+		if not is_outside and not drawn.is_marked:
+			# It goes along with the slice through the nest, and fades with that.
+			place.y += tipping.cut()
+			tint.a *= tipping.nest_shows()
+		draw_set_transform_matrix(unsquashed * Transform2D(0.0, Vector2.ONE / zoom, 0.0, place * tile_render_size))
+		drawn.seen = tipping.lies(turned, _shape.size_of(drawn.look), drawn.footing.larger() if drawn.footing != null else 1.0)
+		if drawn.is_marked:
+			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
+		_shape.draw_from(self, drawn.look, drawn.seen, tint)
+		if tint.a < 1.0:
+			continue
+		if drawn.full > SHOWS_FROM:
+			_draw_crop(drawn, length_px)
+		if drawn.carried != Ant.Carried.NOTHING:
+			_draw_load(drawn, length_px, edge_px)
+		elif drawn.meal > 0.0:
+			_draw_meal(drawn, length_px)
+
+
+# The player's ant as it was drawn last, or null if it was not in this scene.
+func last_marked() -> DrawnAnt:
+	return _drawn[-1] if not _drawn.is_empty() and _drawn[-1].is_marked else null
 
 
 # An ant, or with `edge_px` the edge that shows all round it. On a slope its legs are drawn one by
@@ -527,6 +591,8 @@ func _draw_shadow(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 
 # Where it holds what it has in its jaws, in pixels.
 func _held(drawn: DrawnAnt) -> Vector2:
+	if drawn.seen != null:
+		return drawn.seen.at(_shape.held_in_space(drawn.look) / _shape.size_of(drawn.look))
 	return _shape.held_at(drawn.look) if drawn.footing == null else drawn.footing.seen(_shape.held_in_space(drawn.look))
 
 
@@ -563,9 +629,9 @@ func _draw_calls(drawn: DrawnAnt, length_px: float) -> void:
 			Color(alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
 
 
-# What is on the screen, in tiles.
+# What is on the screen, in tiles. While the view tips over this scene is squashed, and more of it is there.
 func _view() -> Rect2:
-	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 	return Rect2(view.position / tile_render_size, view.size / tile_render_size)
 
 
@@ -709,8 +775,8 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 # What it has drunk shines through its hind part, between the dark plates on that: in real ants these
 # come apart as it fills, and one sees through the skin in between.
 func _draw_crop(drawn: DrawnAnt, length_px: float) -> void:
-	var there := _shape.hind_part(drawn.look)
-	if drawn.footing != null:
+	var there := _shape.hind_part(drawn.look) if drawn.seen == null else _shape.hind_part_from(drawn.look, drawn.seen)
+	if drawn.footing != null and drawn.seen == null:
 		there = drawn.footing.of_body(length_px) * there
 	var step := roundi(smoothstep(SHOWS_FROM, 1.0, drawn.full) * (CROP_STEPS - 1))
 	draw_mesh(_crop_mesh(step), null, there * Transform2D(0.0, Vector2.ONE * (1.0 + SWELLS * step / (CROP_STEPS - 1)), 0.0, Vector2.ZERO))

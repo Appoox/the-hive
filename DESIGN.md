@@ -162,7 +162,8 @@ res://
     tuning_check.gd         #   Finds missing and impossible numbers in tuning.json
   sim_tests/                # GUT tests. Target sim/ ONLY.
   game/                     # Presentation. Nodes, scenes, rendering, input.
-    nest_view/              #   The game's root, and the main scene since item 11
+    nest_view/              #   The game's root, and the main scene since item 11. tipping.gd: how the
+                            #   view tips over from the nest to the surface (§10.2)
     surface_view/           #   The ground, food, stones, twigs and wind, seen from above, and how ants stand on them
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
@@ -804,7 +805,12 @@ Both are simulated every tick regardless of which is displayed.
 
 The player walks their ant into an entrance. No button, no menu — the entrance is a real place.
 
-Possession is retained. The same ant emerges on the other side, and the view with it, fading in from the dark for a third of a second.
+Possession is retained. The same ant emerges on the other side, and the view with it.
+
+**The view tips over** (v0.10, `game/nest_view/tipping.gd`), in 1.1 seconds. Until then it went dark for a third of a second. The nest is a slice through the ground, along the line on the surface that its entrances lie on, so the two are parts of one space. Going out, the ground behind the slice comes up from its edge as if one rose from the side to above it: first the horizon climbs, with haze over what is far away, and then the ground in front grows and pushes the slice down out of the picture. Going in is the same backward. Hills, stones, twigs and ants are seen at their real height on the way, and your ant is told in space, so one sees it from the side, then aslant, then from above, without a jump. It can turn round halfway, and the view turns round with it.
+
+- One still does not see what happens at home while one is out. That was the reason not to have a zoom between the two (§15.9).
+- The other cases still fade in from the dark: when you go on as another ant that is somewhere else, and on the way to the other nest.
 
 **It comes out on the side the thumb points to,** so that the drag that led up the shaft leads on across the ground.
 
@@ -890,6 +896,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
 - **On the surface ants are seen from above**, with a silhouette of their own (`game/ant_renderer.gd`). The ground is patches of desaturated green (`game/surface_view/ground.gdshader`), and around the entrance, a dark hole, lies the soil the ants have brought up. The stones are grey, with broken faces and lichen on them, the twigs brown, with bark and stubs (`game/surface_view/obstacle.gdshader`). They are lit from the top left and throw shadows.
+  - **While the view tips over** (§10.2) every ant is drawn as it is seen from there, point by point, instead of by one of the meshes made for the side and for above (`AntShape.draw_from`). At both ends that is the very same picture.
   - **An ant on a stone or a twig is seen to climb** (third round of v0.8, `game/surface_view/footing.gd`). It tilts with the ground under it: seen from above its body gets shorter on the way up and down, and lies back from its feet. It is a little larger the higher it is. And every ant outside has a shadow, which begins at its feet and falls on the stone, or down beside it. It is the same for the worm.
 - Placeholder strategy for the first three months: **coloured shapes.** Art never blocks systems work.
 - **The nest reads as a cross-section through a real colony** (`game/terrain.gdshader`): grainy soil darkening with depth, a darker band of packed earth around every cavity, air lighter than the soil so near-black ants stay readable, rounded stones, and a strip of sky above ground level. Daylight falls into every opening, and the soil around the entrance is heaped up into a crater. Low, flat chambers on a steep, winding shaft (§4.8). Soil being dug crumbles to loose dirt before its hole opens. No roots and no clay bands (NOT_IN_V1 #5). Still procedural coloured shapes, not final art.

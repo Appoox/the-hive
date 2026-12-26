@@ -34,6 +34,10 @@ uniform vec4 heap_colour : source_color;       // what has been carried out, on 
 uniform float rim_width = 0.2;
 uniform float grain_strength = 0.18;
 uniform float clump_strength = 0.22;
+// While the view tips over (Tipping): how much there is to see of the sky, because the surface comes up behind
+// the slice, and how far that has closed, so that it is nothing but soil.
+uniform float sky_opacity = 1.0;
+uniform float closes = 0.0;
 
 // Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
 // a few tiles across, and a slight wave along the ground. Art, not feel or balance, so
@@ -173,6 +177,7 @@ void fragment() {
 		vec3 heap = heap_colour.rgb * (0.62 + 0.42 * clods) * (1.0 + grain);
 		soil = mix(soil, heap, smoothstep(0.0, 0.22, (-p.y - wave) / tile_px + (clods - 0.5) * 0.16));
 	}
+	vec3 plain = soil;
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
 	soil = mix(soil, rim_colour.rgb, packed * 0.85);
@@ -193,11 +198,11 @@ void fragment() {
 	// Antialiased edge between air and ground at the outline (density 0.5).
 	float aa = max(fwidth(density.r), 1e-4);
 	float solid = smoothstep(0.5 - aa, 0.5 + aa, density.r);
-	vec3 colour = mix(air, soil, solid);
+	vec3 colour = mix(mix(air, soil, solid), plain, closes);
 
 	// Sky above ground level, with a soft horizon.
 	float sky = 1.0 - smoothstep(ground - 0.75, ground + 0.75, p.y);
 	colour = mix(colour, sky_colour.rgb, sky);
 
-	COLOR = vec4(colour, 1.0);
+	COLOR = vec4(colour, mix(1.0, sky_opacity, sky));
 }

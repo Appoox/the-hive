@@ -26,6 +26,8 @@ var has_sky := true
 # Whether it may show what is beyond the map's edges, for a picture of the nest with room for
 # something else beside it (NestView._show_portrait).
 var is_free := false
+# While the view tips over from one scene to the other: how, or null.
+var tipping: Tipping
 
 
 func _ready() -> void:
@@ -43,8 +45,10 @@ func jump() -> void:
 func _process(delta: float) -> void:
 	var share := 1.0 - exp(-delta / smoothing) if smoothing > 0.0 else 1.0
 	# Between two places on the map the easing stays on the map. It is held to
-	# it again only for a view that has just grown, as when a window is resized.
-	position = _held_to_map(position.lerp(_target(), share))
+	# it again only for a view that has just grown, as when a window is resized. While it tips over
+	# it comes from the other scene's map, and may still be beyond the edge of this one.
+	var eased := position.lerp(_target(), share)
+	position = eased if tipping != null else _held_to_map(eased)
 
 
 # How much of the scene fits on screen, in pixels at 1x zoom.
@@ -59,7 +63,10 @@ func _target() -> Vector2:
 	var ant := driver.possessed_ant() if is_following else null
 	if ant == null:
 		return _held_to_map(position)
-	return _held_to_map(driver.drawn_pose(ant).position * tile_render_size)
+	var pose := driver.drawn_pose(ant)
+	if tipping != null:
+		return _held_to_map(tipping.seen(tipping.in_space(pose.scene_id, pose.position)) * tile_render_size)
+	return _held_to_map(pose.position * tile_render_size)
 
 
 # The nearest place to `middle` that keeps the view half a screen in from the

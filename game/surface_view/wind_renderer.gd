@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if opacity <= 0.0:
 		return
-	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 	view = Rect2(view.position / tile_render_size, view.size / tile_render_size)
 	if view.size.x > SQUARE * 4.0:
 		return  # From so far away they would be too small to see.

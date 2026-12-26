@@ -248,7 +248,7 @@ Three kinds of food, by the user's word on 25 December 2026. Its question: *does
 A year outside, by the user's word on 26 December 2026. Its question: *does it matter when you do something?* (`DESIGN.md` §15.9)
 
 - [x] Item 1 — crumbs of six kinds instead of yellow balls, and fresh food that goes bad (`sim/crumb.gd`, `game/food_pictures.gd`, `DESIGN.md` §8.1, §11.3)
-- [ ] Item 2 — a view that tips over between nest and surface, instead of going dark
+- [x] Item 2 — a view that tips over between nest and surface, instead of going dark (`game/nest_view/tipping.gd`, `DESIGN.md` §10.2)
 - [ ] Item 3 — rain
 - [ ] Item 4 — seasons
 - [ ] Item 5 — what changes the ground for good: seeds that sprout, cleared paths, rain that shapes it, things that grow over and rot, holes that worms leave
