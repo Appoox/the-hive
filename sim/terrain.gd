@@ -19,8 +19,9 @@ enum TileMaterial {
 	SPOIL_PILE,  # Open, holding dug dirt that is waiting to be hauled away.
 }
 
-# What WorldState leaves out: the outline, which Surface works out again as it is asked for.
-const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas"]
+# What WorldState leaves out: the outline, which Surface works out again as it is asked for, and what is
+# only remembered so as not to look for it again.
+const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas", "_soil_asked", "_soil_changes", "_soil_found"]
 # The keys this class reads from the "terrain" section of data/tuning.json.
 const TUNING_KEYS: Array[String] = ["cells_per_tile", "dig_time_base", "dig_depth_multiplier"]
 
@@ -65,6 +66,11 @@ var _open_cells := 0
 # Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
 # + x. For scent, which is kept by the tile (PheromoneField).
 var open_tiles := PackedByteArray()
+# What soil_within() was asked for last, as centre, radius and half height, what it found, and how much had
+# changed by then.
+var _soil_asked := Vector4.ZERO
+var _soil_changes := -1
+var _soil_found: Array[Vector2i] = []
 
 
 # Builds a terrain from an already-parsed map and the "terrain" tuning section.
@@ -275,6 +281,11 @@ func apply_dig(cell: Vector2i, seconds: float) -> bool:
 # `radius` tiles of `centre`, in row-major order. None means nothing there gives
 # way: it is all rock, or already open. A flat bite goes only half_height up and down.
 func soil_within(centre: Vector2, radius: float, half_height := INF) -> Array[Vector2i]:
+	# Whoever digs asks for the same bite several times on every tick. As long as no soil has gone or come
+	# the answer is the same.
+	var asked := Vector4(centre.x, centre.y, radius, half_height)
+	if asked == _soil_asked and changes() == _soil_changes:
+		return _soil_found.duplicate()
 	var cells: Array[Vector2i] = []
 	var reach := Vector2(radius, minf(radius, half_height))
 	var low := cell_at(centre - reach)
@@ -285,7 +296,10 @@ func soil_within(centre: Vector2, radius: float, half_height := INF) -> Array[Ve
 			var place := cell_centre(cell)
 			if place.distance_to(centre) <= radius and absf(place.y - centre.y) <= half_height and is_diggable(cell):
 				cells.append(cell)
-	return cells
+	_soil_asked = asked
+	_soil_changes = changes()
+	_soil_found = cells
+	return cells.duplicate()
 
 
 # A round bite: adds `seconds` of digging to every cell whose centre lies
