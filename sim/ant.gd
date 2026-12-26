@@ -185,6 +185,8 @@ var is_biting := false
 var carried := Carried.NOTHING
 # And if that is a crumb, what it is of.
 var load_kind := Crumb.Kind.GRASS_SEED
+# How far it gets with a seed until it loses it on the way home, in tiles, or INF if it does not (Plants).
+var loses_after := INF
 # If that is loose dirt: how many cells of ground it was.
 var load_cells := 0
 # The dead insect that it has hold of: its id, or -1, and at which place around its edge.

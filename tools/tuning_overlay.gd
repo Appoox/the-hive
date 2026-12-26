@@ -411,6 +411,25 @@ const SLIDERS := {
 			["snow", "covers_in", 5.0, 600.0, 5.0, " s"],
 		],
 	},
+	"plants": {
+		"grow": [
+			["plants", "roots_in", 0.0, 300.0, 5.0, " s"],
+			["plants", "grows_in", 30.0, 3600.0, 30.0, " s"],
+			["plants", "widest", 1.0, 8.0, 0.2, " tiles"],
+			["plants", "dies_below", 0.0, 1.0, 0.05, ""],
+			["plants", "withers_in", 10.0, 900.0, 10.0, " s"],
+		],
+		"seeds": [
+			["plants", "carries", 0, 80, 1, ""],
+			["plants", "seeds_differ", 0.0, 1.0, 0.05, ""],
+			["plants", "rich_ground", 1.0, 8.0, 0.1, "x"],
+			["plants", "enriches", 0.0, 0.5, 0.01, ""],
+			["plants", "survives_winter", 0.0, 1.0, 0.05, ""],
+		],
+		"spread": [
+			["plants", "loses", 0.0, 1.0, 0.02, ""],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -428,6 +447,8 @@ const BUTTON_SIZE := Vector2(130.0, 90.0)
 const NARROWEST_TAB := 100.0
 # There are eight groups, so their tabs are narrower.
 const NARROWEST_GROUP := 66.0
+# So many groups are shown at once.
+const GROUPS_AT_ONCE := 7
 # And so little room on either side of their words.
 const GROUP_PADDING := 7.0
 # A group with more pages than this has such narrow tabs for them too. There is room for eight.
@@ -456,6 +477,8 @@ var _tabs: Dictionary[String, TouchButton] = {}
 # page that was open in it last.
 var _tab_rows: Dictionary[String, HBoxContainer] = {}
 var _group_tabs: Dictionary[String, TouchButton] = {}
+var _next_tab: TouchButton
+var _shown_group := ""
 var _last_page: Dictionary[String, String] = {}
 var _corner_button: TouchButton
 var _panel: PanelContainer
@@ -513,12 +536,14 @@ func _build_panel() -> void:
 	top.add_child(_reset_button)
 
 	var group_row := _new_row(column)
-	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are nine of them.
+	group_row.add_theme_constant_override("separation", GROUP_GAP)
 	for group: String in SLIDERS:
 		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group), NARROWEST_GROUP)
 		_group_tabs[group].padding = GROUP_PADDING
 		_last_page[group] = SLIDERS[group].keys()[0]
 		_tab_rows[group] = _new_row(column)
+	_next_tab = _add_tab(group_row, ">", _show_next_groups, NARROWEST_GROUP / 2.0)
+	_next_tab.padding = GROUP_PADDING
 	for group: String in SLIDERS:
 		var is_full: bool = SLIDERS[group].size() > MOST_WIDE_TABS
 		if is_full:
@@ -601,10 +626,22 @@ func _toggle_panel() -> void:
 	_end_notice()
 
 
+# There is only room for so many groups at once. The last tab goes on to the others, and back to the first.
+func _show_next_groups() -> void:
+	var names := SLIDERS.keys()
+	var next := (floori(names.find(_shown_group) / float(GROUPS_AT_ONCE)) + 1) * GROUPS_AT_ONCE
+	_show_group(names[next if next < names.size() else 0])
+
+
 func _show_group(group: String) -> void:
+	_shown_group = group
+	var names := SLIDERS.keys()
+	for i in range(names.size()):
+		_group_tabs[names[i]].visible = floori(i / float(GROUPS_AT_ONCE)) == floori(names.find(group) / float(GROUPS_AT_ONCE))
 	for other in _tab_rows:
 		_tab_rows[other].visible = other == group
 		_group_tabs[other].is_chosen = other == group
+	_next_tab.is_marked = _group_tabs.values().any(func(tab: TouchButton) -> bool: return tab.is_marked and not tab.visible)
 	_show_page(group, _last_page[group])
 
 
@@ -637,6 +674,7 @@ func _mark_changes() -> void:
 		_tabs[tab_name].is_marked = _sliders[tab_name].any(func(slider: TouchSlider) -> bool: return slider.is_changed())
 	for group in _group_tabs:
 		_group_tabs[group].is_marked = SLIDERS[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked)
+	_next_tab.is_marked = _group_tabs.values().any(func(tab: TouchButton) -> bool: return tab.is_marked and not tab.visible)
 	_corner_button.is_marked = not changes.is_empty()
 	_copy_button.is_enabled = not changes.is_empty()
 	_reset_button.is_enabled = not changes.is_empty()

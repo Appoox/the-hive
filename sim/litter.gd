@@ -282,6 +282,15 @@ func _mark_sticks() -> void:
 					_has_stick[tile] = 1
 
 
+# What is left of a plant from last year falls over, and lies there as a stick. `number` says how. There are never many more of them than at
+# the beginning: the oldest rot.
+func let_stalk_fall(place: Vector2, height: float, number: int) -> void:
+	lying.append(Stick.new(place, wrapf(number * 2.39996, -PI, PI), clampf(height * 0.4, STICK_LENGTH.x, STICK_LENGTH.y)))
+	if lying.size() > sticks * 1.5:
+		lying.remove_at(0)
+	stick_changes += 1
+
+
 func _let_fall(surface: SurfaceSim, chance: Rng) -> void:
 	var place := Vector2(chance.float_between(3.0, surface.size.x - 3.0), chance.float_between(3.0, surface.size.y - 3.0))
 	var stick := Stick.new(place, chance.float_between(-PI, PI), chance.float_between(STICK_LENGTH.x, STICK_LENGTH.y))

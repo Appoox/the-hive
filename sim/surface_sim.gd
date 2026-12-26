@@ -62,6 +62,17 @@ class FoodSource:
 	var full := 0
 	# Whether it lies under the snow (Snow). Then nobody gets at it, and nobody smells it from afar.
 	var is_buried := false
+	# Whether these are the seeds of a plant, that winter has covered (Plants). Then nothing else grows in their place.
+	var is_plants := false
+
+	static func under(place: Vector2, of: Crumb.Kind, count: int) -> FoodSource:
+		var source := FoodSource.new()
+		source.position = place
+		source.kind = of
+		source.crumbs = count
+		source.full = count
+		source.is_plants = true
+		return source
 
 
 var size := Vector2.ZERO
@@ -119,6 +130,10 @@ var obstacle_changes := 0
 var _twigs := {}
 # Leaves and small sticks, or null if there are none in this game (Litter).
 var litter: Litter
+# The plants that stand here, or null if there are none in this game. And how much more seldom each kind of food comes from nowhere
+# because of them, as a share of the usual, by Crumb.Kind.
+var plants: Plants
+var fewer := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 
 
 # Builds the surface from the "surface" tuning section, with the first of the nest's
@@ -190,7 +205,7 @@ func retune(surface_tuning: Dictionary) -> bool:
 # interval alone caps what the surface yields, whatever the number of ants looking.
 func regrow(dt: float, rng: Rng) -> void:
 	for source in sources:
-		if source.crumbs == 0:
+		if source.crumbs == 0 and not source.is_plants:
 			regrowth += dt
 			if regrowth >= _food_respawn_interval:
 				regrowth = 0.0
@@ -299,6 +314,27 @@ func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 		if insect.pieces > 0 and insect_smell_at(insect, place) > strongest:
 			strongest = insect_smell_at(insect, place)
 			found = insect.position
+	if plants != null:
+		# So do the seeds that have fallen from them.
+		for i in range(loose_crumbs.size()):
+			if not is_left_alone(i) and food_smell_at(loose_crumbs[i], place) > strongest:
+				strongest = food_smell_at(loose_crumbs[i], place)
+				found = loose_crumbs[i]
+	return found
+
+
+# Whether the workers leave this one alone, by its number in loose_crumbs: the player has just put it down, perhaps to plant it.
+func is_left_alone(index: int) -> bool:
+	return plants != null and index < loose_yours.size() and loose_yours[index] == 1 and loose_ages[index] < plants.roots_in + 2.0
+
+
+# The nearest crumb that lies about within `reach` tiles for a worker to take: its place in loose_crumbs, or -1.
+func crumb_for_worker(place: Vector2, reach: float) -> int:
+	var found := -1
+	for i in range(loose_crumbs.size()):
+		if loose_crumbs[i].distance_to(place) <= reach and not is_left_alone(i):
+			reach = loose_crumbs[i].distance_to(place)
+			found = i
 	return found
 
 
@@ -347,8 +383,19 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			foraging.choose_way(ant, self, dt, rng)
 			movement.walk(ant, 1.0, dt, self)
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
+		if plants != null:
+			ant.position = plants.beside_stems(ant.position)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
+		var had_food := ant.carried == Ant.Carried.FOOD
 		foraging.pick_up(ant, self)
+		if plants != null and ant.carried == Ant.Carried.FOOD and not ant.is_steered:
+			if not had_food:
+				ant.loses_after = plants.loses_after(ant.load_kind, ant.position.distance_to(entrance_of(ant).place), rng)
+			elif ant.loses_after < INF:
+				ant.loses_after -= ant.position.distance_to(before)
+				if ant.loses_after <= 0.0:
+					ant.loses_after = INF
+					let_fall(ant)  # It does not even notice, and goes on home.
 		if litter != null:
 			litter.tread(ant, ant.position.distance_to(before), rng)
 		if ant.position != before and is_going_in(ant):
@@ -504,7 +551,10 @@ func _grow(source: FoodSource, rng: Rng) -> void:
 	source.crumbs = _crumbs_at(source.position)
 	source.full = source.crumbs
 	if has_kinds:
-		source.kind = Crumb.pick(farness(source.position), rng, pulls)
+		var likelier := pulls.duplicate()
+		for kind in range(likelier.size()):
+			likelier[kind] *= fewer[kind]
+		source.kind = Crumb.pick(farness(source.position), rng, likelier)
 
 
 # Somewhere by chance where food can lie: not close to the first entrance, nor to a stone.

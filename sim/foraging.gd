@@ -183,7 +183,9 @@ func _huddles(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> bool:
 func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
 	if ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
 		return false
-	var crumb := scene.loose_crumb_near(ant.position, food_reach) if not scene.loose_crumbs.is_empty() else -1
+	var crumb := -1
+	if not scene.loose_crumbs.is_empty():
+		crumb = (scene as SurfaceSim).crumb_for_worker(ant.position, food_reach) if scene is SurfaceSim else scene.loose_crumb_near(ant.position, food_reach)
 	var piece := scene.loose_meat_near(ant.position, food_reach) if crumb < 0 and not scene.loose_meat.is_empty() else -1
 	if piece >= 0:
 		scene.loose_meat.remove_at(piece)

@@ -248,6 +248,22 @@
     "rots_in": 1500.0,
     "meat_is_short": 5
   },
+  "plants": {
+    "_comment": "Plants on the surface (DESIGN.md §10.8). `wild` of them stand there at the beginning, far from the nest. In spring and in summer a seed, a nut or a berry that has lain outside for roots_in seconds takes root, and one that the player has put down is left alone for so long. With all the light there is a plant is as large as it gets after grows_in seconds, and the widest are then `widest` tiles wide. In autumn it drops its seeds: `carries` on average if it is large and stands in poor ground, by the share seeds_differ more or fewer, and rich_ground times as many on the richest. Some ground is rich by nature, and each piece of waste that is dropped makes it `enriches` richer around there. Of the seeds that lie under the snow the share survives_winter comes up in spring. Where plants stand close together they take each other's light. With less than the share dies_below for withers_in seconds a plant dies. An ant loses its seed on the way home with the chance loses.",
+    "wild": 6,
+    "roots_in": 30.0,
+    "grows_in": 900.0,
+    "widest": 4.2,
+    "carries": 15.0,
+    "seeds_differ": 0.6,
+    "rich_ground": 2.0,
+    "enriches": 0.04,
+    "survives_winter": 0.25,
+    "dies_below": 0.35,
+    "withers_in": 120.0,
+    "loses": 0.1
+  },
+
   "litter": {
     "_comment": "What lies about outside and is in the way (DESIGN.md §10.7). In autumn leaves lie everywhere after leaves_fall_in seconds, and in spring and summer they have rotted after leaves_rot_in seconds. In them everybody walks leaves_pace times as fast, and over one of the small sticks sticks_pace times. There are `sticks` of those. A tile is part of a path if ants have walked `busy` tiles on it lately: half of that is forgotten after traffic_lasts seconds. For every tile that a worker walks there it takes up a leaf or a stick with the chance tidies, and drags it aside. A large twig rots within about twigs_last seasons, and in autumn new ones fall.",
     "leaves_fall_in": 420.0,

@@ -271,6 +271,8 @@ func _carry_on(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 		let_go(ant, world)
 		piece.place = goal
 		on_heap += 1
+		if surface.plants != null:
+			surface.plants.enrich(goal)
 
 
 # Where the workers begin a heap: a few tiles from the entrance, away from others and from whatever lies about.
@@ -329,6 +331,8 @@ func put_down(ant: Ant, world: World) -> void:
 	if ant.scene_id == SceneSim.SceneId.SURFACE:
 		heap = world.surface.jaws_place(ant)
 		on_heap = 1
+		if world.surface.plants != null:
+			world.surface.plants.enrich(heap)
 
 
 func _stop(ant: Ant, world: World) -> void:

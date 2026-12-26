@@ -37,6 +37,9 @@ uniform float wet = 0.0;
 uniform vec3 season = vec3(0.0);
 uniform sampler2D leaves : hint_default_black, filter_linear, repeat_disable;
 uniform bool has_leaves = false;
+// How rich the ground is, for every tile (Soil): the richer the greener and the denser is the grass.
+uniform sampler2D richness : hint_default_black, filter_linear, repeat_disable;
+uniform bool has_richness = false;
 uniform float snow = 0.0;
 // Pits that somebody has dug in it: the middle of each (x, y), and how large it is, half across (z), in pixels at 1x zoom.
 uniform vec3 pits[16];
@@ -255,14 +258,21 @@ void fragment() {
 	float grain = ground_grain(p) * grain_strength;
 	float tufts = fbm(p / TUFT_SCALE_PX);
 	float patches = fbm(p / PATCH_SCALE_PX + 5.0);
+	float rich = 0.0;
+	if (has_richness) {
+		rich = texture(richness, p / ground_size_px).r;
+		patches = mix(patches, 0.68 - 0.5 * rich, 0.72);
+	}
 
 	vec3 colour = mix(ground_colour.rgb, ground_dark_colour.rgb, smoothstep(0.45, 0.75, tufts) * 0.55);
 	colour = mix(colour, ground_dry_colour.rgb, smoothstep(0.5, 0.72, patches) * (0.75 - 0.35 * tufts));
 	colour = mix(colour, ground_dark_colour.rgb, smoothstep(0.52, 0.3, patches) * 0.4);
 
+	colour = mix(colour, colour * vec3(0.72, 0.98, 0.62), smoothstep(0.35, 1.0, rich) * 0.5);
+
 	// Fresh green in spring, yellow and dry in summer, and olive brown in autumn.
 	colour = mix(colour, colour * vec3(0.96, 1.05, 0.9), season.x);
-	colour = mix(colour, colour * vec3(1.16, 1.06, 0.78), season.y * (0.55 + 0.6 * patches));
+	colour = mix(colour, colour * vec3(1.16, 1.06, 0.78), season.y * (0.55 + 0.6 * patches) * (1.0 - 0.6 * rich));
 	colour = mix(colour, colour * vec3(1.12, 0.92, 0.72), season.z);
 	colour *= 1.0 + grain;
 	colour = with_earth(p, colour, tufts, grain);

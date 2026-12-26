@@ -33,6 +33,9 @@ var worm_scent: PheromoneField
 var loose_crumbs := PackedVector2Array()
 # What each of them is of (Crumb.Kind).
 var loose_kinds := PackedByteArray()
+# For how long each has lain there, in seconds, and whether the player has put it down (Plants). Only outside that matters.
+var loose_ages := PackedFloat32Array()
+var loose_yours := PackedByteArray()
 # The same with pieces of meat.
 var loose_meat := PackedVector2Array()
 # What has died here and has neither been carried off nor withered, the oldest first.
@@ -64,19 +67,36 @@ func entrance_of(ant: Ant) -> Entrance:
 
 
 # Somebody lets go of a crumb here.
-func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED) -> void:
-	loose_kinds.resize(loose_crumbs.size())  # In a colony from before there were kinds they had none.
+func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED, is_yours := false) -> void:
+	_note_loose_crumbs()
 	loose_crumbs.append(place)
 	loose_kinds.append(kind)
+	loose_ages.append(0.0)
+	loose_yours.append(1 if is_yours else 0)
 
 
 # Somebody takes the crumb with this number up, and gets to know what it is of.
 func take_loose_crumb(index: int) -> Crumb.Kind:
-	loose_kinds.resize(loose_crumbs.size())
+	_note_loose_crumbs()
 	var kind := loose_kinds[index] as Crumb.Kind
 	loose_crumbs.remove_at(index)
 	loose_kinds.remove_at(index)
+	loose_ages.remove_at(index)
+	loose_yours.remove_at(index)
 	return kind
+
+
+# In a colony from before there were kinds, or ages, they had none.
+func _note_loose_crumbs() -> void:
+	loose_kinds.resize(loose_crumbs.size())
+	loose_ages.resize(loose_crumbs.size())
+	loose_yours.resize(loose_crumbs.size())
+
+
+func age_loose_crumbs(seconds: float) -> void:
+	_note_loose_crumbs()
+	for i in range(loose_ages.size()):
+		loose_ages[i] += seconds
 
 
 # An ant lets go of the crumb or the piece of meat in its jaws, wherever it is.

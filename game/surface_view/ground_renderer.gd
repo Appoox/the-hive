@@ -37,6 +37,9 @@ var _puddles_show := 0.0
 # The same for the leaves.
 var _leaves: ImageTexture
 var _leaves_show := 0
+# And how rich the ground is.
+var _soil: ImageTexture
+var _soil_shows := -1
 var _puddle_seconds := 0.0
 # The loads that are just being dropped.
 var _loads := MovingEarth.new()
@@ -82,6 +85,7 @@ func _process(delta: float) -> void:
 		_over.queue_redraw()
 	_take_grass()
 	_take_leaves()
+	_take_soil()
 	_take_puddles(delta)
 	# An entrance may have been opened or dug wider.
 	var now: Array[Vector3] = []
@@ -117,6 +121,27 @@ func _take_grass() -> void:
 
 
 # How many leaves lie on every tile.
+func _take_soil() -> void:
+	if scene_sim.plants == null:
+		if _soil != null:
+			_soil = null
+			_soil_shows = -1
+			_material.set_shader_parameter("has_richness", false)
+		return
+	var soil := scene_sim.plants.soil
+	if soil.changes == _soil_shows:
+		return
+	_soil_shows = soil.changes
+	var image := Image.create_from_data(int(scene_sim.size.x), int(scene_sim.size.y), false, Image.FORMAT_RF, soil.richness.to_byte_array())
+	image.convert(Image.FORMAT_R8)
+	if _soil == null:
+		_soil = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("richness", _soil)
+		_material.set_shader_parameter("has_richness", true)
+	else:
+		_soil.update(image)
+
+
 func _take_leaves() -> void:
 	var litter := scene_sim.litter
 	if litter == null or litter.leaf_changes == _leaves_show:

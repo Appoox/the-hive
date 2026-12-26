@@ -156,6 +156,7 @@ func open_page(tab: String) -> void:
 	var tune: TuningOverlay = child(TuningOverlay)
 	for group in TuningOverlay.SLIDERS:
 		if TuningOverlay.SLIDERS[group].has(tab):
+			while not tune._group_tabs[group].visible: await tap(tune._next_tab)
 			await tap(tune._group_tabs[group]); await tap(tune._tabs[tab])
 func remembered() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("user://tuning_overlay.json"))

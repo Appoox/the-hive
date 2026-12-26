@@ -1,0 +1,70 @@
+// game/surface_view/plant.gdshader
+// The leaves and blossoms of plants (DESIGN.md §10.8, §11.3), from the pictures that PlantPictures has. PlantRenderer gives it a square
+// for each of them, already turned the way it lies.
+//
+// COLOR.rgb is the colour of a leaf, and COLOR.a how high it is above the ground, as a share of HIGHEST: that is how it stands up when
+// the view tips over (Tipping), and how far the wind moves it.
+shader_type canvas_item;
+
+uniform float tile_px = 32.0;
+// How far up something is seen for every tile that it is high, as Tipping.relief says. From above that is 0.
+uniform float slant = 0.0;
+// Where the wind blows to, how far it moves a leaf that is a tile high, in tiles, and the time that has gone by.
+uniform vec2 wind = vec2(0.0);
+uniform float seconds = 0.0;
+// Where the player's ant is, in pixels, how far around it one can see through the leaves, and how well, from 0 to 1.
+uniform vec2 clear_at = vec2(-1e6);
+uniform float clear_px = 1.0;
+uniform float clear_share = 0.0;
+// Fruit comes from a picture that is in colour throughout.
+uniform bool is_fruit = false;
+// Its shadow: only its shape counts then, and how high it is says how far aside it falls, in tiles for every tile.
+uniform bool is_shadow = false;
+uniform vec2 falls = vec2(0.13, 0.19);
+
+const float HIGHEST = 6.0;
+const vec3 LIGHT_FROM = vec3(-0.42, -0.62, 0.66);
+const float GONE = 0.8;
+
+varying vec2 at;
+varying vec3 tint;
+
+void vertex() {
+	float high = COLOR.a * HIGHEST;
+	tint = COLOR.rgb;
+	COLOR = vec4(1.0);
+	// Each part of a plant sways in its own time, and what is higher sways further.
+	float own = VERTEX.x * 0.021 + VERTEX.y * 0.017;
+	VERTEX += wind * high * tile_px * (0.45 + 0.55 * sin(seconds * 1.6 + own) + 0.3 * sin(seconds * 3.7 + own * 2.3));
+	if (is_shadow) {
+		VERTEX += falls * high * tile_px;
+	} else {
+		VERTEX.y -= high * tile_px * slant;
+	}
+	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+
+void fragment() {
+	vec4 seen = texture(TEXTURE, UV);
+	float shown = seen.a;
+	if (is_shadow) {
+		COLOR = vec4(0.0, 0.0, 0.0, shown * 0.2);
+	} else {
+		bool is_in_colour = is_fruit || (UV.x > 0.5 && UV.y < 0.5) || (UV.x > 0.625 && UV.x < 0.75 && UV.y > 0.75);
+		vec3 colour = seen.rgb * tint;
+		if (!is_in_colour) {
+			// Which way along the leaf goes on the screen, and which way across it.
+			vec2 step_px = vec2(dFdx(at.x), dFdy(at.y));
+			step_px = mix(step_px, vec2(1.0), vec2(equal(step_px, vec2(0.0))));
+			vec2 along = normalize(vec2(dFdx(UV.x), dFdy(UV.x)) / step_px + vec2(1e-9, 0.0));
+			vec2 across = normalize(vec2(dFdx(UV.y), dFdy(UV.y)) / step_px + vec2(0.0, 1e-9));
+			vec2 facing = (seen.g * 2.0 - 1.0) * along + (seen.b * 2.0 - 1.0) * across;
+			vec3 normal = normalize(vec3(facing, sqrt(max(1.0 - dot(facing, facing), 0.05))));
+			vec3 light = normalize(LIGHT_FROM);
+			float shine = pow(max(dot(normal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 18.0);
+			colour = tint * seen.r * (0.56 + 0.98 * max(dot(normal, light), 0.0)) * 1.3 + vec3(0.07, 0.075, 0.05) * shine;
+		}
+		shown *= 1.0 - clear_share * GONE * (1.0 - smoothstep(0.55, 1.0, distance(at, clear_at) / clear_px));
+		COLOR = vec4(colour, shown);
+	}
+}

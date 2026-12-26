@@ -498,8 +498,8 @@ func jaws_place(ant: Ant) -> Vector2:
 
 
 # In the nest it falls to the floor.
-func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED) -> void:
-	super(floor_below(place), kind)
+func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED, is_yours := false) -> void:
+	super(floor_below(place), kind, is_yours)
 
 
 func drop_meat(place: Vector2) -> void:

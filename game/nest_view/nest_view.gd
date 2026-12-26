@@ -173,6 +173,7 @@ var _tile_size := 1.0
 var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _obstacle_renderer: ObstacleRenderer
+var _plant_renderer: PlantRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
@@ -634,11 +635,12 @@ func _lay_out() -> void:
 	var shows := _tipping.surface_shows(_tile_size)
 	var stands_up := _tipping.surface_shows(_tile_size, Tipping.HIGHEST)
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
-		if shown != _ant_renderers[SceneSim.SceneId.SURFACE]:
+		if shown != _ant_renderers[SceneSim.SceneId.SURFACE] and shown != _plant_renderer:
 			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer] else shows)
 			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
 	var relief := _tipping.relief(_tile_size)
 	_obstacle_renderer.set_look(relief)
+	_plant_renderer.set_look(relief)
 	relief["haze_colour"] = Color(_sky.color, HAZE * cos(_tipping.angle()))
 	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
 	_ground_renderer.set_look(relief)
@@ -668,6 +670,7 @@ func _stop_tipping() -> void:
 		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
 	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9)}
 	_obstacle_renderer.set_look(from_above)
+	_plant_renderer.set_look(from_above)
 	from_above["haze_colour"] = Color(0.0, 0.0, 0.0, 0.0)
 	_ground_renderer.set_look(from_above)
 	for shown in _layers[SceneSim.SceneId.NEST].get_children():
@@ -962,11 +965,17 @@ func _build_surface() -> void:
 	litter_renderer.colour = stick_colour
 	litter_renderer.shadow_colour = shadow_colour
 	layer.add_child(litter_renderer)
+	_plant_renderer = PlantRenderer.new()
+	_plant_renderer.driver = _driver
+	_plant_renderer.scene_sim = surface
+	_plant_renderer.tile_render_size = _tile_size
+	layer.add_child(_plant_renderer.ground)
 	_add_waste(layer, surface)
 	_add_finds(layer, surface)
 	_add_brood(layer, surface)
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
 	_add_ants(layer, surface)
+	layer.add_child(_plant_renderer)
 	_add_rain(layer, true)
 	_night_renderer = NightRenderer.new()
 	_night_renderer.driver = _driver
