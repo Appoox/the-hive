@@ -246,6 +246,7 @@ func _values():
 		"scent_strength": func(): return _driver.world.raids()._tuning["scent_strength"],
 		"digs_from": func(): return _driver.world.raids()._tuning["digs_from"],
 		"digs_chance": func(): return _driver.world.raids()._tuning["digs_chance"],
+		"searches_for": func(): return _driver.world.raids()._tuning["searches_for"],
 		"dig_speed": func(): return _driver.world.raids()._tuning["dig_speed"],
 		"through_time": func(): return _driver.world.raids()._tuning["through_time"],
 		"crumbs_most": func(): return _driver.world.raids()._tuning["crumbs_most"],
