@@ -21,7 +21,7 @@ func before_each():
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["weather"]["first_rain"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
-	tuning["plants"].merge({"wild": 0, "wild_flowers": 0, "flowers_spread": 0.0, "draws_insects": 0.0, "violet_fills": 0.5, "roots_in": 10.0, "grows_in": 100.0, "widest": 4.0, "carries": 12.0, "seeds_differ": 0.0, "rich_ground": 2.0,
+	tuning["plants"].merge({"wild": 0, "wild_flowers": 0, "young_ones": 0.0, "draws_insects": 0.0, "violet_fills": 0.5, "roots_in": 10.0, "grows_in": 100.0, "widest": 4.0, "carries": 12.0, "seeds_differ": 0.0, "rich_ground": 2.0,
 		"enriches": 0.1, "survives_winter": 1.0, "dies_below": 0.35, "withers_in": 20.0, "loses": 0.0}, true)
 	_build()
 
@@ -213,7 +213,6 @@ func test_its_seeds_are_ripe_in_summer_and_fall_in_autumn():
 	assert_eq(surface.loose_crumbs.size() + plant.seeds, 12)
 	for place in surface.loose_crumbs:
 		assert_lt(place.distance_to(plant.place), 2.05, "under its leaves")
-	assert_eq(plant.fallen, surface.loose_crumbs.size())
 	_tick(330.0)
 	assert_eq(plant.seeds, 0)
 
@@ -361,7 +360,7 @@ func test_without_seasons_it_carries_whenever_it_is_grown():
 
 func test_everything_is_known_about_every_species():
 	var many := Plant.Species.size()
-	for table: Array in [Plant.CARRIES, Plant.SEEDS, Plant.WIDTHS, Plant.HEIGHTS, Plant.STEMS, Plant.LIVES_ON, Plant.BLOOMS, Plant.RIPENS]:
+	for table: Array in [Plant.CARRIES, Plant.SEEDS, Plant.WIDTHS, Plant.HEIGHTS, Plant.STEMS, Plant.LIVES_ON, Plant.HAS_RUNNERS, Plant.BLOOMS, Plant.RIPENS]:
 		assert_eq(table.size(), many)
 	for species in range(many):
 		var plant := Plant.new(0, species, Vector2.ZERO)
@@ -386,7 +385,7 @@ func test_no_two_are_alike():
 
 func test_flowers_carry_nothing_and_sow_themselves_with_the_wind():
 	var daisy := _full_grown(Plant.Species.DAISY)
-	plants.flowers_spread = 1.0
+	plants.young_ones = 1.0
 	_in(2)
 	_tick(20.0)
 	assert_eq(daisy.seeds, 0)
@@ -400,7 +399,7 @@ func test_flowers_carry_nothing_and_sow_themselves_with_the_wind():
 
 func test_a_poppy_dies_in_winter_and_its_seeds_come_up():
 	_full_grown(Plant.Species.POPPY)
-	plants.flowers_spread = 1.0
+	plants.young_ones = 1.0
 	_in(3)
 	_tick(60.0)
 	_in(4)
@@ -409,6 +408,18 @@ func test_a_poppy_dies_in_winter_and_its_seeds_come_up():
 	for poppy in plants.all:
 		assert_lt(poppy.grown, 0.3)
 	assert_true(surface.litter.lying.is_empty(), "its thin stalk is no stick")
+
+
+func test_berry_bushes_have_runners():
+	var raspberry := _full_grown(Plant.Species.RASPBERRY)
+	plants.young_ones = 1.0
+	_in(3)
+	_tick(2.0)
+	_in(4)
+	_tick(3.0)
+	assert_eq(plants.all.size(), 2)
+	assert_eq(plants.all[1].species, Plant.Species.RASPBERRY)
+	assert_lte(plants.all[1].place.distance_to(raspberry.place), plants.reach(raspberry) * Plants.RUNS.y + 0.01)
 
 
 func test_a_flower_lives_for_three_winters():

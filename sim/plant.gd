@@ -21,6 +21,8 @@ const HEIGHTS: Array[float] = [1.7, 4.4, 3.2, 1.7, 3.2, 0.8, 2.6, 0.7, 1.3, 0.8,
 const STEMS: Array[float] = [0.22, 0.24, 0.36, 0.24, 0.2, 0.0, 0.26, 0.0, 0.0, 0.0, 0.0, 0.0]
 # Which live for several years, and only lose their leaves in winter. The others die.
 const LIVES_ON: Array[bool] = [false, false, true, true, false, true, true, true, true, true, true, false]
+# Which send out runners that a young one grows from beside them, as strawberries and raspberries do. Their berries do not keep until spring.
+const HAS_RUNNERS: Array[bool] = [false, false, false, true, false, true, true, false, false, false, false, false]
 # When it blooms, from and to, when what it carries is ripe, and when that begins to fall and has all fallen: in seasons since the last
 # winter ended, so 1.5 is the middle of summer.
 const BLOOMS: Array[Vector2] = [Vector2(1.0, 1.5), Vector2(1.0, 1.75), Vector2(0.0, 0.2), Vector2(0.45, 1.15), Vector2(1.0, 1.4), Vector2(0.4, 1.0), Vector2(0.7, 1.2),
@@ -56,8 +58,6 @@ var withered := 0.0
 var is_dying := false
 # How many winters it has lived through.
 var winters := 0
-# How many of its seeds lie on the ground around it.
-var fallen := 0
 # How much of the next seed has come off already, from 0 to 1.
 var falls_due := 0.0
 

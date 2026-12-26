@@ -428,7 +428,7 @@ const SLIDERS := {
 		],
 		"spread": [
 			["plants", "loses", 0.0, 1.0, 0.02, ""],
-			["plants", "flowers_spread", 0.0, 3.0, 0.1, ""],
+			["plants", "young_ones", 0.0, 3.0, 0.1, ""],
 			["plants", "draws_insects", 0.0, 3.0, 0.1, "x"],
 			["plants", "violet_fills", 0.1, 2.0, 0.1, "x"],
 		],

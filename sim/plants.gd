@@ -19,8 +19,8 @@ extends RefCounted
 # The keys this class reads from the "plants" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["widest", "grows_in", "withers_in", "violet_fills"]
 # What WorldState leaves out, because it is worked out again.
-const NOT_KEPT: Array[String] = ["_stems_noted", "_is_stem_near"]
-const ZERO_OR_MORE: Array[String] = ["wild", "wild_flowers", "flowers_spread", "draws_insects", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
+const NOT_KEPT: Array[String] = ["_neighbours", "_noted", "_is_stem_near"]
+const ZERO_OR_MORE: Array[String] = ["wild", "wild_flowers", "young_ones", "draws_insects", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
 # Every plant has its turn once in so many seconds, and so has whatever lies on the ground.
 const LOOKS_EVERY := 1.0
 # Without seasons what it carries has all fallen after so many seconds.
@@ -39,6 +39,8 @@ const FROM_EDGE := 1.5
 const FROM_ENTRANCE := 1.3
 const FROM_STONE := 0.3
 const FROM_STEM := 0.45
+# No stem is thicker than this, from its middle to its side, in tiles.
+const THICKEST := 0.5
 # Where the wild ones stand at the beginning: at least so far from the first entrance, and from each other. There is one of each species that
 # carries something, one after the other. How large each is in its first spring: those that live for years stand there already.
 const WILD_FROM := 19.0
@@ -57,11 +59,15 @@ const FLIES := Vector2(1.5, 9.0)
 const DANDELIONS_FLY := Vector2(6.0, 40.0)
 const FLOWERS_LAST := 3
 # Those that die in winter need more seeds to be there again, by so many times.
-const ANNUALS_NEED := 3
+const ANNUALS_NEED := 4
+# A runner comes up so far from the plant, as shares of how far its leaves reach.
+const RUNS := Vector2(0.9, 1.6)
 # With so many flowers in bloom insects come half as often again as they can at the most.
 const HALF_OF_INSECTS := 8.0
 const BESIDE_FLOWER := Vector2(0.6, 2.4)
 const TRIES := 60
+# How large a square is of the grid that knows who stands near whom, in tiles.
+const SQUARE := 3.0
 # What is left of the food that comes from nowhere, once so many plants of a kind carry seeds: half of it.
 const HALF_OF_IT := 3.0
 # An ant is this wide, from its middle to its side, in tiles.
@@ -75,9 +81,9 @@ const WILD_SPROUTS := 2
 var wild := 0.0
 var wild_flowers := 0.0
 var widest := 1.0
-# How many seeds of each flower take root in spring, on average. How much more often insects come at the most because of flowers, as a
+# How many young ones each flower has in spring, on average, and each bush that has runners. How much more often insects come at the most because of flowers, as a
 # share, and how many times as much food as in a crumb there is on the seed of a violet.
-var flowers_spread := 0.0
+var young_ones := 0.0
 var draws_insects := 0.0
 var violet_fills := 1.0
 # After how many seconds on the ground a seed takes root. In how many a plant is as large as it gets, with all the light there is.
@@ -110,8 +116,9 @@ var _turns_due := 0.0
 var _until_look := LOOKS_EVERY
 var _was_growing := true
 var _has_snowed := false
-# For which plants the stems have been noted, and on which tiles there is one close by.
-var _stems_noted := -1
+# Who stands where, how many of them have been noted there, and on which tiles there is, or was, a stem close by.
+var _neighbours: SpatialIndex
+var _noted := 0
 var _is_stem_near := PackedByteArray()
 var _width := 0
 var _tiles := 0
@@ -181,7 +188,40 @@ func add(species: Plant.Species, place: Vector2) -> Plant:
 	_next_id += 1
 	all.append(plant)
 	changes += 1
+	if _neighbours != null:
+		_note(plant)
 	return plant
+
+
+# Those that may stand within so many tiles of a place, and some that stand a little further off.
+func near(place: Vector2, within: float) -> Array:
+	_note_all()
+	return _neighbours.around(place, within)
+
+
+# For the first time, and after a kept colony has been taken up again.
+func _note_all() -> void:
+	if _neighbours != null and _noted == all.size():
+		return
+	_neighbours = SpatialIndex.over(Vector2(_width, _tiles / maxf(_width, 1.0)), SQUARE)
+	_is_stem_near.resize(_tiles)
+	_is_stem_near.fill(0)
+	_noted = 0
+	for plant in all:
+		_note(plant)
+
+
+func _note(plant: Plant) -> void:
+	_neighbours.note(plant, plant.place)
+	_noted += 1
+	if Plant.STEMS[plant.species] <= 0.0:
+		return
+	var middle := Vector2i(plant.place.floor())
+	for y in range(middle.y - 1, middle.y + 2):
+		for x in range(middle.x - 1, middle.x + 2):
+			var tile := y * _width + x
+			if x >= 0 and x < _width and tile >= 0 and tile < _is_stem_near.size():
+				_is_stem_near[tile] = 1
 
 
 # How far the leaves of a plant reach, in tiles.
@@ -242,7 +282,6 @@ func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
 	_carry(plant, seasons, rng)
 	if plant.seeds > 0 and (is_cold or not seasons.is_on or (seasons.year >= Plant.RIPENS[plant.species].y and seasons.year < 3.0)):
 		_let_fall(plant, world, is_cold, rng)
-	plant.fallen = _fallen_around(plant, world.surface)
 
 
 # When it is time it has got its seeds, more of them the larger it is and the richer its ground. Without seasons when it is full-grown.
@@ -285,7 +324,7 @@ func drop_seed(plant: Plant, surface: SurfaceSim, rng: Rng) -> Vector2:
 func light_of(plant: Plant) -> float:
 	var own := reach(plant)
 	var light := 1.0
-	for other in all:
+	for other: Plant in near(plant.place, own + widest / 2.0 * Plant.STATURE.y):
 		if other == plant or other.leaves < SHADES_FROM or other.withered > 0.5:
 			continue
 		var its := reach(other)
@@ -296,15 +335,6 @@ func light_of(plant: Plant) -> float:
 	return light
 
 
-func _fallen_around(plant: Plant, surface: SurfaceSim) -> int:
-	var count := 0
-	var within := reach(plant) + 0.5
-	for i in range(surface.loose_crumbs.size()):
-		if surface.loose_crumbs[i].distance_squared_to(plant.place) <= within * within:
-			count += 1
-	return count
-
-
 # Whether an entrance has opened right where it stands.
 func _is_undermined(plant: Plant, surface: SurfaceSim) -> bool:
 	return surface.entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(plant.place) < entrance.radius + plant.stem())
@@ -313,6 +343,9 @@ func _is_undermined(plant: Plant, surface: SurfaceSim) -> bool:
 func _remove(plant: Plant) -> void:
 	all.erase(plant)
 	changes += 1
+	if _neighbours != null:
+		_neighbours.forget(plant, plant.place)
+		_noted -= 1
 
 
 # --- Seeds on the ground ---------------------------------------------------------------------------
@@ -345,7 +378,7 @@ func is_ground(place: Vector2, surface: SurfaceSim) -> bool:
 	var obstacle := surface.obstacle_near(place)
 	return (obstacle == null or obstacle.distance_to(place) >= FROM_STONE) \
 		and surface.entrances.all(func(entrance: Entrance) -> bool: return entrance.is_fallen_in or entrance.place.distance_to(place) >= entrance.radius + FROM_ENTRANCE) \
-		and all.all(func(plant: Plant) -> bool: return plant.place.distance_to(place) >= FROM_STEM + plant.stem())
+		and near(place, FROM_STEM + THICKEST).all(func(plant: Plant) -> bool: return plant.place.distance_to(place) >= FROM_STEM + plant.stem())
 
 
 # What has fallen from a plant and lies there when everything is white is under the snow, in one place for each plant. So it can be dug
@@ -368,13 +401,17 @@ func _lie_under_snow(surface: SurfaceSim) -> void:
 
 
 # It is spring. What is still there from last year begins to grow, whatever has died in winter falls over, and the others are a year older.
-# Flowers have sent out their seeds.
+# Flowers have sent out their seeds, and berry bushes their runners.
 func _wake(world: World, rng: Rng) -> void:
 	var surface := world.surface
 	_has_snowed = false
 	for plant: Plant in all.duplicate():
-		if plant.is_flower() and plant.grown >= Plant.BLOOMS_FROM:
+		if plant.grown >= Plant.BLOOMS_FROM and plant.is_flower():
 			_send_seeds(plant, surface, rng)
+		elif plant.grown >= Plant.BLOOMS_FROM and Plant.HAS_RUNNERS[plant.species] and rng.next_float() < young_ones:
+			var place := plant.place + Vector2.from_angle(rng.float_between(-PI, PI)) * reach(plant) * rng.float_between(RUNS.x, RUNS.y)
+			if is_ground(place, surface):
+				add(plant.species, place)
 		if plant.lives_on():
 			plant.winters += 1
 			plant.has_carried = false
@@ -398,7 +435,7 @@ func _wake(world: World, rng: Rng) -> void:
 # With the wind, wherever that carries them.
 func _send_seeds(plant: Plant, surface: SurfaceSim, rng: Rng) -> void:
 	for i in range(1 if plant.lives_on() else ANNUALS_NEED):
-		if rng.next_float() >= flowers_spread:
+		if rng.next_float() >= young_ones:
 			continue
 		var far := DANDELIONS_FLY if plant.species == Plant.Species.DANDELION else FLIES
 		var place := plant.place + Vector2.from_angle(surface.wind + rng.float_between(-1.2, 1.2)) * rng.float_between(far.x, far.y)
@@ -452,12 +489,11 @@ func loses_after(kind: int, way: float, rng: Rng) -> float:
 func beside_stems(place: Vector2) -> Vector2:
 	if all.is_empty():
 		return place
-	if _stems_noted != changes:
-		_note_stems()
+	_note_all()
 	var tile := floori(place.y) * _width + floori(place.x)
 	if tile < 0 or tile >= _is_stem_near.size() or _is_stem_near[tile] == 0:
 		return place
-	for plant in all:
+	for plant: Plant in near(place, THICKEST + HALF_ANT):
 		var gap := plant.stem()
 		if gap <= 0.0:
 			continue
@@ -466,16 +502,3 @@ func beside_stems(place: Vector2) -> Vector2:
 		if off.length_squared() < gap * gap:
 			place = plant.place + (off.normalized() if off != Vector2.ZERO else Vector2.RIGHT) * gap
 	return place
-
-
-func _note_stems() -> void:
-	_stems_noted = changes
-	_is_stem_near.resize(_tiles)
-	_is_stem_near.fill(0)
-	for plant in all:
-		var middle := Vector2i(plant.place.floor())
-		for y in range(middle.y - 1, middle.y + 2):
-			for x in range(middle.x - 1, middle.x + 2):
-				var tile := y * _width + x
-				if x >= 0 and x < _width and tile >= 0 and tile < _is_stem_near.size():
-					_is_stem_near[tile] = 1
