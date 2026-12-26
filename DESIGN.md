@@ -1476,6 +1476,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 
 **The numbers of the new food.** With fresh food that fills more and goes bad a colony has 35 ants after 30 minutes with the scripted player and 28 when left alone, four colonies each. In v0.9 it had 38 and 28, so it makes no difference that could be told from chance. It is meant to make one in winter.
 
+**The numbers of the building materials.** With them a colony has 37 ants after an hour with the scripted player, who does not use them, and without them 35, twelve colonies each. So laying stones and pressing clay costs nothing that could be told from chance. After 15 to 20 minutes most of the hill is covered.
+
 ### 15.10 v0.11 — a rival colony
 
 Decided on 26 December 2026, and to be built after v0.10:
