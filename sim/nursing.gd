@@ -61,12 +61,19 @@ func _look(world: World) -> void:
 			larva.nurse_id = -1
 		if colony.is_due(larva, DUE_FROM):
 			wards.append(larva)
+	var has_meat := world.nest.has_meat
 	wards.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
-		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
+		var of_a := _lasts_for(a, has_meat)
+		var of_b := _lasts_for(b, has_meat)
+		return of_a < of_b or (of_a == of_b and a.id < b.id))
 
 
-# Whether an idle worker goes to feed the queen, or a larva. The others close to that one are hers
-# too.
+# How much longer a larva has what it needs, in seconds. If there is meat that is what it needs to grow.
+static func _lasts_for(larva: Colony.Larva, has_meat: bool) -> float:
+	return minf(larva.fed_for, larva.grows_for) if has_meat else larva.fed_for
+
+
+# Whether an idle worker goes to feed the queen, or a larva.
 static func takes_up(ant: Ant, nest: NestSim) -> bool:
 	if nest.is_queen_due and nest.queen_nurse_id < 0 and ant.caste == Ant.Caste.WORKER and ant.carried == Ant.Carried.NOTHING \
 			and ant.is_on_surface() and not (nest.is_out_of_food and not nest.has_meat):
@@ -74,15 +81,21 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 		return true
 	if nest.wards.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
-	if ant.age_share() > YOUNG_UNTIL and nest.wards[0].fed_for > 0.0:
+	if ant.age_share() > YOUNG_UNTIL and _lasts_for(nest.wards[0], nest.has_meat) > 0.0:
 		return false
 	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST and not nest.has_meat:
 		return false  # She has nothing to give them, and had better look for food.
 	if nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
 		return false  # She cannot get there. Something else has to be done first.
-	var first := nest.wards[0]
+	_goes_to_wards(ant, nest.wards.duplicate(), nest)
+	return true
+
+
+# She goes to the first of these larvae. The others close to that one are hers too.
+static func _goes_to_wards(ant: Ant, wards: Array[Colony.Larva], nest: NestSim) -> void:
+	var first := wards[0]
 	var hers := 0
-	for larva: Colony.Larva in nest.wards.duplicate():
+	for larva in wards:
 		if hers < PER_CRUMB and larva.place.distance_to(first.place) <= FEEDS_WITHIN:
 			larva.nurse_id = ant.id
 			nest.wards.erase(larva)
@@ -91,7 +104,6 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 	ant.serves_queen = false
 	ant.state = Ant.State.NURSING
 	ant.work_left = PATIENCE
-	return true
 
 
 # One tick in the life of a nurse: to the nearest store for a crumb, and then to the larva.
@@ -197,6 +209,29 @@ static func goes_on_to_queen(ant: Ant, nest: NestSim) -> bool:
 	if not nest.is_queen_hungry or nest.queen_nurse_id >= 0 or ant.caste != Ant.Caste.WORKER:
 		return false
 	_goes_to_queen(ant, nest)
+	return true
+
+
+# The same with a piece of meat: straight on to the queen if she is waiting for one, or to larvae that are,
+# instead of to the larder. Returns whether somebody is.
+static func goes_on_with_meat(ant: Ant, world: World) -> bool:
+	var nest := world.nest
+	if ant.caste != Ant.Caste.WORKER or not ant.is_on_surface() or world.defence().is_unsafe(world) \
+			or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
+		return false
+	if nest.is_queen_due and nest.queen_nurse_id < 0:
+		_goes_to_queen(ant, nest)
+		return true
+	# Not only those that nurses would come to: as long as the larder is empty those do not.
+	var waiting: Array[Colony.Larva] = []
+	for larva in world.colony.larvae:
+		if larva.nurse_id < 0 and larva.is_at_home() and world.colony.stage_of(larva) == Colony.Stage.LARVA and world.colony.lacks_meat(larva, DUE_FROM):
+			waiting.append(larva)
+	if waiting.is_empty():
+		return false
+	waiting.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
+		return a.grows_for < b.grows_for or (a.grows_for == b.grows_for and a.id < b.id))
+	_goes_to_wards(ant, waiting, nest)
 	return true
 
 

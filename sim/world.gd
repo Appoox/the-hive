@@ -362,7 +362,11 @@ func retune(tuning: Dictionary) -> bool:
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
 	_eating.retune(tuning.get("eating", {}))
+	var had_foods := _foods.is_on
 	_foods.retune(tuning.get("foods", {}))
+	if not had_foods and _foods.is_on:
+		# A colony from before there were three kinds gets what a new one begins with.
+		_foods.lay_out(self, _rng)
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()

@@ -95,6 +95,14 @@ func _stored() -> int:
 	return world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.MEAT_STORED).size()
 
 
+# No larva wants anything, and there is no queen who does, so that all the meat goes to the larder.
+func _feed_all() -> void:
+	world.colony.is_queen_dead = true
+	for larva in world.colony.larvae:
+		larva.fed_for = 1e6
+		larva.grows_for = 1e6
+
+
 func _give_meat(pieces: int) -> void:
 	world.foods()._store_meat(world, world.foods().larder_of(nest), pieces)
 
@@ -236,6 +244,7 @@ func test_it_goes_round_a_stone():
 func test_one_that_is_too_wide_is_cut_up_at_the_entrance():
 	var insect := _insect(_home() + Vector2(6.0, 0.0), 12, 1.0)
 	assert_gt(insect.width() / 2.0, surface.entrances[0].radius)
+	_feed_all()
 	_send_out(5, insect.position)
 	assert_lt(_until(func() -> bool: return insect.is_home, 30.0), INF)
 	world.drain_events()
@@ -248,6 +257,7 @@ func test_one_that_is_too_wide_is_cut_up_at_the_entrance():
 func test_through_a_wide_entrance_it_goes_in_whole():
 	var insect := _insect(_home() + Vector2(6.0, 0.0), 12, 0.0)
 	assert_lt(insect.width() / 2.0, surface.entrances[0].radius)
+	_feed_all()
 	_send_out(5, insect.position)
 	assert_lt(_until(func() -> bool: return surface.insects.is_empty(), 40.0), INF)
 	assert_eq(nest.remains.size(), 1)
@@ -322,6 +332,18 @@ func test_a_nurse_fetches_meat_for_them():
 	assert_eq(world.colony.food, seeds)
 
 
+func test_whoever_brings_meat_gives_it_to_larvae_that_are_waiting():
+	for larva in world.colony.larvae:
+		larva.growth = 100.0
+		larva.fed_for = 40.0
+		larva.grows_for = 0.0
+	var other := _send_out(1, _home())[0]
+	other.carried = Ant.Carried.MEAT
+	other.state = Ant.State.RETURNING
+	assert_lt(_until(func() -> bool: return world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.grows_for > 0.0), 60.0), INF)
+	assert_eq(_stored(), 0, "and not by way of the larder")
+
+
 func test_the_queen_lays_for_meat_and_a_seed_only_keeps_her_alive():
 	nest.queen.take_crumb(false)
 	nest.queen.reserve = 10.0
@@ -362,6 +384,7 @@ func test_only_in_need_do_ants_eat_meat():
 
 
 func test_what_has_died_is_meat():
+	_feed_all()
 	nest.remains.append(Remains.new(Remains.Of.WORM, 1, nest.floor_below(Vector2(33.0, 4.8)), 4, 1e6))
 	assert_lt(_until(func() -> bool: return world.colony.pieces_stored() == 4, 240.0), INF)
 
@@ -462,12 +485,14 @@ func test_all_of_it_is_kept():
 
 func test_an_older_colony_gets_them_too():
 	var with := tuning.duplicate(true)
-	with["foods"].merge({"drop_count": 2, "insect_count": 1, "insect_interval": 3.0}, true)
+	with["foods"].merge({"drop_count": 2, "insect_count": 1, "starting_meat": 7}, true)
 	tuning.erase("foods")
 	_build()
 	world._foods = null
 	world.take_up_again()
 	assert_true(world.retune(with))
-	_tick(4.0)
 	assert_eq(surface.drops.size(), 2)
 	assert_eq(surface.insects.size(), 1)
+	assert_eq(world.colony.pieces_stored(), 7)
+	assert_true(world.retune(with))
+	assert_eq(world.colony.pieces_stored(), 7, "but only once")

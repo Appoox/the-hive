@@ -469,7 +469,7 @@ func _bring(ant: Ant, world: World, dt: float) -> void:
 	if ant.carried != Ant.Carried.MEAT:
 		ant.state = Ant.State.IDLE
 		return
-	if ant.busy_left > 0.0:
+	if ant.busy_left > 0.0 or Nursing.goes_on_with_meat(ant, world):
 		return
 	var larder := larder_of(nest)
 	var way := nest.way_to_place(larder.place, world.movement())
