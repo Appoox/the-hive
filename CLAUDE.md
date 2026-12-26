@@ -234,6 +234,15 @@ From the list for v2, by the user's word on 25 December 2026 (`DESIGN.md` §15.7
 - [x] Item 15 — dirt that is dropped outside lies there, brown and with a height, and makes craters around the entrances (`sim/earth_field.gd`, `DESIGN.md` §4.3)
 - [ ] Item 16 — play it
 
+### v0.9 — begun
+
+Three kinds of food, by the user's word on 25 December 2026. Its question: *does it matter what you look for?* (`DESIGN.md` §15.8)
+
+- [x] Item 1 — seeds, sweet drops and insects: ants drink and pass it on from mouth to mouth, larvae grow on meat only, and several ants drag an insect home, you too (`sim/foods.gd`, `sim/insect.gd`, `DESIGN.md` §8.8)
+- [x] Item 2 — seeing it: insects, drops and full bellies, a smell in its own colour for each, a second number at the top, signs for the button, and a hand that shows how to drag (`game/finds_renderer.gd`, `game/hud/`, `DESIGN.md` §11)
+- [x] Item 3 — the numbers: with a player 38 ants after 30 minutes, where it had 35 with crumbs only, and 28 left alone, where it had 24. Over an hour 55 and 28 (`DESIGN.md` §15.8)
+- [ ] Item 4 — play it
+
 ### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,

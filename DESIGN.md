@@ -1209,6 +1209,31 @@ A small nest has 12 ants after 30 minutes, one more than before. A second nest t
 
 Six colonies each for the first line, four for the others. One queen was lost before and one after, in a small nest and in a second one. So the worm is less of a danger now. If it is too little of one, `health_first` and `health_growth` make it stronger.
 
+### 15.8 v0.9 — what you look for
+
+Asked for on 25 December 2026 while playing v0.8: "Isnt there multiple food types?" There was one, and more of them had been put off for v2 (§17). The question I would put to this rung: *does it matter what you look for?* Decided:
+
+- **Three kinds of food, as in nature** (§8.8). The other choices were two kinds, crumbs and meat, or three that only look different.
+- **Several ants carry an insect home,** instead of each biting off its own piece as with crumbs.
+- **At once,** after the third round of v0.8 (§15.7).
+
+What came up while building it:
+
+- **There were too many seeds.** After half an hour with a player 200 of them lay unused, while meat ran out, so nobody would ever have looked for seeds. Now a source has 12 to 48 instead of 20 to 80, and an insect comes every 150 seconds instead of 200.
+- **Ants carried meat past larvae that begged for it,** to the larder, from where another one fetched it. Now they give it to them on the way.
+- **An insect that is dropped in** first lay in the wall of the shaft. Now it tumbles down to a floor.
+
+**The numbers.** The same games were played with the three kinds, and with crumbs only as in v0.8, by the same scripted player. It goes by the two numbers at the top: for meat as long as there is less of that.
+
+| | ants after 30 minutes | with crumbs only |
+|---|---|---|
+| a player who scouts, digs and raises the alarm | 38 | 35 |
+| left alone | 28 | 24 |
+| a small nest, with that player | 31 | 21 |
+| a second nest, left alone | 17 | 15 |
+
+Six colonies each for the first line, four for the others. No queen was lost with the three kinds, and two in second nests with crumbs only. Over an hour a colony has about 55 ants with the player and 28 when left alone, so whoever looks for the right thing makes twice as much of it. In half an hour ants drag three or four insects home with a player, who pulls along for two minutes, and two when they are alone. A small nest gains the most, because one insect is a lot for so few.
+
 ---
 
 ## 16. Assumptions I have filled in
