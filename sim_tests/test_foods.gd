@@ -426,6 +426,23 @@ func test_yours_pulls_where_the_thumb_points():
 	assert_almost_eq(insect.distance_to(ant.position), Insect.ANT_STANDS_OUT, 0.2, "and goes along")
 
 
+func test_whatever_the_button_offers_to_yours_alone_does_move():
+	_put_out(_home() + FAR)
+	for pieces in range(4, 41):
+		surface.insects.clear()
+		var insect := _insect(_home() + FAR, pieces)
+		ant.position = insect.position + Vector2(insect.length() / 2.0 + 0.3, 0.0)
+		if world.deed() != Handling.Deed.TAKE_HOLD:
+			assert_gt(pieces, 16, "one that lies near the nest is light enough")
+			break
+		_press()
+		var before := insect.position
+		_tick(1.0, TickInput.new(Vector2(0.3, 0.0)))  # A thumb that is not far out.
+		assert_gt(insect.position.x, before.x + 0.3, "%d pieces" % pieces)
+		ant.insect_id = -1
+	assert_eq(surface.insects.size(), 1)
+
+
 func test_a_soldier_of_yours_can_pull_too():
 	var insect := _insect(_home() + FAR, 10)
 	var soldier := nest.ants.filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER)[0] as Ant

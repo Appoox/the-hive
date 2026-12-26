@@ -29,6 +29,7 @@ const SEES_AT_HOME := 3.0
 # It begins to move when they pull with this share of what it takes for full speed, and more than so
 # many times that does not make it any faster.
 const STARTS_AT := 0.6
+const TO_SPARE := 1.1
 const FASTEST := 1.5
 # How fast it turns lengthwise to the way it goes, in radians a second, and how far it keeps from a
 # stone, in tiles.
@@ -279,9 +280,10 @@ func weight_of(insect: Insect) -> float:
 	return maxf(insect.pieces / pieces_per_ant, 0.1)
 
 
-# Whether the player's ant could drag it all by itself.
+# Whether the player's ant could drag it all by itself, and with a little to spare: at the very limit it
+# would hardly move.
 func is_light_enough(insect: Insect) -> bool:
-	return your_pull >= weight_of(insect) * STARTS_AT
+	return your_pull >= weight_of(insect) * STARTS_AT * TO_SPARE
 
 
 # One tick of everybody who has hold of it. The others pull toward the nearest entrance, and the
@@ -299,7 +301,8 @@ func _drag(insect: Insect, world: World, dt: float) -> void:
 			ant.insect_id = -1  # Something more urgent has called it away.
 			continue
 		holders.append(ant)
-		pull += ant.move_intent * your_pull if ant.is_steered else way
+		# However far the thumb is out, the ant pulls with all it has.
+		pull += ant.move_intent.normalized() * your_pull if ant.is_steered else way
 	insect.holders = holders.size()
 	var strength := pull.length() / weight_of(insect)
 	insect.speed = Vector2.ZERO
