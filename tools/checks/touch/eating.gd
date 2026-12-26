@@ -31,7 +31,7 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(30)
-	world = view._driver.world; var nest := world.nest; var queen := nest.queen; world.raids().next_in = 1e9; world.colony.food = 200.0; var ant := world.find_ant(world.possessed_id)
+	world = view._driver.world; var nest := world.nest; var queen := nest.queen; world.raids().next_in = 1e9; world.waste().tidiers = 0.0; world.colony.food = 200.0; var ant := world.find_ant(world.possessed_id)
 	var others := world.living_ants().filter(func(a): return a != ant); var far: Vector2 = nest.nursery
 	for other: Ant in others: other.rest_left = 1e6; put(other, far)
 	for larva in world.colony.larvae: larva.fed_for = 1e6
