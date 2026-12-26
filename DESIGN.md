@@ -120,6 +120,7 @@ res://
     brood.gd                #   Where the larvae lie, and who carries them
     nursing.gd              #   Workers that feed the larvae and the queen (§8.2, §8.3)
     eating.gd               #   How ants eat: at the heap, from mouth to mouth, outside (§8.6)
+    crumb.gd                #   The six kinds that crumbs are of (§8.1)
     foods.gd                #   Sweet drops, seeds and meat: how each comes home (§8.8)
     insect.gd               #   A dead insect outside, and where ants take hold of it
     remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
@@ -646,7 +647,9 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
 - On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
 - **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 12 (20 until v0.9), at the least distance, and evenly more beyond it, up to `food_per_source_far`, 48 (80 until v0.9), in the corners. So the way out there pays.
-- Since v0.9 this is about seeds. Two more kinds of food come home in ways of their own (§8.8).
+- Since v0.9 this is about what is stored in crumbs. Two more kinds of food come home in ways of their own (§8.8).
+- **Crumbs are of six kinds** (v0.10, `sim/crumb.gd`), and each source has one of them: seeds of grass and of sunflowers, nuts, berries, mushrooms, and crumbs of bread. A crumb keeps its kind in the jaws, on the ground and in the store until it is eaten. Small seeds and berries lie near the nest rather, and nuts and bread far out.
+- **Fresh food goes bad** (v0.10). Berries, mushrooms and bread are worth one and a half crumbs of seeds or nuts to whoever eats them (`fresh_fills`), but go bad after five minutes in a store (`fresh_lasts`). So whoever takes a crumb from a store takes the oldest fresh one first. Seeds and nuts keep: they are what a colony has when nothing comes in. Real harvester ants store [seeds for the time in which they cannot go out](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5331987/). (I found no study of how fast fresh food goes bad in a real nest, so that number is made up.)
 - Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: the 28 crumbs that one has on average, every 270 seconds, feed 52 ants, and every 135 seconds twice as many.
 
 ### 8.2 Brood
@@ -723,7 +726,7 @@ Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens i
 Since v0.9 (`sim/foods.gd`, `sim/insect.gd`). Until then there were only crumbs, and a colony lived on whatever it found. Real ants need two things: [sugars are what the workers live on, and protein is for the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/), and colonies with larvae [go for food with protein first](https://www.eurekalert.org/news-releases/498156). So it matters what you look for, and not only how far you go. Each kind also comes home in a way of its own:
 
 - **Sweet drops** are for the ants themselves. A drop lies on a fallen leaf, and 14 ants can drink their fill there (`drop_drinks`). An ant [carries that home in her crop](https://pubmed.ncbi.nlm.nih.gov/29506650/), two crumbs' worth, and gives it to the others from mouth to mouth (§8.6). It cannot be stored. One sees who has drunk: her hind part is full, and shines amber between its dark plates, as real ones do. When a drop is used up its leaf lies there empty, until the wind carries it off and there is a new one somewhere else.
-- **Seeds** are the crumbs that there have been all along (§8.1). They are carried home one by one, and keep. Ants live on them when there is nothing sweet.
+- **Seeds** are the crumbs that there have been all along (§8.1). They are carried home one by one, and keep. Ants live on them when there is nothing sweet. Since v0.10 these crumbs are of six kinds, and three of them do not keep (§8.1).
 - **Dead insects** are meat. **Larvae grow on nothing else,** and the queen lays for nothing else (§8.3). A larva eats three pieces until it is grown (`meat_per_larva`), and an egg costs one. A beetle, a caterpillar or a fly has 16 pieces near the nest and up to 40 in the corners, and is up to four times as long as an ant.
 
 **Several ants carry an insect home.** Whoever finds one takes hold and pulls. Alone she cannot move a large one, so after a while she bites off a piece and takes that home, and on the way she lays three times as much scent as with a crumb (`calls_for_help`). Others follow it and take hold as well, all round, and once there are enough of them they set off: at full speed with an ant for every six pieces (`pieces_per_ant`, `drag_speed`), more slowly with fewer, and not at all with less than six tenths of that. They go round stones. Real ants do both, [carry large pieces together and cut them up](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/).
@@ -879,6 +882,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
   - **Crumbs are laid down and taken up** (second round of v0.8, `game/colony_renderer.gd`). Each has a place of its own on the heap, always as low as it can lie, and stays there. An ant bows, and the crumb goes in an arc from its jaws to its place, or back. One that is let go of on the way falls to the floor.
   - **Insects, drops and meat** (v0.9, `game/finds_renderer.gd`, `game/finds.gdshader`). A beetle has shiny wing cases, a caterpillar lies curled up, and one sees through a fly's wings. An insect gets smaller from the outside in as it is cut up, and one sees its flesh where it has been. Ants stand round it, look at it, and step backward or forward as it goes. In the nest it lies on its back, with its legs drawn up, as dead insects do.
+  - **Six kinds of food instead of yellow balls** (v0.10, `game/food_pictures.gd`). Every crumb is drawn as what it is, wherever it is: outside, in the jaws, on the heap, and on the button. There are four pictures of each kind, all in one file, `art/food.png`, that `tools/draw_art.gd` draws, so that a whole heap is one draw call. Outside they lie on what they come from (`game/surface_view/food_source.gdshader`): an ear of grass, the head of a sunflower with an empty cell for each seed, hazel leaves, a twig of a bush, moss, and a slice of bread that gets smaller. Fresh food on the heap turns brown before it goes bad.
   - **Eating is seen.** The crumb in an ant's jaws gets smaller with every bite. Two ants that share food step up to each other, stroke each other with their feelers, and a golden drop goes from mouth to mouth. A larva nibbles at its piece. The queen fills out when she has eaten.
   - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
   - **Earth that has been carried out is brown,** and lit from one side like the stones, so that one sees how high it lies (third round of v0.8, `game/surface_view/ground.gdshader`). A load tumbles apart as it is dropped. The nest is a slice through the ground, and so whatever lies along that line is seen from the side there, on top of the ground: a hill that you make beside the entrance as well.
@@ -1235,6 +1239,27 @@ What came up while building it:
 
 Six colonies each for the first line, four for the others. No queen was lost with the three kinds, and two in second nests with crumbs only. Over an hour a colony has about 55 ants with the player and 28 when left alone, so whoever looks for the right thing makes twice as much of it. In half an hour ants drag three or four insects home with a player, who pulls along for two minutes, and two when they are alone. A small nest gains the most, because one insect is a lot for so few.
 
+### 15.9 v0.10 — a year outside
+
+Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest and surface, weather and seasons, rival colonies, a surface that changes for good, and "lets stop perfectly circular ambigous yellow food and go with veriety of different food with different graphics". The question I would put to this rung: *does it matter when you do something?* Decided:
+
+- **Food of many kinds** (§8.1): seeds, nuts, berries, mushrooms and bread instead of yellow balls, and what is fresh goes bad. The other choice was that they only look different.
+- **The view tips over** when your ant goes through an entrance, instead of going dark. The other choice was to zoom out with two fingers, but then you would always see what happens at home, and going far out would be less of a bet.
+- **Rain and seasons.** Rain washes trails away, makes digging easier, and runs into entrances that have no hill of dirt around them. A season is one day of the game, so a year is about 40 minutes. In winter nobody goes out, and the colony lives on what it has stored.
+- **What changes the ground for good:** seeds that sprout, ants that clear their paths, rain that washes hills flat and leaves puddles, things that grow over and rot, and holes that worms leave. Worn paths were offered as well, and left out.
+- **A third way to begin,** where you choose what is in the game.
+- A rival colony is a version of its own (§15.10).
+
+**The numbers of the new food.** With fresh food that fills more and goes bad a colony has 35 ants after 30 minutes with the scripted player and 28 when left alone, four colonies each. In v0.9 it had 38 and 28, so it makes no difference that could be told from chance. It is meant to make one in winter.
+
+### 15.10 v0.11 — a rival colony
+
+Decided on 26 December 2026, and to be built after v0.10:
+
+- **A full colony,** which lives and grows as yours does, and whose nest you can go into. The other choice was a small one at the edge of the surface, of which you would only see the ants outside.
+- **What you can do there:** carry larvae home, which grow up as ants of yours, and kill the queen with your soldiers. Then that colony dies out, and later another one settles there. That is what honey ants do: a much stronger colony [raids a weaker one, kills or drives off its queen, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314).
+- **What they can do to you:** their scouts look how many you are. If they are many more, they come for your larvae in a group. If you are as strong as they are, they stay at the border. Real honey ants mostly [threaten each other there without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf). So a strong colony is your protection.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1291,10 +1316,10 @@ Recorded so they are not forgotten, and not built. What the user took off this l
 
 - Designation-based digging. Since v0.7 workers finish the tunnel that the player has begun (§4.4), which is part of it
 - Follower squad
-- Weather and seasons
+- Weather and seasons. Decided on 26 December 2026: in v0.10 (§15.9)
 - **Three ways of bringing food in, each with a food of its own.** Built in v0.9 (§8.8, §15.8), but for the seeds, which are still carried all the way. Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
-- Rival colonies
+- Rival colonies. Decided on 26 December 2026: in v0.11 (§15.10)
 - Audio
 - Spoil as something that is counted

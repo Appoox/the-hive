@@ -243,6 +243,20 @@ Three kinds of food, by the user's word on 25 December 2026. Its question: *does
 - [x] Item 3 — the numbers: with a player 38 ants after 30 minutes, where it had 35 with crumbs only, and 28 left alone, where it had 24. Over an hour 55 and 28 (`DESIGN.md` §15.8)
 - [ ] Item 4 — play it
 
+### v0.10 — begun
+
+A year outside, by the user's word on 26 December 2026. Its question: *does it matter when you do something?* (`DESIGN.md` §15.9)
+
+- [x] Item 1 — crumbs of six kinds instead of yellow balls, and fresh food that goes bad (`sim/crumb.gd`, `game/food_pictures.gd`, `DESIGN.md` §8.1, §11.3)
+- [ ] Item 2 — a view that tips over between nest and surface, instead of going dark
+- [ ] Item 3 — rain
+- [ ] Item 4 — seasons
+- [ ] Item 5 — what changes the ground for good: seeds that sprout, cleared paths, rain that shapes it, things that grow over and rot, holes that worms leave
+- [ ] Item 6 — a third way to begin, where you choose what is in the game
+- [ ] Item 7 — play it
+
+After that comes v0.11, a full rival colony (`DESIGN.md` §15.10).
+
 ### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,

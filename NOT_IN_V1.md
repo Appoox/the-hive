@@ -11,12 +11,18 @@ list, say so instead of building it.
 ## World and structure
 
 1. **No continuous zoom between nest and surface.** Discrete transition by
-   walking into an entrance.
+   walking into an entrance. Decided on 26 December 2026: it stays that, but the view tips
+   over from one to the other instead of going dark (`DESIGN.md` §15.9).
 2. **No day/night cycle, weather, or seasons.** Wind is the exception: decided on
    24 December 2026, it comes in v0.5 and carries the smell of food. And since
-   25 December 2026 there is day and night (`DESIGN.md` §10.4).
-3. **No rival ant colonies.**
-4. **No permanent surface map change** — worn paths, cleared obstacles.
+   25 December 2026 there is day and night (`DESIGN.md` §10.4). Decided on 26 December
+   2026: rain and seasons come in v0.10 (`DESIGN.md` §15.9).
+3. **No rival ant colonies.** Decided on 26 December 2026: one comes in v0.11
+   (`DESIGN.md` §15.10).
+4. **No permanent surface map change** — worn paths, cleared obstacles. Decided on
+   26 December 2026: in v0.10 seeds sprout, ants clear their paths, rain shapes the
+   ground, things grow over and rot, and worms leave holes (`DESIGN.md` §15.9). Worn
+   paths stay out.
 5. **No roots, clay layers, or buried food** in the dirt. Soil, rock and air
    pockets only. Decided on 25 December 2026: there are seeds to dig up now
    (`DESIGN.md` §4.7).
@@ -94,7 +100,8 @@ list, say so instead of building it.
 33. **No meta-progression, achievements, or run history.**
 34. **No difficulty settings.** One curve, adjustable in `data/tuning.json`. Two
     ways to begin come in v0.6, a nest with three chambers and one with a single
-    chamber. They can become levels of difficulty in v2.
+    chamber. They can become levels of difficulty in v2. Decided on 26 December 2026:
+    a third way comes in v0.10, where you choose what is in the game (`DESIGN.md` §15.9).
 35. **No tutorial, and no menus beyond start and quit.** Decided on 25 December
     2026: in v0.6 small hands show what the thumb does, each until it has been
     done once.
@@ -111,7 +118,6 @@ off this list on 25 December 2026 and built (`DESIGN.md` §15.7). What is left:
 2. Levels of difficulty
 3. Designation-based digging, as far as it goes beyond workers that finish the tunnel
    you have begun (`DESIGN.md` §4.4)
-4. Weather and seasons
-5. Food that is brought in in three ways, each with a food of its own: from mouth
+4. Food that is brought in in three ways, each with a food of its own: from mouth
    to mouth, dropped near the entrance for others to carry on, and all the way
    (`DESIGN.md` §17)

@@ -68,6 +68,8 @@ is a use for a stroke, a small hand shows it.
   sweet, and of a dead insect. The wind carries it off, and turns every few minutes. Go
   against the wind along them, and you get to the food. The further from the first entrance,
   the more there is.
+- **Stores** hold seeds, nuts, berries, mushrooms and bread. Seeds and nuts keep. The others
+  fill more, but turn brown and go bad after five minutes, so the ants eat those first.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
@@ -185,6 +187,9 @@ screen, so without `--headless`:
 ```sh
 "$GODOT" --path . -s res://tools/draw_art.gd
 ```
+
+It draws the pictures of the food as well, `art/food.png`. With `-- food` at the end of that line
+it draws only those, which takes a few seconds.
 
 ## After deleting or renaming a scene or script
 
