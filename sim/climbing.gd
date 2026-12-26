@@ -227,7 +227,7 @@ func fall(ant: Ant, world: World) -> void:
 	ant.bearing = ahead.angle() if ahead.length() > 0.1 else ant.bearing
 	ant.wanted_bearing = ant.bearing
 	if ant.state == Ant.State.CLIMBING:
-		ant.state = Ant.State.RETURNING
+		world.foraging().take_over(ant)
 
 
 func _leave(ant: Ant) -> void:
@@ -477,7 +477,7 @@ func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world
 	if is_going_down:
 		if _goes_toward(ant, limbs, plant, -1, 0.0, speed * dt):
 			_get_off(ant, plant, Vector2.from_angle(rng.float_between(-PI, PI)), world)
-			ant.state = Ant.State.RETURNING if ant.carried != Ant.Carried.NOTHING else Ant.State.FORAGING
+			world.foraging().take_over(ant)  # Home with what it has, or on with the search.
 		return
 	if not _goes_toward(ant, limbs, plant, ant.climbs_to, ant.climbs_along, speed * dt):
 		return

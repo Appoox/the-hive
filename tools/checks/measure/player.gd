@@ -16,7 +16,7 @@ var who := {}; var deaths := {}
 var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
-var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0
+var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
@@ -101,6 +101,7 @@ func _init() -> void:
 	for k in spent: all += spent[k]
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
+	line += "  [up on plants %d s]" % [up_there / 20]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
@@ -137,6 +138,11 @@ func _with_buttons(input: TickInput) -> TickInput:
 func _steer(trips: int) -> TickInput:
 	var ant := world.find_ant(world.possessed_id)
 	if ant == null: return TickInput.new()
+	if ant.plant_id >= 0:
+		# It has climbed a plant by accident. On a leaf that hangs down it would not get down like that, so after ten seconds it falls.
+		up_there += 1
+		if up_there % 200 == 199: world.climbing().fall(ant, world)
+		return TickInput.new(Vector2.DOWN if ant.drag_on == Vector2.ZERO else Vector2.ZERO)
 	if world.seasons().is_winter() and run_home <= 0:
 		# In winter it stays at home, like the others. With what it carries it goes to the heap first.
 		if ant.scene_id == 1: return _round(ant, (world.surface.nearest_entrance(ant.position).place - ant.position).normalized())
@@ -207,5 +213,17 @@ func _round(ant: Ant, way: Vector2, free := false) -> TickInput:
 		var dir := (along * side + away * (0.8 - o.distance_to(ant.position))).normalized()
 		if free: heading = dir.angle()
 		return TickInput.new(dir)
+	var plant := _plant_ahead(ant, way)
+	if plant != null:
+		# Around it as well: whoever pulls straight against a stem climbs it.
+		var to := plant.place - ant.position; var turned := 1.0 if to.cross(way) >= 0.0 else -1.0
+		return TickInput.new(to.normalized().rotated(turned * 1.1))
 	side = 0
 	return TickInput.new(way)
+# The plant that it would run into, if any.
+func _plant_ahead(ant: Ant, way: Vector2) -> Plant:
+	if world.surface.plants == null: return null
+	for plant: Plant in world.surface.plants.near(ant.position, 1.1):
+		var to := plant.place - ant.position
+		if to.length() < 1.0 and Climbing.carries(plant) and absf(to.angle_to(way)) < 0.75: return plant
+	return null

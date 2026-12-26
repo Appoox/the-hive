@@ -376,15 +376,20 @@ func test_a_worker_lets_go_when_there_is_something_more_urgent():
 
 # --- Everything else ------------------------------------------------------------------------------------------------
 
-func test_whoever_is_let_go_of_up_there_climbs_down():
-	_before(Plant.Species.SUNFLOWER)
-	_pull(Vector2.UP, 2.0)
-	assert_ne(ant.plant_id, -1)
-	for i in range(20 * 20):
-		world.tick(TickInput.away())
-		if ant.plant_id == -1:
-			break
-	assert_eq(ant.plant_id, -1)
+func test_whoever_is_let_go_of_up_there_climbs_down_and_goes_on():
+	for load: Ant.Carried in [Ant.Carried.NOTHING, Ant.Carried.FOOD, Ant.Carried.PEBBLE]:
+		_build()
+		_before(Plant.Species.SUNFLOWER)
+		_pull(Vector2.UP, 2.0)
+		assert_ne(ant.plant_id, -1)
+		ant.carried = load
+		for i in range(20 * 20):
+			world.tick(TickInput.away())
+			if ant.plant_id == -1:
+				break
+		assert_eq(ant.plant_id, -1)
+		var goes_on := {Ant.Carried.NOTHING: Ant.State.FORAGING, Ant.Carried.FOOD: Ant.State.RETURNING, Ant.Carried.PEBBLE: Ant.State.PAVING}
+		assert_eq(ant.state, goes_on[load], "with %d" % load)
 
 
 func test_the_worm_does_not_get_at_anybody_up_there():
