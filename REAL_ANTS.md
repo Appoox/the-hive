@@ -18,7 +18,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 |---|---|---|
 | **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds, and those that sprout for the larvae. Winter in the lowest chambers, husks on a heap |
 | **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again |
-| **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Decided: a waste heap on which plants grow |
+| **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Seeds that get lost on the way home, and a waste heap on which plants grow |
+| **Red ant**, *Myrmica rubra* | Europe | Keeps to its own entrance. Plants violets |
 | **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Decided: plant parts that are dropped for others to gather, and the fungus |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
 | **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short. Decided: a roof of plant pieces, and felling plants |
@@ -76,8 +77,17 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | In the game | The real one | Our change |
 |---|---|---|
 | A waste heap outside, with husks | Florida harvester ant: [drops the husks on heaps around its nest](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907) | One heap, and you can choose the place |
-| Good seeds end up there too | *Messor barbarus*: [throws away good seeds by mistake, and so spreads plants](https://doi.org/10.1007/s11258-005-9083-2) | Decided: plants will grow there |
+| Good seeds end up there too, and grow | *Messor barbarus*: [throws away good seeds by mistake, and so spreads plants](https://doi.org/10.1007/s11258-005-9083-2) | Ours only throw out what has sprouted too far |
 | The dead on the heap | Many ants: [carry them out of the nest](https://ijbs.com/v09p0313.htm) | Eaten when meat is short |
+
+### Plants
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Ants lose seeds on the way home | *Messor barbarus*: [drops up to 30 percent of them on the trail, and others fetch all of those within a day](https://doi.org/10.1007/s001140050744). One in a thousand ends up somewhere else | Ours lose every tenth. Many more of them take root, and any seed does that you put down |
+| Plants on the waste heap carry more | *Veromessor pergandei* and *Pogonomyrmex rugosus*: [6.5 and 15.6 times as many seeds as on the ground beside it](https://doi.org/10.1007/bf00384792), for two kinds of plants | Twice as many. And rich ground is found elsewhere too |
+| Ants plant violets | Red ant, *Myrmica rubra*: [eats the sweet piece that sits on the seed of a violet, and throws the seed out as it is](https://pmc.ncbi.nlm.nih.gov/articles/PMC4587374/). [At least 11,000 kinds of plants](https://pmc.ncbi.nlm.nih.gov/articles/PMC2674952/) have seeds that ants carry like that | |
+| Plants that stand too close stay small, and the smallest die | Nothing that ants do: [forests thin themselves out](https://pmc.ncbi.nlm.nih.gov/articles/PMC4594911/) | |
 
 ### Queen and brood
 
@@ -126,7 +136,6 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | What | The real one | What will be ours |
 |---|---|---|
-| **Plants that grow from lost seeds** | *Messor barbarus*: [good seeds end up on its waste heaps, and are spread that way](https://doi.org/10.1007/s11258-005-9083-2) | Any seed that lies outside takes root, so you can plant one |
 | **Plants that are felled** | Thatching ant: [chews through the bark of plants that shade its nest](https://en.wikipedia.org/wiki/Formica_obscuripes) | You do it with strokes of the thumb |
 | **Seeds that fall, and others gather** | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
 | **Sweet sap from a cut** | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
@@ -179,3 +188,5 @@ Things that no real ant does, or that I found no study of. If one of them turns 
 - **Digging for food in the snow.**
 - **Water that stands in the way, leaves that slow everybody down, and twigs that rot within two years.**
 - **Holes that worms leave,** and that fall in after some rains.
+- **Plants that are fully grown after a quarter of an hour,** and only a few times as tall as an ant is long. To a real ant a sunflower is as high as a tower.
+- **Insects that lie dead beside flowers.** Living ones do come to flowers.

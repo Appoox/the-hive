@@ -255,10 +255,12 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 6 — winter: frost that comes from above and through open shafts, larvae that freeze, stiff ants that can be carried home, and seeds under the snow (`sim/frost.gd`, `sim/wintering.gd`, `sim/snow.gd`, `DESIGN.md` §10.6)
 - [x] Item 7 — husks, bad food, sprouts and the dead, and a heap outside for them (`sim/waste.gd`, `DESIGN.md` §8.9)
 - [x] Item 8 — big worms that dig in where the earth is loose, and straight out again, and holes that fall in (`sim/raids.gd`, `DESIGN.md` §9)
-- [ ] Item 9 — plants that grow from lost seeds and on the waste heap, and carry seeds in autumn
-- [ ] Item 10 — climbing plants, and cutting them: sap, and a roof for the hill
-- [ ] Item 11 — a third way to begin, where you choose what is in the game
-- [ ] Item 12 — play it
+- [x] Item 9 — plants of twelve species that grow from lost seeds and on the waste heap, and carry seeds in autumn, flowers that draw insects, and ground that is richer in some places (`sim/plants.gd`, `sim/soil.gd`, `game/plant_shape.gd`, `DESIGN.md` §10.8)
+- [ ] Item 10 — the foot of a tree at the edge of the map, where nuts, leaves and twigs fall
+- [ ] Item 11 — small stones on the hill, resin in the store, and clay on tunnel walls
+- [ ] Item 12 — climbing plants, and cutting them: sap, and a roof for the hill
+- [ ] Item 13 — a third way to begin, where you choose what is in the game
+- [ ] Item 14 — play it
 
 After that comes v0.11, a full rival colony (`DESIGN.md` §15.10), and v0.12, a fungus and a choice of ants at the beginning.
 

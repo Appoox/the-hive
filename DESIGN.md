@@ -120,7 +120,7 @@ res://
     brood.gd                #   Where the larvae lie, and who carries them
     nursing.gd              #   Workers that feed the larvae and the queen (§8.2, §8.3)
     eating.gd               #   How ants eat: at the heap, from mouth to mouth, outside (§8.6)
-    crumb.gd                #   The six kinds that crumbs are of (§8.1)
+    crumb.gd                #   The kinds that crumbs are of (§8.1, §10.8)
     foods.gd                #   Sweet drops, seeds and meat: how each comes home (§8.8)
     insect.gd               #   A dead insect outside, and where ants take hold of it
     waste.gd                #   Husks, bad food, sprouts and the dead, and the heap for them (§8.9)
@@ -158,6 +158,9 @@ res://
     snow.gd                 #   Ants out in the snow, and what lies under it
     earth_field.gd          #   How high the ground is outside: hills of earth, and grass on them (§4.3, §10.7)
     litter.gd               #   Leaves and sticks that lie about, and the paths through them (§10.7)
+    plants.gd               #   What becomes of the plants: roots, light, seeds, winter (§10.8)
+    plant.gd                #   One plant: its species, and how large it is
+    soil.gd                 #   How rich the ground is, tile by tile (§10.8)
     weather.gd              #   Clouds and rain, and what they do (§10.5)
     water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
@@ -173,11 +176,11 @@ res://
   game/                     # Presentation. Nodes, scenes, rendering, input.
     nest_view/              #   The game's root, and the main scene since item 11. tipping.gd: how the
                             #   view tips over from the nest to the surface (§10.2)
-    surface_view/           #   The ground, food, stones, twigs and wind, seen from above, and how ants stand on them
+    surface_view/           #   The ground, food, stones, twigs, plants and wind, seen from above, and how ants stand on them
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
-    pictures/               #   The pictures that it draws with: food (§11.3)
+    pictures/               #   The pictures that it draws with: food, leaves and blossoms (§11.3)
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -190,6 +193,9 @@ res://
     brood_renderer.gd       #   Draws eggs, larvae and pupae, seeds, and crumbs that lie about
     thief_renderer.gd       #   Draws thief ants and their gallery
     waste_renderer.gd       #   Draws husks, bad food and sprouts (§8.9)
+    food_pictures.gd        #   Where every crumb is in pictures/food.png
+    plant_pictures.gd       #   Where every leaf and blossom is in pictures/plants.png
+    plant_shape.gd          #   Which leaves, blossoms and fruit a plant has, by its species and the time of the year (§10.8)
     worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
     worm.gdshader
     worm_head.gd            #   Its head from the side, and how it eats
@@ -950,7 +956,42 @@ Since v0.10. What happens outside leaves something behind, and most of it goes b
 
 **Worms leave holes** (§9), and most of those fall in after some rains.
 
-Still to come: plants that grow from seeds (§15.9).
+**Plants grow** from seeds that lie outside (§10.8).
+
+### 10.8 Plants
+
+Since v0.10 (`sim/plants.gd`, `sim/plant.gd`), decided by cards on 26 December 2026.
+
+**A seed takes root** when it has lain on open ground for half a minute (`roots_in`) in spring or summer, whoever has dropped it. So you can plant one anywhere, and what you have put down yourself workers leave alone until then. Ants lose every tenth seed on their way home (`loses`), and most of those the next one picks up. Real harvester ants [drop up to 30 percent](https://doi.org/10.1007/s001140050744). Seeds that have sprouted in a store take root on the waste heap (§8.9), and in spring some of what still lay outside in autumn comes up.
+
+**It grows as fast as its light lets it,** in fifteen minutes with all of it (`grows_in`), and gets up to four tiles wide (`widest`). Where plants stand close together they take each other's light, the large ones most of it, so each stays smaller. One that gets less than a third of it (`dies_below`) for two minutes dies. So a thick patch thins out by itself, as [a real forest does](https://pmc.ncbi.nlm.nih.gov/articles/PMC4594911/), and there is no limit to how many plants there can be. If you want a few large ones, plant them well apart.
+
+**Once a year it carries,** at the end of summer, and everything falls down in the course of autumn, seed by seed. There are about fifteen (`carries`), but how many is up to chance: from less than half of that to more than half as many again (`seeds_differ`). On the richest ground there are twice as many (`rich_ground`). Workers fetch them, and the smell of a full place leads them there.
+
+**The ground is not equally rich everywhere** (`sim/soil.gd`). One sees it by the grass, which is greener there. Whatever is dropped on the waste heap makes the ground around it richer (`enriches`), so after a while that is the best place for a garden, and you choose where it is. Plants on the refuse of real harvester ants carry [6 and 16 times as many seeds as others](https://doi.org/10.1007/bf00384792), for two species that were counted.
+
+**In winter** some species die and stand there dry until spring, when they fall over, and the tall ones leave a stick behind. The others lose their leaves and come back. What nobody has fetched lies under the snow, and can be dug out (§10.6). A quarter of what is still there in spring comes up (`survives_winter`), or there would be three times as many plants every year.
+
+**Their leaves lie over the ants,** and turn see-through around yours. Thick stems are in the way, and one has to walk around them. Small plants have none.
+
+| Species | Carries | In winter |
+|---|---|---|
+| Grass, wheat, sunflower | Seeds | Dies |
+| Hazel | Nuts | Stays |
+| Blueberry, raspberry, strawberry | Berries, which go bad (§8.1) | Stays |
+| Violet | Seeds with a sweet piece on them | Stays |
+| Daisy, clover, dandelion | Nothing to eat | Stays, for three winters |
+| Poppy | Nothing to eat | Dies |
+
+**No two are alike.** Each is a little larger or smaller than others of its species, with more or fewer leaves, longer or rounder ones, and a green of its own. One in three sunflowers has several small blossoms instead of a large one, and some have dark red petals. The sim only knows how large each is. The rest is made up from its number (`game/plant_shape.gd`), so it always looks the same.
+
+**Ants plant violets.** They only eat the sweet piece that sits on the seed, which is worth half a crumb (`violet_fills`), and throw the seed on the waste heap, where a new violet grows. That is [what real ants do](https://pmc.ncbi.nlm.nih.gov/articles/PMC4587374/), and [at least 11,000 species of plants](https://pmc.ncbi.nlm.nih.gov/articles/PMC2674952/) have seeds that ants carry like that.
+
+**Flowers draw insects.** With eight of them in bloom insects come a quarter more often, and up to a half with many (`draws_insects`), and some lie right beside the flowers. So one finds meat there. Their own seeds are of no use to ants and fly with the wind: half of the flowers have a young one in spring (`flowers_spread`), and dandelions far away.
+
+**When a game begins** there are seven plants far out that carry something, one of each species, and six patches of flowers (`wild`, `wild_flowers`). The more plants of a kind there are, the less of that kind appears from nowhere (§8.1): with three hazels half as many nuts. In a colony left alone there are about 45 plants after three years, two hours.
+
+Still to come: climbing and cutting them (§15.9).
 
 ---
 
@@ -997,7 +1038,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
   - **Crumbs are laid down and taken up** (second round of v0.8, `game/colony_renderer.gd`). Each has a place of its own on the heap, always as low as it can lie, and stays there. An ant bows, and the crumb goes in an arc from its jaws to its place, or back. One that is let go of on the way falls to the floor.
   - **Insects, drops and meat** (v0.9, `game/finds_renderer.gd`, `game/finds.gdshader`). A beetle has shiny wing cases, a caterpillar lies curled up, and one sees through a fly's wings. An insect gets smaller from the outside in as it is cut up, and one sees its flesh where it has been. Ants stand round it, look at it, and step backward or forward as it goes. In the nest it lies on its back, with its legs drawn up, as dead insects do.
-  - **Six kinds of food instead of yellow balls** (v0.10, `game/food_pictures.gd`). Every crumb is drawn as what it is, wherever it is: outside, in the jaws, on the heap, and on the button. There are four pictures of each kind, all in one file, `art/food.png`, that `tools/draw_art.gd` draws, so that a whole heap is one draw call. Outside they lie on what they come from (`game/surface_view/food_source.gdshader`): an ear of grass, the head of a sunflower with an empty cell for each seed, hazel leaves, a twig of a bush, moss, and a slice of bread that gets smaller. Fresh food on the heap turns brown before it goes bad.
+  - **Six kinds of food instead of yellow balls** (v0.10, `game/food_pictures.gd`). Every crumb is drawn as what it is, wherever it is: outside, in the jaws, on the heap, and on the button. There are four pictures of each kind, all in one file, `game/pictures/food.png`, that `tools/draw_art.gd` draws, so that a whole heap is one draw call. Outside they lie on what they come from (`game/surface_view/food_source.gdshader`): an ear of grass, the head of a sunflower with an empty cell for each seed, hazel leaves, a twig of a bush, moss, and a slice of bread that gets smaller. Fresh food on the heap turns brown before it goes bad.
   - **Eating is seen.** The crumb in an ant's jaws gets smaller with every bite. Two ants that share food step up to each other, stroke each other with their feelers, and a golden drop goes from mouth to mouth. A larva nibbles at its piece. The queen fills out when she has eaten.
   - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
   - **Earth that has been carried out is brown,** and lit from one side like the stones, so that one sees how high it lies (third round of v0.8, `game/surface_view/ground.gdshader`). A load tumbles apart as it is dropped. The nest is a slice through the ground, and so whatever lies along that line is seen from the side there, on top of the ground: a hill that you make beside the entrance as well.
@@ -1369,7 +1410,12 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Waste** (§8.9): husks, food that has gone bad, and seeds that have sprouted too far go to a heap outside, and you can choose its place. Larvae get the sprouts first. The dead go there too, but are eaten when meat is short.
 - **Holes of worms** (§9): "Both", so big ones come in from above and dig out again as well. They look for loose earth. Old holes fall in if nobody uses them.
 - **Hills wear down** in about an hour, and workers mend a wall only after water has run in. Leaves in the way are cleared by "both player ants and NPCs".
-- **Plants, still to be built:** any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries 15 to 25 of its kind. They are large, up to four tiles wide, with leaves above the ants. One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
+- **Plants** (§10.8): any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries more of its kind: "Make the number of seeds random as in nature, but fertile land should have more". They are large, up to four tiles wide, with leaves above the ants. A few wild ones stand far out from the beginning. Close together they stay smaller, the smallest die, and there is no limit to how many there can be.
+- **Variety in the plants:** violets, flowers that carry nothing, more plants with food, no two alike, and "different leafs as well".
+- **A tree at the edge of the map, still to be built.** One sees its foot: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
+- **Building materials, still to be built:** small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
+- **Each worm is 1.4 times as strong as the last** instead of 1.2. With 1.2 the soldiers of a colony left alone killed all 36 worms of six games. With 1.4 every fourth or fifth gets away (§9).
+- **Climbing and cutting plants, still to be built.** One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
 - **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).
@@ -1436,6 +1482,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **How the ground changes in detail** (§10.7) — the decisions are in §15.9. How fast hills wear down is decided as well. That grass holds the earth, that puddles and leaves slow everybody and by how much, when a path counts as one, and how long twigs last are defaults I added.
 - **Waste in detail** (§8.9) — the decisions are in §15.9. That two workers at a time carry it out, how far from the entrance they begin the heap, and that everything outside has rotted after 25 minutes are defaults I added.
 - **How worms dig in and out in detail** (§9) — the decisions are in §15.9. That one searches for at least nine seconds, that grass keeps it out, that it tears the hill open, that it digs out faster than in, that soldiers can hang on to its tail, and that a hole counts as used if six ants have gone through since the last rain are defaults I added.
+- **Plants in detail** (§10.8) — the decisions are in §15.9. How long everything takes, that every tenth seed gets lost, that workers leave alone what you have just put down, that a quarter of the seeds under the snow come up, which ground is rich from the beginning, that waste enriches it, which species there are and which die in winter, that dandelions fly furthest, that flowers live for three years, and by how much more insects come are defaults I added.
 
 ---
 
