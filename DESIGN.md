@@ -177,6 +177,7 @@ res://
     start/                  #   The start picture and its signs (§15.5)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
+    pictures/               #   The pictures that it draws with: food (§11.3)
     world_driver.gd         #   Ticks the World and hands on its events
     terrain_renderer.gd     #   Draws terrain, with terrain.gdshader
     terrain.gdshader
@@ -246,6 +247,7 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 
 - **Scenes are mounting points.** One root node plus a script; every other node is created in code. `.tscn` files merge badly, are easy to corrupt, and cannot be meaningfully authored by Claude Code.
 - **Commit `.uid` files.** Ignore `.godot/` and `android/`.
+- **Pictures that the game draws with lie in `game/pictures/`, never in `art/`.** The export leaves `art/` out of the app, but for the icon and the splash screen. Until 26 December 2026 the picture of the food lay there. In the editor all was well, and in the app not even the main script loaded. `tools/check.sh` looks for that now, and `tools/checks/exported.sh` runs what the phone would get.
 - **Stale UID caches break Android silently.** After deleting or renaming a scene or script, delete `.godot/` (and `android/build/`) before the next Android export. Desktop runs from source with a live cache and never notices; the exported build carries the stale ID and draws nothing.
 
 ---

@@ -18,6 +18,9 @@ extends SceneTree
 const VIEW := "res://game/nest_view/nest_view.tscn"
 const TUNING_PATH := "res://data/tuning.json"
 const OUT := "res://art/"
+# What the game itself draws with lies here. The app has no `art/` in it: the export leaves that out, but for the icon and the splash
+# screen (export_presets.cfg).
+const PICTURES := "res://game/pictures/"
 # How wide the splash is for its height: as the widest phones are. What a screen is too narrow
 # for is cut off at the sides, so the name keeps to the middle. All places in it are in tiles:
 # how many there are across, how much of that is sky, where the name begins, and how wide its
@@ -85,7 +88,7 @@ func _draw_food() -> void:
 	viewport.add_child(sheet)
 	await _wait(6)
 	_finer_food = ImageTexture.create_from_image(viewport.get_texture().get_image())
-	_picture(viewport, FoodPictures.SIZE).save_png(OUT + "food.png")
+	_picture(viewport, FoodPictures.SIZE).save_png(PICTURES + "food.png")
 	viewport.queue_free()
 
 

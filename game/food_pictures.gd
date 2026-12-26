@@ -7,7 +7,7 @@
 class_name FoodPictures
 extends RefCounted
 
-const PICTURE := preload("res://art/food.png")
+const PICTURE := preload("res://game/pictures/food.png")
 const CELL := 128
 const DIFFERENT := 4
 const SIZE := Vector2i(CELL * DIFFERENT, CELL * 6)

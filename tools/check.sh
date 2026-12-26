@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # tools/check.sh — the local check (DESIGN.md §2.3, §13, §15 item 3).
 #
-# Two checks, in order:
+# Three checks, in order:
 #   1. The sim/ boundary grep. sim/ must never reach into presentation
 #      (DESIGN.md §2.1, CLAUDE.md hard rule 1).
-#   2. The GUT suite in sim_tests/, run headless on the pinned Godot.
+#   2. Nothing that the game loads is left out of the app
+#      (DESIGN.md §2.7).
+#   3. The GUT suite in sim_tests/, run headless on the pinned Godot.
 #
 # Runs before every commit through tools/git-hooks/pre-commit, and can be
-# run by hand from anywhere in the repo. Exits non-zero if either check
+# run by hand from anywhere in the repo. Exits non-zero if any check
 # fails. It assumes nothing about the machine beyond bash, awk, find and a
 # Godot binary, so it can move onto a self-hosted runner unchanged.
 #
@@ -159,7 +161,49 @@ check_sim_boundary() {
 }
 
 # ---------------------------------------------------------------------------
-# 2. Headless GUT run
+# 2. Everything that is loaded is exported
+# ---------------------------------------------------------------------------
+#
+# The export leaves some folders out of the app (exclude_filter). Whatever is
+# loaded from there works in the editor and is missing on the phone, and then
+# the script that loads it does not even compile.
+
+# Tools that are run by hand, and never by the game.
+readonly BY_HAND=("tools/draw_art.gd" "tools/colony_run.gd")
+
+check_exported() {
+	local filter
+	filter="$(sed -n 's/^exclude_filter="\(.*\)"$/\1/p' export_presets.cfg | head -n 1)"
+	local -a left_out
+	IFS=',' read -r -a left_out <<<"$filter"
+
+	local hits=""
+	local line file path pattern tool
+	while IFS= read -r line; do
+		file="${line%%:*}"
+		path="${line#*\"res://}"
+		path="${path%\"}"
+		for tool in "${BY_HAND[@]}"; do
+			[ "$file" = "$tool" ] && continue 2
+		done
+		for pattern in "${left_out[@]}"; do
+			pattern="${pattern#"${pattern%%[![:space:]]*}"}"
+			# shellcheck disable=SC2254 # it is meant to be a pattern
+			case "$path" in
+				$pattern) hits+="  $file: res://$path is left out by $pattern"$'\n' ;;
+			esac
+		done
+	done < <(grep -oE '"res://[^"%]+"' --include='*.gd' --include='*.tscn' --include='*.gdshader' -r "$SIM_DIR" game tools --exclude-dir=checks | sort -u)
+
+	if [ -n "$hits" ]; then
+		printf '%s' "$hits" >&2
+		fail "the game loads something that the export leaves out of the app (export_presets.cfg, DESIGN.md §2.7)."
+	fi
+	echo "check.sh: everything that is loaded is exported — ok"
+}
+
+# ---------------------------------------------------------------------------
+# 3. Headless GUT run
 # ---------------------------------------------------------------------------
 
 find_godot() {
@@ -248,5 +292,6 @@ run_gut() {
 }
 
 check_sim_boundary
+check_exported
 run_gut
 echo "check.sh: all checks passed"

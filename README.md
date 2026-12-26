@@ -199,7 +199,7 @@ screen, so without `--headless`:
 "$GODOT" --path . -s res://tools/draw_art.gd
 ```
 
-It draws the pictures of the food as well, `art/food.png`. With `-- food` at the end of that line
+It draws the pictures of the food as well, `game/pictures/food.png`. With `-- food` at the end of that line
 it draws only those, which takes a few seconds.
 
 ## After deleting or renaming a scene or script

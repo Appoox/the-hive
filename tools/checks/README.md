@@ -35,6 +35,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 
 | Run | What it does | Result |
 |---|---|---|
+| `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
 | `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 493 pass |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
