@@ -139,6 +139,18 @@ func draw_season(canvas: CanvasItem, middle: Vector2, season: Seasons.Season) ->
 						canvas.draw_line(at, at + (way * end).normalized().rotated(side * 0.8) * 6.0, SNOW_COLOUR, 2.5, true)
 
 
+# A half-moon that has been cut out of a leaf (Cutting), standing on its straight side.
+static func draw_half_moon(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(19):
+		points.append(middle + Vector2(-cos(PI * i / 18.0), 0.45 - sin(PI * i / 18.0) * 0.95) * radius)
+	canvas.draw_colored_polygon(points, colour)
+	for i in range(3):
+		var foot := middle + Vector2(-0.5 + i * 0.42, 0.45) * radius
+		canvas.draw_line(foot, foot + Vector2(0.34, -0.6 + 0.1 * absf(i - 1)) * radius, colour.darkened(0.28), radius * 0.07, true)
+	canvas.draw_polyline(points, colour.lerp(Color(0.95, 1.0, 0.75), 0.65), radius * 0.13, true)
+
+
 # A fallen leaf with its midrib, from its stalk this way, so long.
 static func draw_leaf(canvas: CanvasItem, from: Vector2, way: Vector2, length: float, colour: Color) -> void:
 	var outline := PackedVector2Array()

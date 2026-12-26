@@ -25,6 +25,8 @@ const GONE_AFTER := 5.0
 const DROP := 3
 const SHADOW := 0.5
 const FROM_SIDE := 4
+# The sap at the foot of a plant that has been cut is a few drops without a leaf (Cutting): where they lie, in tiles, and how large they are.
+const SAP: Array[Vector3] = [Vector3(0.0, 0.0, 0.16), Vector3(0.24, 0.09, 0.1), Vector3(-0.2, 0.12, 0.085)]
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -38,6 +40,10 @@ var _now: Dictionary[int, Vector3] = {}
 # Where there were drops before the last tick, and leaves without one: where they were, and since when,
 # in seconds.
 var _had_drops: Array[Vector2] = []
+# For the sap of plants, and in which colour.
+var sap_colour := Color.WHITE
+var _sap := Node2D.new()
+var _has_sap := false
 var _leaves: Array[Vector3] = []
 var _points := PackedVector2Array()
 var _colours := PackedColorArray()
@@ -53,6 +59,9 @@ func _init() -> void:
 func _ready() -> void:
 	driver.ticked.connect(_look)
 	_look()
+	if scene_sim is SurfaceSim:
+		add_child(_sap)
+		_sap.draw.connect(_draw_sap)
 
 
 func _look() -> void:
@@ -63,7 +72,8 @@ func _look() -> void:
 			_now[insect.id] = Vector3(insect.position.x, insect.position.y, insect.bearing)
 		var drops: Array[Vector2] = []
 		for drop in (scene_sim as SurfaceSim).drops:
-			drops.append(drop.position)
+			if not drop.is_sap:
+				drops.append(drop.position)
 		for place in _had_drops:
 			if not place in drops:
 				_leaves.append(Vector3(place.x, place.y, 0.0))
@@ -79,6 +89,11 @@ func _process(delta: float) -> void:
 		_leaves[i].z += passed
 	_leaves = _leaves.filter(func(leaf: Vector3) -> bool: return leaf.z < GONE_AFTER)
 	queue_redraw()
+	if scene_sim is SurfaceSim:
+		var has_sap := (scene_sim as SurfaceSim).drops.any(func(drop: SurfaceSim.FoodSource) -> bool: return drop.is_sap)
+		if has_sap or _has_sap:
+			_has_sap = has_sap
+			_sap.queue_redraw()
 
 
 # Where an insect is drawn in this frame, and which way it lies.
@@ -97,6 +112,8 @@ func _draw() -> void:
 		var surface := scene_sim as SurfaceSim
 		for i in range(surface.drops.size()):
 			var drop := surface.drops[i]
+			if drop.is_sap:
+				continue
 			_add_leaf(drop.position, clampf(drop.crumbs / float(maxi(driver.world.foods().drop_drinks, 1)), 0.0, 1.0), 0.0)
 		for leaf in _leaves:
 			_add_leaf(Vector2(leaf.x, leaf.y), 0.0, leaf.z)
@@ -115,6 +132,21 @@ func _draw() -> void:
 		for i in range(0, _points.size(), 4):
 			corners.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), corners, _points, _colours, _uvs)
+
+
+# Drawn plainly, on a node of its own, because this one has a shader.
+func _draw_sap() -> void:
+	for drop in (scene_sim as SurfaceSim).drops:
+		if not drop.is_sap:
+			continue
+		var full := sqrt(drop.crumbs / maxf(driver.world.cutting().sap, 1.0))
+		for one in SAP:
+			var at := (drop.position + Vector2(one.x, one.y)) * tile_render_size
+			var radius := one.z * full * tile_render_size
+			_sap.draw_circle(at + Vector2(0.25, 0.35) * radius, radius * 1.05, Color(0.0, 0.0, 0.0, 0.22), true, -1.0, true)
+			_sap.draw_circle(at, radius, Color(sap_colour.darkened(0.12), 0.85), true, -1.0, true)
+			_sap.draw_circle(at + Vector2(0.18, 0.22) * radius, radius * 0.6, Color(sap_colour.lightened(0.25), 0.75), true, -1.0, true)
+			_sap.draw_circle(at - Vector2(0.34, 0.38) * radius, radius * 0.22, Color(1.0, 1.0, 1.0, 0.85), true, -1.0, true)
 
 
 # A leaf, with a drop on it or without one. `blown` is for how long the wind has had it, in seconds.

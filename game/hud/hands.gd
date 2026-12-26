@@ -1,17 +1,17 @@
 # game/hud/hands.gd
 # Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
-# button for taking up and putting down, drag an insect home, close a tunnel, raise the alarm, and go
-# on as a soldier. No words, and nothing that has to be tapped away. Each comes when there is a use for
+# button for taking up and putting down, drag an insect home, close a tunnel, raise the alarm, go on
+# as a soldier, and cut plants: a leaf by an arc, and a stem by strokes. No words, and nothing that has to be tapped away. Each comes when there is a use for
 # it, and only until it has been done once on this device.
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL }
-# How the hand moves: along with a finger on the glass, a tap, or a finger that stays.
-enum Motion { SLIDE, TAP, HOLD }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW }
+# How the hand moves: along with a finger on the glass, straight or in an arc, a tap, or a finger that stays.
+enum Motion { SLIDE, TAP, HOLD, ARC }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
 # how to dig before they have played for so long, unless the nest is crowded.
@@ -33,6 +33,9 @@ const GONE := 1.9
 const WALKS_AT := Vector2(0.2, 0.66)
 const WALKS := 190.0
 const DIGS := 170.0
+# The arc that it draws on a leaf: how large, in design pixels, and how far round, in radians.
+const ARC_RADIUS := 95.0
+const ARC_TURNS := PI * 1.1
 # Walking has been done once the thumb has steered for so long, in seconds, and dragging an insect too.
 const WALKED_FOR := 0.8
 # The hand, with the tip of its finger at the origin, as pieces with two round ends: from, to and
@@ -140,6 +143,13 @@ func _hear(events: Array[SimEvent]) -> void:
 			continue
 		if event.type == SimEvent.Type.TILE_DUG:
 			_learn(Lesson.DIG)
+		elif event.type == SimEvent.Type.LEAF_CUT:
+			_learn(Lesson.SLICE)
+		elif event.type == SimEvent.Type.STEM_GNAWED:
+			var ant := driver.possessed_ant()
+			var plant := driver.world.surface.plants.find(ant.plant_id) if ant != null and ant.plant_id >= 0 else null
+			if plant == null or Cutting.notch_to_go_on_with(plant) >= 0:
+				_learn(Lesson.GNAW)  # One stroke may have been an accident.
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_learn(Lesson.CLOSE)
 
@@ -166,6 +176,10 @@ func _is_useful(lesson: Lesson) -> bool:
 			return deed in [Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK] and ant.scene_id == SceneSim.SceneId.SURFACE
 		Lesson.GIVE:
 			return deed in [Handling.Deed.STORE_FOOD, Handling.Deed.STORE_MEAT, Handling.Deed.FEED_QUEEN]
+		Lesson.SLICE:
+			return driver.input.move == Vector2.ZERO and ant.carried == Ant.Carried.NOTHING and world.cutting().can_slice(ant, world)
+		Lesson.GNAW:
+			return driver.input.move == Vector2.ZERO and deed == Handling.Deed.NONE and world.cutting().way_to_gnaw(ant, world) != Vector2.ZERO
 		Lesson.PULL:
 			return deed == Handling.Deed.TAKE_HOLD or (ant.insect_id >= 0 and driver.input.move == Vector2.ZERO)
 		Lesson.ALARM:
@@ -205,6 +219,13 @@ func _draw() -> void:
 			var ant := driver.possessed_ant()
 			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size)
 			way = -ant.normal * DIGS
+		Lesson.SLICE:
+			motion = Motion.ARC
+			from = size * WALKS_AT + Vector2(0.0, -ARC_RADIUS)
+		Lesson.GNAW:
+			motion = Motion.SLIDE
+			from = size * WALKS_AT
+			way = driver.world.cutting().way_to_gnaw(driver.possessed_ant(), driver.world) * DIGS
 		Lesson.PULL when driver.possessed_ant().insect_id >= 0:
 			motion = Motion.SLIDE
 			var ant := driver.possessed_ant()
@@ -237,20 +258,31 @@ func _draw_round(at: float, motion: Motion, from: Vector2, way: Vector2) -> void
 		return
 	var lifts := ARRIVES if motion != Motion.TAP else LANDS + 0.28
 	var is_down := at >= LANDS and at < lifts
-	var tip := from + way * smoothstep(LANDS + 0.1, ARRIVES, at)
+	var gone := smoothstep(LANDS + 0.1, ARRIVES, at)
+	var tip := from + way * gone if motion != Motion.ARC else _on_arc(from, gone)
 	# It comes down onto the glass, and goes up from it again.
 	var above := 26.0 * (1.0 - smoothstep(LANDS - 0.2, LANDS, at) + smoothstep(lifts, lifts + 0.2, at))
 	if motion == Motion.SLIDE and at >= LANDS:
 		_draw_capsule(from, tip, 11.0, Color(TouchControl.TEXT_COLOUR, 0.4 * opacity))
+	if motion == Motion.ARC and gone > 0.02:
+		var trail := PackedVector2Array()
+		for i in range(25):
+			trail.append(_on_arc(from, gone * i / 24.0))
+		draw_polyline(trail, Color(TouchControl.TEXT_COLOUR, 0.4 * opacity), 22.0, true)
 	if at >= LANDS:
 		var spread := smoothstep(LANDS, LANDS + 0.5, at)
-		draw_arc(from if motion == Motion.SLIDE else tip, RIPPLE * (0.4 + 0.6 * spread), 0.0, TAU, 40, Color(TouchControl.TEXT_COLOUR, (1.0 - spread) * opacity), 5.0, true)
+		draw_arc(from if motion == Motion.SLIDE or motion == Motion.ARC else tip, RIPPLE * (0.4 + 0.6 * spread), 0.0, TAU, 40, Color(TouchControl.TEXT_COLOUR, (1.0 - spread) * opacity), 5.0, true)
 	if motion == Motion.HOLD and is_down:
 		draw_arc(tip, RIPPLE, -PI / 2.0, -PI / 2.0 + TAU * inverse_lerp(LANDS, ARRIVES, at), 40, Color(TouchControl.TEXT_COLOUR, opacity), 7.0, true)
 	for edge: float in [EDGE, 0.0]:
 		var colour := Color(0.1, 0.07, 0.05, opacity) if edge > 0.0 else Color(TouchControl.TEXT_COLOUR, opacity)
 		for piece in PIECES:
 			_draw_capsule(tip + (piece[0] + Vector2(above * 0.4, above)).rotated(LEANS), tip + (piece[1] + Vector2(above * 0.4, above)).rotated(LEANS), piece[2] + edge, colour)
+
+
+# So far along an arc that begins here and goes round to the right and down.
+func _on_arc(from: Vector2, gone: float) -> Vector2:
+	return from + Vector2(0.0, ARC_RADIUS) + Vector2.from_angle(-PI / 2.0 + ARC_TURNS * gone) * ARC_RADIUS
 
 
 func _draw_capsule(from: Vector2, to: Vector2, radius: float, colour: Color) -> void:

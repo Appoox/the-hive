@@ -52,6 +52,8 @@ var _is_rain_due := false
 var _is_season_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
+# And how far it has gone round in an arc on a leaf, in radians.
+var _arc := 0.0
 # Whether the world ticks at all. False when the engine's physics tick rate is
 # not the World's tick_hz; see start().
 var ticking := false
@@ -147,6 +149,11 @@ func stroke() -> void:
 	_strokes += 1
 
 
+# It has gone so much further round on a leaf, in radians.
+func arc(turned: float) -> void:
+	_arc += turned
+
+
 func raise_alarm() -> void:
 	_is_alarm_due = true
 
@@ -175,6 +182,8 @@ func _next_input() -> TickInput:
 	next.is_away = input.is_away
 	next.strokes = input.strokes if input.strokes == TickInput.STEADILY else _strokes
 	_strokes = 0
+	next.arc = _arc
+	_arc = 0.0
 	next.act = _is_acting or _has_acted
 	next.alarm = _is_alarm_due
 	next.go_on = _is_going_on

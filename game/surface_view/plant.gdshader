@@ -24,6 +24,11 @@ uniform float flatness = 1.0;
 uniform bool leaves_are_painted = false;
 // Its shadow: only its shape counts then, and how high it is says how far aside it falls, in tiles for every tile.
 uniform bool is_shadow = false;
+// Whatever is beyond a notch leans over at that, or is falling (Cutting, DESIGN.md §10.11): its places in the picture are 2 further to the right.
+// Where the hinge is and how high, in tiles from the middle of the plant, to which side it tips, and how far, in radians. Limbs.tip_over has the same.
+uniform vec3 hinge = vec3(0.0);
+uniform vec2 tips_to = vec2(1.0, 0.0);
+uniform float tipped = 0.0;
 uniform vec2 falls = vec2(0.13, 0.19);
 
 // While the view leans over (Leaning): where the horizon is, and how far beyond it one still sees anything, in the pixels of the picture. Whatever
@@ -33,6 +38,7 @@ uniform float furthest = 400.0;
 uniform vec4 haze_colour : source_color = vec4(0.0);
 
 const float HIGHEST = 6.0;
+const float UPPER = 2.0;
 const vec3 LIGHT_FROM = vec3(-0.42, -0.62, 0.66);
 const float GONE = 0.8;
 
@@ -50,6 +56,13 @@ void vertex() {
 		VERTEX.y += COLOR.r * (1.0 / max(flatness, 0.05) - 1.0);
 	}
 	COLOR = vec4(1.0);
+	if (UV.x > UPPER * 0.75) {
+		UV.x -= UPPER;
+		float ahead = dot(VERTEX / tile_px - hinge.xy, tips_to);
+		float up = high - hinge.z;
+		VERTEX += tips_to * (ahead * cos(tipped) + up * sin(tipped) - ahead) * tile_px;
+		high = max(hinge.z * (1.0 - smoothstep(PI / 3.0, PI / 2.0, tipped)) + up * cos(tipped) - ahead * sin(tipped), 0.02);
+	}
 	// Each part of a plant sways in its own time, and what is higher sways further.
 	float own = VERTEX.x * 0.021 + VERTEX.y * 0.017;
 	VERTEX += wind * high * tile_px * (0.45 + 0.55 * sin(seconds * 1.6 + own) + 0.3 * sin(seconds * 3.7 + own * 2.3));

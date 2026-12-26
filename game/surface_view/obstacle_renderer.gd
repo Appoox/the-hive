@@ -13,6 +13,7 @@ const OBSTACLE_SHADER := preload("res://game/surface_view/obstacle.gdshader")
 # How the shader knows what is what (its COLOR.r).
 const STONE := 0.0
 const TWIG := 0.5
+const GREEN_STEM := 0.375  # And everything between that and a twig is a stem that dries (Cutting).
 const SHADOW := 1.0
 # How far apart the points on a stone's edge are, in tiles, and how far it wavers there
 # at most: as a share of the stone's radius, and in tiles.
@@ -159,22 +160,26 @@ func _add_twig(twig: Obstacle, index: int, is_shadow: bool) -> void:
 		# In line at both ends.
 		var crooked := (_chance(index, 20 + i) - 0.5) * CROOKED * twig.radius if i > 0 and i < pieces else 0.0
 		middles.append(twig.from + along * length * i / pieces + along.orthogonal() * crooked)
-	var stubs := floori(length / STUB_EVERY)
+	var stubs := floori(length / STUB_EVERY) if not twig.is_green else 0
 	for i in range(stubs):
 		var share := (i + 0.25 + 0.5 * _chance(index, 60 + i)) / stubs
 		var base := twig.from + along * length * share
 		var side := 1.0 if _chance(index, 80 + i) > 0.5 else -1.0
 		var tip := base + along.rotated(side * STUB_TURN) * twig.radius * STUB_LENGTH
 		_add_branch(PackedVector2Array([base, tip]), twig.radius * STUB_THICKNESS, index, is_shadow)
-	_add_branch(middles, twig.radius, index, is_shadow)
+	var is_what := TWIG
+	if twig.is_green:
+		# It is dry when half of its time is over.
+		is_what = lerpf(TWIG, GREEN_STEM, clampf(twig.left / twig.lasts * 2.0 - 1.0, 0.0, 1.0) if twig.lasts > 0.0 else 1.0)
+	_add_branch(middles, twig.radius, index, is_shadow, is_what)
 
 
 # A piece of wood along these places.
-func _add_branch(middles: PackedVector2Array, radius: float, index: int, is_shadow: bool) -> void:
+func _add_branch(middles: PackedVector2Array, radius: float, index: int, is_shadow: bool, is_what := TWIG) -> void:
 	var spread := SHADOW_SPREAD * 0.6 if is_shadow else 0.0
 	var off := SHADOW_FALL * radius * 1.4 if is_shadow else Vector2.ZERO
 	var along := (middles[-1] - middles[0]).normalized()
-	var colour := Color(SHADOW if is_shadow else TWIG, fposmod(along.angle(), PI) / PI, _chance(index, 0))
+	var colour := Color(SHADOW if is_shadow else is_what, fposmod(along.angle(), PI) / PI, _chance(index, 0))
 	var first := _points.size()
 	for i in range(middles.size()):
 		var thickness := lerpf(1.0, THIN_END, i / float(middles.size() - 1)) * radius + spread

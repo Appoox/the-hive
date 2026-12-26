@@ -12,6 +12,8 @@ shader_type canvas_item;
 uniform vec4 stone_colour : source_color;
 uniform vec4 lichen_colour : source_color;
 uniform vec4 twig_colour : source_color;
+// Of the stem of a plant that somebody has cut (Cutting), as long as that is green.
+uniform vec4 stem_colour : source_color = vec4(0.36, 0.55, 0.2, 1.0);
 uniform vec4 shadow_colour : source_color;
 // While the view tips over (Tipping), as in ground.gdshader.
 uniform float slant = 0.0;
@@ -103,14 +105,14 @@ vec3 stone(vec2 p, vec2 out_from, float rim, float lightness) {
 	return colour * (0.42 + 0.82 * light + relief * 1.4 + grain * 0.2);
 }
 
-vec3 twig(vec2 p, vec2 out_from, float rim, float turn, float lightness) {
+vec3 twig(vec2 p, vec2 out_from, float rim, float turn, float lightness, float green) {
 	vec2 along = vec2(cos(turn), sin(turn));
 	vec2 on_bark = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
 	float streaks = fbm(on_bark / STREAK_PX);
 	vec3 normal = normalize(vec3(out_from, sqrt(max(1.0 - rim * rim, 0.0)) + 0.12));
 	float light = max(dot(normal, LIGHT_FROM), 0.0);
 	float grain = fine_grain(p);
-	vec3 colour = twig_colour.rgb * mix(0.82, 1.18, lightness) * mix(0.62, 1.3, streaks);
+	vec3 colour = mix(twig_colour.rgb * mix(0.62, 1.3, streaks), stem_colour.rgb * mix(0.84, 1.16, streaks), green) * mix(0.82, 1.18, lightness);
 	return colour * (0.42 + 0.92 * light + grain * 0.12);
 }
 
@@ -123,7 +125,7 @@ void fragment() {
 	if (what.r > 0.75) {
 		COLOR = vec4(shadow_colour.rgb, shadow_colour.a * (1.0 - smoothstep(0.72, 1.0, rim)));
 	} else {
-		vec3 colour = what.r > 0.25 ? twig(local_px, UV, rim, what.g * PI, what.b) : stone(local_px, UV, rim, what.b);
+		vec3 colour = what.r > 0.25 ? twig(local_px, UV, rim, what.g * PI, what.b, clamp((0.5 - what.r) / 0.125, 0.0, 1.0)) : stone(local_px, UV, rim, what.b);
 		if (snow > 0.0) {
 			// On top, and not where it is steep.
 			float lies = rim * 0.95 + (value_noise(local_px / 11.0) - 0.5) * 0.5 + (value_noise(local_px / 3.7) - 0.5) * 0.16;

@@ -55,7 +55,7 @@ func leaned() -> float:
 
 # How much nearer to whoever looks on something is that is so far away in this direction, in tiles, when the view has leaned over.
 static func nearness(way: Vector3) -> float:
-	return way.y * cos(Climbing.LOOKS_DOWN) + way.z * sin(Climbing.LOOKS_DOWN)
+	return Climbing.nearer(way)
 
 
 # What plants and trees need to know besides (relief), because one sees them beyond the horizon too: where that is in the picture, in pixels,

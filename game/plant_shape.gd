@@ -22,6 +22,15 @@ class Piece:
 	var tint: Color
 	# Which of the plant's limbs it shows (Limbs), or -1.
 	var limb := -1
+	# Which one it belongs to, be it only the stalk of a leaf, and whether that is beyond a notch, so that it leans over or falls (Cutting).
+	var belongs_to := -1
+	var is_upper := false
+	# What is there of its picture, from here to there along it, as shares. Which half-moons somebody has cut out of it (Cutting), and how far a
+	# notch in it is along it (x), how deep that is (y), and on which side (z).
+	var from := 0.0
+	var to := 1.0
+	var moons: Array = []
+	var notch := Vector3.ZERO
 
 	func _init(of: PlantPictures.Part, which: int, middle: Vector2, turned: float, size: Vector2, up: Vector2, colour: Color) -> void:
 		part = of
@@ -32,6 +41,21 @@ class Piece:
 		high = up
 		tint = colour
 
+	# Another one that is just the same.
+	func again() -> Piece:
+		var other := Piece.new(part, number, place, turn, half, high, tint)
+		other.limb = limb
+		other.belongs_to = belongs_to
+		other.is_upper = is_upper
+		other.from = from
+		other.to = to
+		other.moons = moons
+		other.notch = notch
+		return other
+
+	func is_whole() -> bool:
+		return from <= 0.0 and to >= 1.0 and moons.is_empty() and notch.y <= 0.0
+
 
 # A seed, a nut or a berry that it carries: where, and how high.
 class Fruit:
@@ -40,6 +64,7 @@ class Fruit:
 	var place: Vector2
 	var high: float
 	var size: float
+	var is_upper := false
 
 	func _init(of: int, which: int, where: Vector2, up: float, radius: float) -> void:
 		kind = of
@@ -57,6 +82,13 @@ const OLD: Array[Color] = [Color(0.8, 0.69, 0.36), Color(0.62, 0.55, 0.22), Colo
 	Color(0.72, 0.52, 0.2), Color(0.6, 0.55, 0.2), Color(0.62, 0.55, 0.22), Color(0.5, 0.5, 0.22), Color(0.52, 0.52, 0.22), Color(0.7, 0.6, 0.34)]
 const DRY: Array[Color] = [Color(0.76, 0.67, 0.45), Color(0.47, 0.37, 0.24), Color(0.5, 0.38, 0.24), Color(0.5, 0.3, 0.2), Color(0.8, 0.68, 0.42), Color(0.45, 0.3, 0.2),
 	Color(0.48, 0.36, 0.22), Color(0.42, 0.36, 0.22), Color(0.46, 0.4, 0.24), Color(0.46, 0.4, 0.24), Color(0.46, 0.4, 0.24), Color(0.62, 0.53, 0.36)]
+# Which picture the leaves of each have, and which its blossoms. Those of bushes nobody cuts off by themselves.
+const LEAF_OF: Array[PlantPictures.Part] = [PlantPictures.Part.GRASS, PlantPictures.Part.SUNFLOWER_LEAF, PlantPictures.Part.HAZEL_LEAF, PlantPictures.Part.BLUEBERRY_LEAF,
+	PlantPictures.Part.GRASS, PlantPictures.Part.STRAWBERRY_LEAF, PlantPictures.Part.RASPBERRY_LEAF, PlantPictures.Part.VIOLET_LEAF, PlantPictures.Part.DANDELION_LEAF,
+	PlantPictures.Part.CLOVER_LEAF, PlantPictures.Part.DAISY_LEAF, PlantPictures.Part.POPPY_LEAF]
+const BLOSSOM_OF: Array[PlantPictures.Part] = [PlantPictures.Part.EAR, PlantPictures.Part.SUNFLOWER, PlantPictures.Part.BELL, PlantPictures.Part.BELL, PlantPictures.Part.WHEAT_EAR,
+	PlantPictures.Part.STRAWBERRY_BLOSSOM, PlantPictures.Part.STRAWBERRY_BLOSSOM, PlantPictures.Part.VIOLET, PlantPictures.Part.DANDELION, PlantPictures.Part.CLOVER,
+	PlantPictures.Part.DAISY, PlantPictures.Part.POPPY]
 # When their leaves begin to turn, in seasons since the last winter: wheat is golden in summer already.
 const TURNS: Array[float] = [2.05, 2.05, 2.05, 2.05, 1.35, 2.05, 2.05, 2.05, 2.05, 2.05, 2.05, 1.6]
 const WOOD := Color(0.5, 0.4, 0.3)
@@ -68,10 +100,15 @@ const RED_ONES := 0.16
 const LEAF_STALK := 0.018
 # And one that is shorter than this, in tiles, nobody sees.
 const SHOWS_FROM := 0.3
+# A blossom in a bush hangs no further than this from some twig or leaf, in tiles.
+const HANGS_WITHIN := 0.6
 
 # What it is put together from, the lowest first.
 var pieces: Array[Piece] = []
 var fruits: Array[Fruit] = []
+# The limb with a notch at which the rest leans over, or falls (Cutting), or -1, and where that is, in tiles.
+var hinged := -1
+var hinge := Vector3.ZERO
 # Where everything is.
 var limbs := Limbs.new()
 
@@ -88,9 +125,9 @@ func build(plant: Plant, year: float, half_width: float) -> void:
 	fruits.clear()
 	_plant = plant
 	_year = year
+	limbs.is_upright = true  # Whoever draws it leans it over.
 	limbs.build(plant, year, half_width)
-	_round = lerpf(0.8, 1.16, plant.own(3))
-	_hue = Color(lerpf(0.86, 1.14, plant.own(4)), lerpf(0.93, 1.07, plant.own(5)), lerpf(0.78, 1.2, plant.own(6)))
+	_make_own()
 	match plant.species:
 		Plant.Species.GRASS:
 			for blade in limbs.of_part(Limbs.Part.LEAF):
@@ -132,7 +169,102 @@ func build(plant: Plant, year: float, half_width: float) -> void:
 			_build_rosette(PlantPictures.Part.POPPY_LEAF)
 			_add_blossoms(PlantPictures.Part.POPPY)
 			_add_pods()
+	if not plant.cut.is_empty() and plant.species != Plant.Species.SUNFLOWER:
+		for stalk in limbs.of_part(Limbs.Part.STALK):
+			if stalk.left < 1.0:
+				_draw_stalk(stalk, _tint(stalk.number % Limbs.OTHERS_FROM + 70))  # The blossom is gone.
+	hinged = _hinged_limb()
+	if hinged >= 0:
+		_part_at_hinge()
 	pieces.sort_custom(func(a: Piece, b: Piece) -> bool: return a.high.x + a.high.y < b.high.x + b.high.y)
+
+
+# A leaf or a blossom that has been cut off, as it looked on the plant (Cutting.Snippet), and by now, from 0 to 1, has `wilted` so far.
+static func of_snippet(snippet: Cutting.Snippet, wilted: float) -> Piece:
+	var shape := PlantShape.new()
+	var species := snippet.species
+	var plant := Plant.new(snippet.plant_id, species, Vector2.ZERO)
+	plant.grown = 1.0
+	plant.withered = wilted
+	shape._plant = plant
+	shape._year = snippet.year
+	shape.limbs._plant = plant
+	shape._make_own()
+	var long := snippet.length
+	if snippet.part == Limbs.Part.LEAF:
+		var part := LEAF_OF[species]
+		var slim := shape._round
+		if species == Plant.Species.SUNFLOWER:
+			slim *= lerpf(0.86, 1.06, shape.limbs.own(snippet.number, 4))
+		elif species == Plant.Species.WHEAT:
+			slim *= 1.1
+		var number_of_picture := snippet.number if species != Plant.Species.WHEAT else floori(snippet.number / 2.0) + snippet.number % 2
+		return Piece.new(part, number_of_picture, Vector2.ZERO, 0.0, Vector2(long, long * PlantPictures.slimness(part) * slim) / 2.0, Vector2.ZERO, shape._tint(snippet.number))
+	var blossom := BLOSSOM_OF[species]
+	if species == Plant.Species.SUNFLOWER and snippet.year >= Plant.BLOOMS[species].y + 0.12 * plant.own(8):
+		blossom = PlantPictures.Part.RIPE_SUNFLOWER
+	elif snippet.number >= Limbs.OTHERS_FROM:
+		blossom = PlantPictures.Part.CLOCK if species == Plant.Species.DANDELION else PlantPictures.Part.POPPY_POD
+	return Piece.new(blossom, 0, Vector2.ZERO, 0.0, Vector2.ONE * long / 2.0 / Limbs.ACROSS_HEAD, Vector2.ZERO, _petals(plant).lerp(Color(0.62, 0.52, 0.42), wilted))
+
+
+# Of what colour the petals of this plant are, next to the picture of them.
+static func _petals(plant: Plant) -> Color:
+	if plant.species != Plant.Species.SUNFLOWER:
+		return Color.WHITE.lerp(Color(lerpf(0.86, 1.0, plant.own(4)), lerpf(0.86, 1.0, plant.own(5)), 1.0), 0.7)
+	return Color(0.78, 0.38, 0.22) if plant.own(9) < RED_ONES else Color.WHITE.lerp(Color(1.0, 0.9, 0.72), plant.own(10))
+
+
+# What is its own next to others of its species.
+func _make_own() -> void:
+	_round = lerpf(0.8, 1.16, _plant.own(3))
+	_hue = Color(lerpf(0.86, 1.14, _plant.own(4)), lerpf(0.93, 1.07, _plant.own(5)), lerpf(0.78, 1.2, _plant.own(6)))
+
+
+# Of several notches the one at which it leans over the furthest, or else the deepest.
+func _hinged_limb() -> int:
+	var found := -1
+	var most := 0.0
+	for id: int in _plant.notches.keys() + _plant.tipped.keys():
+		var its: float = (_plant.tipped[id].w * 10.0 if _plant.tipped.has(id) else 0.0) + (_plant.notches[id].y if _plant.notches.has(id) else 0.0)
+		if its > most and limbs.find(id) != null:
+			most = its
+			found = id
+	return found
+
+
+# Tells apart what stays and what leans over at the notch.
+func _part_at_hinge() -> void:
+	var at: float = _plant.tipped[hinged].x if _plant.tipped.has(hinged) else _plant.notches[hinged].x
+	hinge = limbs.find(hinged).point_at(at)
+	var ids := PackedInt32Array()
+	for one in limbs.beyond(hinged, at):
+		ids.append(one.id)
+	for piece: Piece in pieces.duplicate():
+		if piece.belongs_to != hinged:
+			piece.is_upper = piece.belongs_to in ids
+		elif piece.notch.x > 0.0 and piece.notch.x < piece.to:
+			var rest := piece.again()
+			rest.is_upper = true
+			rest.from = piece.notch.x
+			piece.to = piece.notch.x
+			pieces.append(rest)
+	if fruits.is_empty():
+		return
+	var on := limbs.carriers()
+	for fruit in fruits:
+		fruit.is_upper = fruit.number < on.size() and on[fruit.number] in ids and (on[fruit.number] != hinged or fruit.high > hinge.z)
+
+
+# What somebody has cut off this limb, or has begun to. Its picture goes from here to there along it, as shares of its length.
+func _cut(piece: Piece, limb: Limbs.Limb, from := 0.0, to := 1.0) -> void:
+	piece.belongs_to = limb.id
+	if limb.left < 1.0 and not limb.is_new:
+		piece.to = clampf((limb.left - from) / (to - from), 0.0, 1.0)
+	piece.moons = _plant.bites.get(limb.id, [])
+	if _plant.notches.has(limb.id) or _plant.tipped.has(limb.id):
+		var notch: Vector3 = _plant.notches.get(limb.id, Vector3(_plant.tipped.get(limb.id, Vector4.ZERO).x, 1.0, signf(_plant.tipped.get(limb.id, Vector4.ZERO).y)))
+		piece.notch = Vector3((notch.x * limb.left - from) / (to - from), notch.y, notch.z)
 
 
 # The colour of one of its leaves at this time of the year.
@@ -148,13 +280,21 @@ func _tint(i: int, later := 0.0) -> Color:
 # The picture of a leaf, from where its stalk is to its tip. How high that is goes by the part, and by how round the leaves of this plant are.
 # If it grows on a twig somewhat further off one sees its stalk up to there.
 func _add_leaf(part: PlantPictures.Part, number_of_picture: int, limb: Limbs.Limb, tint: Color, slim := 1.0) -> void:
-	var from := limb.points[-2]
-	var line := Vector2(limb.points[-1].x - from.x, limb.points[-1].y - from.y)
-	_add_line(part, number_of_picture, from, limb.points[-1], line.length() * PlantPictures.slimness(part) * slim / 2.0, tint)
-	pieces[-1].limb = limb.id
-	for i in range(1, limb.points.size() - 1):
+	# Of one that has been cut the picture is still as large as it was, and only a part of it is there.
+	var points := limb.points if limb.left >= 1.0 or limb.is_new else limb.whole
+	if limb.points.size() == points.size():
+		var from := points[-2]
+		var line := Vector2(points[-1].x - from.x, points[-1].y - from.y)
+		_add_line(part, number_of_picture, from, points[-1], line.length() * PlantPictures.slimness(part) * slim / 2.0, tint)
+		pieces[-1].limb = limb.id
+		var all := 0.0
+		for i in range(1, points.size()):
+			all += points[i - 1].distance_to(points[i])
+		_cut(pieces[-1], limb, 1.0 - from.distance_to(points[-1]) / maxf(all, 0.001))
+	for i in range(1, limb.points.size() - (1 if limb.points.size() == points.size() else 0)):
 		if limb.points[i - 1].distance_to(limb.points[i]) > SHOWS_FROM:
 			_add_line(PlantPictures.Part.GRASS, 1, limb.points[i - 1], limb.points[i], LEAF_STALK / 0.42, tint.darkened(0.12))
+			pieces[-1].belongs_to = limb.id
 
 
 # A picture that lies along a line in space, so wide from the middle to its side.
@@ -162,12 +302,16 @@ func _add_line(part: PlantPictures.Part, number_of_picture: int, from: Vector3, 
 	var line := Vector2(to.x - from.x, to.y - from.y)
 	pieces.append(Piece.new(part, number_of_picture, Vector2(from.x, from.y) + line / 2.0, line.angle(), Vector2(line.length() / 2.0, half), Vector2(from.z, to.z), tint))
 	pieces[-1].limb = of
+	pieces[-1].belongs_to = of
 
 
-# A stem goes straight up. So it only shows once the view tips over, and from above there is nothing to see of it.
-func _add_stem(at: Vector2, tall: float, half_width: float, tint: Color, number := 0) -> void:
-	pieces.append(Piece.new(PlantPictures.Part.GRASS, 1, at, -PI / 2.0, Vector2(0.002, half_width / 0.42), Vector2(0.0, tall), tint))
-	pieces[-1].limb = Limbs.id_of(Limbs.Part.STEM, number)
+# A stem goes straight up. So it only shows once the view tips over, and from above there is nothing to see of it. Its picture goes on for a
+# little beyond its top, where that is thin.
+func _add_stem(limb: Limbs.Limb, half_width: float, tint: Color, beyond := 1.0) -> void:
+	var points := limb.points if limb.left >= 1.0 else limb.whole
+	pieces.append(Piece.new(PlantPictures.Part.GRASS, 1, Vector2(points[0].x, points[0].y), -PI / 2.0, Vector2(0.002, half_width / 0.42), Vector2(0.0, points[-1].z * beyond), tint))
+	pieces[-1].limb = limb.id
+	_cut(pieces[-1], limb, 0.0, beyond)
 
 
 # A blossom, a disc or a pod where the sim has one, `turned` by this much.
@@ -175,6 +319,7 @@ func _add_flat(part: PlantPictures.Part, head: Limbs.Limb, turned: float, tint: 
 	var middle := head.point_at(0.5)
 	pieces.append(Piece.new(part, 0, Vector2(middle.x, middle.y), turned, Vector2(head.half_width, head.half_width), Vector2(middle.z, middle.z), tint))
 	pieces[-1].limb = head.id
+	pieces[-1].belongs_to = head.id
 
 
 func _add_fruit(i: int, size: float) -> void:
@@ -185,13 +330,16 @@ func _add_fruit(i: int, size: float) -> void:
 # --- The tall ones -----------------------------------------------------------------------------------
 
 func _build_sunflower() -> void:
-	_add_stem(Vector2.ZERO, limbs.tall * 1.12, 0.15, _tint(60))
+	for stem in limbs.of_part(Limbs.Part.STEM):
+		_add_stem(stem, 0.15, _tint(60), 1.12)
 	for leaf in limbs.of_part(Limbs.Part.LEAF):
 		_add_leaf(PlantPictures.Part.SUNFLOWER_LEAF, leaf.number, leaf, _tint(leaf.number), _round * lerpf(0.86, 1.06, limbs.own(leaf.number, 4)))
 	for stalk in limbs.of_part(Limbs.Part.STALK):
-		_add_line(PlantPictures.Part.GRASS, 1, stalk.points[0], stalk.points[-1], stalk.half_width / 0.42, _tint(60 + stalk.number), stalk.id)
+		var points := stalk.points if stalk.left >= 1.0 else stalk.whole
+		_add_line(PlantPictures.Part.GRASS, 1, points[0], points[-1], stalk.half_width / 0.42, _tint(60 + stalk.number), stalk.id)
+		_cut(pieces[-1], stalk)
 	var is_ripe := _year >= Plant.BLOOMS[Plant.Species.SUNFLOWER].y + 0.12 * _plant.own(8)
-	var petals := Color(0.78, 0.38, 0.22) if _plant.own(9) < RED_ONES else Color.WHITE.lerp(Color(1.0, 0.9, 0.72), _plant.own(10))
+	var petals := _petals(_plant)
 	var colour := petals.lerp(Color(0.66, 0.58, 0.52), _plant.withered) if not is_ripe else Color.WHITE.lerp(Color(0.66, 0.58, 0.52), _plant.withered)
 	for head in limbs.of_part(Limbs.Part.HEAD):
 		_add_flat(PlantPictures.Part.RIPE_SUNFLOWER if is_ripe else PlantPictures.Part.SUNFLOWER, head, 0.5 * (limbs.own(head.number, 7) - 0.5), colour)
@@ -201,7 +349,7 @@ func _build_sunflower() -> void:
 
 func _build_wheat() -> void:
 	for stalk in limbs.of_part(Limbs.Part.STEM):
-		_add_stem(Vector2(stalk.points[0].x, stalk.points[0].y), stalk.points[-1].z, 0.035, _tint(stalk.number), stalk.number)
+		_add_stem(stalk, 0.035, _tint(stalk.number))
 	for leaf in limbs.of_part(Limbs.Part.LEAF):
 		_add_leaf(PlantPictures.Part.GRASS, floori(leaf.number / 2.0) + leaf.number % 2, leaf, _tint(leaf.number), _round * 1.1)
 	_add_ears(PlantPictures.Part.WHEAT_EAR, 0.35)
@@ -221,7 +369,7 @@ func _add_ears(part: PlantPictures.Part, later: float) -> void:
 
 func _build_bush(part: PlantPictures.Part, wood: Color) -> void:
 	for stem in limbs.of_part(Limbs.Part.STEM):
-		_add_stem(Vector2.ZERO, stem.points[-1].z, stem.half_width, wood * 0.95)
+		_add_stem(stem, stem.half_width, wood * 0.95)
 	for twig in limbs.of_part(Limbs.Part.TWIG):
 		var is_fork := twig.number >= Limbs.OTHERS_FROM
 		_add_leaf(PlantPictures.Part.GRASS, floori((twig.number - Limbs.OTHERS_FROM) / 2.0) + 1 if is_fork else twig.number, twig, wood * 1.06 if is_fork else wood, 0.6 if is_fork else 0.68)
@@ -247,6 +395,8 @@ func _hang_fruit(blossom: PlantPictures.Part, half: float, blossoms: int, togeth
 		for i in range(roundi(limbs.about(blossoms) * open) if blossoms > 0 else 0):
 			var place := limbs.fruit_place(i, together)
 			var up := limbs.canopy(place.length()) * Limbs.BERRIES_AT if is_bush else limbs.tall * 0.98
+			if not _plant.cut.is_empty() and not limbs.is_near(Vector3(place.x, place.y, up), HANGS_WITHIN):
+				continue  # Its twig has been cut off.
 			pieces.append(Piece.new(blossom, 0, place, i * 1.3, Vector2(half, half), Vector2(up, up), Color.WHITE))
 	for i in _plant.hanging():
 		_add_fruit(i, size)
@@ -265,7 +415,7 @@ func _add_blossoms(part: PlantPictures.Part) -> void:
 		if head.number < Limbs.OTHERS_FROM:
 			_add_stalk(head, 70)
 			# They all look the same way up, only a little turned, because they are lit already.
-			_add_flat(part, head, 0.9 * (limbs.own(head.number, 15) - 0.5), Color.WHITE.lerp(Color(lerpf(0.86, 1.0, _plant.own(4)), lerpf(0.86, 1.0, _plant.own(5)), 1.0), 0.7))
+			_add_flat(part, head, 0.9 * (limbs.own(head.number, 15) - 0.5), _petals(_plant))
 
 
 func _add_stalk(head: Limbs.Limb, tint_from: int) -> void:
@@ -273,7 +423,8 @@ func _add_stalk(head: Limbs.Limb, tint_from: int) -> void:
 
 
 func _draw_stalk(stalk: Limbs.Limb, tint: Color) -> void:
-	var length := maxf(Vector2(stalk.points[-1].x, stalk.points[-1].y).length(), 0.02)
+	var tip := stalk.points[-1] if stalk.left >= 1.0 else stalk.whole[-1]
+	var length := maxf(Vector2(tip.x, tip.y).length(), 0.02)
 	_add_leaf(PlantPictures.Part.GRASS, 1, stalk, tint, 0.045 / maxf(length * 0.1, 0.02))
 
 

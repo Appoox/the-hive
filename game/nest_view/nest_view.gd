@@ -202,6 +202,8 @@ var _night_renderer: NightRenderer
 var _trunk_renderer: TrunkRenderer
 var _food_renderer: FoodRenderer
 var _fall_renderer: FallRenderer
+var _snippet_renderer: SnippetRenderer
+var _buzz: Buzz
 var _resin_outside: ResinRenderer
 var _rain_above: RainRenderer
 # What the sky has been drawn for last: how dark it is, how thick the clouds are, and how wet the ground is. How
@@ -505,6 +507,8 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null) -> void:
 	# through to the World unread; "presentation" and "input" are the only sections
 	# game/ uses itself.
 	_driver = WorldDriver.new()
+	_buzz = Buzz.new()
+	_buzz.driver = _driver
 	add_child(_driver)
 	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning)):
 		return  # The World has already reported why.
@@ -707,7 +711,8 @@ func _lay_out() -> void:
 	var shows := _tipping.surface_shows(_tile_size)
 	var stands_up := _tipping.surface_shows(_tile_size, Tipping.HIGHEST)
 	# These see to it themselves, or are not on the ground.
-	var see_to_it: Array[Node] = [_ant_renderers[SceneSim.SceneId.SURFACE], _climber_renderer, _plant_renderer, _plant_renderer.front]
+	var see_to_it: Array[Node] = [_ant_renderers[SceneSim.SceneId.SURFACE], _climber_renderer, _plant_renderer, _plant_renderer.front, _plant_renderer.slit,
+		_snippet_renderer.air]
 	if leaning != null:
 		see_to_it.append_array([_trunk_renderer, _rain_above, _wind_renderer, _night_renderer, _fall_renderer])
 	_clipped.clear()
@@ -731,6 +736,7 @@ func _lay_out() -> void:
 			_leaned_for = leaning.share
 			_food_renderer.queue_redraw()  # Crumbs do not get flat (FoodPictures).
 	_plant_renderer.set_look(standing)
+	_snippet_renderer.set_look(standing)
 	_trunk_renderer.set_look(standing)
 	relief["haze_colour"] = Color(_sky.color if leaning == null else standing["haze"], HAZE * cos(_tipping.angle()))
 	_ground_renderer.set_look(relief)
@@ -777,6 +783,7 @@ func _stop_tipping() -> void:
 	_obstacle_renderer.set_look(from_above)
 	_pebble_renderer.set_look(from_above)
 	_plant_renderer.set_look(from_above)
+	_snippet_renderer.set_look(from_above)
 	_trunk_renderer.set_look(from_above.merged({"leaned": 0.0, "haze": Color(0.0, 0.0, 0.0, 0.0)}))
 	from_above["haze_colour"] = Color(0.0, 0.0, 0.0, 0.0)
 	_ground_renderer.set_look(from_above)
@@ -1101,6 +1108,11 @@ func _build_surface() -> void:
 	_plant_renderer.scene_sim = surface
 	_plant_renderer.tile_render_size = _tile_size
 	layer.add_child(_plant_renderer.ground)
+	_snippet_renderer = SnippetRenderer.new()
+	_snippet_renderer.driver = _driver
+	_snippet_renderer.scene_sim = surface
+	_snippet_renderer.tile_render_size = _tile_size
+	layer.add_child(_snippet_renderer)
 	_add_waste(layer, surface)
 	_add_finds(layer, surface)
 	_fall_renderer = FallRenderer.new()
@@ -1112,10 +1124,12 @@ func _build_surface() -> void:
 	_ant_renderers[surface.id] = _add_ants(layer, surface)
 	_ant_renderers[surface.id].shows = AntRenderer.Shows.ON_GROUND
 	layer.add_child(_plant_renderer)
+	layer.add_child(_plant_renderer.slit)
 	# Those that are up on a plant, before the leaves behind them and behind those before them.
 	_climber_renderer = _add_ants(layer, surface)
 	_climber_renderer.shows = AntRenderer.Shows.UP
 	layer.add_child(_plant_renderer.front)
+	layer.add_child(_snippet_renderer.air)
 	layer.add_child(_fall_renderer)
 	_rain_above = _add_rain(layer, true)
 	_night_renderer = NightRenderer.new()
@@ -1222,6 +1236,7 @@ func _add_finds(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.driver = _driver
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
+	renderer.sap_colour = crop_colour
 	layer.add_child(renderer)
 
 
@@ -1331,6 +1346,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_buried_smell_renderer.opacity = _food_smell_renderer.opacity
 	_wind_renderer.opacity = float(presentation["wind_opacity"])
 	_night_renderer.opacity = float(presentation["night_opacity"])
+	_buzz.strength = float(presentation["buzz"])
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:
@@ -1347,6 +1363,7 @@ func _change_tuning(tuning: Dictionary) -> bool:
 # cleared of spoil, what the queen does, and that the player goes on as another ant.
 func _show_events(events: Array[SimEvent]) -> void:
 	for event in events:
+		_buzz.feel(event)
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
 				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
@@ -1379,6 +1396,12 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_colony_renderer.show_piece(_jaws_of(event), event.type == SimEvent.Type.MEAT_TAKEN)
 		elif event.type == SimEvent.Type.SEED_FELL:
 			_fall_renderer.show_fall(event.position, event.subject_id / 100.0)
+		elif event.type == SimEvent.Type.STEM_GNAWED:
+			var biter := _driver.world.find_ant(event.subject_id)
+			if biter != null:
+				_plant_renderer.tremble(biter.plant_id)
+		elif event.type == SimEvent.Type.SNIPPET_FELL:
+			_snippet_renderer.show_fall(event.position, event.subject_id / 100.0)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
 			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
 		elif event.type == SimEvent.Type.LARVA_FED:

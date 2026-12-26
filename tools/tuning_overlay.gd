@@ -457,6 +457,23 @@ const SLIDERS := {
 			["climbing", "sees_seeds_from", 0.5, 10.0, 0.5, " tiles"],
 			["climbing", "lets_fall", 0.0, 1.0, 0.05, ""],
 		],
+		"cutting": [
+			["cutting", "arc_speed", 40.0, 600.0, 10.0, " °/s"],
+			["cutting", "half_moon", 0.1, 1.0, 0.05, " tiles"],
+			["cutting", "stem_strokes", 3.0, 120.0, 1.0, ""],
+			["presentation", "buzz", 0.0, 1.0, 0.1, "x"],
+		],
+		"regrows": [
+			["cutting", "leaves_back_in", 10.0, 900.0, 10.0, " s"],
+			["cutting", "wilts_in", 10.0, 900.0, 10.0, " s"],
+			["cutting", "root_costs", 0.0, 1.0, 0.02, ""],
+			["cutting", "root_recovers", 0.0, 1.0, 0.02, ""],
+		],
+		"cut helps": [
+			["cutting", "helpers", 0, 8, 1, ""],
+			["cutting", "helper_strokes", 0.0, 10.0, 0.25, "/s"],
+			["cutting", "sap", 0.0, 12.0, 0.5, " drinks"],
+		],
 	},
 	"build": {
 		"stones": [

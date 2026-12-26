@@ -127,6 +127,13 @@ const SNOWED_ON: Array[Vector3] = [Vector3(-0.3, 0.03, 0.15), Vector3(-0.13, -0.
 const LEAF_POINTS := 14
 # How large a small stone is in its jaws, from the middle to the side, in tiles.
 const PEBBLE_RADIUS := 0.14
+# A piece of a leaf stands up over the ant like a sail, and leans back and to one side: which way up is on it, as ahead, height and to the side. How
+# far back from the jaws its middle is, and how high above them, as shares of how large it is.
+const SAIL_UP := Vector3(-0.3, 0.86, 0.42)
+const SAIL_BACK := 0.55
+const SAIL_HIGH := 0.8
+# What has been cut off as a whole trails over the back instead, and rises toward its end by so much of its length.
+const TRAILS_UP := 0.3
 const RESIN_RADIUS := 0.15
 # From how full on its crop shows, as a share, between how many plates of its hind part, and how often
 # it sips in a second while it drinks.
@@ -193,6 +200,13 @@ var _gaits: Dictionary[int, Gait] = {}
 # This frame's ants, worked out in _process and drawn in _draw.
 var _drawn: Array[DrawnAnt] = []
 var _shape := AntShape.new()
+# The pieces of leaves that they carry have a picture and a shader of their own (SnippetShape), so they go onto something else that is over all
+# the ants here: three corners for each triangle, in pixels.
+var _sails := RID()
+var _sail_skin: ShaderMaterial
+var _sail_corners := PackedVector2Array()
+var _sail_places := PackedVector2Array()
+var _sail_colours := PackedColorArray()
 # What it draws from now (_set_out_from).
 var _placed := Transform2D.IDENTITY
 var _notch: ArrayMesh
@@ -257,6 +271,7 @@ class DrawnAnt:
 	var stick_length := 0.0  # Of the stick that it drags, in tiles.
 	var burden: Ant = null  # The stiff one that it carries.
 	var piece: Waste.Piece = null  # What it carries to the waste heap.
+	var snippet: Cutting.Snippet = null  # And what it has cut off a plant.
 	var is_sprout := false  # Whether what it has for the larvae is a seed that has sprouted.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
@@ -297,6 +312,16 @@ class DrawnAnt:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # For the crumbs.
+	_sail_skin = SnippetRenderer.skin(tile_render_size)
+	_sails = RenderingServer.canvas_item_create()
+	RenderingServer.canvas_item_set_parent(_sails, get_canvas_item())
+	RenderingServer.canvas_item_set_material(_sails, _sail_skin.get_rid())
+	RenderingServer.canvas_item_set_default_texture_filter(_sails, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _sails.is_valid():
+		RenderingServer.free_rid(_sails)
 
 
 # Works out what each ant looks like in this frame. Ants move every tick and are blended every
@@ -335,6 +360,7 @@ func _process(delta: float) -> void:
 		drawn.stick_length = ant.stick_length
 		drawn.burden = ant.burden
 		drawn.piece = ant.piece
+		drawn.snippet = ant.snippet
 		drawn.is_sprout = ant.is_load_sprouted
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
@@ -479,6 +505,16 @@ func _look(gait: Gait, ant: Ant) -> Vector3i:
 
 
 func _draw() -> void:
+	RenderingServer.canvas_item_clear(_sails)
+	_draw_all()
+	if not _sail_corners.is_empty():
+		SnippetRenderer.put(_sails, _sail_corners, _sail_places, _sail_colours)
+		_sail_corners.clear()
+		_sail_places.clear()
+		_sail_colours.clear()
+
+
+func _draw_all() -> void:
 	# How much the camera magnifies this drawing. Silhouettes are made at the size
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
@@ -651,7 +687,7 @@ func _draw_shadow(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look)), null, footing.of_body(length_px).translated(of_body), shadow_colour)
 	if drawn.carried == Ant.Carried.FOOD:
 		FoodPictures.draw(self, drawn.kind, drawn.number, _held(drawn) + of_body, CRUMB_RADIUS * length_px * drawn.load_share, shadow_colour)
-	elif drawn.carried != Ant.Carried.NOTHING:
+	elif drawn.carried != Ant.Carried.NOTHING and drawn.carried != Ant.Carried.SNIPPET:
 		var place := _held(drawn) + of_body
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size), false, shadow_colour)
 
@@ -875,6 +911,9 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.WASTE:
 		_draw_waste(drawn, centre, length_px)
 		return
+	if drawn.carried == Ant.Carried.SNIPPET:
+		_raise_sail(drawn)
+		return
 	if drawn.carried == Ant.Carried.RESIN:
 		ResinShape.draw(self, centre, RESIN_RADIUS / body_length * length_px, Vector2.RIGHT * (signf(centre.x) if centre.x != 0.0 else 1.0))
 		return
@@ -910,6 +949,34 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# A piece of a leaf, held up over it as leaf-cutting ants do.
+func _raise_sail(drawn: DrawnAnt) -> void:
+	if drawn.snippet == null:
+		return
+	var shape := SnippetShape.of(drawn.snippet)
+	var up := SAIL_UP.normalized()
+	var jaws := _shape.held_in_space(drawn.look) / _shape.size_of(drawn.look)
+	var middle := Vector3(-shape.half.x * SAIL_BACK, 0.0, 0.0) + up * shape.half.y * SAIL_HIGH
+	var back := Vector3.LEFT
+	var round_side := drawn.snippet.moon.y
+	if not drawn.snippet.is_half_moon:
+		middle = Vector3(-shape.half.x * 0.94, shape.half.x * TRAILS_UP, 0.0)
+		back = Vector3(-1.0, TRAILS_UP, 0.0)
+		round_side = 1.0
+	for i in range(shape.corners.size()):
+		var corner := shape.corners[i]
+		_sail_corners.append(_placed * _spot(drawn, jaws + (middle + back * corner.x + up * corner.y * round_side) / body_length))
+		_sail_colours.append(shape.colours[i])
+	_sail_places.append_array(shape.places)
+
+
+# Where a point of an ant is seen, in pixels from where it stands: ahead, height, and to the side, in body lengths.
+func _spot(drawn: DrawnAnt, point: Vector3) -> Vector2:
+	if drawn.seen != null:
+		return drawn.seen.at(point)
+	return drawn.footing.seen(point * _shape.size_of(drawn.look)) if drawn.footing != null else _shape.place_of(point, drawn.look)
 
 
 # Something that it carries out to the waste heap.

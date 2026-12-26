@@ -10,6 +10,10 @@
 #   The thumb can lift in between, or rub to and fro. (Until v0.5 it dug while it was held
 #   still. The player tried both, and strokes feel better.)
 #
+# Up on a plant (Climbing) there are two more, both for cutting it (Cutting):
+# - Strokes into a stem or a twig gnaw at it. But a thumb that stays out there instead of coming back wants to get round it, and steers.
+# - On a leaf a thumb that sets off in an arc cuts: the ant turns with it.
+#
 # Which one is settled once and then kept until the thumb lifts. So a drag brought back to
 # its centre stops the ant without starting a dig, and a thumb that strays while it rubs
 # does not make the ant run off.
@@ -26,7 +30,8 @@ enum Gesture {
 	NONE,    # No thumb is down.
 	LANDED,  # Down, but not yet dragged far enough to tell which it is.
 	DRAG,    # Steering.
-	STROKE,  # Digging.
+	STROKE,  # Digging, or gnawing at a stem.
+	ARC,     # Cutting round through a leaf.
 }
 
 # Stands in for a touch index while the left mouse button is down. Real touch
@@ -40,6 +45,14 @@ const SAME_WAY := PI / 3.0
 # How much of a stroke's length the thumb has to come back before it can make another without
 # lifting, as a share.
 const COMES_BACK := 0.5
+# At a stem a thumb that has not come back so long after a stroke steers, in seconds.
+const HOLDS_ON := 0.16
+# The thumb's way is looked at again every so many design pixels: a millimetre. It draws an arc if it has turned by so much before it has got that
+# far, in radians and in design pixels, and none of that was a corner, sharper than this. Further on it steers.
+const ARC_STEP := 15.0
+const ARC_FROM := 0.6
+const ARC_WITHIN := 170.0
+const CORNER := 1.1
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -74,6 +87,12 @@ var _aim := Vector2.ZERO
 # How long ago the last stroke was, in seconds, where on the screen the next one sets off, or
 # how far the last one went, and whether the thumb is still on that.
 var _since_stroke := INF
+# Of an arc: where the thumb's way was last looked at, which way it went there, in radians, or INF, how far it has come since it landed, and how
+# far it has turned, in radians.
+var _arc_at := Vector2.ZERO
+var _arc_way := INF
+var _arc_length := 0.0
+var _arc_turned := 0.0
 var _stroke_from := Vector2.ZERO
 var _is_stroke_made := false
 
@@ -109,6 +128,9 @@ func _process(delta: float) -> void:
 	if not _is_stroking():
 		return
 	_since_stroke += delta
+	if _gesture == Gesture.STROKE and _is_stroke_made and _since_stroke >= HOLDS_ON and _is_on_plant():
+		_gesture = Gesture.DRAG
+		_since_stroke = INF
 	if not _is_stroking():
 		_aim = Vector2.ZERO
 		_tell_driver()  # The next stroke is a new dig.
@@ -135,6 +157,10 @@ func _land(pointer: int, at: Vector2) -> void:
 		_aim = Vector2.ZERO
 	_stroke_from = at
 	_is_stroke_made = false
+	_arc_at = at
+	_arc_way = INF
+	_arc_length = 0.0
+	_arc_turned = 0.0
 	landed.emit(at)
 	_tell_driver()
 
@@ -152,6 +178,8 @@ func _move(pointer: int, to: Vector2) -> void:
 			_make_stroke(to)
 	elif _gesture == Gesture.STROKE:
 		_go_on_stroking(to)
+	if _gesture in [Gesture.LANDED, Gesture.DRAG, Gesture.ARC]:
+		_may_draw_arc(to)
 	_tell_driver()
 
 
@@ -176,6 +204,9 @@ func _is_into_ground(drag: Vector2) -> bool:
 	var ant := driver.possessed_ant()
 	if ant == null:
 		return false
+	if ant.plant_id >= 0:
+		var into := driver.world.cutting().way_to_gnaw(ant, driver.world)
+		return into != Vector2.ZERO and absf(into.angle_to(drag)) <= stroke_angle
 	if ant.scene_id == SceneSim.SceneId.SURFACE:
 		# Outside there is nothing to dig but what lies under the snow, and only right beside the ant.
 		var way := driver.world.snow().way_to_dig(ant, driver.world)
@@ -211,6 +242,42 @@ func _go_on_stroking(to: Vector2) -> void:
 		_stroke_from = to  # It is still coming back.
 	elif to.distance_to(_stroke_from) >= stroke_length:
 		_make_stroke(to)
+
+
+func _is_on_plant() -> bool:
+	var ant := driver.possessed_ant()
+	return ant != null and ant.plant_id >= 0
+
+
+# On a leaf a thumb that sets off in an arc cuts from then on, until it lifts, and whatever it turns the ant turns too.
+func _may_draw_arc(to: Vector2) -> void:
+	var step := to - _arc_at
+	if step.length() < ARC_STEP or (_gesture != Gesture.ARC and _arc_length > ARC_WITHIN):
+		return
+	var way := step.angle()
+	var turned := angle_difference(_arc_way, way) if _arc_way < INF else 0.0
+	_arc_at = to
+	_arc_way = way
+	_arc_length += step.length()
+	if absf(turned) > CORNER:
+		turned = 0.0
+		if _gesture != Gesture.ARC:
+			_arc_turned = 0.0
+	if _gesture == Gesture.ARC:
+		# Back and forth is no arc: what goes the other way round does not count, and neither does more than it takes.
+		if signf(turned) == signf(_arc_turned) and absf(_arc_turned) < Cutting.HALF_ROUND:
+			driver.arc(turned)
+			_arc_turned += turned
+		return
+	_arc_turned += turned
+	if absf(_arc_turned) < ARC_FROM:
+		return
+	var ant := driver.possessed_ant()
+	if ant == null or not driver.world.cutting().can_slice(ant, driver.world):
+		_arc_length = INF  # There is nothing to cut here, so it steers.
+		return
+	_gesture = Gesture.ARC
+	driver.arc(_arc_turned)
 
 
 # The only place input is handed over. Always a new TickInput, never the last

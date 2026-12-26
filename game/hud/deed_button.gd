@@ -27,6 +27,8 @@ const PIECE_RADIUS := 27.0
 const DROP_RADIUS := 23.0
 # How long a leaf is, from its stalk to its tip, and a stick.
 const LEAF_LENGTH := 74.0
+const SNIPPET_SIZE := 38.0
+const SNIPPET_COLOUR := Color(0.4, 0.62, 0.24)
 const STICK_LENGTH := 82.0
 # And how large a small stone is, from the middle to the side.
 const PEBBLE_SIZE := 32.0
@@ -230,6 +232,12 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_LITTER:
 			_draw_litter(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.TAKE_SNIPPET:
+			Signs.draw_half_moon(self, middle + Vector2(0.0, 24.0), SNIPPET_SIZE, SNIPPET_COLOUR)
+			_draw_arrow(middle - Vector2(0.0, 40.0), -1.0)
+		Handling.Deed.PUT_DOWN_SNIPPET:
+			Signs.draw_half_moon(self, middle - Vector2(0.0, 20.0), SNIPPET_SIZE, SNIPPET_COLOUR)
+			_draw_arrow(middle + Vector2(0.0, 42.0), 1.0)
 		Handling.Deed.TAKE_WASTE:
 			_draw_waste(middle + Vector2(0.0, 24.0))
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)

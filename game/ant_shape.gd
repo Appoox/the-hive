@@ -211,6 +211,11 @@ func held_at(of_look: Vector3i) -> Vector2:
 	return _seen(_held(of_look), of_look, _view(of_look))
 
 
+# Where any point of it is, in the same space: ahead, height, and to the side, in body lengths.
+func place_of(point: Vector3, of_look: Vector3i) -> Vector2:
+	return _seen(point, of_look, _view(of_look))
+
+
 # The same in space, in pixels: ahead, height, and to the side.
 func held_in_space(of_look: Vector3i) -> Vector3:
 	return _held(of_look) * _scale(of_look)
