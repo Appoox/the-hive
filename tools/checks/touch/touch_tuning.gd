@@ -314,6 +314,8 @@ func _values():
 		users[name] = func(): return _driver.world.eating().get(name)
 	for name in ["drop_count", "drop_drinks", "drop_interval", "drink_crumbs", "drink_time", "insect_count", "insect_interval", "insect_pieces", "insect_pieces_far", "pieces_per_ant", "meat_per_larva", "eggs_per_piece", "enough_meat", "drag_speed", "cut_time", "your_pull", "waits_for_help", "calls_for_help", "fresh_lasts", "fresh_fills"]:
 		users[name] = func(): return float(_driver.world.foods().get(name))
+	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots"]:
+		users[name] = func(): return float(_driver.world.weather().get(name))
 	for name in ["close_time", "tunnel_width_max", "plug_radius"]:
 		users[name] = func(): return _driver.world.closing().get(name)
 	for name in ["food_reach", "player_trail_strength", "ai_trail_strength", "join_scent", "scout_chance", "discouraged_time", "search_time", "scent_floor", "trail_loyalty", "bend_share", "homeward_pull", "stride", "wander_noise", "idle_walk", "idle_rest"]:

@@ -25,6 +25,8 @@ const WORM_LENGTH := 46.0
 const WORM_WINDS := 8.0
 const WORM_WIDTH := 10.0
 const WORM_POINTS := 16
+const CLOUD_COLOUR := Color(0.74, 0.79, 0.84)
+const RAIN_COLOUR := Color(0.5, 0.78, 1.0)
 # The sun and the moon.
 const SKY_RADIUS := 9.5
 const SUN_COLOUR := Color(1.0, 0.83, 0.36)
@@ -95,6 +97,21 @@ func draw_sky(canvas: CanvasItem, middle: Vector2, is_night: bool, share: float)
 			var way := Vector2.from_angle(TAU * i / 8.0)
 			canvas.draw_line(place + way * SKY_RADIUS * 1.35, place + way * SKY_RADIUS * 1.8, colour, 3.0, true)
 	canvas.draw_line(middle + Vector2(-SIZE * 0.5, SIZE * 0.42), middle + Vector2(SIZE * 0.5, SIZE * 0.42), TouchControl.DIM_COLOUR, 3.5, true)
+
+
+# Clouds over that, from 0 to 1, and rain that falls from them.
+func draw_clouds(canvas: CanvasItem, middle: Vector2, thickness: float, does_rain: bool) -> void:
+	if thickness <= 0.0:
+		return
+	var colour := Color(CLOUD_COLOUR, minf(thickness * 1.6, 1.0))
+	var place := middle + Vector2(lerpf(SIZE * 0.35, 0.0, thickness), -SIZE * 0.08)
+	for puff: Array in [[Vector2(-10.0, 2.0), 8.0], [Vector2(0.0, -3.5), 10.5], [Vector2(11.0, 2.5), 7.5]]:
+		canvas.draw_circle(place + puff[0], puff[1], colour, true, -1.0, true)
+	canvas.draw_rect(Rect2(place + Vector2(-12.0, 1.0), Vector2(25.0, 9.0)), colour)
+	if does_rain:
+		for i in range(3):
+			var from := place + Vector2(-8.0 + i * 8.5, 13.0)
+			canvas.draw_line(from, from + Vector2(-3.0, 8.0), RAIN_COLOUR, 3.0, true)
 
 
 # A worm, crossed out if it has been killed.

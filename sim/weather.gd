@@ -17,6 +17,9 @@ const SOAKS_IN := 14.0
 # How often it is looked how high the earth lies around each entrance, in seconds, and in how many
 # directions; and how far out from the hole's edge that is, in tiles, and in what steps.
 const LOOKS_EVERY := 1.0
+# The same when it has stopped, for as long as there are gaps to close: from so much on it is one.
+const LOOKS_AFTERWARD := 5.0
+const GAP := 0.15
 const DIRECTIONS := 16
 const WALL_REACHES := 2.2
 const WALL_STEP := 0.2
@@ -62,6 +65,7 @@ var rots := 0.0
 # direction, one entrance after the other, for showing it.
 var open_shares := PackedFloat32Array()
 var openings := PackedFloat32Array()
+var has_gaps := false
 var _until_look := 0.0
 var _rot_due := 0.0
 # Whether another one says when it rains (follow).
@@ -99,13 +103,16 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_go_by(world, dt, rng)
 	_get_everything_wet(world)
 	_until_look -= dt
-	if rain > 0.0 and (_until_look <= 0.0 or open_shares.size() < world.nest.entrances.size()):
-		_until_look = LOOKS_EVERY
+	var is_time := _until_look <= 0.0 and (rain > 0.0 or has_gaps)
+	if is_time or (rain > 0.0 and open_shares.size() < world.nest.entrances.size()):
+		_until_look = LOOKS_EVERY if rain > 0.0 else LOOKS_AFTERWARD
+		has_gaps = false
 		open_shares.resize(world.nest.entrances.size())
 		openings.resize(world.nest.entrances.size() * DIRECTIONS)
 		for entrance in world.nest.entrances:
 			for i in range(DIRECTIONS):
 				openings[entrance.id * DIRECTIONS + i] = opening(entrance, i, world.surface.earth)
+				has_gaps = has_gaps or openings[entrance.id * DIRECTIONS + i] > GAP
 			open_shares[entrance.id] = open_share(entrance, world.surface.earth)
 	_run_in(world, dt)
 	_let_rot(world, dt)
@@ -167,6 +174,18 @@ func opening(entrance: Entrance, direction: int, earth: EarthField) -> float:
 		highest = maxf(highest, earth.height_at(entrance.place + way * out))
 		out += WALL_STEP
 	return 1.0 - minf(highest / wall, 1.0)
+
+
+# In which directions there are gaps in the wall around an entrance, as far as anybody knows: water has run in
+# there. How open each of them is, or nothing if there are none.
+func gaps_at(entrance_id: int) -> PackedFloat32Array:
+	if not has_gaps or openings.size() < (entrance_id + 1) * DIRECTIONS:
+		return PackedFloat32Array()
+	var gaps := openings.slice(entrance_id * DIRECTIONS, (entrance_id + 1) * DIRECTIONS)
+	for i in range(gaps.size()):
+		if gaps[i] > GAP:
+			return gaps
+	return PackedFloat32Array()
 
 
 # --- What it does -------------------------------------------------------------------------------

@@ -1,0 +1,85 @@
+// game/surface_view/rain.gdshader
+// Rain on the surface, seen from above (DESIGN.md §10.5, §11.3): rings where drops hit the ground, and the drops
+// themselves right before they do. One quad over whatever is on the screen. UV is the place, in tiles.
+shader_type canvas_item;
+
+// Whether this draws the drops, which are over everything, or the rings, which are on the ground.
+uniform bool are_drops = false;
+// How hard it rains, how thick the clouds are, both from 0 to 1, and for how long it has been going on.
+uniform float rain = 0.0;
+uniform float clouds = 0.0;
+uniform float seconds = 0.0;
+uniform vec4 drop_colour : source_color = vec4(0.85, 0.93, 1.0, 1.0);
+// What the light is like under clouds: laid over everything, as thick as its alpha says.
+uniform vec4 cloud_colour : source_color = vec4(0.2, 0.25, 0.32, 0.3);
+
+// How long a ring lasts, in seconds, how far it gets, in tiles, and how thick it is.
+const float RING_LASTS = 0.55;
+const float RING_REACHES = 0.2;
+const float RING_WIDTH = 0.022;
+// How long a drop is seen before that, in seconds, how far away it comes from, and how thick it is.
+const float DROP_LASTS = 0.12;
+const vec2 COMES_FROM = vec2(-0.5, -1.15);
+const float DROP_WIDTH = 0.017;
+// In how large squares there is one drop at a time, in tiles, for each layer of them.
+const float SQUARES[3] = {0.55, 0.71, 0.93};
+
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+// The drops of one layer at this place: how much of a ring, or of a drop, there is.
+float layer(vec2 place, float square, float own_layer) {
+	float seen = 0.0;
+	// A ring reaches a little into the squares around it, and a drop comes from further away.
+	int reach = are_drops ? 1 : 0;
+	for (int y = -reach; y <= reach * 2; y++) {
+		for (int x = -reach; x <= reach; x++) {
+			vec2 cell = floor(place / square) + vec2(float(x), float(y));
+			float own = hash(cell + own_layer * 17.3);
+			// Each square has its next drop after a time of its own.
+			float round_time = 0.8 + own * 0.9;
+			float turn = seconds / round_time + own * 13.0;
+			float number = floor(turn);
+			float since = (turn - number) * round_time;
+			if (hash(cell + number * 3.7 + own_layer) > rain) {
+				continue;
+			}
+			vec2 at = (cell + 0.22 + 0.56 * vec2(hash(cell + number * 1.9 + 4.1), hash(cell + number * 2.3 + 8.6))) * square;
+			if (are_drops) {
+				if (since < DROP_LASTS) {
+					// A short streak that comes down to where it hits.
+					float down = since / DROP_LASTS;
+					vec2 head = at + COMES_FROM * (1.0 - down);
+					vec2 along = -COMES_FROM * 0.24;
+					float t = clamp(dot(place - head + along, along) / dot(along, along), 0.0, 1.0);
+					float off = distance(place, head - along + along * t);
+					seen = max(seen, (1.0 - smoothstep(DROP_WIDTH * 0.4, DROP_WIDTH, off)) * (0.35 + 0.65 * t));
+				}
+			} else {
+				float gone = (since - DROP_LASTS) / RING_LASTS;
+				if (gone > 0.0 && gone < 1.0) {
+					float off = abs(distance(place, at) - RING_REACHES * sqrt(gone));
+					seen = max(seen, (1.0 - smoothstep(RING_WIDTH * 0.35, RING_WIDTH, off)) * (1.0 - gone) * (1.0 - gone));
+				}
+			}
+		}
+	}
+	return seen;
+}
+
+void fragment() {
+	float seen = 0.0;
+	for (int i = 0; i < 3; i++) {
+		seen = max(seen, layer(UV + float(i) * 5.3, SQUARES[i], float(i)));
+	}
+	if (are_drops) {
+		float shade = cloud_colour.a * clouds;
+		float light = seen * 0.7;
+		COLOR = vec4(mix(cloud_colour.rgb, drop_colour.rgb, light / max(light + shade * (1.0 - light), 1e-4)), light + shade * (1.0 - light));
+	} else {
+		COLOR = vec4(drop_colour.rgb, seen * 0.6);
+	}
+}

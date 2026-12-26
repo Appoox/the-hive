@@ -53,7 +53,7 @@ func _hanging() -> int:
 	var hanging := 0
 	for i in range(terrain.water.cells.size()):
 		var cell := Vector2i(i % terrain.width, floori(float(i) / terrain.width))
-		if terrain.water.cells[i] == 1 and not terrain.is_solid(cell + Vector2i.DOWN) and not terrain.is_wet(cell + Vector2i.DOWN):
+		if terrain.water.cells[i] != 0 and not terrain.is_solid(cell + Vector2i.DOWN) and not terrain.is_wet(cell + Vector2i.DOWN):
 			hanging += 1
 	return hanging
 
@@ -152,6 +152,33 @@ func test_a_gap_in_the_wall_lets_some_in():
 	assert_lt(world.weather().open_share(entrance, surface.earth), 0.03)
 
 
+func test_workers_close_the_gaps_with_the_earth_that_they_carry_out():
+	_take_walls_away()
+	var entrance := surface.entrances[0]
+	_let_it_rain()
+	_tick(6.0)
+	assert_eq(world.weather().gaps_at(0).size(), Weather.DIRECTIONS)
+	world.weather().left = 0.1
+	_tick(6.0)
+	assert_eq(world.weather().rain, 0.0)
+	# As many loads as a new shaft gives.
+	var worker := nest.ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER)[0] as Ant
+	var loads := 0
+	while world.weather().open_share(entrance, surface.earth) > 0.05 and loads < 200:
+		worker.carried = Ant.Carried.SPOIL
+		worker.load_cells = world.hauling().cells_per_load(nest.terrain)
+		worker.entrance_id = 0
+		world.hauling().set_out(worker, surface, Rng.new(loads), world.weather().gaps_at(0))
+		assert_lt(worker.drop_distance, entrance.radius + 1.6)
+		worker.position = entrance.place + Vector2.from_angle(worker.bearing) * worker.drop_distance
+		world.hauling().drop(worker, surface)
+		worker.carried = Ant.Carried.NOTHING
+		world.weather()._until_look = 0.0
+		world.weather().update(world, 0.05, Rng.new(1))
+		loads += 1
+	assert_lt(loads, 120, "sooner than if they dropped them anywhere: %d loads" % loads)
+
+
 func test_it_runs_down_to_the_lowest_place_and_fills_it_from_the_bottom():
 	_take_walls_away()
 	_let_it_rain()
@@ -160,7 +187,7 @@ func test_it_runs_down_to_the_lowest_place_and_fills_it_from_the_bottom():
 	# The deepest cells that it has got to lie in the deepest chamber that there is a way to.
 	var lowest := 0
 	for i in range(nest.terrain.water.cells.size()):
-		if nest.terrain.water.cells[i] == 1:
+		if nest.terrain.water.cells[i] != 0:
 			lowest = maxi(lowest, floori(float(i) / nest.terrain.width))
 	var deepest := 0.0
 	for chamber in nest.layout.chambers:
@@ -176,7 +203,7 @@ func test_a_closed_tunnel_holds_it_up():
 	_let_it_rain()
 	_tick(30.0)
 	for i in range(nest.terrain.water.cells.size()):
-		if nest.terrain.water.cells[i] == 1:
+		if nest.terrain.water.cells[i] != 0:
 			assert_lt(floori(float(i) / nest.terrain.width) / 8.0, 3.0)
 			break
 	assert_lt(_water(), 200, "there is only the bit of shaft above it")
@@ -189,7 +216,7 @@ func test_it_flows_on_into_what_is_dug_below_it():
 	var had := _water()
 	var pool := Vector2.ZERO
 	for i in range(nest.terrain.water.cells.size() - 1, -1, -1):
-		if nest.terrain.water.cells[i] == 1:
+		if nest.terrain.water.cells[i] != 0:
 			pool = nest.terrain.cell_centre(Vector2i(i % nest.terrain.width, floori(float(i) / nest.terrain.width)))
 			break
 	world.weather().rain = 0.0
@@ -220,7 +247,7 @@ func test_a_tunnel_closed_where_there_is_water_pushes_it_out():
 	_tick(15.0)
 	world.weather().left = 0.1
 	_tick(8.0)
-	var i := nest.terrain.water.cells.find(1)
+	var i := nest.terrain.water.cells.find(Water.FULL)
 	var place := nest.terrain.cell_centre(Vector2i(i % nest.terrain.width, floori(float(i) / nest.terrain.width)))
 	nest.terrain.fill_in(place, 0.6)
 	_tick(0.1)
@@ -298,7 +325,7 @@ func test_ants_are_slow_in_water():
 		world.movement().step(ant, nest.terrain, 0.05)
 	var dry := ant.position.distance_to(from)
 	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
-	nest.terrain.water.cells.fill(1)
+	nest.terrain.water.cells.fill(Water.FULL)
 	nest.terrain.water.count = nest.terrain.water.cells.size()
 	world.movement().in_water_share = 0.5
 	from = ant.position

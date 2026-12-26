@@ -38,6 +38,12 @@ uniform float clump_strength = 0.22;
 // the slice, and how far that has closed, so that it is nothing but soil.
 uniform float sky_opacity = 1.0;
 uniform float closes = 0.0;
+// How hard it rains, from 0 to 1, for how long it has, and how wet the ground is, and down to where, in pixels.
+uniform float rain = 0.0;
+uniform float rain_seconds = 0.0;
+uniform vec4 drop_colour : source_color = vec4(0.85, 0.93, 1.0, 1.0);
+uniform float wet = 0.0;
+uniform float soaks_px = 1.0;
 
 // Look constants in pixels at 1x zoom: fine grain a pixel or two across, clumps
 // a few tiles across, and a slight wave along the ground. Art, not feel or balance, so
@@ -126,6 +132,25 @@ float daylight(vec2 p) {
 	return light / 7.0 * (1.0 - smoothstep(0.0, DAYLIGHT_PX, p.y));
 }
 
+// Drops that fall before the sky: how much of one there is at `p`.
+float falling(vec2 p) {
+	float seen = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float apart = i == 0 ? 8.0 : 12.5;
+		vec2 q = vec2(p.x - p.y * 0.1, p.y);
+		float column = floor(q.x / apart);
+		float own = hash(vec2(column, float(i) * 7.0 + 1.0));
+		float down = q.y / 58.0 - rain_seconds * (5.0 + own * 1.5) + own * 9.0;
+		float drop = floor(down);
+		if (hash(vec2(column * 1.7 + float(i), drop)) < rain * 0.6) {
+			float along = fract(down);
+			float across = abs(fract(q.x / apart) - 0.5) * apart;
+			seen = max(seen, smoothstep(0.5, 0.78, along) * (1.0 - smoothstep(0.78, 0.82, along)) * (1.0 - smoothstep(0.12, 0.42, across)));
+		}
+	}
+	return seen;
+}
+
 void fragment() {
 	vec2 p = local_px;
 
@@ -177,6 +202,9 @@ void fragment() {
 		vec3 heap = heap_colour.rgb * (0.62 + 0.42 * clods) * (1.0 + grain);
 		soil = mix(soil, heap, smoothstep(0.0, 0.22, (-p.y - wave) / tile_px + (clods - 0.5) * 0.16));
 	}
+	if (wet > 0.0) {
+		soil *= 1.0 - 0.24 * wet * (1.0 - smoothstep(0.0, soaks_px, max(p.y, 0.0)));
+	}
 	vec3 plain = soil;
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
@@ -191,7 +219,10 @@ void fragment() {
 
 	// Air, with loose dug dirt where there is spoil.
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
-	air = mix(air, sky_colour.rgb, daylight(p));
+	float light_in = daylight(p);
+	air = mix(air, sky_colour.rgb, light_in);
+	float drops = rain > 0.0 && (p.y < 0.0 || light_in > 0.0) ? falling(p) : 0.0;
+	air = mix(air, drop_colour.rgb, drops * light_in * 0.7);
 	float spoil = smoothstep(0.45, 0.6, density.b);
 	air = mix(air, loose_dirt * 0.94, spoil * 0.92);
 
@@ -202,7 +233,7 @@ void fragment() {
 
 	// Sky above ground level, with a soft horizon.
 	float sky = 1.0 - smoothstep(ground - 0.75, ground + 0.75, p.y);
-	colour = mix(colour, sky_colour.rgb, sky);
+	colour = mix(colour, mix(sky_colour.rgb, drop_colour.rgb, drops * 0.55), sky);
 
 	COLOR = vec4(colour, mix(1.0, sky_opacity, sky));
 }

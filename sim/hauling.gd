@@ -15,6 +15,8 @@ const ZERO_OR_MORE: Array[String] = ["heap_share", "spoil_haul_time", "haul_chan
 # Nobody drops spoil closer to a hole than this, in tiles from its edge: it would fall
 # back in.
 const CLEAR_OF_HOLE := 0.5
+# A wall is built up to so far out from there, in tiles.
+const WALL_DEPTH := 0.7
 # An ant gets at loose dirt that is no further from its nose than this, in tiles.
 const GRASP := 1.4
 # Heaps are measured in handfuls of so many square tiles of ground, however much anybody carries
@@ -129,10 +131,24 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 
 
 # Puts an ant that has just come out with a load at the edge of its entrance. It is going
-# to drop it somewhere on the heap, any way round and any way out.
-func set_out(ant: Ant, surface: SurfaceSim, rng: Rng) -> void:
-	surface.place_at_entrance(ant, rng.float_between(-PI, PI))
-	ant.drop_distance = _somewhere_on(surface.entrance_of(ant), rng)
+# to drop it somewhere on the heap, any way round and any way out. But if water has run in through `gaps` in the
+# wall, one value for each direction (Weather.gaps_at), it goes to one of those, the likelier the wider that
+# is, and drops it close to the hole.
+func set_out(ant: Ant, surface: SurfaceSim, rng: Rng, gaps := PackedFloat32Array()) -> void:
+	var bearing := rng.float_between(-PI, PI)
+	var entrance := surface.entrance_of(ant)
+	if not gaps.is_empty():
+		var all := 0.0
+		for gap in gaps:
+			all += gap
+		var left := (bearing + PI) / TAU * all
+		for i in range(gaps.size()):
+			left -= gaps[i]
+			if left <= 0.0:
+				bearing = TAU * i / gaps.size()
+				break
+	surface.place_at_entrance(ant, wrapf(bearing, -PI, PI))
+	ant.drop_distance = _somewhere_on(entrance, rng) if gaps.is_empty() else entrance.radius + CLEAR_OF_HOLE + rng.next_float() * WALL_DEPTH
 
 
 # How far from the middle of an entrance a load ends up, in tiles: anywhere on its heap.

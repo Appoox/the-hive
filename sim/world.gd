@@ -662,7 +662,7 @@ func go_out(ant: Ant) -> void:
 	if ant.is_steered:
 		surface.place_at_entrance(ant, ant.move_intent.angle())
 	elif ant.state == Ant.State.HAULING_SPOIL:
-		_hauling.set_out(ant, surface, _rng)
+		_hauling.set_out(ant, surface, _rng, _weather.gaps_at(ant.entrance_id))
 	elif ant.state >= Ant.State.CARRYING_BROOD:
 		surface.place_at_entrance(ant, _rng.float_between(-PI, PI))
 	else:

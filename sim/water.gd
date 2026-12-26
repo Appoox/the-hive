@@ -11,8 +11,10 @@ const MOST_A_TICK := 80
 # How often water that runs down can fall anew, until it stays where it is.
 const MOST_FALLS := 64
 const NOWHERE := Vector2i(-1, -1)
+# What stands for a full cell: as much as a byte holds, so that a picture can be made of them as they are (game/).
+const FULL := 255
 
-# Which cells of the ground are full of water, 1 or 0, as Terrain counts them, and how many are.
+# Which cells of the ground are full of water, FULL or 0, as Terrain counts them, and how many are.
 var cells := PackedByteArray()
 var count := 0
 # Goes up whenever anything has changed, so that whoever draws it can tell.
@@ -171,7 +173,7 @@ func _is_free(x: int, y: int) -> bool:
 
 func _fill(cell: Vector2i) -> void:
 	var i := cell.y * _terrain.width + cell.x
-	cells[i] = 1
+	cells[i] = FULL
 	_full.append(i)
 	count += 1
 	changes += 1
@@ -208,7 +210,7 @@ func _come_to_rest() -> void:
 			for side: int in [-1, 1]:
 				if _is_free(x + side, y):
 					# The top of what stands above here goes, as far as that is any higher than where it gets to.
-					while from >= width and cells[from - width] == 1:
+					while from >= width and cells[from - width] != 0:
 						from -= width
 					goal = _run_down(Vector2i(x + side, y))
 					if goal.y > floori(float(from) / width):
@@ -231,10 +233,10 @@ func _come_to_rest() -> void:
 func _sink() -> void:
 	var tops := PackedInt32Array()
 	for i in _full:
-		if cells[i] == 1 and (i < _terrain.width or cells[i - _terrain.width] == 0):
+		if cells[i] != 0 and (i < _terrain.width or cells[i - _terrain.width] == 0):
 			tops.append(i)
 	for i in tops:
-		if cells[i] == 1:
+		if cells[i] != 0:
 			_empty(i)
 	_tidy()
 
@@ -246,7 +248,7 @@ func _tidy() -> void:
 	var left := PackedInt32Array()
 	var is_in := {}
 	for i in _full:
-		if cells[i] == 1 and not is_in.has(i):
+		if cells[i] != 0 and not is_in.has(i):
 			is_in[i] = true
 			left.append(i)
 	_full = left

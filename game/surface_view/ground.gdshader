@@ -21,6 +21,8 @@ uniform vec4 ground_dry_colour : source_color;    // dry, bare patches
 uniform vec4 soil_colour : source_color;          // what the ants have brought up
 uniform vec4 hole_colour : source_color;
 uniform float grain_strength = 0.16;
+// How wet it is, from 0 to 1.
+uniform float wet = 0.0;
 // While the view tips over (Tipping): how far up something is seen for every tile that it is high, in the
 // ground's own squashed pixels; between which lines there is any ground, from the horizon to the cut; the
 // colour of the air, and how much of that lies over what is far away; and how flat it all is seen, as a share.
@@ -177,6 +179,11 @@ void fragment() {
 		if (out_from < TRODDEN + 0.3) {
 			colour = with_hole(p, colour, out_from, max(pixel_size / entrances[i].z, 1e-4));
 		}
+	}
+	if (wet > 0.0) {
+		// Darker, and here and there a film of water that shows the sky.
+		colour *= 1.0 - 0.3 * wet;
+		colour = mix(colour, vec3(0.62, 0.7, 0.75), smoothstep(0.6, 0.82, fbm(p / 19.0 + 31.0)) * 0.2 * wet);
 	}
 	float down = (p.y - between.x) / tile_px * flatness;
 	colour = mix(colour, haze_colour.rgb, haze_colour.a * (1.0 - smoothstep(0.0, HAZE_REACHES, down)));

@@ -249,7 +249,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 
 - [x] Item 1 — crumbs of six kinds instead of yellow balls, and fresh food that goes bad (`sim/crumb.gd`, `game/food_pictures.gd`, `DESIGN.md` §8.1, §11.3)
 - [x] Item 2 — a view that tips over between nest and surface, instead of going dark (`game/nest_view/tipping.gd`, `DESIGN.md` §10.2)
-- [ ] Item 3 — rain
+- [x] Item 3 — rain that washes trails away, softens the soil, and runs into entrances without a wall of earth (`sim/weather.gd`, `sim/water.gd`, `DESIGN.md` §10.5)
 - [ ] Item 4 — seasons
 - [ ] Item 5 — what changes the ground for good: seeds that sprout, cleared paths, rain that shapes it, things that grow over and rot, holes that worms leave
 - [ ] Item 6 — a third way to begin, where you choose what is in the game

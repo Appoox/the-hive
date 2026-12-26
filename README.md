@@ -119,6 +119,11 @@ is a use for a stroke, a small hand shows it.
   founds a second nest. A golden notch beside your outline points to it: walk on over the
   edge of the ground on that side. Bring them crumbs, or a larva. Both live on whether you
   are there or not.
+- **Rain** washes the trails away and runs into every entrance without a wall of earth around it.
+  A cloud before the sun at the top says that it is coming. The first entrance has a wall. One
+  that you dig has none at first: drop earth around it, in the gaps where you see water run in,
+  or close the shaft. In the nest the water fills the deepest chamber, and the ants carry the
+  larvae up. A pit that you dig beside the shaft catches it. Wet soil is easier to dig.
 - **In the ground** there are seeds too, for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.

@@ -56,6 +56,10 @@ const KEEPS_EVERY := 60.0
 # scene's root node. Air is lighter than soil because ants are near-black.
 @export var sky_colour := Color(0.725, 0.78, 0.76)
 @export var night_sky_colour := Color(0.07, 0.09, 0.16)
+@export var cloudy_sky_colour := Color(0.5, 0.56, 0.6)
+# Water in the nest, how much of what is in it one sees, and what shines on it.
+@export var water_colour := Color(0.16, 0.36, 0.5, 0.56)
+@export var water_light_colour := Color(0.78, 0.92, 1.0)
 @export var night_colour := Color(0.02, 0.03, 0.075)
 @export var soil_colour := Color(0.42, 0.27, 0.157)
 @export var soil_deep_colour := Color(0.149, 0.094, 0.055)
@@ -175,8 +179,11 @@ var _colony_renderer: ColonyRenderer
 var _food_smell_renderer: FoodSmellRenderer
 var _wind_renderer: WindRenderer
 var _night_renderer: NightRenderer
-# How dark the sky over the nest has been drawn last (Daytime.darkness).
-var _sky_darkness := -1.0
+# What the sky has been drawn for last: how dark it is, how thick the clouds are, and how wet the ground is. How
+# hard it has rained in that picture, and for how long.
+var _sky_shows := Vector3(-1.0, 0.0, 0.0)
+var _rain_shown := 0.0
+var _rain_seconds := 0.0
 var _queen_renderer: QueenRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
@@ -605,7 +612,7 @@ func _tip_on(delta: float) -> void:
 
 # Lays both scenes out as they are seen now.
 func _lay_out() -> void:
-	_sky.color = sky_colour.lerp(night_sky_colour, maxf(_sky_darkness, 0.0))
+	_sky.color = _sky_now()
 	var half := _camera.view_size().y / 2.0
 	var line := _tipping.line_at().y * _tile_size
 	_tipping.reach_up = (line - _camera.position.y + half) / _tile_size + 0.5
@@ -664,11 +671,29 @@ func _process(delta: float) -> void:
 	_until_keep -= delta
 	if _until_keep <= 0.0:
 		_keep()
-	if is_instance_valid(_terrain_renderer) and is_instance_valid(_driver) and absf(_driver.world.daytime.darkness() - _sky_darkness) > 0.01:
-		_sky_darkness = _driver.world.daytime.darkness()
-		_terrain_renderer.set_look({"sky_colour": sky_colour.lerp(night_sky_colour, _sky_darkness)})
+	if is_instance_valid(_terrain_renderer) and is_instance_valid(_driver):
+		_show_weather(delta)
 	if is_instance_valid(_fade) and _fade.color.a > 0.0:
 		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
+
+
+# What the sky is like: by day and at night, with clouds and without. And how wet the ground is.
+func _show_weather(delta: float) -> void:
+	var weather := _driver.world.weather()
+	var shows := Vector3(_driver.world.daytime.darkness(), weather.clouds(), weather.wet)
+	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
+		_sky_shows = shows
+		_terrain_renderer.set_look({"sky_colour": _sky_now(), "wet": weather.wet, "soaks_px": maxf(weather.soaks_down, 0.1) * _tile_size})
+		_ground_renderer.set_look({"wet": weather.wet})
+	if weather.rain > 0.0 and _driver.speed > 0:
+		_rain_seconds += delta
+	if weather.rain != _rain_shown or weather.rain > 0.0:
+		_rain_shown = weather.rain
+		_terrain_renderer.set_look({"rain": weather.rain, "rain_seconds": _rain_seconds})
+
+
+func _sky_now() -> Color:
+	return sky_colour.lerp(cloudy_sky_colour, clampf(_sky_shows.y, 0.0, 1.0)).lerp(night_sky_colour, clampf(_sky_shows.x, 0.0, 1.0))
 
 
 # What lies over the game on the screen (DESIGN.md §11.2): how the colony is doing, two
@@ -819,6 +844,14 @@ func _build_nest() -> void:
 	_add_finds(layer, nest)
 	_add_worm(layer, nest)
 	_add_ants(layer, nest)
+	var water_renderer := WaterRenderer.new()
+	water_renderer.driver = _driver
+	water_renderer.scene_sim = nest
+	water_renderer.tile_render_size = _tile_size
+	water_renderer.ground = _terrain_renderer.texture()
+	water_renderer.water_colour = water_colour
+	water_renderer.light_colour = water_light_colour
+	layer.add_child(water_renderer)
 
 
 # And on the surface.
@@ -876,16 +909,29 @@ func _build_surface() -> void:
 	food_renderer.scene_sim = surface
 	food_renderer.tile_render_size = _tile_size
 	layer.add_child(food_renderer)
+	_add_rain(layer, false)
 	_add_finds(layer, surface)
 	_add_brood(layer, surface)
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
 	_add_ants(layer, surface)
+	_add_rain(layer, true)
 	_night_renderer = NightRenderer.new()
 	_night_renderer.driver = _driver
 	_night_renderer.tile_render_size = _tile_size
 	_night_renderer.colour = night_colour
 	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _worm_smell_renderer]
 	layer.add_child(_night_renderer)
+
+
+func _add_rain(layer: Node2D, are_drops: bool) -> void:
+	var renderer := RainRenderer.new()
+	renderer.driver = _driver
+	renderer.scene_sim = _driver.world.surface
+	renderer.tile_render_size = _tile_size
+	renderer.are_drops = are_drops
+	renderer.water_colour = water_colour
+	renderer.light_colour = water_light_colour
+	layer.add_child(renderer)
 
 
 func _add_layer(scene_sim: SceneSim) -> Node2D:

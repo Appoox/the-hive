@@ -284,7 +284,7 @@ func soak(share: float, softened: float, down_to: float) -> void:
 
 # Whether there is water in this cell.
 func is_wet(cell: Vector2i) -> bool:
-	return water != null and water.count > 0 and in_bounds(cell) and water.cells[_index(cell)] == 1
+	return water != null and water.count > 0 and in_bounds(cell) and water.cells[_index(cell)] != 0
 
 
 # Whether whatever lies on the floor at this place, in tiles, is under water.

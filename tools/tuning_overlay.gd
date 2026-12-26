@@ -352,6 +352,8 @@ const GROUP_GAP := 4
 const BUTTON_SIZE := Vector2(130.0, 90.0)
 # Tabs share the width of the panel. This is for six of them side by side.
 const NARROWEST_TAB := 100.0
+# There are eight groups, so their tabs are narrower.
+const NARROWEST_GROUP := 78.0
 const ROW_HEIGHT := 135.0
 const PANEL_COLOUR := Color(0.05, 0.04, 0.03, 0.8)
 # Seconds for which a button says something other than its name after a tap, and
@@ -435,7 +437,7 @@ func _build_panel() -> void:
 	var group_row := _new_row(column)
 	group_row.add_theme_constant_override("separation", GROUP_GAP)  # There are eight of them.
 	for group: String in SLIDERS:
-		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group))
+		_group_tabs[group] = _add_tab(group_row, group, _show_group.bind(group), NARROWEST_GROUP)
 		_last_page[group] = SLIDERS[group].keys()[0]
 		_tab_rows[group] = _new_row(column)
 	for group: String in SLIDERS:
@@ -459,10 +461,10 @@ func _new_row(column: VBoxContainer) -> HBoxContainer:
 	return row
 
 
-func _add_tab(row: HBoxContainer, text: String, on_tap: Callable) -> TouchButton:
+func _add_tab(row: HBoxContainer, text: String, on_tap: Callable, narrowest := NARROWEST_TAB) -> TouchButton:
 	var tab := _new_button(text, on_tap)
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab.custom_minimum_size.x = NARROWEST_TAB
+	tab.custom_minimum_size.x = narrowest
 	row.add_child(tab)
 	return tab
 

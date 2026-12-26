@@ -151,6 +151,8 @@ res://
     surface_sim.gd          #   The surface: open ground with food on it
     obstacle.gd             #   A stone or a twig that lies there
     entrance.gd             #   One opening between the two
+    weather.gd              #   Clouds and rain, and what they do (§10.5)
+    water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
     world.gd                #   Owns both scene_sims, the tick loop
     kin.gd                  #   All the colonies of one family, each a World (§8.7)
@@ -843,6 +845,26 @@ Since 25 December 2026 (`sim/daytime.gd`). A day lasts `length`, ten minutes, th
 - **Outside you see only a few tiles around your ant.** But scent is not seen: trails, the smell of food, alarm and the worm's scent shine through the dark. So at night you find your way by them.
 - The sky over the nest gets dark too, and the sun or the moon among the numbers at the top says how late it is.
 
+### 10.5 Rain
+
+Since v0.10 (`sim/weather.gd`, `sim/water.gd`). It rains for about 45 seconds, for the first time after seven minutes and then every five minutes or so (`first_rain`, `rain_every`, `rain_lasts`). **The sky clouds over 25 seconds before** (`clouds_before`), and the sign for the sun at the top shows that wherever you are, so there is time to get ready.
+
+**Outside** it washes scent away: while it pours, half of every trail is gone after 12 seconds (`scent_in_rain`). I found no study that measured that, so the number is made up. And only three tenths as many ants go out (`outings_in_rain`): rain [stops leaf-cutting ants from foraging](https://link.springer.com/article/10.1007/s00040-018-0605-z), among other things because it makes their loads heavier. So after a rain the trails have to be laid anew.
+
+**Soaked soil is easier to dig** (`softens`): at the top it takes half as long, and that wears off down to 12 tiles (`soaks_down`). It dries within two minutes. Leaf-cutting ants [dig faster the moister the clay is](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3991694/), unless it is dripping wet.
+
+**Water runs into every entrance that has no wall of earth around it.** In each of 16 directions the highest earth counts that lies within two tiles of the hole, and 0.15 tiles of it keep the water out there (`wall`). So a gap lets in as much as it is wide, and one sees rills run to the hole through it. A colony begins with a whole wall around its first entrance. One that you dig yourself has none, until enough earth has been carried out through it. Real ants of five kinds [wall their entrances with earth after heavy rain](https://pmc.ncbi.nlm.nih.gov/articles/PMC3059759), and these walls work as levees. Here workers who carry earth out drop it into the gaps, once water has run in there. So can you.
+
+**In the nest it is real water** (`Water`). It fills the ground's own cells: each runs down the shaft and along the floors to the lowest place that it can get to. So it collects in the deepest chamber on its way, which is the nursery as a rule, fills it from the bottom up, and flows over into the next. Without any wall that is about four tenths of a square tile a second (`runs_in`). Afterward it seeps away, at one and a half tiles a minute (`seeps`).
+
+- **A closed tunnel holds it up** (§4.6), and one that you dig below it lets it out: a pit beside the shaft catches it before it gets to the larvae. The nests of one real ant (*Harpegnathos saltator*) have [a chamber of their own that rainwater runs off to](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/), away from the brood.
+- **Larvae drown** after 25 seconds under water (`drowns_in`). So the ants carry all of the brood to the deepest chamber that is dry, those in the water first, and back again afterward. Another real ant [leaves a flooded nest and moves to a higher place](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/). If no chamber is dry they keep the larvae in their jaws.
+- **Stores under water rot,** a crumb every four seconds (`rots`). Ants are half as fast in it (`in_water`), and the queen does not lay there.
+
+**The numbers.** With rain a colony has 39 ants after 30 minutes with the scripted player and 29 when left alone, four colonies each, and 29 without rain. So as long as the wall around the first entrance is whole, rain costs nothing but trails. It is what you dig yourself that you have to look after.
+
+The other nest has the same sky (§8.7). The Colony panel has a button that makes it rain at once.
+
 ---
 
 ## 11. Input and presentation
@@ -892,6 +914,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - **Eating is seen.** The crumb in an ant's jaws gets smaller with every bite. Two ants that share food step up to each other, stroke each other with their feelers, and a golden drop goes from mouth to mouth. A larva nibbles at its piece. The queen fills out when she has eaten.
   - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
   - **Earth that has been carried out is brown,** and lit from one side like the stones, so that one sees how high it lies (third round of v0.8, `game/surface_view/ground.gdshader`). A load tumbles apart as it is dropped. The nest is a slice through the ground, and so whatever lies along that line is seen from the side there, on top of the ground: a hill that you make beside the entrance as well.
+  - **Rain** (v0.10, §10.5). From above one sees the drops come down and the rings that they make, the ground gets dark and here and there shiny, and the light is that of a cloudy day (`game/surface_view/rain.gdshader`). In the nest it falls before a grey sky and into the shaft. Water runs down as a few strands that wind round each other (`game/rill.gd`), and stands in the chambers with small waves, over everything that is in it (`game/water.gdshader`).
   - **It digs by thrusts** (third round of v0.8, `game/worm_renderer.gd`, `game/moving_earth.gd`). A real burrowing snake [thrusts its head into the ground from a body that lies in loose bends and so holds on to the walls, and shovels from side to side](https://zendy.io/title/10.1002/jmor.20743) (only the summary of that paper was read). So it bends against both walls, draws its head back, strikes, and swings its head to and fro. With every thrust the ground cracks, and a piece of it breaks to crumbs, which are pushed aside, slide back along its body and fall. And before it breaks into a tunnel or a chamber, crumbs trickle from the wall there, more and more of them: whoever stands on the other side sees it coming. That is so with a tunnel that you have closed, too.
   - **It eats with its lower jaw** (`game/worm_head.gd`), which rakes in and out. With every stroke a larva goes in a little further, or another crumb. Its head darts at the queen as far as it has to, and an ant that it snaps goes into its mouth. What it has swallowed travels down its body as a lump, and its belly gets thicker.
   - The queen never lies still, since the second round of v0.5 (`game/queen_renderer.gd`). Each of her feet stays where it is until her body has gone on too far, and then steps after it, so she really walks, and turns round on the spot. She breathes, shifts her weight, feels about, and turns her head to an ant or a larva close by. On the run she lays her feelers back. Now and then she cleans one: she bends it down and strokes along it with her front foot.
