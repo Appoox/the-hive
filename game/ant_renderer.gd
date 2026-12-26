@@ -123,6 +123,9 @@ const STIFF_PALER := 0.5
 const SNOWED_ON: Array[Vector3] = [Vector3(-0.3, 0.03, 0.15), Vector3(-0.13, -0.05, 0.07), Vector3(0.05, 0.01, 0.08), Vector3(0.22, -0.02, 0.07), Vector3(-0.37, -0.07, 0.07)]
 # With how many points the outline of a leaf is drawn that an ant drags.
 const LEAF_POINTS := 14
+# How large a small stone is in its jaws, from the middle to the side, in tiles.
+const PEBBLE_RADIUS := 0.14
+const RESIN_RADIUS := 0.15
 # From how full on its crop shows, as a share, between how many plates of its hind part, and how often
 # it sips in a second while it drinks.
 const SHOWS_FROM := 0.12
@@ -169,6 +172,7 @@ var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
 var _crop_meshes: Dictionary[int, ArrayMesh] = {}
 var spoil_colour := Color.WHITE
+var clay_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
 var alarm_colour := Color.RED
@@ -255,6 +259,7 @@ class DrawnAnt:
 	var load_share := 1.0
 	var bow := 0.0
 	var load_size := 1.0  # how much larger its load of dirt is than a worker's
+	var clay_share := 0.0  # and how much of that is clay
 	var mark := Color.WHITE  # of the player's
 	# How much of the crumb is left that it eats, from 0 to 1, and how large the drop is that it gives
 	# to another, as a share.
@@ -324,6 +329,7 @@ func _process(delta: float) -> void:
 		drawn.tint = _tint(ant)
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
 		if ant.carried == Ant.Carried.SPOIL:
+			drawn.clay_share = Clay.share_of(ant)
 			drawn.load_size = clampf(sqrt(ant.load_cells / float(driver.world.hauling().cells_per_load(driver.world.nest.terrain))), 0.8, LARGEST_LOAD)
 		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
 		drawn.drop = drop
@@ -831,6 +837,12 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.WASTE:
 		_draw_waste(drawn, centre, length_px)
 		return
+	if drawn.carried == Ant.Carried.RESIN:
+		ResinShape.draw(self, centre, RESIN_RADIUS / body_length * length_px, Vector2.RIGHT * (signf(centre.x) if centre.x != 0.0 else 1.0))
+		return
+	if drawn.carried == Ant.Carried.PEBBLE:
+		PebblePictures.draw(self, drawn.number, centre, PEBBLE_RADIUS / body_length * length_px)
+		return
 	if drawn.carried == Ant.Carried.MEAT and drawn.is_sprout:
 		var sprout := Waste.Piece.new(Waste.Of.SPROUT, Vector2.ZERO, drawn.kind)
 		WasteRenderer.draw_piece(self, sprout, centre, 0.0, CRUMB_RADIUS * length_px, 0.0, false, _placed)
@@ -845,7 +857,7 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 				centre + Vector2(0.14 * ahead, 0.0 if is_above else 0.1) * length_px))
 		return
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
-	var load_colour := spoil_colour
+	var load_colour := spoil_colour.lerp(clay_colour, drawn.clay_share) if drawn.carried == Ant.Carried.SPOIL else spoil_colour
 	var picture: Texture2D = CrumbTexture.get_texture()
 	if drawn.carried == Ant.Carried.MEAT:
 		half *= MEAT_LARGER

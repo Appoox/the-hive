@@ -12,6 +12,8 @@ extends Node2D
 const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
 # It shows what is heaped up on top of the ground this far beyond the map to both sides, in tiles.
 const MOUNDS_BEYOND := 16
+# While ants press clay into the walls it is drawn anew no more often than this, in seconds.
+const CLAY_EVERY := 0.1
 
 var terrain: Terrain
 # The ground above it. The nest is a slice through that, from left to right through its first
@@ -32,6 +34,12 @@ var _has_earth_moved := true
 # change a few cells of it and leave the rest as they are.
 var _image: Image
 var _texture: ImageTexture
+# Where there is clay on walls and in loose dirt, for which of its changes that is, and when it is looked at again, in seconds.
+var _clay: ImageTexture
+var _clay_shows := -1
+var _clay_wait := 0.0
+# And from which row on the ground is clay, for every column of cells.
+var _clay_begins := PackedInt32Array()
 # How cold it is in every tile, now and before that, for which look of the sim that is, and how long ago that was, in
 # seconds.
 var _frost: ImageTexture
@@ -94,16 +102,20 @@ func earth_has_moved() -> void:
 	_has_earth_moved = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clay_wait -= delta
+	if terrain != null and terrain.clay_changes != _clay_shows and _clay_wait <= 0.0:
+		_take_clay()
 	if not _has_earth_moved or surface == null:
 		return
 	_has_earth_moved = false
 	var first := surface.entrances[0]
 	var from := first.place + Vector2(-first.x - MOUNDS_BEYOND, 0.0)
 	var tiles := terrain.size_in_tiles().x + MOUNDS_BEYOND * 2.0
-	var image := Image.create_empty(int(tiles) * EarthField.CELLS_PER_TILE, 1, false, Image.FORMAT_RH)
+	var image := Image.create_empty(int(tiles) * EarthField.CELLS_PER_TILE, 1, false, Image.FORMAT_RGH)
 	for x in range(image.get_width()):
-		image.set_pixel(x, 0, Color(surface.earth.height_at(from + Vector2((x + 0.5) / EarthField.CELLS_PER_TILE, 0.0)), 0.0, 0.0))
+		var place := from + Vector2((x + 0.5) / EarthField.CELLS_PER_TILE, 0.0)
+		image.set_pixel(x, 0, Color(surface.earth.height_at(place), surface.earth.clay_at(place), 0.0))
 	if _mounds == null:
 		_mounds = ImageTexture.create_from_image(image)
 		_material.set_shader_parameter("mounds", _mounds)
@@ -111,6 +123,28 @@ func _process(_delta: float) -> void:
 		_material.set_shader_parameter("tile_px", tile_render_size)
 	else:
 		_mounds.update(image)
+
+
+# Where there is clay, and where it begins in the ground.
+func _take_clay() -> void:
+	_clay_shows = terrain.clay_changes
+	_clay_wait = CLAY_EVERY
+	_material.set_shader_parameter("has_clay", not terrain.clay_from.is_empty())
+	if terrain.clay_from.is_empty():
+		return
+	var image := Image.create_from_data(terrain.width, terrain.height, false, Image.FORMAT_R8, terrain.clay)
+	if _clay == null:
+		_clay = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("clay_data", _clay)
+	else:
+		_clay.update(image)
+	if terrain.clay_from == _clay_begins:
+		return
+	_clay_begins = terrain.clay_from.duplicate()
+	var tops := Image.create_empty(terrain.width, 1, false, Image.FORMAT_RF)
+	for x in range(terrain.width):
+		tops.set_pixel(x, 0, Color(terrain.clay_from[x] / float(terrain.cells_per_tile), 0.0, 0.0))
+	_material.set_shader_parameter("clay_top", ImageTexture.create_from_image(tops))
 
 
 # Rebuilds the terrain texture from the sim's current state.

@@ -45,6 +45,7 @@ var driver: WorldDriver
 var meat_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
+var clay_colour := Color.WHITE
 var leaf_colour := Color.WHITE
 var stick_colour := Color.WHITE
 var frosty_colour := Color.WHITE
@@ -67,7 +68,7 @@ var has_foods: bool:
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
 # how far the sun or the moon has got, pieces of meat, what kind of crumb the ant has, how thick the clouds are,
-# whether it rains, what season it is, and whether it snows.
+# whether it rains, what season it is, whether it snows, and whether the dirt that the ant has is clay.
 var _said: Array = []
 var _signs := Signs.new()
 var _stiff_sign: ArrayMesh
@@ -143,7 +144,7 @@ func _read() -> void:
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
 		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
-		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter()]
+		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -182,7 +183,7 @@ func _draw() -> void:
 	elif _said[3] == Ant.Carried.LARVA:
 		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
 	elif _said[3] == Ant.Carried.SPOIL:
-		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
+		_signs.draw_crumb(self, middle, CARRIED_RADIUS, clay_colour if _said[15] else soil_colour)
 	elif _said[3] == Ant.Carried.LEAF:
 		Signs.draw_leaf(self, middle + Vector2(-0.4, 0.2) * SIGN_SIZE, Vector2.from_angle(-0.45), SIGN_SIZE * 0.9, leaf_colour)
 	elif _said[3] == Ant.Carried.WASTE:
@@ -194,6 +195,10 @@ func _draw() -> void:
 			draw_mesh(_stiff_sign, null, Transform2D(0.7, middle), soil_colour)
 	elif _said[3] == Ant.Carried.ANT:
 		draw_mesh(_stiff_sign, null, Transform2D(0.0, middle), frosty_colour)
+	elif _said[3] == Ant.Carried.RESIN:
+		ResinShape.draw(self, middle + Vector2(0.0, 3.0), SIGN_SIZE * 0.32)
+	elif _said[3] == Ant.Carried.PEBBLE:
+		PebblePictures.draw(self, 5, middle, SIGN_SIZE * 0.4)
 	elif _said[3] == Ant.Carried.STICK:
 		LitterRenderer.draw_sign(self, middle, SIGN_SIZE * 0.86, stick_colour)
 	if has_days:

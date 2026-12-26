@@ -16,6 +16,7 @@ uniform vec2 map_size_px = vec2(1.0);
 // How high soil is heaped up on top of the ground, in tiles, from left to right. That begins so far
 // left of the map (x) and is so long (y), in pixels at 1x zoom. And how large a tile is. Without any the
 // ground is flat, as in the icon (tools/draw_art.gd).
+// The second channel is how much of what lies on top there is clay.
 uniform sampler2D mounds : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 mounds_px = vec2(0.0, 1.0);
 uniform float tile_px = 100.0;
@@ -30,6 +31,14 @@ uniform vec4 rock_colour : source_color;
 uniform vec4 rock_edge_colour : source_color;
 uniform vec4 spoil_colour : source_color;
 uniform vec4 heap_colour : source_color;       // what has been carried out, on top of the ground
+// Clay (sim/clay.gd): from how deep on the ground is made of it, in tiles, from left to right. And which cells have some on them: walls that
+// ants have coated, and loose dirt that is clay.
+uniform sampler2D clay_top : hint_default_white, filter_linear, repeat_disable;
+uniform sampler2D clay_data : hint_default_black, filter_linear, repeat_disable;
+uniform bool has_clay = false;
+uniform vec4 clay_colour : source_color = vec4(0.58, 0.31, 0.2, 1.0);        // in the ground
+uniform vec4 loose_clay_colour : source_color = vec4(0.72, 0.42, 0.3, 1.0);  // dug up
+uniform vec4 coat_colour : source_color = vec4(0.74, 0.45, 0.33, 1.0);       // on a wall
 // How far into the soil the packed-earth band reaches, in density (0 to 0.5).
 uniform float rim_width = 0.2;
 uniform float grain_strength = 0.18;
@@ -127,6 +136,20 @@ float mound_at(float x) {
 	return texture(mounds, vec2((x - mounds_px.x) / mounds_px.y, 0.5)).r * tile_px;
 }
 
+// Clay in the ground: red, fine and dense, in faint layers that go up and down with its top, and mottled with paler spots where water has
+// stood for long.
+vec3 clay_at(vec2 p, float below, float clumps, float grain, float depth) {
+	float layers = value_noise(vec2(p.x / 90.0, below / 9.0));
+	vec3 colour = clay_colour.rgb * (1.0 + clumps * 0.9 + grain * 0.8) * (0.92 + 0.16 * layers);
+	vec2 bent = p + (vec2(value_noise(p / 11.0), value_noise(p / 11.0 + 20.0)) - 0.5) * 13.0;
+	float spots = value_noise(bent / vec2(31.0, 17.0) + 4.0) * 0.5 + value_noise(bent / vec2(12.0, 8.0) + 11.0) * 0.3 + value_noise(p / 3.4) * 0.2;
+	float pale = smoothstep(0.55, 0.78, spots);
+	colour = mix(colour, vec3(dot(colour, vec3(0.45, 0.4, 0.15))) * vec3(1.62, 1.44, 1.2), pale * 0.42);
+	// Around those it is all the redder.
+	colour = mix(colour, colour * vec3(1.1, 0.9, 0.83), smoothstep(0.42, 0.52, spots) * (1.0 - pale) * 0.6);
+	return mix(colour, colour * vec3(0.4, 0.34, 0.32), depth * depth);
+}
+
 // How much daylight falls in at `p` through the openings above, from 0 to 1. It
 // spreads on its way down, and is gone at DAYLIGHT_PX.
 float daylight(vec2 p) {
@@ -218,6 +241,18 @@ void fragment() {
 	float grain = soil_grain(p) * grain_strength;
 	vec3 soil = mix(soil_colour.rgb, soil_deep_colour.rgb, depth) * (1.0 + clumps + grain);
 	vec3 loose_dirt = spoil_colour.rgb * (1.0 + grain * 1.5);
+	float has_coat = 0.0;
+	if (has_clay && p.y > 0.0) {
+		// The border is not sharp: the one goes over into the other in rags.
+		float below = p.y - texture(clay_top, vec2(clamp(uv.x, 0.0, 1.0), 0.5)).r * tile_px;
+		float in_clay = smoothstep(-0.5, 0.5, below / 9.0 + (value_noise(p / 13.0) + value_noise(p / 4.1 + 3.0) * 0.5 - 0.75) * 1.7);
+		if (in_clay > 0.0) {
+			soil = mix(soil, clay_at(p, below, clumps, grain, depth), in_clay);
+		}
+		// In the middle of a wall or of a heap of it, and not only where it is soaked up by what lies around.
+		has_coat = smoothstep(0.3, 0.62, texture(clay_data, clamp(uv, 0.0, 1.0)).r);
+		loose_dirt = mix(loose_dirt, loose_clay_colour.rgb * (0.94 + grain * 1.1), max(has_coat, dug > 0.0 ? in_clay : 0.0));
+	}
 	// Soil being dug turns to loose dirt crumb by crumb: each crumb goes once the
 	// digging passes a level of its own, so more of them have gone the nearer the
 	// hole is to opening.
@@ -230,7 +265,7 @@ void fragment() {
 	// What has been carried out and heaped up on top is loose, and lighter.
 	if (p.y < 0.0 && mound > 0.0) {
 		float clods = value_noise(p / 9.0) * 0.6 + value_noise(p / 3.1 + 5.3) * 0.4;
-		vec3 heap = heap_colour.rgb * (0.62 + 0.42 * clods) * (1.0 + grain);
+		vec3 heap = mix(heap_colour.rgb, loose_clay_colour.rgb, 0.85 * texture(mounds, vec2((p.x - mounds_px.x) / mounds_px.y, 0.5)).g) * (0.62 + 0.42 * clods) * (1.0 + grain);
 		soil = mix(soil, heap, smoothstep(0.0, 0.22, (-p.y - wave) / tile_px + (clods - 0.5) * 0.16));
 	}
 	if (wet > 0.0) {
@@ -240,6 +275,12 @@ void fragment() {
 	// Packed earth: soil just inside a cavity's edge is darker.
 	float packed = 1.0 - smoothstep(0.5, 0.5 + rim_width, density.r);
 	soil = mix(soil, rim_colour.rgb, packed * 0.85);
+	if (has_coat > 0.0) {
+		// A wall that has been coated is smooth, with the marks of many jaws, and a little lighter where it faces the open.
+		float marks = value_noise(p / vec2(2.6, 2.6)) * 0.6 + value_noise(p / 1.1 + 5.0) * 0.4;
+		vec3 coat = coat_colour.rgb * (0.7 + 0.34 * marks) * mix(1.0, 0.62, depth) * (1.0 + 0.16 * (1.0 - smoothstep(0.5, 0.66, density.r)));
+		soil = mix(soil, coat, has_coat * smoothstep(0.47, 0.56, density.r));
+	}
 
 	// Rock, with a darker edge, inside solid ground only.
 	float rock_aa = max(fwidth(density.g), 1e-4);

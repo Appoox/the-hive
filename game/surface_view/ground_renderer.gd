@@ -105,14 +105,19 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("entrances", filled)
 
 
-# How far grass has grown over the earth, whenever that has changed.
+# How far grass has grown over the earth, and where that is clay, whenever either has changed.
 func _take_grass() -> void:
 	var earth := scene_sim.earth
 	if earth.grass_changes == _grass_shows or earth.grass.is_empty():
 		return
 	_grass_shows = earth.grass_changes
-	var image := Image.create_from_data(int(scene_sim.size.x), int(scene_sim.size.y), false, Image.FORMAT_RF, earth.grass.to_byte_array())
-	image.convert(Image.FORMAT_R8)
+	# The second channel is how much of what lies on top is clay.
+	var shares := PackedByteArray()
+	shares.resize(earth.grass.size() * 2)
+	for i in range(earth.grass.size()):
+		shares[i * 2] = roundi(clampf(earth.grass[i], 0.0, 1.0) * 255.0)
+		shares[i * 2 + 1] = roundi(clampf(earth.clay[i], 0.0, 1.0) * 255.0) if i < earth.clay.size() else 0
+	var image := Image.create_from_data(int(scene_sim.size.x), int(scene_sim.size.y), false, Image.FORMAT_RG8, shares)
 	if _grass == null:
 		_grass = ImageTexture.create_from_image(image)
 		_material.set_shader_parameter("grass", _grass)

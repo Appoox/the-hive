@@ -93,6 +93,11 @@ const KEEPS_EVERY := 60.0
 @export var ground_dark_colour := Color(0.4, 0.47, 0.35)
 @export var ground_dry_colour := Color(0.66, 0.64, 0.5)
 @export var heap_colour := Color(0.56, 0.42, 0.28)
+# Clay (sim/clay.gd): deep in the ground, dug up, on a wall that ants have coated, and in somebody's jaws.
+@export var clay_colour := Color(0.52, 0.31, 0.215)
+@export var loose_clay_colour := Color(0.7, 0.44, 0.32)
+@export var clay_coat_colour := Color(0.74, 0.47, 0.35)
+@export var clay_load_colour := Color(0.8, 0.48, 0.34)
 @export var hole_colour := Color(0.06, 0.04, 0.03)
 # And the stones and twigs on it.
 @export var stone_colour := Color(0.6, 0.605, 0.575)
@@ -174,6 +179,9 @@ var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _obstacle_renderer: ObstacleRenderer
 var _plant_renderer: PlantRenderer
+# The small stones outside, and those on the hills that one sees from the nest.
+var _pebble_renderer: PebbleRenderer
+var _pebbles_on_cut: PebbleRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
@@ -636,10 +644,11 @@ func _lay_out() -> void:
 	var stands_up := _tipping.surface_shows(_tile_size, Tipping.HIGHEST)
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
 		if shown != _ant_renderers[SceneSim.SceneId.SURFACE] and shown != _plant_renderer:
-			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer] else shows)
+			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _pebble_renderer] else shows)
 			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
 	var relief := _tipping.relief(_tile_size)
 	_obstacle_renderer.set_look(relief)
+	_pebble_renderer.set_look(relief)
 	_plant_renderer.set_look(relief)
 	relief["haze_colour"] = Color(_sky.color, HAZE * cos(_tipping.angle()))
 	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
@@ -670,6 +679,7 @@ func _stop_tipping() -> void:
 		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
 	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9)}
 	_obstacle_renderer.set_look(from_above)
+	_pebble_renderer.set_look(from_above)
 	_plant_renderer.set_look(from_above)
 	from_above["haze_colour"] = Color(0.0, 0.0, 0.0, 0.0)
 	_ground_renderer.set_look(from_above)
@@ -697,6 +707,8 @@ func _show_weather(delta: float) -> void:
 	var weather := _driver.world.weather()
 	_show_season()
 	_terrain_renderer.take_frost(_driver.world.frost(), delta * _driver.speed)
+	_pebble_renderer.go_on(delta * _driver.speed)
+	_pebbles_on_cut.go_on(delta * _driver.speed)
 	if _driver.world.snow().pit_changes != _pits_show:
 		_pits_show = _driver.world.snow().pit_changes
 		_ground_renderer.take_pits(_driver.world.snow().pits)
@@ -721,6 +733,8 @@ func _show_season() -> void:
 	_ground_renderer.set_look({"season": Vector3(seasons.share(Seasons.Season.SPRING), seasons.share(Seasons.Season.SUMMER), seasons.share(Seasons.Season.AUTUMN)),
 		"snow": seasons.snow})
 	_obstacle_renderer.set_look({"snow": seasons.snow})
+	_pebble_renderer.set_look({"snow": seasons.snow})
+	_pebbles_on_cut.set_look({"snow": seasons.snow})
 	_terrain_renderer.set_look({"snow": seasons.snow})
 
 
@@ -755,6 +769,7 @@ func _build_hud() -> void:
 	_colony_numbers.meat_colour = meat_colour
 	_colony_numbers.larva_colour = larva_colour
 	_colony_numbers.soil_colour = spoil_load_colour
+	_colony_numbers.clay_colour = clay_load_colour
 	_colony_numbers.leaf_colour = fallen_leaf_colour
 	_colony_numbers.frosty_colour = frosty_colour
 	_colony_numbers.stick_colour = stick_colour.lightened(0.35)
@@ -767,6 +782,7 @@ func _build_hud() -> void:
 	_deed_button.drop_colour = Color(drop_colour, 1.0)
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
+	_deed_button.clay_colour = clay_load_colour
 	_deed_button.leaf_colour = fallen_leaf_colour
 	_deed_button.frosty_colour = frosty_colour
 	_deed_button.stick_colour = stick_colour.lightened(0.35)
@@ -840,6 +856,9 @@ func _build_nest() -> void:
 		"rock_edge_colour": rock_edge_colour,
 		"spoil_colour": spoil_colour,
 		"heap_colour": heap_colour,
+		"clay_colour": clay_colour,
+		"loose_clay_colour": loose_clay_colour,
+		"coat_colour": clay_coat_colour,
 		"rim_width": rim_width,
 		"grain_strength": grain_strength,
 		"clump_strength": clump_strength,
@@ -847,6 +866,8 @@ func _build_nest() -> void:
 	_terrain_renderer.surface = _driver.world.surface
 	layer.add_child(_terrain_renderer)
 	_terrain_renderer.rebuild()
+	_pebbles_on_cut = _add_pebbles(layer)
+	_pebbles_on_cut.nest = nest
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_worm_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
@@ -857,6 +878,7 @@ func _build_nest() -> void:
 	_colony_renderer.tile_render_size = _tile_size
 	_colony_renderer.meat_colour = meat_colour
 	layer.add_child(_colony_renderer)
+	_add_resin(layer, nest)
 	_add_waste(layer, nest)
 	_queen_renderer = QueenRenderer.new()
 	_add_brood(layer, nest).queen_renderer = _queen_renderer
@@ -905,6 +927,7 @@ func _build_surface() -> void:
 		"ground_dark_colour": ground_dark_colour,
 		"ground_dry_colour": ground_dry_colour,
 		"soil_colour": heap_colour,
+		"clay_colour": loose_clay_colour,
 		"hole_colour": hole_colour,
 	})
 	_ground_renderer.load_colour = heap_colour.lightened(0.12)
@@ -933,6 +956,8 @@ func _build_surface() -> void:
 	trunk_renderer.tile_render_size = _tile_size
 	trunk_renderer.shadow_colour = shadow_colour
 	layer.add_child(trunk_renderer)
+	_pebble_renderer = _add_pebbles(layer)
+	_add_resin(layer, surface)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
 	_food_smell_renderer.tile_render_size = _tile_size
@@ -1000,6 +1025,21 @@ func _add_rain(layer: Node2D, are_drops: bool) -> void:
 	renderer.water_colour = water_colour
 	renderer.light_colour = water_light_colour
 	layer.add_child(renderer)
+
+
+func _add_resin(layer: Node2D, scene_sim: SceneSim) -> void:
+	var renderer := ResinRenderer.new()
+	renderer.scene_sim = scene_sim
+	renderer.tile_render_size = _tile_size
+	layer.add_child(renderer)
+
+
+func _add_pebbles(layer: Node2D) -> PebbleRenderer:
+	var renderer := PebbleRenderer.new()
+	renderer.scene_sim = _driver.world.surface
+	renderer.tile_render_size = _tile_size
+	layer.add_child(renderer)
+	return renderer
 
 
 func _add_layer(scene_sim: SceneSim) -> Node2D:
@@ -1107,6 +1147,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.crop_colour = crop_colour
 	renderer.drop_colour = drop_colour
 	renderer.spoil_colour = spoil_load_colour
+	renderer.clay_colour = clay_load_colour
 	renderer.stick_colour = stick_colour
 	renderer.leaf_colour = fallen_leaf_colour
 	renderer.frosty_colour = frosty_colour

@@ -13,7 +13,7 @@ uniform int entrance_count = 0;
 // is, and a tile, in pixels.
 uniform sampler2D earth : filter_linear, repeat_disable;
 uniform vec2 ground_size_px = vec2(1.0);
-// How far grass has grown over it, from 0 to 1, one texel for every tile.
+// How far grass has grown over it, from 0 to 1, one texel for every tile. The second channel is how much of what lies on top is clay.
 uniform sampler2D grass : hint_default_black, filter_linear, repeat_disable;
 // Hollows with water in them: the middle of each (x, y), how far the water reaches now (z), in pixels at 1x zoom,
 // and a number of its own (w). What the sky looks like in them, and whether they are frozen.
@@ -28,6 +28,7 @@ uniform vec4 ground_colour : source_color;
 uniform vec4 ground_dark_colour : source_color;   // damp, shaded patches
 uniform vec4 ground_dry_colour : source_color;    // dry, bare patches
 uniform vec4 soil_colour : source_color;          // what the ants have brought up
+uniform vec4 clay_colour : source_color = vec4(0.72, 0.42, 0.3, 1.0);  // and if that is clay (sim/clay.gd)
 uniform vec4 hole_colour : source_color;
 uniform float grain_strength = 0.16;
 // How wet it is, from 0 to 1.
@@ -144,7 +145,7 @@ vec3 with_earth(vec2 p, vec3 colour, float tufts, float grain) {
 	// Clods have a light and a dark side of their own.
 	float clod_up = value_noise((p + LIGHT_TO * 3.0) / 13.0 + 3.7) - clods + (value_noise((p + LIGHT_TO * 1.4) / 5.0) - value_noise(p / 5.0)) * 0.7;
 	float light = 1.0 + (dot(up, LIGHT_TO) + clod_up * 0.55) * SHADES;
-	vec3 heap = soil_colour.rgb * (0.82 + 0.2 * crumbs + 0.16 * clods) * (1.0 + grain) * light;
+	vec3 heap = mix(soil_colour.rgb, clay_colour.rgb, 0.85 * texture(grass, p / ground_size_px).g) * (0.82 + 0.2 * crumbs + 0.16 * clods) * (1.0 + grain) * light;
 	// Grass comes in tufts, and in the end it is everywhere. One still sees by the light how the ground rises.
 	float grown = texture(grass, p / ground_size_px).r;
 	if (grown > 0.0) {

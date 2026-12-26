@@ -11,11 +11,13 @@
 #   food     all kinds of food (food_pictures.gdshader)
 #   plants   all leaves and blossoms (plant_pictures.gdshader)
 #   bark     the bark of both trees, and needles (bark_pictures.gdshader)
+#   pebbles  small stones (pebble_pictures.gdshader)
+#   wounds   broken branches and beetle holes in the bark of the pine (wound_pictures.gdshader)
 #   guides   food and plants once more, with the name of everything beside it, for whoever paints
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# Whoever has put pictures of their own in the place of those must not run `food`, `plants` or `bark` any more: that would draw over them. How to
+# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles` or `wounds` any more: that would draw over them. How to
 # replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
@@ -86,6 +88,10 @@ func _draw_all() -> void:
 		await _draw_food(true)
 	if "bark" in wanted:
 		await _draw_bark()
+	if "pebbles" in wanted:
+		await _draw_square("pebbles.png", "pebble_pictures", 512)
+	if "wounds" in wanted:
+		await _draw_square("wounds.png", "wound_pictures", 512)
 	if "guides" in wanted:
 		await _draw_guides()
 	if not wanted.is_empty():
@@ -130,6 +136,24 @@ func _draw_plants() -> void:
 	viewport.add_child(sheet)
 	await _wait(4)
 	_picture(viewport, size).save_png(PICTURES + "plants.png")
+	viewport.queue_free()
+
+
+# --- Small stones, and wounds in the bark -----------------------------------------------------------
+
+# A square picture of this name, as large as this, that one shader draws all of. Its size is not taken from the class that uses it, because
+# that needs the picture to be there already.
+func _draw_square(picture_name: String, shader: String, large: int) -> void:
+	var size := Vector2i(large, large)
+	var viewport := _viewport(size, true)
+	var sheet := ColorRect.new()
+	sheet.size = Vector2(size * FINER)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://tools/%s.gdshader" % shader)
+	sheet.material = skin
+	viewport.add_child(sheet)
+	await _wait(4)
+	_picture(viewport, size).save_png(PICTURES + picture_name)
 	viewport.queue_free()
 
 

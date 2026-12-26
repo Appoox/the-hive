@@ -1,7 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
 # a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
-# take hold of an insect, clear a leaf or a stick away, carry a stiff ant home or waste out, or close a tunnel.
+# take hold of an insect, clear a leaf or a stick away, lay a small stone, press clay into a wall, fetch resin, carry a stiff ant home or waste out, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -28,6 +28,9 @@ const DROP_RADIUS := 23.0
 # How long a leaf is, from its stalk to its tip, and a stick.
 const LEAF_LENGTH := 74.0
 const STICK_LENGTH := 82.0
+# And how large a small stone is, from the middle to the side.
+const PEBBLE_SIZE := 32.0
+const RESIN_SIZE := 25.0
 const BEETLE := 36.0
 # Not packed arrays: Godot 4.8 takes constant ones for what they are not, and draws wild lines.
 const BEETLE_LEGS: Array[Array] = [[Vector2(0.3, 0.3), Vector2(0.5, 0.8), Vector2(0.85, 0.88)],
@@ -38,6 +41,7 @@ var driver: WorldDriver
 var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
+var clay_colour := Color.WHITE
 var thief_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE
@@ -48,8 +52,9 @@ var frosty_colour := Color.WHITE
 var _deed := Handling.Deed.NONE
 # Whether it is meat that the ant has in its jaws, and not a crumb.
 var _gives_meat := false
-# Whether it is a stick that it clears away, and not a leaf.
+# Whether it is a stick that it clears away, and not a leaf. And whether the dirt that the ant has or could take is clay.
 var _is_stick := false
+var _is_clay := false
 # The waste that it is about, or null.
 var _piece: Waste.Piece
 # What the crumb is of that it is about (Crumb.Kind).
@@ -93,8 +98,10 @@ func _read() -> void:
 	var piece := ant.piece if ant != null else null
 	if deed == Handling.Deed.TAKE_WASTE:
 		piece = driver.world.waste().piece_near(driver.world.scenes[ant.scene_id], ant.position, driver.world.handling().take_reach)
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece) or _is_held:
+	var is_clay := ant != null and (Clay.share_of(ant) > 0.5 or (deed == Handling.Deed.TAKE_DIRT and driver.world.nest.is_clay_near(NestSim.nose_of(ant), Hauling.GRASP)))
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay) or _is_held:
 		return
+	_is_clay = is_clay
 	_piece = piece
 	_is_stick = is_stick
 	_deed = deed
@@ -187,6 +194,26 @@ func _draw() -> void:
 		Handling.Deed.TAKE_LITTER:
 			_draw_litter(middle + Vector2(0.0, 22.0))
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
+		Handling.Deed.PRESS_CLAY:
+			_draw_coat(middle)
+		Handling.Deed.TAKE_RESIN:
+			ResinShape.draw(self, middle + Vector2(0.0, 26.0), RESIN_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 40.0), -1.0)
+		Handling.Deed.PUT_DOWN_RESIN:
+			ResinShape.draw(self, middle - Vector2(0.0, 14.0), RESIN_SIZE)
+			_draw_arrow(middle + Vector2(0.0, 42.0), 1.0)
+		Handling.Deed.STICK_RESIN:
+			# It hangs from the ceiling, above what it keeps good.
+			draw_line(middle + Vector2(-44.0, -44.0), middle + Vector2(44.0, -44.0), soil_colour, 12.0, true)
+			ResinShape.draw(self, middle - Vector2(0.0, 10.0), RESIN_SIZE * 0.85)
+			for i in range(3):
+				FoodPictures.draw(self, [Crumb.Kind.BERRY, Crumb.Kind.STRAWBERRY, Crumb.Kind.BERRY][i], i, middle + Vector2((i - 1) * 26.0, 44.0), 13.0)
+		Handling.Deed.TAKE_PEBBLE:
+			PebblePictures.draw(self, 5, middle + Vector2(0.0, 22.0), PEBBLE_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 40.0), -1.0)
+		Handling.Deed.PUT_DOWN_PEBBLE:
+			PebblePictures.draw(self, 5, middle - Vector2(0.0, 22.0), PEBBLE_SIZE)
+			_draw_arrow(middle + Vector2(0.0, 40.0), 1.0)
 		Handling.Deed.PUT_DOWN_LITTER:
 			_draw_litter(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
@@ -304,7 +331,17 @@ func _draw_jaws(at: Vector2) -> void:
 # A handful of loose dirt.
 func _draw_dirt(at: Vector2) -> void:
 	for crumb: Vector3 in [Vector3(-17, 8, 13), Vector3(4, 11, 14), Vector3(21, 7, 11), Vector3(-8, -9, 12), Vector3(12, -8, 12)]:
-		draw_circle(at + Vector2(crumb.x, crumb.y), crumb.z, soil_colour, true, -1.0, true)
+		draw_circle(at + Vector2(crumb.x, crumb.y), crumb.z, clay_colour if _is_clay else soil_colour, true, -1.0, true)
+
+
+# A wall, half of it coated, and a lump of clay that is pressed against it.
+func _draw_coat(middle: Vector2) -> void:
+	draw_line(middle + Vector2(-50.0, 34.0), middle + Vector2(50.0, 34.0), soil_colour, 20.0, true)
+	for crumb: Vector3 in [Vector3(-42, 19, 9), Vector3(-29, 18, 10), Vector3(-15, 19, 9), Vector3(-2, 18, 10)]:
+		draw_circle(middle + Vector2(crumb.x, crumb.y), crumb.z, clay_colour, true, -1.0, true)
+	draw_circle(middle + Vector2(16.0, 5.0), 17.0, clay_colour, true, -1.0, true)
+	draw_circle(middle + Vector2(11.0, 0.0), 5.0, clay_colour.lightened(0.3), true, -1.0, true)
+	_draw_arrow(middle + Vector2(16.0, -34.0), 1.0)
 
 
 # Two walls, and earth between them.
