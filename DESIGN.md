@@ -255,6 +255,7 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 - **Scenes are mounting points.** One root node plus a script; every other node is created in code. `.tscn` files merge badly, are easy to corrupt, and cannot be meaningfully authored by Claude Code.
 - **Commit `.uid` files.** Ignore `.godot/` and `android/`.
 - **Pictures that the game draws with lie in `game/pictures/`, never in `art/`.** The export leaves `art/` out of the app, but for the icon and the splash screen. Until 26 December 2026 the picture of the food lay there. In the editor all was well, and in the app not even the main script loaded. `tools/check.sh` looks for that now, and `tools/checks/exported.sh` runs what the phone would get.
+- **The app has a version,** which every patch raises with `tools/set_version.sh` (README, "Version numbers"). Decided on 26 December 2026, first with 0.10.7.
 - **Stale UID caches break Android silently.** After deleting or renaming a scene or script, delete `.godot/` (and `android/build/`) before the next Android export. Desktop runs from source with a live cache and never notices; the exported build carries the stale ID and draws nothing.
 
 ---
@@ -1438,6 +1439,9 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Climbing and cutting plants, still to be built.** One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
 - **3D: not in this game.** "For now, just curious. Maybe we will push that to a V3 of the game", and "Later, finish v0.10 first". What was laid out is in §17.
 - **Stones on the hill** are laid by "workers by themselves", as the western harvester ant does it.
+- **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
+- **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there.
+- **Thief ants stay silent** (§9.1), as they are in nature.
 - **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).

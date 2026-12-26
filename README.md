@@ -203,6 +203,18 @@ With `-- food`, `-- plants` or `-- bark` at the end of that line it draws the pi
 and blossoms, or of bark and needles instead, in `game/pictures/`. **Not if you have put pictures of your own there:** it draws over them.
 `ART.md` lists everything that is drawn, and how to replace it.
 
+## Version numbers
+
+The app says which version it is, for example 0.10.7: the milestone (`v0.10`), and which part of it. Android
+shows that in the settings, under Apps. Every patch raises it:
+
+```sh
+tools/set_version.sh 0.10.8
+```
+
+That sets the name, and the number that Android compares: a new app is only installed over an old one if its
+number is not smaller. Close the Godot editor first, or it may write its own version over that.
+
 ## After deleting or renaming a scene or script
 
 Delete `.godot/` and `android/build/` before the next Android export. A stale
