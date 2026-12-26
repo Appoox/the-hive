@@ -927,6 +927,12 @@ func _build_surface() -> void:
 		"shadow_colour": shadow_colour,
 	})
 	layer.add_child(_obstacle_renderer)
+	var trunk_renderer := TrunkRenderer.new()
+	trunk_renderer.driver = _driver
+	trunk_renderer.scene_sim = surface
+	trunk_renderer.tile_render_size = _tile_size
+	trunk_renderer.shadow_colour = shadow_colour
+	layer.add_child(trunk_renderer)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
 	_food_smell_renderer.tile_render_size = _tile_size

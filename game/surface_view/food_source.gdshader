@@ -1,7 +1,7 @@
 // game/surface_view/food_source.gdshader
 // What the food outside comes from (DESIGN.md §8.8, §11.3), under the crumbs that FoodRenderer draws: an ear
 // of grass, the dried head of a sunflower, a hazel leaf, a twig of a bush with berries, a cushion of moss that
-// mushrooms grow on, and a slice of bread. It shows what is left when the crumbs have gone.
+// mushrooms grow on, a slice of bread, and an acorn that has split. It shows what is left when the crumbs have gone.
 //
 // UV is the place on it, from -1 to 1. Lit from the upper left like the stones.
 shader_type canvas_item;
@@ -140,6 +140,40 @@ void fragment() {
 		vec2 up = p / reach;
 		moss *= 0.62 + 0.55 * dot(normalize(vec3(up * 0.85 + (vec2(value_noise(p * 14.0), value_noise(p * 14.0 + 50.0)) - 0.5) * 0.9, 0.8)), light);
 		lay(colour, cover, moss, reach - length(p) + (tufts - 0.5) * 0.12, soft);
+	} else if (kind == 6.0) {
+		// An acorn that has split along its side, still in its cup. What is in it gets less as it is carried off.
+		vec2 q = vec2(p.x - 0.1, p.y);
+		float x = clamp((q.x + 0.62) / 1.46, 0.0, 1.0);
+		float half_width = 0.5 * pow(max(1.0 - pow(abs(x * 1.32 - 0.36), 2.4), 0.0), 0.62);
+		half_width = max(half_width, 0.035 * step(x, 0.995) * step(0.93, x));
+		float inside = q.x < -0.62 || q.x > 0.84 ? -1.0 : half_width - abs(q.y);
+		float across = q.y / max(half_width, 0.001);
+		vec3 normal = normalize(vec3(0.75 * (x - 0.45), across * 0.95, 0.62));
+		vec3 shell = mix(vec3(0.5, 0.31, 0.13), vec3(0.72, 0.5, 0.22), value_noise(vec2(q.x * 2.2, q.y * 24.0) + own * 9.0) * 0.6 + 0.4 * value_noise(q * 5.0 + own * 3.0));
+		float shine = pow(max(dot(normal, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 26.0);
+		lay(colour, cover, shell * (0.4 + 0.85 * max(dot(normal, light), 0.0)) + 0.34 * shine, inside, soft);
+		// The split, with ragged edges, and the pale inside in it.
+		float ragged = 0.05 * (value_noise(vec2(q.x * 13.0, 3.0 + own * 5.0)) - 0.5) + 0.03 * (value_noise(vec2(q.x * 31.0, 9.0)) - 0.5);
+		float open_half = 0.34 * pow(max(1.0 - pow(abs(q.x - 0.12) / 0.62, 2.2), 0.0), 0.6) + ragged;
+		float opened = abs(q.x - 0.12) > 0.62 ? -1.0 : open_half - abs(q.y - 0.04);
+		lay(colour, cover, vec3(0.24, 0.14, 0.07) * (0.7 + 0.6 * value_noise(q * 14.0)), min(opened, inside - 0.05), soft);
+		float left = mix(0.25, 1.0, sqrt(what.g));
+		vec2 k = (q - vec2(0.12 - 0.3 * (1.0 - left), 0.04)) / vec2(0.57 * left, 0.29 * mix(0.7, 1.0, left));
+		float gnawed = 0.3 * (1.0 - what.g) * value_noise(k * 3.6 + own * 7.0) + 0.06 * value_noise(k * 9.0);
+		float kernel = (1.0 - length(k) - gnawed) * 0.29;
+		vec3 pale = mix(vec3(0.97, 0.89, 0.66), vec3(0.86, 0.72, 0.45), value_noise(q * 7.0 + own)) * (0.62 + 0.5 * max(dot(normalize(vec3(k * 0.8, 0.8)), light), 0.0));
+		pale *= 1.0 - 0.3 * smoothstep(0.03, 0.0, abs(k.y + 0.05 * sin(k.x * 4.0)));
+		lay(colour, cover, pale, min(kernel, opened - 0.02), soft);
+		// The cup, with its scales in rows.
+		vec2 c = (p - vec2(-0.5, 0.0)) / vec2(0.42, 0.56);
+		float cup = (1.0 - length(c)) * 0.42 + 0.02 * (value_noise(p * 16.0) - 0.5);
+		cup = min(cup, -0.27 - p.x + 0.1 * c.y * c.y + 0.02 * sin(p.y * 40.0));
+		vec2 rows = vec2(c.y * 6.0 + 0.5 * floor(mod((c.x + 1.0) * 5.0, 2.0)), (c.x + 1.0) * 5.0);
+		float scale = length((fract(rows) - vec2(0.5, 0.35)) * vec2(1.0, 0.8));
+		vec3 cup_colour = mix(vec3(0.6, 0.5, 0.36), vec3(0.4, 0.31, 0.21), smoothstep(0.2, 0.56, scale)) * (0.8 + 0.4 * value_noise(p * 21.0));
+		lay(colour, cover, cup_colour * (0.46 + 0.8 * max(dot(normalize(vec3(c * 0.85, 0.6)), light), 0.0)), cup, soft);
+		float stem = 0.05 - abs(p.y + 0.12 * (p.x + 0.9));
+		lay(colour, cover, vec3(0.42, 0.33, 0.21), p.x < -0.86 && p.x > -1.0 ? stem : -1.0, soft);
 	} else {
 		// A slice of bread. It gets smaller as it is carried off.
 		vec2 q = p / mix(0.42, 1.0, sqrt(what.g));

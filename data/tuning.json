@@ -248,6 +248,14 @@
     "rots_in": 1500.0,
     "meat_is_short": 5
   },
+  "trees": {
+    "_comment": "The oak and the pine at opposite edges of the surface (DESIGN.md §10.9). Their bark sticks out sticks_out tiles onto the map, and their leaves reach crown tiles further. Mushrooms and twigs that come from nowhere lie under a tree this often: falls_near, as a share. At the bark they take shade of the light, as a share, which makes plants grow more slowly there. Leaves fall leaves_far times as thickly far from the oak as they would without trees. Without this section there are no trees.",
+    "sticks_out": 6.5,
+    "crown": 26.0,
+    "falls_near": 0.8,
+    "shade": 0.4,
+    "leaves_far": 0.6
+  },
   "plants": {
     "_comment": "Plants on the surface (DESIGN.md §10.8). `wild` of them that carry something to eat stand there at the beginning, far from the nest, and wild_flowers that do not. Those send out seeds with the wind, and young_ones of each take root in spring. With many of them in bloom insects come up to draws_insects more often, as a share. On the seed of a violet there is violet_fills times as much food as in a crumb. In spring and in summer a seed, a nut or a berry that has lain outside for roots_in seconds takes root, and one that the player has put down is left alone for so long. With all the light there is a plant is as large as it gets after grows_in seconds, and the widest are then `widest` tiles wide. In autumn it drops its seeds: `carries` on average if it is large and stands in poor ground, by the share seeds_differ more or fewer, and rich_ground times as many on the richest. Some ground is rich by nature, and each piece of waste that is dropped makes it `enriches` richer around there. Of the seeds that lie under the snow the share survives_winter comes up in spring. Where plants stand close together they take each other's light. With less than the share dies_below for withers_in seconds a plant dies. An ant loses its seed on the way home with the chance loses.",
     "wild": 7,

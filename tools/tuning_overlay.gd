@@ -432,6 +432,12 @@ const SLIDERS := {
 			["plants", "draws_insects", 0.0, 3.0, 0.1, "x"],
 			["plants", "violet_fills", 0.1, 2.0, 0.1, "x"],
 		],
+		"trees": [
+			["trees", "crown", 5.0, 40.0, 1.0, " tiles"],
+			["trees", "falls_near", 0.0, 1.0, 0.05, ""],
+			["trees", "shade", 0.0, 0.9, 0.05, ""],
+			["trees", "leaves_far", 0.0, 1.0, 0.05, "x"],
+		],
 	},
 }
 

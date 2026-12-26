@@ -10,11 +10,12 @@
 #
 #   food     all kinds of food (food_pictures.gdshader)
 #   plants   all leaves and blossoms (plant_pictures.gdshader)
-#   guides   both of those once more, with the name of everything beside it, for whoever paints
+#   bark     the bark of both trees, and needles (bark_pictures.gdshader)
+#   guides   food and plants once more, with the name of everything beside it, for whoever paints
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# Whoever has put pictures of their own in the place of those must not run `food` or `plants` any more: that would draw over them. How to
+# Whoever has put pictures of their own in the place of those must not run `food`, `plants` or `bark` any more: that would draw over them. How to
 # replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
@@ -56,6 +57,9 @@ const ANT_TILES := 3.4
 const LEVELS := Vector2(0.235, 0.625)
 # How thick the edge around the ant is, in lengths of its body: thick, because an icon is small.
 const EDGE := 0.036
+# The pictures of bark and needles, and how large each is.
+const BARK: Array[String] = ["bark_oak.png", "bark_pine.png", "needles.png"]
+const BARK_SIZE := Vector2i(1024, 1024)
 # Of the guides: what is behind everything, how green leaves are there, and the frames and names.
 const GUIDE_BACK := Color(0.86, 0.87, 0.82)
 const GUIDE_LEAF := Color(0.35, 0.51, 0.21, 0.0)
@@ -80,6 +84,8 @@ func _draw_all() -> void:
 		await _draw_plants()
 	if "food" in wanted:
 		await _draw_food(true)
+	if "bark" in wanted:
+		await _draw_bark()
 	if "guides" in wanted:
 		await _draw_guides()
 	if not wanted.is_empty():
@@ -125,6 +131,24 @@ func _draw_plants() -> void:
 	await _wait(4)
 	_picture(viewport, size).save_png(PICTURES + "plants.png")
 	viewport.queue_free()
+
+
+# --- Bark and needles -----------------------------------------------------------------------------
+
+# Three pictures of their own, because the game lays each beside itself again and again.
+func _draw_bark() -> void:
+	for i in range(BARK.size()):
+		var viewport := _viewport(BARK_SIZE, true)
+		var sheet := ColorRect.new()
+		sheet.size = Vector2(BARK_SIZE * FINER)
+		var skin := ShaderMaterial.new()
+		skin.shader = load("res://tools/bark_pictures.gdshader")
+		skin.set_shader_parameter("kind", i)
+		sheet.material = skin
+		viewport.add_child(sheet)
+		await _wait(4)
+		_picture(viewport, BARK_SIZE).save_png(PICTURES + BARK[i])
+		viewport.queue_free()
 
 
 # --- Guides for whoever paints ---------------------------------------------------------------------

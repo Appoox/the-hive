@@ -40,6 +40,7 @@ func _init() -> void:
 					for section: String in tuning["small_start"]:
 						if tuning["small_start"][section] is Dictionary: tuning[section].merge(tuning["small_start"][section], true)
 			"seasons": if int(v) == 0: tuning.erase("seasons")  # always the same time of the year
+			"off": tuning.erase(v)  # without this section, such as off=trees
 			"foods": if int(v) == 0: tuning.erase("foods")  # only crumbs, that everybody lives on
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)

@@ -6,7 +6,7 @@
 shader_type canvas_item;
 
 const float ACROSS = 4.0;
-const float DOWN = 10.0;
+const float DOWN = 11.0;
 const vec3 LIGHT_FROM = vec3(-0.5, -0.62, 0.6);
 
 float hash(vec2 p) {
@@ -224,6 +224,30 @@ vec4 violet_seed(vec2 p, float own, float soft, vec3 light) {
 	return over(edged(lit(vec3(0.95, 0.93, 0.84) * (0.92 + 0.12 * rough(p * 7.0)), q * 0.85, 0.2, light), (lump - length(q)) * 0.3, soft), seen);
 }
 
+vec4 acorn_piece(vec2 p, float own, float soft, vec3 light) {
+	// Broken out of the pale inside, with a few blunt faces, and the brown skin still on one side.
+	float sum = 0.0;
+	vec2 up = vec2(0.0);
+	float skin = 9.0;
+	p *= 1.14;
+	vec2 bent = p + 0.12 * (vec2(value_noise(p * 2.6 + own * 9.0), value_noise(p * 2.6 + own * 9.0 + 40.0)) - 0.5);
+	for (int i = 0; i < 5; i++) {
+		float way = (float(i) + 0.7 * hash(vec2(float(i), own * 31.0))) * 1.2566371;
+		vec2 out_there = vec2(cos(way), sin(way));
+		float gap = 0.6 + 0.26 * hash(vec2(float(i) + 9.0, own * 17.0)) - dot(bent, out_there);
+		float near = exp(-gap * 9.0);
+		sum += near;
+		up += out_there * near;
+		skin = i == 2 ? gap : skin;
+	}
+	// All faces at once, so that no edge is sharp.
+	float inside = -log(sum) / 9.0 + 0.04 * (rough(p * 7.0 + own * 3.0) - 0.5);
+	vec3 of = mix(vec3(0.97, 0.89, 0.66), vec3(0.87, 0.73, 0.46), rough(p * 3.0 + own * 13.0)) * (0.88 + 0.2 * rough(p * 13.0 + own));
+	of = mix(of, vec3(0.52, 0.31, 0.15) * (0.7 + 0.6 * rough(p * 8.0 + 4.0)), smoothstep(0.25, 0.17, skin + 0.12 * (rough(p * 6.0 + own) - 0.5)));
+	vec2 facing = up / sum * smoothstep(0.42, 0.0, inside) * 0.75 + (vec2(value_noise(p * 6.0 + own), value_noise(p * 6.0 + 30.0)) - 0.5) * 0.32;
+	return edged(lit(of, facing, 0.12, light), inside, soft);
+}
+
 void fragment() {
 	vec2 cell = vec2(UV.x * ACROSS, UV.y * DOWN);
 	float which = floor(cell.x);
@@ -253,7 +277,9 @@ void fragment() {
 		COLOR = strawberry(p, own, soft, light);
 	} else if (kind == 8.0) {
 		COLOR = raspberry(p, own, soft, light);
-	} else {
+	} else if (kind == 9.0) {
 		COLOR = violet_seed(p, own, soft, light);
+	} else {
+		COLOR = acorn_piece(p, own, soft, light);
 	}
 }

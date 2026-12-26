@@ -10,10 +10,10 @@ extends RefCounted
 const PICTURE := preload("res://game/pictures/food.png")
 const CELL := 128
 const DIFFERENT := 4
-const SIZE := Vector2i(CELL * DIFFERENT, CELL * 10)
+const SIZE := Vector2i(CELL * DIFFERENT, CELL * 11)
 # How large each kind is, as half of what its picture is wide, in crumbs' radii: seeds are long, and
 # mushrooms and bread large.
-const LARGER: Array[float] = [1.75, 1.6, 1.3, 1.2, 1.55, 1.5, 1.55, 1.45, 1.3, 1.35]
+const LARGER: Array[float] = [1.75, 1.6, 1.3, 1.2, 1.55, 1.5, 1.55, 1.45, 1.3, 1.35, 1.4]
 # What fresh food looks like when it has gone bad.
 const BAD_COLOUR := Color(0.5, 0.47, 0.33)
 

@@ -25,7 +25,7 @@ const LOOKS_FRESH := 0.35
 const AGES_EVERY := 1.5
 # Seeds are thin, so they are drawn larger on the heap, by this. Otherwise there would be holes between them,
 # and it would look as if they floated. The others touch each other as they are. For each kind (Crumb.Kind).
-const LIES_CLOSER: Array[float] = [1.42, 1.3, 1.12, 1.1, 1.0, 1.05, 1.3, 1.05, 1.1, 1.35]
+const LIES_CLOSER: Array[float] = [1.42, 1.3, 1.12, 1.1, 1.0, 1.05, 1.3, 1.05, 1.1, 1.35, 1.15]
 # How long a crumb is on its way from the jaws of an ant to its place on the heap, in seconds: so
 # much, and so much more for every tile. It goes up a little first, by so many tiles and by this
 # share of the way. Into the jaws it goes faster, by this.
