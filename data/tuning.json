@@ -367,12 +367,15 @@
     "faint_speed": 0.5
   },
   "foods": {
-    "_comment": "The three kinds of food (DESIGN.md §8.8). SWEET drops: there are drop_count of them, and drop_drinks ants can drink their fill at one, which is worth drink_crumbs crumbs and takes drink_time seconds. An empty one is full again somewhere else after drop_interval seconds. SEEDS are the crumbs of the other sections. INSECTS: at most insect_count lie about, and the next comes insect_interval seconds after one has gone. One has insect_pieces pieces near the nest and up to insect_pieces_far in the corners. With an ant for every pieces_per_ant pieces it is dragged at drag_speed tiles a second, with fewer more slowly or not at all; your ant pulls like your_pull others. One that pulls in vain waits waits_for_help seconds, and then bites off a piece, which takes cut_time. On her way home she lays calls_for_help times as much scent as with a crumb. MEAT: a larva eats meat_per_larva pieces until it is grown and grows on nothing else, and the queen lays eggs_per_piece eggs for one, as long as the ants themselves are well fed. With enough_meat pieces in store the others leave insects alone. A colony begins with starting_meat pieces. Of the food that is stored in crumbs, berries, mushrooms and bread are FRESH: such a crumb is worth fresh_fills crumbs of seeds or nuts to whoever eats it, but in a store it goes bad after fresh_lasts seconds. With 0 it keeps.",
+    "_comment": "The three kinds of food (DESIGN.md §8.8). SWEET drops: there are drop_count of them, and drop_drinks ants can drink their fill at one, which is worth drink_crumbs crumbs and takes drink_time seconds. An empty one is full again somewhere else after drop_interval seconds. At home a full crop is `sips` sips for others (DESIGN.md §8.8): ants come for one from comes_from tiles away, at most `guests` at a time, and to the player's ant when it stands still. SEEDS are the crumbs of the other sections. INSECTS: at most insect_count lie about, and the next comes insect_interval seconds after one has gone. One has insect_pieces pieces near the nest and up to insect_pieces_far in the corners. With an ant for every pieces_per_ant pieces it is dragged at drag_speed tiles a second, with fewer more slowly or not at all; your ant pulls like your_pull others. One that pulls in vain waits waits_for_help seconds, and then bites off a piece, which takes cut_time. On her way home she lays calls_for_help times as much scent as with a crumb. MEAT: a larva eats meat_per_larva pieces until it is grown and grows on nothing else, and the queen lays eggs_per_piece eggs for one, as long as the ants themselves are well fed. With enough_meat pieces in store the others leave insects alone. A colony begins with starting_meat pieces. Of the food that is stored in crumbs, berries, mushrooms and bread are FRESH: such a crumb is worth fresh_fills crumbs of seeds or nuts to whoever eats it, but in a store it goes bad after fresh_lasts seconds. With 0 it keeps.",
     "drop_count": 2,
     "drop_drinks": 14,
     "drop_interval": 200.0,
     "drink_time": 2.5,
     "drink_crumbs": 2.0,
+    "sips": 4,
+    "comes_from": 6.0,
+    "guests": 3,
     "insect_count": 2,
     "insect_interval": 150.0,
     "insect_pieces": 16,

@@ -393,6 +393,29 @@ func test_from_a_floor_or_a_wall_nobody_falls():
 	assert_almost_eq(on_wall.position.x, 9.0, 1e-3)
 
 
+func test_an_ant_in_an_alarm_lets_go_if_that_is_a_good_deal_shorter():
+	_setup_falling(_corridor_map(Vector2(0, 1), 6.0))
+	var field := DistanceField.to(terrain, Vector2(12, 15.0), 1.6, movement.step_cost())
+	for is_alarmed: bool in [true, false]:
+		var ant := _ant_at(Vector2(12, 9.0))
+		ant.roused_left = 60.0 if is_alarmed else 0.0
+		var ticks := 0
+		while not movement.follow(ant, terrain, field, DT) and ticks < 2000:
+			ticks += 1
+		assert_almost_eq(ant.position, Vector2(12, 15.0), Vector2(0.3, 1e-3))
+		if is_alarmed:
+			assert_lt(ticks, 40, "straight down")
+		else:
+			assert_gt(ticks, 200, "round by the wall")
+	# Where it hardly saves anything it keeps to its way.
+	field = DistanceField.to(terrain, Vector2(12.5, 9.0), 1.6, movement.step_cost())
+	var other := _ant_at(Vector2(9.0, 9.0))
+	other.roused_left = 60.0
+	for i in range(60):
+		movement.follow(other, terrain, field, DT)
+		assert_eq(other.fall_speed, 0.0)
+
+
 func test_at_zero_it_never_lets_go():
 	_setup_falling(_corridor_map(Vector2(0, 1), 6.0), 0.0)
 	var ant := _ant_at(Vector2(12, 9.0))

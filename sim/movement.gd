@@ -51,6 +51,9 @@ const CEILING := 0.5
 const FASTEST_FALL := 18.0
 # How fast it is when it has just let go: as if it had fallen for so many seconds.
 const START_OF_FALL := 0.02
+# How often an ant in an alarm looks down from a ceiling, in seconds, and how much shorter its way has to be from there, in tiles.
+const LOOKS_DOWN_EVERY := 0.25
+const WORTH_FALLING := 2.0
 # How far behind the far end of a bite to look for ground, in cells, and how finely.
 # Undug ground is found within one cell of there.
 const LOOK_AHEAD_CELLS := 2.0
@@ -308,6 +311,8 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 		distance = _cross(ant, terrain, distance, dt)
 	else:
 		_stay_on_surface(ant, terrain)
+	if ant.is_on_surface() and ant.roused_left > 0.0 and _drops_in(ant, terrain, field, dt):
+		return false
 	if ant.is_on_surface():
 		var way := field.way_from(ant.square, ant.segment_index)
 		if way == DistanceField.Way.ACROSS:
@@ -586,6 +591,25 @@ func _let_go(ant: Ant, terrain: Terrain) -> bool:
 		return false
 	ant.lets_go_for = 0.0
 	below["facing_sign"] = -ant.facing_sign  # It goes on the way it was going.
+	_set_off(ant, terrain, below)
+	ant.fall_speed = gravity * START_OF_FALL
+	return true
+
+
+# An ant that runs because of the alarm lets go of a ceiling as well, if that saves it a good part of its way. It looks down now and then.
+# Returns whether it has let go.
+func _drops_in(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> bool:
+	if lets_go_in <= 0.0 or ant.normal.y < CEILING:
+		ant.lets_go_for = 0.0
+		return false
+	ant.lets_go_for += dt
+	if ant.lets_go_for < LOOKS_DOWN_EVERY:
+		return false
+	ant.lets_go_for = 0.0
+	var below := Surface.first_hit(terrain, ant.position, Vector2.DOWN, terrain.height_tiles())
+	if below.is_empty() or field.distance_from(below["square"], below["index"]) > field.distance_from(ant.square, ant.segment_index) - WORTH_FALLING:
+		return false
+	below["facing_sign"] = _facing_along(field.way_from(below["square"], below["index"]), -ant.facing_sign)
 	_set_off(ant, terrain, below)
 	ant.fall_speed = gravity * START_OF_FALL
 	return true

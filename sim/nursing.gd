@@ -252,6 +252,17 @@ static func goes_on_with_meat(ant: Ant, world: World) -> bool:
 	return true
 
 
+# The player's ant gives these larvae a sip out of its crop, which it has less of already, the hungriest first. What they do not need goes back.
+func give_sip(ant: Ant, larvae: Array[Colony.Larva], amount: float, world: World) -> void:
+	larvae.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
+		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
+	var eaters := larvae.slice(0, PER_CRUMB)
+	ant.crop += world.colony.feed_brood(eaters, amount)
+	world.eating().give_from_crop(ant)
+	for larva: Colony.Larva in eaters:
+		world.report(SimEvent.Type.LARVA_FED, larva.scene_id, larva.place, larva.id)
+
+
 # An ant gives its crumb and what it has in its crop to the larvae around a place, the hungriest
 # first. What they do not need it keeps. Returns how many have got something.
 func feed(ant: Ant, place: Vector2, world: World) -> int:

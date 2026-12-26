@@ -315,6 +315,11 @@ func _pass_on(giver: Ant, taker: Ant, world: World) -> void:
 			return
 		giver.reserve -= time
 		taker.reserve += time
+	stand_together(giver, taker)
+
+
+# Two ants stand mouth to mouth for a moment.
+func stand_together(giver: Ant, taker: Ant) -> void:
 	for pair: Array in [[giver, taker], [taker, giver]]:
 		var ant: Ant = pair[0]
 		var other: Ant = pair[1]

@@ -173,6 +173,11 @@ const SLIDERS := {
 			["foods", "drink_crumbs", 0.5, 5.0, 0.5, ""],
 			["foods", "drink_time", 0.5, 10.0, 0.5, " s"],
 		],
+		"sips": [
+			["foods", "sips", 1, 12, 1, ""],
+			["foods", "comes_from", 1.0, 20.0, 0.5, " tiles"],
+			["foods", "guests", 0, 8, 1, ""],
+		],
 		"insects": [
 			["foods", "insect_count", 0, 6, 1, ""],
 			["foods", "insect_interval", 10.0, 900.0, 10.0, " s"],

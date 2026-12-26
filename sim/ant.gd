@@ -14,8 +14,8 @@ enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBL
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last fourteen does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin and Climbing say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last fifteen does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing and Sharing say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -37,6 +37,7 @@ enum State {
 	PAVING,          # Laying small stones on a hill outside, or on its way there, or home again.
 	BRINGING_RESIN,  # On its way to a drop of resin, or to the store with it.
 	CLIMBING,        # On its way to a plant with ripe seeds, or up on it.
+	COMING_TO_DRINK,  # On its way to one that has brought something sweet home.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -232,6 +233,14 @@ var hold := 0
 # Whether it has filled its crop with something sweet and is on its way home with that, and how much
 # longer it is still drinking, in seconds.
 var has_drunk := false
+# Whether it has come home with that and still has some for others (Sharing). For how long the player's ant has stood still, in seconds.
+var has_brought := false
+var stands_for := 0.0
+# If it is on its way to such a one: to whom, by its id, and where she was when it looked for the way. And for how much longer it does not try
+# again because there was none, in seconds.
+var drinks_from := -1
+var looked_at := Vector2.ZERO
+var refuses_for := 0.0
 var drinks_left := 0.0
 # The larva that it has in its jaws, or is on its way to fetch (Brood). Else null.
 var larva: Colony.Larva

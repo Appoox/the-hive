@@ -62,6 +62,8 @@ const SAME_CHAMBER := 1.9
 const BESIDE := 1.2
 # She does not turn round for less than this, in tiles.
 const NOT_WORTH_TURNING := 0.5
+# So hungry she is before she comes for a sip of something sweet, as a share.
+const WANTS_SIP_FROM := 0.1
 # The floor is looked at in steps of this many tiles, as far away as this when there is none
 # left under her.
 const FLOOR_STEP := 0.1
@@ -180,6 +182,14 @@ func take_crumb(is_for_eggs := true, kind := Crumb.Kind.GRASS_SEED) -> void:
 	crumb_kind = kind
 	if not is_for_eggs:
 		seeds += 1
+
+
+# Somebody gives her a sip from her crop, that is worth so many crumbs. It keeps her going, and she lays nothing for it.
+func take_sip(worth: float) -> void:
+	reserve = minf(reserve + lasts * worth, lasts)
+	if doing == Doing.STANDING or doing == Doing.STROLLING:
+		doing = Doing.MEETING
+		time_left = MEETS_FOR
 
 
 # DESIGN.md §3.3 step 7.
@@ -317,7 +327,7 @@ func _is_with_her(there: Vector2) -> bool:
 	return absf(there.y - place.y) <= SAME_CHAMBER and there.x >= left - LENGTH / 2.0 - BESIDE and there.x <= right + LENGTH / 2.0 + BESIDE
 
 
-# The nurse that brings her a crumb, if she is close enough, or the player's ant if it has one. She
+# The nurse that brings her a crumb, if she is close enough, or the player's ant if it has one, or something sweet in its crop. She
 # leaves that alone at the store, or nobody could store anything with her around. While the player
 # is away it lives as the others do, and they bring their crumbs to the store.
 func _giver(world: World) -> Ant:
@@ -326,7 +336,7 @@ func _giver(world: World) -> Ant:
 			and nurse.position.distance_to(mouth()) <= sees_crumb_from:
 		return nurse
 	var ant := world.nest.find_ant(world.possessed_id)
-	if ant == null or not ant.is_steered or not ant.has_food() or not _is_with_her(ant.position) \
+	if ant == null or not ant.is_steered or not (ant.has_food() or (hunger() >= WANTS_SIP_FROM and world.sharing().has_some(ant, world))) or not _is_with_her(ant.position) \
 			or ant.position.distance_to(mouth()) > sees_crumb_from or world.deed() == Handling.Deed.STORE_FOOD or world.deed() == Handling.Deed.STORE_MEAT:
 		return null
 	return ant

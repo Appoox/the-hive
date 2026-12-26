@@ -285,6 +285,7 @@ func drink(ant: Ant, drop: SurfaceSim.FoodSource, colony: Colony) -> void:
 # An ant that has drunk is at home, where the others are that she can give it to.
 func come_home(ant: Ant, colony: Colony) -> void:
 	ant.has_drunk = false
+	ant.has_brought = true
 	colony.count_intake(ant.crop)
 
 

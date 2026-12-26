@@ -43,6 +43,7 @@ enum Deed {
 	TAKE_RESIN,      # A drop of it, from the bark of the pine.
 	PUT_DOWN_RESIN,
 	STICK_RESIN,     # To the wall beside a store, where it keeps what is fresh good for longer.
+	GIVE_SIP,        # Something sweet from its crop: to the queen, to larvae or to an ant beside it (Sharing).
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -127,6 +128,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_FOOD if world.climbing().seed_near(ant, world) >= 0 else Deed.NONE
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
+	if world.sharing().taker_for(ant, world) != Sharing.Taker.NOBODY:
+		return Deed.GIVE_SIP
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
 	var scene := world.scenes[ant.scene_id]
@@ -214,6 +217,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			_take_crumb(ant, world)
 			ant.carried = Ant.Carried.FOOD
 			ant.is_scouting = false
+		Deed.GIVE_SIP:
+			world.sharing().give_by_hand(ant, world)
 		Deed.DRINK:
 			world.foods().drink(ant, world.surface.drop_near(ant.position, food_reach), world.colony)
 		Deed.TAKE_HOLD:

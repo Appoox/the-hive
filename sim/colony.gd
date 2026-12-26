@@ -361,6 +361,11 @@ func is_due(larva: Larva, share: float) -> bool:
 	return larva.fed_for <= _fed_lasts * share or (has_piece() and lacks_meat(larva, share))
 
 
+# Whether a larva has room for something to eat that is no meat.
+func could_eat(larva: Larva) -> bool:
+	return needs_nurses() and larva.is_at_home() and stage_of(larva) == Stage.LARVA and larva.fed_for <= _fed_lasts * 0.95
+
+
 # Whether a larva could do with some meat, in the same way.
 func lacks_meat(larva: Larva, share: float) -> bool:
 	return meat_per_larva > 0.0 and larva.grows_for <= _fed_lasts * share
