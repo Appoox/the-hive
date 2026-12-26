@@ -108,7 +108,7 @@ func run() -> void:
 	var waited := 0
 	while ant.scene_id == 1 and waited < 300: await process_frame; waited += 1
 	await frames(4)
-	ok(ant.scene_id == 0 and view._shown_scene == 0 and view._terrain_renderer.is_visible_in_tree() and view._fade.color.a > 0.5, "steered onto the entrance it is in the nest, and so is the view, which fades in")
+	ok(ant.scene_id == 0 and view._shown_scene == 0 and view._terrain_renderer.is_visible_in_tree() and view._tipping != null, "steered onto the entrance it is in the nest, and so is the view, which tips over")
 	await frames(24)
 	ok(view._fade.color.a == 0.0 and ant.scene_id == 0 and ant.position.y > 0.5, "with the thumb still up it goes on in: %.1f tiles deep" % ant.position.y)
 	touch(0, false, (c + Vector2(0, -150)) / k); await frames(4)
@@ -119,6 +119,8 @@ func run() -> void:
 	ok(ant.scene_id == 1 and view._shown_scene == 1, "thumb lifted and up again, it comes out")
 	await frames(50)
 	ok(ant.position.y < world.surface.entrances[0].place.y - 3.0, "and walks on up the screen: %.1f tiles" % (world.surface.entrances[0].place.y - ant.position.y))
+	while view._tipping != null: await process_frame
+	await frames(2)
 	var drawn = view._layers[1].get_children().filter(func(r): return r is AntRenderer)[0]._drawn[-1]
 	ok(drawn.is_marked, "it is drawn last, and marked")
 	var middle: Vector2 = root.get_canvas_transform() * (drawn.pose.position * 32.0)
