@@ -129,6 +129,9 @@ var _obstacle_near := PackedInt32Array()
 # are, from the tuning.
 var obstacle_changes := 0
 var _twigs := {}
+# Where the bark of the pine is hurt, and resin comes out (Resin), and how many such wounds there have been so far.
+var wounds: Array[Resin.Wound] = []
+var wounds_opened := 0
 # The trees at the edge of the map, or none, and what the "trees" section of data/tuning.json says about them: how far from the bark their
 # leaves reach, in tiles, how much of what may come from a tree lies under one, as a share, and how much of the light they take there.
 var trunks: Array[Trunk] = []
@@ -506,11 +509,11 @@ func is_level_near(place: Vector2) -> bool:
 
 
 # Pours so many cubic tiles of earth out at a place. Off a stone it slides, and lies beside it.
-func pour(place: Vector2, amount: float) -> void:
+func pour(place: Vector2, amount: float, clay_share := 0.0) -> void:
 	var obstacle := obstacle_near(place)
 	if obstacle != null:
 		place = obstacle.beside(place, EARTH_TO_OBSTACLE)
-	earth.pour(place.clamp(Vector2.ZERO, size), amount, entrances)
+	earth.pour(place.clamp(Vector2.ZERO, size), amount, entrances, clay_share)
 
 
 # Where a hole has opened, or got wider, no earth stays.

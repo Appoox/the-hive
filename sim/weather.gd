@@ -298,7 +298,7 @@ func _run_in(world: World, dt: float) -> void:
 		if entrance.is_fallen_in:
 			continue
 		var share := maxf(open_shares[entrance.id], FALLS_IN) if entrance.id < open_shares.size() else 0.0
-		water.run_in(nest.terrain, entrance, share * runs_in * pours() * dt)
+		water.run_in(nest.terrain, entrance, share * (1.0 - world.clay().keeps_out(nest, entrance)) * runs_in * pours() * dt)
 	water.update(nest.terrain, seeps * lerpf(1.0, SEEPS_IN_RAIN, pours()), dt)
 
 

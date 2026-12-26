@@ -79,6 +79,9 @@ var _frost: Frost
 var _snow: Snow
 var _wintering := Wintering.new()
 var _waste: Waste
+var _paving: Paving
+var _clay: Clay
+var _resin: Resin
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -147,8 +150,11 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._frost = Frost.from_dict(tuning.get("frost", {}))
 	world._snow = Snow.from_dict(tuning.get("snow", {}))
 	world._waste = Waste.from_dict(tuning.get("waste", {}))
+	world._paving = Paving.from_dict(tuning.get("paving", {}))
+	world._clay = Clay.from_dict(tuning.get("clay", {}))
+	world._resin = Resin.from_dict(tuning.get("resin", {}))
 	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null \
-			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null:
+			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -181,6 +187,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._take_trees(tuning)
 	world._take_litter(tuning, true)
 	world._take_plants(tuning)
+	world._paving.strew(world.surface, world.world_seed)
+	world._clay.lay_down(world.nest.terrain, world.world_seed)
+	world._resin.hurt(world.surface, world.world_seed)
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
@@ -316,6 +325,9 @@ func tick(input: TickInput) -> void:
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
 	_waste.update(self, tick_seconds, _rng)
+	_paving.update(self, tick_seconds, _rng)
+	_clay.update(self, tick_seconds)
+	_resin.update(self, tick_seconds, _rng)
 	for scene in scenes:
 		scene.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
@@ -378,7 +390,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
-			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -425,6 +437,20 @@ func retune(tuning: Dictionary) -> bool:
 	if _waste == null:
 		_waste = Waste.new()
 	_waste.retune(tuning.get("waste", {}))
+	if _paving == null:
+		_paving = Paving.new()
+	var had_stones := _paving.is_on
+	_paving.retune(tuning.get("paving", {}))
+	if not had_stones:
+		_paving.strew(surface, world_seed)
+	if _clay == null:
+		_clay = Clay.new()
+	_clay.retune(tuning.get("clay", {}))
+	_clay.lay_down(nest.terrain, world_seed)
+	if _resin == null:
+		_resin = Resin.new()
+	_resin.retune(tuning.get("resin", {}))
+	_resin.hurt(surface, world_seed)
 	_take_trees(tuning)
 	_take_litter(tuning, surface.litter == null)
 	_take_plants(tuning)
@@ -551,6 +577,18 @@ func snow() -> Snow:
 
 func waste() -> Waste:
 	return _waste
+
+
+func paving() -> Paving:
+	return _paving
+
+
+func clay() -> Clay:
+	return _clay
+
+
+func resin() -> Resin:
+	return _resin
 
 
 func eating() -> Eating:
@@ -932,6 +970,8 @@ func _die(ant: Ant, is_eaten := false) -> void:
 	_brood.let_go(ant)
 	_snow.let_go(ant, self)
 	_waste.let_go(ant, self)
+	_paving.let_go(ant, self)
+	_resin.let_go(ant, self)
 	scenes[ant.scene_id].ants.erase(ant)
 	if colony.crumbs_per_dead_ant > 0 and not is_eaten and not _waste.is_meat_short(colony):
 		_waste.add_dead(ant, scenes[ant.scene_id], nest)

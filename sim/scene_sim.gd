@@ -44,6 +44,11 @@ var remains: Array[Remains] = []
 var stiff: Array[Ant] = []
 # Husks and the like that nobody has any use for (Waste).
 var waste: Array[Waste.Piece] = []
+# Where small stones lie about that ants can lay on a hill (Paving). Goes up whenever one has come or gone.
+var pebbles: Array[Vector2] = []
+var pebble_changes := 0
+# And where drops of resin lie that somebody has let go of (Resin).
+var lumps: Array[Vector2] = []
 
 
 func _init(scene_id: SceneId) -> void:

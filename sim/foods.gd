@@ -188,7 +188,7 @@ func _let_spoil(world: World, dt: float) -> void:
 		for i in range(store.kinds.size() - 1, -1, -1):
 			if not Crumb.is_fresh(store.kinds[i] as Crumb.Kind):
 				continue
-			store.ages[i] += dt
+			store.ages[i] += dt * world.resin().speed_in(store)
 			if store.ages[i] >= fresh_lasts and store.food >= crumb:
 				store.food -= crumb
 				world.colony.food = maxf(world.colony.food - crumb, 0.0)

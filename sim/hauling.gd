@@ -128,6 +128,8 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 		return {}
 	ant.carried = Ant.Carried.SPOIL
 	ant.load_cells = taken.size()
+	ant.load_clay = nest.clay_taken
+	ant.clay_to_press = Clay.NOT_DECIDED
 	ant.entrance_id = nest.nearest_entrance(ant).id
 	return {"place": nest.terrain.cell_centre(taken[0])}
 
@@ -175,10 +177,10 @@ func is_far_enough(ant: Ant, surface: SurfaceSim) -> bool:
 # Drops a load on the heap that an ant has carried it to. Next time it takes as long to
 # gather one again.
 func drop(ant: Ant, surface: SurfaceSim) -> void:
-	ant.carried = Ant.Carried.NOTHING
 	ant.work_left = spoil_haul_time
 	heap_up(surface.entrance_of(ant), _area_of_load(ant))
-	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share)
+	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share, Clay.share_of(ant))
+	ant.carried = Ant.Carried.NOTHING
 
 
 # The player's ant puts its load down outside, wherever it is. On a heap it belongs to the heap.
@@ -186,7 +188,7 @@ func drop_by_hand(ant: Ant, surface: SurfaceSim) -> void:
 	var entrance := surface.nearest_entrance(ant.position)
 	if ant.position.distance_to(entrance.place) <= entrance.heap_reach + CLEAR_OF_HOLE:
 		heap_up(entrance, _area_of_load(ant))
-	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share)
+	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share, Clay.share_of(ant))
 
 
 # Pours out all that the heap at an entrance has in it, load by load, as if ants had just carried it

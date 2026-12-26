@@ -783,6 +783,8 @@ func _next_place(world: World, rng: Rng) -> Vector2:
 # has soaked. And whether there is room for a hole.
 func is_loose(place: Vector2, world: World) -> bool:
 	var surface := world.surface
+	if surface.earth.stones_at(place) >= 0.5:
+		return false  # Ants have laid small stones there (Paving), and not even rain makes that soft.
 	var is_heaped := surface.earth.height_at(place) >= LOOSE_FROM and surface.earth.grass_at(place) < 0.5
 	if not is_heaped and world.weather().wet < WET_FROM:
 		return false
@@ -869,6 +871,15 @@ func _dig(world: World, dt: float) -> void:
 	var speed := digs_at()
 	head.wanted_bearing = _way_through_ground(nest.terrain, head.position, worm.goal)
 	head.bearing = rotate_toward(head.bearing, head.wanted_bearing, GROUND_TURN_RATE * dt)
+	# A wall that ants have coated with clay does not give way at once.
+	if worm.closed == null and not worm.is_digging_out:
+		var takes := world.clay().holds_worm(nest.terrain, head.position, head.bearing, worm.radius)
+		if takes > 0.0:
+			worm.held_up += dt
+			if worm.held_up < takes:
+				return
+			world.clay().break_wall(nest.terrain, head.position, head.bearing, worm.radius)
+		worm.held_up = 0.0
 	head.position += Vector2.from_angle(head.bearing) * speed * dt
 	if worm.is_digging_out and head.position.y <= 0.1:
 		_break_out(world)

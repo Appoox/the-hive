@@ -51,6 +51,8 @@ class Store:
 	# What each crumb of the heap is of (Crumb.Kind), and for how long it has been lying there, in seconds.
 	var kinds := PackedByteArray()
 	var ages := PackedFloat32Array()
+	# The drops of resin that somebody has stuck to the wall here (Resin): how much of each is left, from 0 to 1.
+	var resin := PackedFloat32Array()
 	# Where the floor under it is, and how far that goes on to both sides of it, in tiles. And what
 	# that was worked out for: Terrain.changes().
 	var foot := Vector2.ZERO
@@ -72,6 +74,13 @@ class Store:
 	func lay(kind: Crumb.Kind) -> void:
 		kinds.append(kind)
 		ages.append(0.0)
+
+	# Whether there is anything in it that goes bad.
+	func has_fresh() -> bool:
+		for kind in kinds:
+			if Crumb.is_fresh(kind as Crumb.Kind):
+				return true
+		return false
 
 	# Somebody takes one: what is fresh first, and of that the oldest, before it goes bad.
 	func take() -> Crumb.Kind:
@@ -132,6 +141,8 @@ var way_to_worm: DistanceField
 # way to the first of those. Null if there is none, and until the next time that ways are
 # built.
 var spoil: Array[Hauling.Pile] = []
+# How many of the cells that take_dirt took last were clay.
+var clay_taken := 0
 var way_to_spoil: DistanceField
 # Whether there are as many ants as the nest has room for (Digging). World says so.
 var is_crowded := false
@@ -630,6 +641,22 @@ func dirt_near(place: Vector2, reach: float) -> int:
 	return count
 
 
+# Whether the loose dirt that is nearest to a place is clay.
+func is_clay_near(place: Vector2, reach: float) -> bool:
+	if terrain.clay.is_empty():
+		return false
+	var found := false
+	for pile in spoil:
+		if pile.place.distance_to(place) > reach + PILE_REACH:
+			continue
+		for cell in pile.cells:
+			var distance := terrain.cell_centre(cell).distance_to(place)
+			if distance <= reach:
+				reach = distance
+				found = terrain.count_clay([cell] as Array[Vector2i]) > 0
+	return found
+
+
 # Takes so many cells of loose dirt away, those that are nearest to a place and no further than
 # `reach` from it. Returns them.
 func take_dirt(place: Vector2, count: int, reach: float) -> Array[Vector2i]:
@@ -649,13 +676,15 @@ func take_dirt(place: Vector2, count: int, reach: float) -> Array[Vector2i]:
 		entry[3].cells.erase(entry[2])
 	if not taken.is_empty():
 		spoil = spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.cells.is_empty())
+		clay_taken = terrain.count_clay(taken)
 		terrain.clear_spoil(taken)
 	return taken
 
 
-# Puts loose dirt down around a place, as many cells of it as this. Returns where it lies now.
-func put_dirt(place: Vector2, count: int) -> Array[Vector2i]:
+# Puts loose dirt down around a place, as many cells of it as this, some of which are clay. Returns where it lies now.
+func put_dirt(place: Vector2, count: int, clay_cells := 0) -> Array[Vector2i]:
 	var cells := terrain.put_spoil(place, count)
+	terrain.mark_clay(cells, clay_cells)
 	if not cells.is_empty():
 		spoil.append(Hauling.Pile.new(place, cells))
 	return cells

@@ -21,6 +21,7 @@ enum Deed {
 	CLOSE_TUNNEL,
 	TAKE_DIRT,       # Loose dirt, which is in everybody's way.
 	PUT_DOWN_DIRT,   # Anywhere: at the edge of a heap outside, or in somebody's way.
+	PRESS_CLAY,      # Into the wall beside it, for as long as the button is held.
 	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
 	CLOSE_GALLERY,   # Closing the hole that thief ants come through.
@@ -37,6 +38,11 @@ enum Deed {
 	PUT_DOWN_ANT,
 	TAKE_WASTE,      # A husk or whatever else nobody needs, to carry it out.
 	PUT_DOWN_WASTE,  # Outside that is where the waste heap is from then on.
+	TAKE_PEBBLE,     # A small stone, to lay on a hill.
+	PUT_DOWN_PEBBLE,
+	TAKE_RESIN,      # A drop of it, from the bark of the pine.
+	PUT_DOWN_RESIN,
+	STICK_RESIN,     # To the wall beside a store, where it keeps what is fresh good for longer.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -105,13 +111,17 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.carried == Ant.Carried.MEAT:
 		return _where_meat_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
-		return Deed.PUT_DOWN_DIRT
+		return Deed.PRESS_CLAY if is_in_nest and world.clay().can_press(ant, world.nest) else Deed.PUT_DOWN_DIRT
 	if ant.carried == Ant.Carried.LEAF or ant.carried == Ant.Carried.STICK:
 		return Deed.PUT_DOWN_LITTER
 	if ant.carried == Ant.Carried.ANT:
 		return Deed.PUT_DOWN_ANT
 	if ant.carried == Ant.Carried.WASTE:
 		return Deed.PUT_DOWN_WASTE
+	if ant.carried == Ant.Carried.PEBBLE:
+		return Deed.PUT_DOWN_PEBBLE
+	if ant.carried == Ant.Carried.RESIN:
+		return Deed.STICK_RESIN if is_in_nest and ant.position.distance_to(world.nest.store_near(ant.position).place) <= granary_reach else Deed.PUT_DOWN_RESIN
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
@@ -130,6 +140,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.DRINK
 		if world.waste().piece_near(world.surface, ant.position, take_reach) != null and world.seasons().snow < 0.5:
 			return Deed.TAKE_WASTE
+		if world.resin().is_in_reach(world.surface, ant.position):
+			return Deed.TAKE_RESIN
+		if world.paving().has_one_at(ant.position, world.surface, take_reach) and world.seasons().snow < 0.5:
+			return Deed.TAKE_PEBBLE
 		# Under the snow nobody gets at it.
 		var litter := world.surface.litter
 		return Deed.TAKE_LITTER if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position) else Deed.NONE
@@ -141,6 +155,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_WASTE
 	if is_at_food:
 		return Deed.TAKE_FOOD
+	if world.resin().is_in_reach(world.nest, ant.position):
+		return Deed.TAKE_RESIN
+	if world.paving().has_one_at(ant.position, world.nest, take_reach):
+		return Deed.TAKE_PEBBLE
 	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
 	# While there is danger, closing the tunnel is what matters.
 	if is_at_dirt and not world.nest.is_alarmed and not world.raids().is_about():
@@ -156,6 +174,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 # lands. Nothing else happens until it has lifted, so that a crumb is not taken up and put
 # down again by turns.
 #
+# Clay is pressed into walls for as long as the button is held, and the ant may run along them meanwhile (Clay).
+#
 # Closing a tunnel takes a while, so that nobody does it by mistake. While the button is held
 # for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
@@ -163,6 +183,7 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 		ant.is_biting = is_held and world.raids().is_in_bite(ant)
 	if not is_held:
 		ant.closing_time = 0.0
+		ant.is_pressing = false
 	elif not ant.was_acting:
 		var deed := deed_for(ant, world)
 		if deed == Deed.CLOSE_TUNNEL:
@@ -208,6 +229,17 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.waste().take(ant, world.waste().piece_near(scene, ant.position, take_reach), scene)
 		Deed.PUT_DOWN_WASTE:
 			world.waste().put_down(ant, world)
+		Deed.TAKE_PEBBLE:
+			world.paving().take(ant, scene)
+		Deed.PUT_DOWN_PEBBLE:
+			world.paving().let_go(ant, world)
+		Deed.TAKE_RESIN:
+			world.resin().take(ant, scene)
+			ant.is_scouting = false
+		Deed.PUT_DOWN_RESIN:
+			world.resin().let_go(ant, world)
+		Deed.STICK_RESIN:
+			world.resin().stick(ant, world.nest)
 		Deed.TAKE_MEAT:
 			_take_piece(ant, world)
 		Deed.PUT_DOWN_MEAT:
@@ -224,15 +256,18 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			if not taken.is_empty():
 				ant.carried = Ant.Carried.SPOIL
 				ant.load_cells = taken.size()
+				ant.load_clay = world.nest.clay_taken
 				world.report(SimEvent.Type.SPOIL_TAKEN, ant.scene_id, NestSim.nose_of(ant), ant.id)
+		Deed.PRESS_CLAY:
+			ant.is_pressing = true
 		Deed.PUT_DOWN_DIRT:
-			ant.carried = Ant.Carried.NOTHING
 			if scene == world.nest:
-				world.nest.put_dirt(NestSim.nose_of(ant), ant.load_cells)
+				world.nest.put_dirt(NestSim.nose_of(ant), ant.load_cells, ant.load_clay)
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface)
 				world.report(SimEvent.Type.SPOIL_DROPPED, ant.scene_id, world.surface.jaws_place(ant), ant.id)
+			ant.carried = Ant.Carried.NOTHING
 		Deed.CLOSE_GALLERY:
 			world.thieves().close(world)
 		Deed.FEED_LARVAE:

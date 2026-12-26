@@ -22,6 +22,8 @@ enum TileMaterial {
 # What WorldState leaves out: the outline, which Surface works out again as it is asked for, and what is
 # only remembered so as not to look for it again.
 const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas", "_soil_asked", "_soil_changes", "_soil_found"]
+# What a cell with clay in it has in `clay`: as much as a byte holds, so that a picture can be made of them as they are (game/).
+const FULL := 255
 # How far above the floor water has to stand to cover what lies there, in tiles.
 const COVERED_FROM := 0.2
 # The keys this class reads from the "terrain" section of data/tuning.json.
@@ -32,6 +34,12 @@ var cells_per_tile: int = 0
 # The grid's size in cells, not tiles.
 var width: int = 0
 var height: int = 0
+
+# Which cells have clay on them, FULL or 0, or nothing if there is no clay anywhere (Clay): a wall that is coated with it, or loose dirt that is
+# clay. Goes up whenever that has changed. And from which row on the ground is clay, for every column of cells.
+var clay := PackedByteArray()
+var clay_changes := 0
+var clay_from := PackedInt32Array()
 
 # Seconds for a cell to dig through at depth 0, and how much each tile of
 # depth adds.
@@ -477,6 +485,7 @@ func clear_spoil(cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		if material_at(cell) == TileMaterial.SPOIL_PILE:
 			_materials[_index(cell)] = TileMaterial.OPEN
+			_set_clay(_index(cell), 0)
 	_look_for_dirt(cells)
 
 
@@ -551,6 +560,7 @@ func _add_progress(cell: Vector2i, seconds: float) -> bool:
 func _open(cell: Vector2i) -> void:
 	var i := _index(cell)
 	_materials[i] = TileMaterial.SPOIL_PILE
+	_set_clay(i, FULL if not clay_from.is_empty() and cell.y >= clay_from[cell.x] else 0)
 	_dig_progress[i] = 0.0
 	open_tiles[_tile_index(cell)] = 1
 	cells_opened += 1
@@ -558,6 +568,89 @@ func _open(cell: Vector2i) -> void:
 	if cell.y <= 1:
 		cells_opened_at_top += 1
 	Surface.forget_around(self, cell)
+
+
+# --- Clay (sim/clay.gd) -------------------------------------------------------------------------
+
+# How many of these cells are full of loose clay.
+func count_clay(cells: Array[Vector2i]) -> int:
+	var count := 0
+	if not clay.is_empty():
+		for cell in cells:
+			if clay[_index(cell)] == FULL:
+				count += 1
+	return count
+
+
+# The first so many of these cells of loose dirt are clay.
+func mark_clay(cells: Array[Vector2i], count: int) -> void:
+	for cell in cells.slice(0, count):
+		_set_clay(_index(cell), FULL)
+
+
+# The cells of soil beside something open that have no clay on them yet, no further from this place than `reach` tiles: the nearest so many.
+func bare_wall_near(place: Vector2, reach: float, most: int) -> Array[Vector2i]:
+	var near: Array[Vector3] = []
+	var low := cell_at(place - Vector2(reach, reach))
+	var high := cell_at(place + Vector2(reach, reach))
+	for y in range(maxi(low.y, 0), mini(high.y, height - 1) + 1):
+		for x in range(maxi(low.x, 0), mini(high.x, width - 1) + 1):
+			if clay[y * width + x] == 0 and is_wall(Vector2i(x, y)):
+				var distance := cell_centre(Vector2i(x, y)).distance_squared_to(place)
+				if distance <= reach * reach:
+					near.append(Vector3(distance, x, y))
+	# By distance, and those that are equally near in one order.
+	near.sort()
+	var cells: Array[Vector2i] = []
+	for one in near.slice(0, most):
+		cells.append(Vector2i(int(one.y), int(one.z)))
+	return cells
+
+
+# Whether this cell is soil that has something open beside it, above it or below it.
+func is_wall(cell: Vector2i) -> bool:
+	return is_diggable(cell) and not (is_solid(cell + Vector2i.LEFT) and is_solid(cell + Vector2i.RIGHT) and is_solid(cell + Vector2i.UP) and is_solid(cell + Vector2i.DOWN))
+
+
+# These cells have clay on them now.
+func coat(cells: Array[Vector2i]) -> void:
+	for cell in cells:
+		_set_clay(_index(cell), FULL)
+
+
+# How much of the walls in a part of the ground, in tiles, is coated, as a share. 0 if there are none.
+func coated_share(area: Rect2) -> float:
+	var walls := 0
+	var coated := 0
+	for cell in _walls_in(area):
+		walls += 1
+		coated += 1 if clay[_index(cell)] == FULL else 0
+	return coated / float(walls) if walls > 0 else 0.0
+
+
+# The clay on all walls in there is gone.
+func uncoat(area: Rect2) -> void:
+	for cell in _walls_in(area):
+		_set_clay(_index(cell), 0)
+
+
+func _walls_in(area: Rect2) -> Array[Vector2i]:
+	var walls: Array[Vector2i] = []
+	if clay.is_empty():
+		return walls
+	var low := cell_at(area.position)
+	var high := cell_at(area.end)
+	for y in range(maxi(low.y, 0), mini(high.y, height - 1) + 1):
+		for x in range(maxi(low.x, 0), mini(high.x, width - 1) + 1):
+			if is_wall(Vector2i(x, y)):
+				walls.append(Vector2i(x, y))
+	return walls
+
+
+func _set_clay(i: int, value: int) -> void:
+	if not clay.is_empty() and clay[i] != value:
+		clay[i] = value
+		clay_changes += 1
 
 
 func _index(cell: Vector2i) -> int:

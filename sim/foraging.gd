@@ -416,13 +416,13 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 		ant.is_scouting = false
 
 
-# An ant that carries food lays scent along its way, in the nest too (DESIGN.md
+# An ant that carries food or resin lays scent along its way, in the nest too (DESIGN.md
 # §5.2). `nose` is where it has got to, `walked` tiles from where it was.
 func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 	# The player may look for something else after a drink. That makes a trail only on the way home.
 	var strays := ant.is_steered and ant.carried == Ant.Carried.NOTHING and scene is SurfaceSim \
 		and ant.move_intent.dot((scene as SurfaceSim).nearest_entrance(ant.position).place - ant.position) <= 0.0
-	if (ant.has_food() or ant.has_drunk) and not strays:
+	if (ant.has_food() or ant.has_drunk or ant.carried == Ant.Carried.RESIN) and not strays:
 		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
 		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
 			strength *= calls_for_help
@@ -449,6 +449,13 @@ func take_over(ant: Ant) -> void:
 	elif ant.carried == Ant.Carried.WASTE:
 		ant.state = Ant.State.TIDYING
 		ant.work_left = Waste.PATIENCE
+	elif ant.carried == Ant.Carried.PEBBLE and ant.scene_id == SceneSim.SceneId.SURFACE:
+		ant.state = Ant.State.PAVING
+		ant.work_left = Paving.PATIENCE
+		ant.stones_laid = 0
+	elif ant.carried == Ant.Carried.RESIN:
+		ant.state = Ant.State.BRINGING_RESIN
+		ant.work_left = Resin.PATIENCE
 	elif ant.scene_id == SceneSim.SceneId.NEST:
 		ant.state = Ant.State.IDLE
 	else:

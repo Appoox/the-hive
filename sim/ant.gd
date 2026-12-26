@@ -10,12 +10,12 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last eleven does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering and Waste say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last thirteen does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving and Resin say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -34,6 +34,8 @@ enum State {
 	BRINGING_MEAT,   # Taking a piece of one to the larder beside the brood.
 	CLOSING_UP,      # Closing a shaft against the cold, or on its way there.
 	TIDYING,         # Carrying waste out to the heap, or on its way to fetch it, or home again.
+	PAVING,          # Laying small stones on a hill outside, or on its way there, or home again.
+	BRINGING_RESIN,  # On its way to a drop of resin, or to the store with it.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -93,6 +95,8 @@ var last_track := Vector2.INF
 var drags_to := Vector2.ZERO
 var drags_for := 0.0
 var stick_length := 0.0
+# How many small stones it has laid since it came out for that (Paving).
+var stones_laid := 0
 
 # What the player wants, set by input and read by Movement. move_intent is a
 # direction in tile space, length 0 to 1, where the length scales speed.
@@ -189,6 +193,13 @@ var load_kind := Crumb.Kind.GRASS_SEED
 var loses_after := INF
 # If that is loose dirt: how many cells of ground it was.
 var load_cells := 0
+# How many of those are clay, and how many it still wants to press into the walls on its way (Clay). How many cells of wall it could coat by
+# now, and how much of a cell of clay it has used for that and not taken off its load yet. And whether the player's ant does so now.
+var load_clay := 0
+var clay_to_press := 0
+var wall_due := 0.0
+var wall_owed := 0.0
+var is_pressing := false
 # The dead insect that it has hold of: its id, or -1, and at which place around its edge.
 var insect_id := -1
 var hold := 0

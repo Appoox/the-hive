@@ -439,6 +439,35 @@ const SLIDERS := {
 			["trees", "leaves_far", 0.0, 1.0, 0.05, "x"],
 		],
 	},
+	"build": {
+		"stones": [
+			["paving", "goes_every", 10.0, 600.0, 10.0, " s"],
+			["paving", "fetches_from", 5.0, 60.0, 1.0, " tiles"],
+			["paving", "washed_free", 0, 40, 1, ""],
+			["paving", "holds", 0.0, 1.0, 0.05, ""],
+			["paving", "buried_by", 0.02, 0.6, 0.01, " tiles"],
+		],
+		"clay": [
+			["clay", "share_of_ground", 0.0, 0.8, 0.02, ""],
+			["clay", "pressed", 0.0, 1.0, 0.05, ""],
+			["clay", "covers", 0.5, 6.0, 0.5, "x"],
+			["clay", "press_speed", 1.0, 20.0, 1.0, " tiles/s"],
+		],
+		"walls": [
+			["clay", "holds_water", 0.0, 1.0, 0.05, ""],
+			["clay", "worm_takes", 0.0, 60.0, 1.0, " s"],
+		],
+		"resin": [
+			["resin", "wounds", 0, 12, 1, ""],
+			["resin", "oozes_in", 10.0, 600.0, 10.0, " s"],
+			["resin", "bleeds_for", 60.0, 2400.0, 30.0, " s"],
+		],
+		"stuck": [
+			["resin", "lasts", 30.0, 1800.0, 30.0, " s"],
+			["resin", "ages_by", 0.0, 1.0, 0.05, "x"],
+			["resin", "wanted", 0, 4, 1, ""],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -454,7 +483,7 @@ const GROUP_GAP := 4
 const BUTTON_SIZE := Vector2(130.0, 90.0)
 # Tabs share the width of the panel. This is for six of them side by side.
 const NARROWEST_TAB := 100.0
-# There are eight groups, so their tabs are narrower.
+# There are more groups than pages in one, so their tabs are narrower.
 const NARROWEST_GROUP := 66.0
 # So many groups are shown at once.
 const GROUPS_AT_ONCE := 7

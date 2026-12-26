@@ -248,6 +248,33 @@
     "rots_in": 1500.0,
     "meat_is_short": 5
   },
+  "paving": {
+    "_comment": "Small stones that ants lay on their hills (DESIGN.md §4.9). At the beginning about `pebbles` of them lie about on the surface, and every rain washes washed_free more of them free. Every goes_every seconds a worker goes out and lays a few, fetched from no further than fetches_from tiles from the entrance, until all of the hill is covered. The stones hold this much of what rain would take off a hill: holds, as a share. Fresh earth that lies on them buried_by tiles thick buries them, until rain washes it off. Without this section nobody lays any.",
+    "pebbles": 90,
+    "goes_every": 90.0,
+    "fetches_from": 30.0,
+    "washed_free": 10.0,
+    "holds": 0.95,
+    "buried_by": 0.15
+  },
+  "clay": {
+    "_comment": "Clay from deep ground, and walls that ants coat with it (DESIGN.md §4.9). The lowest share_of_ground of the ground is clay, as a share of its height. A worker presses this much of its load into the walls on its way up: pressed, as a share. The player's ant presses hers for as long as the button is held. Each bit of clay covers `covers` times as much wall, and nobody coats more than press_speed tiles of wall a second. If all of the top of a shaft is coated, holds_water of the water that would run in there stays outside, as a share. A digging worm takes worm_takes seconds to break through a wall that is coated all over. Without this section there is no clay.",
+    "share_of_ground": 0.34,
+    "pressed": 0.4,
+    "covers": 1.5,
+    "press_speed": 6.0,
+    "holds_water": 0.7,
+    "worm_takes": 15.0
+  },
+  "resin": {
+    "_comment": "Resin from the pine at the edge of the map (DESIGN.md §4.9). It only comes out where the bark is hurt. There are this many `wounds` at a time, and each bleeds for about bleeds_for seconds, about a season. Then a new one opens somewhere else. In each a drop takes oozes_in seconds to grow. Stuck to the ceiling above a store it lasts for `lasts` seconds, and as long as there is any fresh food gets old there only ages_by times as fast. You bring home the first. Whoever follows your trail brings more, until the store has as many as `wanted`. Without this section there is none.",
+    "wounds": 6,
+    "oozes_in": 90.0,
+    "bleeds_for": 600.0,
+    "lasts": 480.0,
+    "ages_by": 0.25,
+    "wanted": 2
+  },
   "trees": {
     "_comment": "The oak and the pine at opposite edges of the surface (DESIGN.md §10.9). Their bark sticks out sticks_out tiles onto the map, and their leaves reach crown tiles further. Mushrooms and twigs that come from nowhere lie under a tree this often: falls_near, as a share. At the bark they take shade of the light, as a share, which makes plants grow more slowly there. Leaves fall leaves_far times as thickly far from the oak as they would without trees. Without this section there are no trees.",
     "sticks_out": 6.5,

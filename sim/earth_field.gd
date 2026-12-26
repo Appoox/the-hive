@@ -9,7 +9,7 @@
 # over all of it, as over a stone (Obstacle).
 #
 # Rain washes it flatter and wider bit by bit (wash). But where nobody drops anything for a while grass grows over
-# it, and that holds it (grow).
+# it, and that holds it (grow). So do the small stones that ants lay on it (Paving). Fresh earth buries those, until rain washes it off again.
 #
 # The heights are kept for the middle of every cell of a grid that is finer than tiles, and go over
 # evenly in between.
@@ -26,8 +26,11 @@ const CLEAR := 0.12
 # How far apart an ant feels how steep it is, in tiles.
 const FEET_APART := 0.6
 # When rain takes a share off a heap, so many times that share of the steps between two places is evened out. Less
-# than this, in tiles, is gone.
+# than this, in tiles, is gone. And so many times that share of any stones that fresh earth has buried comes to light again.
 const SPREADS := 2.5
+const FREES_STONES := 6.0
+# How thick earth has to lie on top for nothing below to be seen, in tiles.
+const HIDES := 0.03
 # As much of a heap is left where something has broken through, as a share.
 const TORN_TO := 0.1
 const THINNEST := 0.012
@@ -43,8 +46,19 @@ var steepness := 0.6
 var _is_any := PackedByteArray()
 # How far grass has grown over it, from 0 to 1, for every tile.
 var grass := PackedFloat32Array()
-# Goes up whenever grass has grown or gone, so that whoever draws it can tell.
+# Goes up whenever grass has grown or gone, or clay has come to lie somewhere, so that whoever draws it can tell.
 var grass_changes := 0
+# How much of every tile small stones cover, from 0 to 1, and whether there are any below that fresh earth has buried, as 1 or 0. How much of
+# what rain would take they hold, as a share, and how thick fresh earth has to lie on them to bury them, in tiles (Paving). And goes up
+# whenever some have come or gone.
+var stones := PackedFloat32Array()
+var stones_below := PackedByteArray()
+# How much of what lies on top is clay, from 0 to 1, for every tile, or nothing if there has never been any (Clay). That is only for the eye:
+# one sees outside how deep a nest goes.
+var clay := PackedFloat32Array()
+var stones_hold := 1.0
+var stones_buried_by := 0.15
+var stone_changes := 0
 var _highest := 0.0
 
 
@@ -94,17 +108,19 @@ func is_any_near(place: Vector2) -> bool:
 # Pours so many cubic tiles of it out here. It fills up a cone with its top above this place, so high
 # that just so much fits between that and what lies there already. Of what would come to lie in one of
 # these holes, or so close to it that it would slide in, nothing stays.
-func pour(place: Vector2, poured: float, entrances: Array[Entrance]) -> void:
+func pour(place: Vector2, poured: float, entrances: Array[Entrance], clay_share := 0.0) -> void:
 	if poured <= 0.0:
 		return
+	if clay_share > 0.0 and clay.is_empty():
+		clay.resize(_is_any.size())
 	var reach := LOOKS_AROUND * pow(3.0 * poured / (PI * steepness), 1.0 / 3.0) + 1.0 / CELLS_PER_TILE
-	while not _pour_within(reach, place, poured, entrances):
+	while not _pour_within(reach, place, poured, entrances, clay_share):
 		reach *= 1.6
 
 
 # The same, if it all comes to lie no further away than this. Otherwise it does nothing, and returns
 # false.
-func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[Entrance]) -> bool:
+func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[Entrance], clay_share: float) -> bool:
 	var cells := _cells_around(place, reach)
 	if not cells.has_area():
 		return true
@@ -150,6 +166,8 @@ func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[
 				for entrance: Entrance in holes:
 					high = minf(high, _highest_beside(entrance, x, y))
 				if high > 0.0:
+					_bury_stones(x, y, high - heights[y * width + x])
+					_colour(x, y, high - heights[y * width + x], clay_share)
 					heights[y * width + x] = high
 					_highest = maxf(_highest, high)
 					_note(x, y)
@@ -184,7 +202,10 @@ func wash(share: float, entrances: Array[Entrance]) -> void:
 	for tile in range(_is_any.size()):
 		if _is_any[tile] == 0:
 			continue
-		var bare_share := share * (1.0 - grass[tile])
+		var bare_share := share * (1.0 - grass[tile]) * (1.0 - stones_hold * (stones[tile] if tile < stones.size() else 0.0))
+		if tile < stones.size() and stones_below[tile] == 1 and stones[tile] < 1.0:
+			stones[tile] = minf(stones[tile] + share * FREES_STONES, 1.0)
+			stone_changes += 1
 		if bare_share <= 0.0:
 			continue
 		var corner := Vector2i(tile % tiles_across, floori(float(tile) / tiles_across)) * CELLS_PER_TILE
@@ -217,13 +238,15 @@ func tear(place: Vector2, reach: float) -> void:
 			if off < 1.0 and high > 0.0:
 				heights[y * width + x] = high * lerpf(TORN_TO, 1.0, smoothstep(0.7, 1.0, off))
 				_bury_grass(x, y)
+				_bury_stones(x, y, INF)
 
 
 # Grass spreads over whatever nobody has dropped anything on, by this share.
 func grow(share: float) -> void:
 	_make_room_for_grass()
 	for tile in range(_is_any.size()):
-		if _is_any[tile] == 1 and grass[tile] < 1.0:
+		# Nothing comes up between stones.
+		if _is_any[tile] == 1 and grass[tile] < 1.0 and (tile >= stones.size() or stones[tile] < 0.5):
 			grass[tile] = minf(grass[tile] + share, 1.0)
 	grass_changes += 1
 
@@ -248,6 +271,57 @@ func _bury_grass(x: int, y: int) -> void:
 	if grass[tile] > 0.0:
 		grass[tile] = 0.0
 		grass_changes += 1
+
+
+# Small stones cover the tile that this place is on.
+func lay_stones(place: Vector2) -> void:
+	if stones.size() != _is_any.size():
+		stones.resize(_is_any.size())  # Nobody had laid any so far.
+		stones_below.resize(_is_any.size())
+	var tile := _tile_of(place)
+	if tile >= 0:
+		stones[tile] = 1.0
+		stones_below[tile] = 1
+		stone_changes += 1
+
+
+func stones_at(place: Vector2) -> float:
+	var tile := _tile_of(place)
+	return stones[tile] if tile >= 0 and tile < stones.size() else 0.0
+
+
+# How much of what lies on top here is clay, as a share.
+func clay_at(place: Vector2) -> float:
+	var tile := _tile_of(place)
+	return clay[tile] if tile >= 0 and tile < clay.size() else 0.0
+
+
+func _tile_of(place: Vector2) -> int:
+	var tiles_across := floori(width / float(CELLS_PER_TILE))
+	var tile := floori(place.y) * tiles_across + floori(place.x)
+	return tile if place.x >= 0.0 and place.x < tiles_across and tile >= 0 and tile < _is_any.size() else -1
+
+
+# So much earth has come to lie on this cell, in tiles. What there is on all cells of a tile buries its stones. INF means that they are gone
+# for good.
+func _bury_stones(x: int, y: int, thick: float) -> void:
+	if stones.is_empty() or thick <= 0.0:
+		return
+	var tile := floori(y / float(CELLS_PER_TILE)) * floori(width / float(CELLS_PER_TILE)) + floori(x / float(CELLS_PER_TILE))
+	if thick == INF:
+		stones_below[tile] = 0
+	if stones[tile] > 0.0:
+		stones[tile] = maxf(stones[tile] - thick / (stones_buried_by * CELLS_PER_TILE * CELLS_PER_TILE), 0.0) if thick < INF else 0.0
+		stone_changes += 1
+
+
+# So much earth has come to lie on this cell, in tiles, and this share of it is clay.
+func _colour(x: int, y: int, thick: float, clay_share: float) -> void:
+	if clay.is_empty() or thick <= 0.0:
+		return
+	var tile := floori(y / float(CELLS_PER_TILE)) * floori(width / float(CELLS_PER_TILE)) + floori(x / float(CELLS_PER_TILE))
+	clay[tile] = lerpf(clay[tile], clay_share, minf(thick / (HIDES * CELLS_PER_TILE * CELLS_PER_TILE), 1.0))
+	grass_changes += 1
 
 
 # How much there is all in all, in cubic tiles.
