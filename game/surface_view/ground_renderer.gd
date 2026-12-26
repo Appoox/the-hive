@@ -7,6 +7,7 @@ extends Node2D
 const GROUND_SHADER := preload("res://game/surface_view/ground.gdshader")
 # The shader has room for this many entrances. Any more would still be there, unseen.
 const MOST_ENTRANCES := 16
+const MOST_PUDDLES := 16
 # How many clods a load falls to for every tile that it spreads.
 const CLODS := 26.0
 
@@ -26,6 +27,11 @@ var _drawn: Array[Vector3] = []
 # they were taken.
 var _earth: ImageTexture
 var _has_earth_moved := true
+# The grass on it, and for which of its changes that is. How full the puddles are drawn, and for how long.
+var _grass: ImageTexture
+var _grass_shows := -1
+var _puddles_show := 0.0
+var _puddle_seconds := 0.0
 # The loads that are just being dropped.
 var _loads := MovingEarth.new()
 var _over := Node2D.new()
@@ -46,6 +52,11 @@ func _ready() -> void:
 	add_child(_over)
 
 
+# Rain has washed some of it off.
+func earth_has_moved() -> void:
+	_has_earth_moved = true
+
+
 # Somebody has dropped a load here, in tiles, that spreads so far.
 func show_drop(place: Vector2, reach: float) -> void:
 	_has_earth_moved = true
@@ -56,6 +67,8 @@ func _process(delta: float) -> void:
 	if not _loads.is_still():
 		_loads.move(delta)
 		_over.queue_redraw()
+	_take_grass()
+	_take_puddles(delta)
 	# An entrance may have been opened or dug wider.
 	var now: Array[Vector3] = []
 	for entrance: Entrance in scene_sim.entrances.slice(0, MOST_ENTRANCES):
@@ -70,6 +83,40 @@ func _process(delta: float) -> void:
 	var filled := _drawn.duplicate()
 	filled.resize(MOST_ENTRANCES)
 	_material.set_shader_parameter("entrances", filled)
+
+
+# How far grass has grown over the earth, whenever that has changed.
+func _take_grass() -> void:
+	var earth := scene_sim.earth
+	if earth.grass_changes == _grass_shows or earth.grass.is_empty():
+		return
+	_grass_shows = earth.grass_changes
+	var image := Image.create_from_data(int(scene_sim.size.x), int(scene_sim.size.y), false, Image.FORMAT_RF, earth.grass.to_byte_array())
+	image.convert(Image.FORMAT_R8)
+	if _grass == null:
+		_grass = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("grass", _grass)
+	else:
+		_grass.update(image)
+
+
+# How large the puddles are now.
+func _take_puddles(delta: float) -> void:
+	if scene_sim.puddle_level > 0.05:
+		_puddle_seconds += delta
+	if scene_sim.puddle_level == _puddles_show and scene_sim.puddle_level <= 0.05:
+		return
+	_puddles_show = scene_sim.puddle_level
+	var shown: Array[Vector4] = []
+	for i in range(mini(scene_sim.puddles.size(), MOST_PUDDLES)):
+		var puddle := scene_sim.puddles[i]
+		if scene_sim.puddle_reach(puddle.z) > 0.0:
+			shown.append(Vector4(puddle.x, puddle.y, scene_sim.puddle_reach(puddle.z), 0.0) * tile_render_size + Vector4(0.0, 0.0, 0.0, i * 7.3))
+	_material.set_shader_parameter("puddle_count", shown.size())
+	shown.resize(MOST_PUDDLES)
+	_material.set_shader_parameter("puddles", shown)
+	_material.set_shader_parameter("puddle_seconds", _puddle_seconds)
+	_material.set_shader_parameter("frozen", 1.0 if scene_sim.is_winter else 0.0)
 
 
 func _take_heights() -> void:

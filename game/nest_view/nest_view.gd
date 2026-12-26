@@ -687,7 +687,7 @@ func _show_weather(delta: float) -> void:
 	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
 		_sky_shows = shows
 		_terrain_renderer.set_look({"sky_colour": _sky_now(), "wet": weather.wet, "soaks_px": maxf(weather.soaks_down, 0.1) * _tile_size})
-		_ground_renderer.set_look({"wet": weather.wet})
+		_ground_renderer.set_look({"wet": weather.wet, "mirror_colour": _sky_now()})
 	if weather.rain > 0.0 and _driver.speed > 0:
 		_rain_seconds += delta
 	if weather.rain != _rain_shown or weather.rain > 0.0:
@@ -1140,6 +1140,9 @@ func _show_events(events: Array[SimEvent]) -> void:
 		elif event.type == SimEvent.Type.SPOIL_DROPPED:
 			var is_yours := event.subject_id == _driver.world.possessed_id
 			_ground_renderer.show_drop(_jaws_of(event), YOUR_LOAD_SPREADS if is_yours else LOAD_SPREADS)
+			_terrain_renderer.earth_has_moved()
+		elif event.type == SimEvent.Type.EARTH_WASHED:
+			_ground_renderer.earth_has_moved()
 			_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())

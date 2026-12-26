@@ -314,7 +314,7 @@ func _values():
 		users[name] = func(): return _driver.world.eating().get(name)
 	for name in ["drop_count", "drop_drinks", "drop_interval", "drink_crumbs", "drink_time", "insect_count", "insect_interval", "insect_pieces", "insect_pieces_far", "pieces_per_ant", "meat_per_larva", "eggs_per_piece", "enough_meat", "drag_speed", "cut_time", "your_pull", "waits_for_help", "calls_for_help", "fresh_lasts", "fresh_fills"]:
 		users[name] = func(): return float(_driver.world.foods().get(name))
-	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots"]:
+	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots", "washes_off", "overgrown_in", "puddles", "in_puddle"]:
 		users[name] = func(): return float(_driver.world.weather().get(name))
 	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:
 		users[name] = func(): return float(_driver.world.seasons().get(name))

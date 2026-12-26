@@ -13,6 +13,15 @@ uniform int entrance_count = 0;
 // is, and a tile, in pixels.
 uniform sampler2D earth : filter_linear, repeat_disable;
 uniform vec2 ground_size_px = vec2(1.0);
+// How far grass has grown over it, from 0 to 1, one texel for every tile.
+uniform sampler2D grass : hint_default_black, filter_linear, repeat_disable;
+// Hollows with water in them: the middle of each (x, y), how far the water reaches now (z), in pixels at 1x zoom,
+// and a number of its own (w). What the sky looks like in them, and whether they are frozen.
+uniform vec4 puddles[16];
+uniform int puddle_count = 0;
+uniform vec4 mirror_colour : source_color = vec4(0.72, 0.78, 0.77, 1.0);
+uniform float puddle_seconds = 0.0;
+uniform float frozen = 0.0;
 uniform float tile_px = 100.0;
 
 uniform vec4 ground_colour : source_color;
@@ -129,7 +138,47 @@ vec3 with_earth(vec2 p, vec3 colour, float tufts, float grain) {
 	float clod_up = value_noise((p + LIGHT_TO * 3.0) / 13.0 + 3.7) - clods + (value_noise((p + LIGHT_TO * 1.4) / 5.0) - value_noise(p / 5.0)) * 0.7;
 	float light = 1.0 + (dot(up, LIGHT_TO) + clod_up * 0.55) * SHADES;
 	vec3 heap = soil_colour.rgb * (0.82 + 0.2 * crumbs + 0.16 * clods) * (1.0 + grain) * light;
+	// Grass comes in tufts, and in the end it is everywhere. One still sees by the light how the ground rises.
+	float grown = texture(grass, p / ground_size_px).r;
+	if (grown > 0.0) {
+		float tuft = tufts * 0.55 + clods * 0.3 + crumbs * 0.15;
+		heap = mix(heap, colour * mix(1.0, light, 0.8), smoothstep(tuft - 0.12, tuft + 0.1, grown * 1.15 - 0.08));
+	}
 	return mix(colour, heap, cover);
+}
+
+// Water that stands in a hollow. Its edge is ragged, and wet mud lies around it.
+vec3 with_puddles(vec2 p, vec3 colour) {
+	for (int i = 0; i < puddle_count; i++) {
+		vec2 off = p - puddles[i].xy;
+		float reach = puddles[i].z;
+		if (dot(off, off) > reach * reach * 2.2) {
+			continue;
+		}
+		float way = value_noise(p / 26.0 + puddles[i].w) * 0.6 + value_noise(p / 9.0 + puddles[i].w) * 0.25;
+		float inside = 1.18 - length(off) / reach - way * 0.62;
+		colour *= 1.0 - 0.38 * smoothstep(-0.32, 0.02, inside) * (1.0 - frozen);
+		float cover = smoothstep(0.0, 0.05, inside);
+		if (cover > 0.0) {
+			// One sees the ground through it, the less the deeper it is, and the sky in it, which is brighter toward
+			// the light. Thin ripples run over that.
+			vec3 bed = colour * mix(0.8, 0.42, smoothstep(0.0, 0.4, inside));
+			float toward_light = dot(off / reach, LIGHT_TO);
+			float sky = 0.24 + 0.4 * smoothstep(-0.9, 0.8, toward_light + (value_noise(p / 37.0 + 1.7) - 0.5) * 0.5);
+			vec2 drift = vec2(puddle_seconds * 0.4, puddle_seconds * 0.23);
+			float ripple = 1.0 - abs(2.0 * value_noise(p / vec2(24.0, 13.0) + drift) - 1.0);
+			ripple = pow(ripple, 9.0) + 0.6 * pow(1.0 - abs(2.0 * value_noise(p / vec2(13.0, 19.0) - drift * 1.3 + 5.0) - 1.0), 11.0);
+			vec3 water = mix(bed, mirror_colour.rgb * vec3(0.94, 1.0, 1.06), sky) + ripple * 0.2;
+			// The bank throws a shadow on it on one side, and on the other its edge shines.
+			float at_edge = 1.0 - smoothstep(0.0, 0.1, inside);
+			water *= 1.0 - 0.5 * at_edge * smoothstep(0.1, -0.7, toward_light);
+			water += 0.3 * (1.0 - smoothstep(0.0, 0.045, inside)) * smoothstep(0.0, 0.7, toward_light);
+			float cracks = smoothstep(0.47, 0.5, value_noise(p / 13.0 + 9.0)) * (1.0 - smoothstep(0.5, 0.53, value_noise(p / 13.0 + 9.0)));
+			vec3 ice = vec3(0.7, 0.8, 0.88) * (0.92 + 0.12 * value_noise(p / 21.0)) + cracks * 0.16;
+			colour = mix(colour, mix(water, ice, frozen), cover * 0.94);
+		}
+	}
+	return colour;
 }
 
 // The hole of an entrance, darkest where it is deepest. `out_from` is how far this is from its middle,
@@ -213,6 +262,9 @@ void fragment() {
 	colour = mix(colour, colour * vec3(1.12, 0.92, 0.72), season.z);
 	colour *= 1.0 + grain;
 	colour = with_earth(p, colour, tufts, grain);
+	if (puddle_count > 0) {
+		colour = with_puddles(p, colour);
+	}
 	if (leaves > 0.0) {
 		vec4 fallen = leaf(p, 30.0, 0.0);
 		colour = mix(colour * (1.0 - 0.3 * leaf(p - vec2(1.6, 2.2), 30.0, 0.0).a), fallen.rgb, fallen.a);

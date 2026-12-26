@@ -23,6 +23,9 @@ const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 # Food lies at least this far from the edge, in tiles, so that it is never half
 # hidden there.
 const EDGE_MARGIN := 3.0
+# Hollows: how far the smallest and the largest reach, in tiles, and what their places come from besides the seed.
+const PUDDLE_REACH := Vector2(0.7, 2.3)
+const PUDDLE_SEED := 4711
 # How often to look for a better place for food before making do with the last.
 const MOST_TRIES := 100
 # Stones and twigs lie at least this far from each other, in tiles, so that ants always
@@ -82,6 +85,12 @@ var food_smell_near: float
 # Where the wind blows to, in radians clockwise from the right.
 var wind := 0.0
 # How long the next empty source has been growing back, in seconds.
+# Hollows in which water stands after a rain: where, and how far each reaches when it is full (z), in tiles. How full
+# they are, from 0 to 1, and how fast one walks through them, as a share (Weather).
+var puddles: Array[Vector3] = []
+var _puddles_for := -1
+var puddle_level := 0.0
+var puddle_pace := 1.0
 # How fast one walks on it now, as a share of the usual, and how much likelier each kind of food is to be what grows
 # next (Seasons).
 var pace := 1.0
@@ -340,6 +349,40 @@ func obstacle_near(place: Vector2) -> Obstacle:
 		return null
 	var index := _obstacle_near[tile.y * int(size.x) + tile.x]
 	return obstacles[index] if index >= 0 else null
+
+
+# There are always the same hollows on the same ground: they come from its seed. They lie away from the line on which
+# entrances open, and from stones and twigs.
+func lay_out_puddles(count: int, seed_number: int) -> void:
+	if puddles.size() == count or _puddles_for == count:
+		return
+	_puddles_for = count
+	puddles.clear()
+	var chance := Rng.new(seed_number + PUDDLE_SEED)
+	for i in range(count):
+		for turn in range(MOST_TRIES):
+			var reach := lerpf(PUDDLE_REACH.x, PUDDLE_REACH.y, chance.next_float())
+			var place := Vector2(chance.float_between(EDGE_MARGIN + reach, size.x - EDGE_MARGIN - reach), chance.float_between(EDGE_MARGIN + reach, size.y - EDGE_MARGIN - reach))
+			if absf(place.y - size.y / 2.0) < reach + OBSTACLE_TO_OPENINGS + 1.0 or obstacles.any(func(obstacle: Obstacle) -> bool: return obstacle.distance_to(place) < reach + 0.3) \
+					or puddles.any(func(other: Vector3) -> bool: return Vector2(other.x, other.y).distance_to(place) < reach + other.z + 1.0):
+				continue
+			puddles.append(Vector3(place.x, place.y, reach))
+			break
+
+
+# How far a puddle that reaches so far when it is full reaches now.
+func puddle_reach(full: float) -> float:
+	return full * sqrt(puddle_level) if puddle_level > 0.05 else 0.0
+
+
+# How fast one walks at this place now, as a share of the usual.
+func pace_at(place: Vector2) -> float:
+	if puddle_level > 0.05 and puddle_pace < 1.0:
+		for puddle in puddles:
+			var off := place - Vector2(puddle.x, puddle.y)
+			if absf(off.x) < puddle.z and off.length() < puddle_reach(puddle.z):
+				return pace * puddle_pace
+	return pace
 
 
 # How high the ground is at a place, in tiles: on a stone or a twig, or on a heap of earth.

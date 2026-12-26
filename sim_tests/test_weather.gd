@@ -367,3 +367,74 @@ func test_the_same_seed_rains_alike():
 		_tick(30.0)
 		sums.append([hash(nest.terrain.water.cells), world.rng_state(), world.weather().left])
 	assert_eq(sums[0], sums[1])
+
+
+# --- What it does to the ground outside ------------------------------------------------------------
+
+func test_rain_washes_heaps_flatter_and_wider():
+	tuning["weather"].merge({"washes_off": 0.2, "overgrown_in": 0.0, "rain_lasts": 40.0}, true)
+	_build()
+	var place := surface.entrances[0].place + Vector2(9.0, 9.0)
+	for i in range(30):
+		surface.pour(place, 0.12)
+	var high := surface.earth.height_at(place)
+	var beside := surface.earth.height_at(place + Vector2(2.1, 0.0))
+	var all := surface.earth.amount()
+	_let_it_rain()
+	world.weather().left = 40.0
+	_tick(50.0)
+	assert_lt(surface.earth.height_at(place), high * 0.85, "its top is lower")
+	assert_gt(surface.earth.height_at(place), high * 0.5)
+	assert_gte(surface.earth.height_at(place + Vector2(2.1, 0.0)), beside)
+	assert_lt(surface.earth.amount(), all)
+	assert_gt(surface.earth.amount(), all * 0.6)
+
+
+func test_a_wall_needs_fresh_earth_after_enough_rain():
+	tuning["weather"].merge({"washes_off": 0.12, "overgrown_in": 0.0, "rain_lasts": 45.0}, true)
+	_build()
+	var entrance := surface.entrances[0]
+	var rains := 0
+	while world.weather().open_share(entrance, surface.earth) < 0.1 and rains < 40:
+		for i in range(roundi(45.0 / Weather.SHAPES_EVERY)):
+			surface.earth.wash(0.12 * Weather.SHAPES_EVERY / 45.0, surface.entrances)
+		rains += 1
+	assert_between(rains, 5, 25, "after %d rains the first wall has gaps" % rains)
+
+
+func test_grass_grows_over_an_old_heap_and_holds_it():
+	tuning["weather"].merge({"washes_off": 0.5, "overgrown_in": 20.0}, true)
+	_build()
+	var place := surface.entrances[0].place + Vector2(9.0, 9.0)
+	for i in range(20):
+		surface.pour(place, 0.12)
+	assert_eq(surface.earth.grass_at(place), 0.0)
+	_tick(30.0)
+	assert_eq(surface.earth.grass_at(place), 1.0)
+	var high := surface.earth.height_at(place)
+	_let_it_rain()
+	_tick(30.0)
+	assert_almost_eq(surface.earth.height_at(place), high, 0.02)
+	surface.pour(place, 0.05)
+	assert_eq(surface.earth.grass_at(place), 0.0, "fresh earth lies over it")
+
+
+func test_water_stands_in_hollows_for_a_while():
+	tuning["weather"].merge({"puddles": 6, "in_puddle": 0.4}, true)
+	_build()
+	_tick(0.1)
+	assert_eq(surface.puddles.size(), 6)
+	var puddle := surface.puddles[0]
+	var middle := Vector2(puddle.x, puddle.y)
+	assert_eq(surface.pace_at(middle), 1.0)
+	_let_it_rain()
+	_tick(35.0)
+	assert_eq(surface.pace_at(middle), 0.4)
+	assert_eq(surface.pace_at(middle + Vector2(puddle.z + 0.5, 0.0)), 1.0)
+	world.weather().left = 0.1
+	_tick(120.0)
+	assert_eq(surface.pace_at(middle), 1.0)
+	# Always the same ones on the same ground.
+	var again := World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+	again.tick(TickInput.away())
+	assert_eq(again.surface.puddles, surface.puddles)

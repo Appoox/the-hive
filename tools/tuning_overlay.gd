@@ -328,6 +328,8 @@ const SLIDERS := {
 			["weather", "softens", 0.1, 1.0, 0.05, "x"],
 			["weather", "soaks_down", 0.0, 60.0, 1.0, " tiles"],
 			["weather", "dries_in", 10.0, 600.0, 10.0, " s"],
+			["weather", "puddles", 0, 16, 1, ""],
+			["weather", "in_puddle", 0.1, 1.0, 0.05, "x"],
 		],
 		"flood": [
 			["weather", "runs_in", 0.0, 2.0, 0.05, " tiles/s"],
@@ -349,6 +351,8 @@ const SLIDERS := {
 			["seasons", "autumn_growth", 0.0, 4.0, 0.1, "x"],
 		],
 		"cold": [
+			["weather", "washes_off", 0.0, 1.0, 0.02, "x"],
+			["weather", "overgrown_in", 0.0, 3600.0, 60.0, " s"],
 			["seasons", "winter_hunger", 0.1, 2.0, 0.05, "x"],
 			["seasons", "cold_drains", 0.5, 20.0, 0.5, "x"],
 			["seasons", "winter_speed", 0.2, 1.0, 0.05, "x"],

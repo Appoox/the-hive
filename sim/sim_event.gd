@@ -43,6 +43,7 @@ enum Type {
 	RAIN_BEGAN,
 	RAIN_ENDED,
 	LARVA_DROWNED,
+	EARTH_WASHED,
 }
 
 var type: Type

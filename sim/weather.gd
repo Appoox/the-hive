@@ -8,7 +8,8 @@ extends RefCounted
 # The keys this class reads from the "weather" section of data/tuning.json: those that must be above 0, and
 # those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["rain_every", "rain_lasts", "dries_in", "scent_in_rain", "wall", "softens", "in_water"]
-const ZERO_OR_MORE: Array[String] = ["first_rain", "clouds_before", "soaks_down", "outings_in_rain", "runs_in", "seeps", "drowns_in", "rots"]
+const ZERO_OR_MORE: Array[String] = ["first_rain", "clouds_before", "soaks_down", "outings_in_rain", "runs_in", "seeps", "drowns_in", "rots",
+	"washes_off", "overgrown_in", "puddles", "in_puddle"]
 # It rains so much shorter or longer than usual, and the time between two rains is as uneven.
 const UNEVEN := Vector2(0.65, 1.35)
 # How long rain takes to get as hard as it gets, and to stop, and until the ground is soaked, in seconds.
@@ -23,6 +24,12 @@ const GAP := 0.15
 const DIRECTIONS := 16
 const WALL_REACHES := 2.2
 const WALL_STEP := 0.2
+# How often the ground outside changes, in seconds.
+const SHAPES_EVERY := 2.0
+# In how many seconds of hard rain the hollows are full. And they are empty again so many times as fast as the
+# ground is dry.
+const FILLS_IN := 30.0
+const EMPTIES := 0.8
 # What falls straight into the hole gets in in any case, as a share of what runs in where there is no wall.
 const FALLS_IN := 0.05
 # While it pours the soil around the nest is soaked too, and water seeps away only so fast, as a share.
@@ -63,6 +70,14 @@ var in_water := 1.0
 var drowns_in := 0.0
 # How many crumbs rot in a second in each store that is under water.
 var rots := 0.0
+# How much of every heap of earth outside a rain washes off that lasts as long as usual, as a share. And in how
+# many seconds grass has grown over one that nobody drops anything on.
+var washes_off := 0.0
+var overgrown_in := 0.0
+# How many hollows there are outside in which water stands after a rain, and how fast one walks through them, as a
+# share.
+var puddles := 0.0
+var in_puddle := 1.0
 
 # How much of the way around each entrance is open to water, from 0 to 1, by its ID. And the same for each
 # direction, one entrance after the other, for showing it.
@@ -71,6 +86,7 @@ var openings := PackedFloat32Array()
 var has_gaps := false
 var _until_look := 0.0
 var _rot_due := 0.0
+var _until_shape := SHAPES_EVERY
 # Whether another one says when it rains (follow).
 var _is_led := false
 
@@ -119,6 +135,27 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			open_shares[entrance.id] = open_share(entrance, world.surface.earth)
 	_run_in(world, dt)
 	_let_rot(world, dt)
+	_shape(world, dt)
+
+
+# What it does to the ground outside, once in a while, because that is much to work out.
+func _shape(world: World, dt: float) -> void:
+	var surface := world.surface
+	if pours() > 0.0:
+		surface.puddle_level = minf(surface.puddle_level + pours() * dt / FILLS_IN, 1.0)
+	elif not world.seasons().is_winter():  # Then they are frozen.
+		surface.puddle_level = maxf(surface.puddle_level - dt / dries_in * EMPTIES, 0.0)
+	surface.puddle_pace = 1.0 if world.seasons().is_winter() else in_puddle
+	surface.lay_out_puddles(roundi(puddles), world.world_seed)
+	_until_shape -= dt
+	if _until_shape > 0.0:
+		return
+	_until_shape = SHAPES_EVERY
+	if pours() > 0.0 and washes_off > 0.0:
+		surface.earth.wash(washes_off * pours() * SHAPES_EVERY / rain_lasts, surface.entrances)
+		world.report(SimEvent.Type.EARTH_WASHED, surface.id, surface.size / 2.0, -1)
+	elif overgrown_in > 0.0 and world.seasons().growth() > 0.0:
+		surface.earth.grow(SHAPES_EVERY / overgrown_in)
 
 
 # The rain comes and goes.

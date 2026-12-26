@@ -8,6 +8,9 @@
 # hole just by dropping what they carry a little way off, as real ones do. Ants and the worm climb
 # over all of it, as over a stone (Obstacle).
 #
+# Rain washes it flatter and wider bit by bit (wash). But where nobody drops anything for a while grass grows over
+# it, and that holds it (grow).
+#
 # The heights are kept for the middle of every cell of a grid that is finer than tiles, and go over
 # evenly in between.
 class_name EarthField
@@ -22,6 +25,10 @@ const LOOKS_AROUND := 2.5
 const CLEAR := 0.12
 # How far apart an ant feels how steep it is, in tiles.
 const FEET_APART := 0.6
+# When rain takes a share off a heap, so many times that share of the steps between two places is evened out. Less
+# than this, in tiles, is gone.
+const SPREADS := 2.5
+const THINNEST := 0.012
 
 var width := 0
 var height := 0
@@ -32,6 +39,10 @@ var steepness := 0.6
 # For every tile whether there is any on it or right beside it, so that nobody has to look closer
 # where there is none. And nowhere has it ever been higher than this.
 var _is_any := PackedByteArray()
+# How far grass has grown over it, from 0 to 1, for every tile.
+var grass := PackedFloat32Array()
+# Goes up whenever grass has grown or gone, so that whoever draws it can tell.
+var grass_changes := 0
 var _highest := 0.0
 
 
@@ -42,6 +53,7 @@ static func bare(size: Vector2, how_steep: float) -> EarthField:
 	field.height = int(size.y) * CELLS_PER_TILE
 	field.heights.resize(field.width * field.height)
 	field._is_any.resize(int(size.x) * int(size.y))
+	field.grass.resize(field._is_any.size())
 	field.steepness = how_steep
 	return field
 
@@ -139,6 +151,7 @@ func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[
 					heights[y * width + x] = high
 					_highest = maxf(_highest, high)
 					_note(x, y)
+					_bury_grass(x, y)
 			k += 1
 	return true
 
@@ -158,6 +171,65 @@ func keep_clear(entrance: Entrance) -> void:
 			var i := y * width + x
 			if heights[i] > 0.0:
 				heights[i] = minf(heights[i], _highest_beside(entrance, x, y))
+
+
+# Rain takes this share off the top of every heap, but not where grass holds it. Most of that comes to lie right
+# beside, so heaps get flatter and wider, and some is gone for good.
+func wash(share: float, entrances: Array[Entrance]) -> void:
+	_make_room_for_grass()
+	var before := heights.duplicate()
+	var tiles_across := floori(width / float(CELLS_PER_TILE))
+	for tile in range(_is_any.size()):
+		if _is_any[tile] == 0:
+			continue
+		var bare_share := share * (1.0 - grass[tile])
+		if bare_share <= 0.0:
+			continue
+		var corner := Vector2i(tile % tiles_across, floori(float(tile) / tiles_across)) * CELLS_PER_TILE
+		for y in range(maxi(corner.y, 1), mini(corner.y + CELLS_PER_TILE, height - 1)):
+			for x in range(maxi(corner.x, 1), mini(corner.x + CELLS_PER_TILE, width - 1)):
+				var i := y * width + x
+				var around := (before[i - 1] + before[i + 1] + before[i - width] + before[i + width]) / 4.0
+				var high := lerpf(before[i], around, minf(bare_share * SPREADS, 0.9)) * (1.0 - bare_share)
+				if high < THINNEST:
+					heights[i] = 0.0
+				else:
+					heights[i] = high
+					if before[i] == 0.0:
+						_note(x, y)
+	for entrance in entrances:
+		keep_clear(entrance)
+
+
+# Grass spreads over whatever nobody has dropped anything on, by this share.
+func grow(share: float) -> void:
+	_make_room_for_grass()
+	for tile in range(_is_any.size()):
+		if _is_any[tile] == 1 and grass[tile] < 1.0:
+			grass[tile] = minf(grass[tile] + share, 1.0)
+	grass_changes += 1
+
+
+# How far it has grown over the tile that this place is in.
+func grass_at(place: Vector2) -> float:
+	var tiles_across := floori(width / float(CELLS_PER_TILE))
+	var tile := floori(place.y) * tiles_across + floori(place.x)
+	return grass[tile] if tile >= 0 and tile < grass.size() else 0.0
+
+
+# A colony from before there was any.
+func _make_room_for_grass() -> void:
+	if grass.size() != _is_any.size():
+		grass.resize(_is_any.size())
+
+
+# Fresh earth lies over it.
+func _bury_grass(x: int, y: int) -> void:
+	_make_room_for_grass()
+	var tile := floori(y / float(CELLS_PER_TILE)) * floori(width / float(CELLS_PER_TILE)) + floori(x / float(CELLS_PER_TILE))
+	if grass[tile] > 0.0:
+		grass[tile] = 0.0
+		grass_changes += 1
 
 
 # How much there is all in all, in cubic tiles.
