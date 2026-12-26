@@ -294,8 +294,9 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 	if ant.is_on_surface():
 		var way := field.way_from(ant.square, ant.segment_index)
 		if way == DistanceField.Way.ACROSS:
-			if _face_gap(ant, dt):
-				var landing := field.landing_from(ant.square, ant.segment_index)
+			var landing := field.landing_from(ant.square, ant.segment_index)
+			# If there is no wall any more where it would land, it waits until the way has been worked out again.
+			if _is_still_there(terrain, landing) and _face_gap(ant, dt):
 				# Where the way on from there is another step, it goes on the way it was
 				# going, as _place_across() explains.
 				landing["facing_sign"] = _facing_along(field.way_from(landing["square"], landing["index"]), -ant.facing_sign)
@@ -821,6 +822,11 @@ func _attach(ant: Ant, terrain: Terrain, found: Dictionary) -> void:
 
 func _segment(ant: Ant, terrain: Terrain) -> Surface.Segment:
 	return Surface.segments_in(terrain, ant.square)[ant.segment_index]
+
+
+# Whether a place on the outline is one now. The ground may have changed since somebody noted it.
+func _is_still_there(terrain: Terrain, spot: Dictionary) -> bool:
+	return spot["index"] < Surface.segments_in(terrain, spot["square"]).size()
 
 
 # The piece of outline that a place lies on, as Surface.nearest() returns one.

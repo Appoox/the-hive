@@ -283,6 +283,21 @@ func test_a_fast_ant_does_not_run_past_the_place_to_step_across():
 		assert_lt(_follow(movement, ant, terrain, field, 100), 100, "from x = %d" % x)
 
 
+# Ways are not worked out again in the same moment as the ground changes, so one may lead across to a wall that somebody has just dug away.
+func test_it_does_not_step_across_to_a_wall_that_is_gone():
+	var terrain := _terrain(TUNNEL_MAP)
+	var movement := _movement()
+	var field := DistanceField.to(terrain, Vector2(6.0, 1.5), movement.step_across_reach, movement.step_cost())
+	var ant := Ant.new(1)
+	movement.place(ant, terrain, Vector2(6.0, 2.5))
+	terrain.hollow_out(Vector2(6.0, 1.5), 0.9)
+	assert_eq(Surface.segments_in(terrain, field.landing_from(ant.square, ant.segment_index)["square"]).size(), 0, "that is what it would step to")
+	for i in range(40):
+		movement.follow(ant, terrain, field, DT)
+	assert_false(ant.crossing)
+	assert_almost_eq(ant.position, Vector2(6.0, 2.5), Vector2(PIECE, 1e-3), "it waits until the way is worked out again")
+
+
 func test_an_ant_with_no_way_there_stays_where_it_is():
 	var terrain := _terrain(APART_MAP)
 	var movement := _movement()
