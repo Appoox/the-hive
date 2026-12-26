@@ -463,6 +463,16 @@ func test_yours_drinks_at_a_tap():
 	assert_eq(world.deed(), Handling.Deed.NONE, "that is all it can hold")
 
 
+func test_after_a_drink_yours_lays_a_trail_only_on_its_way_home():
+	_put_out(_home() + FAR)
+	ant.has_drunk = true
+	var away := (ant.position - _home()).normalized()
+	_tick(1.0, TickInput.new(away))
+	assert_eq(surface.forage_scent.at(ant.position - away), 0.0)
+	_tick(1.0, TickInput.new(-away))
+	assert_gt(surface.forage_scent.at(ant.position + away), 0.0)
+
+
 func test_yours_brings_meat_to_the_larder_the_larvae_and_the_queen():
 	var larder := world.foods().larder_of(nest)
 	world.movement().place(ant, nest.terrain, larder.place)

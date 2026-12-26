@@ -385,7 +385,10 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 # An ant that carries food lays scent along its way, in the nest too (DESIGN.md
 # §5.2). `nose` is where it has got to, `walked` tiles from where it was.
 func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
-	if ant.has_food() or ant.has_drunk:
+	# The player may look for something else after a drink. That makes a trail only on the way home.
+	var strays := ant.is_steered and ant.carried == Ant.Carried.NOTHING and scene is SurfaceSim \
+		and ant.move_intent.dot((scene as SurfaceSim).nearest_entrance(ant.position).place - ant.position) <= 0.0
+	if (ant.has_food() or ant.has_drunk) and not strays:
 		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
 		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
 			strength *= calls_for_help
