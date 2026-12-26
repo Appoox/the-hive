@@ -7,6 +7,9 @@ extends Node2D
 const GROUND_SHADER := preload("res://game/surface_view/ground.gdshader")
 # The shader has room for this many entrances. Any more would still be there, unseen.
 const MOST_ENTRANCES := 16
+# When something breaks through: from how many places around it earth is thrown, and how far, in tiles.
+const BURSTS := 7
+const BURST_REACH := 1.3
 const MOST_PUDDLES := 16
 # How many clods a load falls to for every tile that it spreads.
 const CLODS := 26.0
@@ -66,6 +69,13 @@ func show_drop(place: Vector2, reach: float) -> void:
 	_loads.spill(place, reach, roundi(CLODS * reach))
 
 
+# Something large breaks through the ground here (Raids): earth flies all around.
+func show_burst(place: Vector2) -> void:
+	_has_earth_moved = true
+	for i in range(BURSTS):
+		_loads.spill(place + Vector2.from_angle(i * TAU / BURSTS) * BURST_REACH * 0.5, BURST_REACH, CLODS)
+
+
 func _process(delta: float) -> void:
 	if not _loads.is_still():
 		_loads.move(delta)
@@ -76,7 +86,9 @@ func _process(delta: float) -> void:
 	# An entrance may have been opened or dug wider.
 	var now: Array[Vector3] = []
 	for entrance: Entrance in scene_sim.entrances.slice(0, MOST_ENTRANCES):
-		now.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius) * tile_render_size)
+		if not entrance.is_fallen_in:
+			# One that is falling in gets narrower.
+			now.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius * (1.0 - 0.45 * snappedf(entrance.fallen, 0.05))) * tile_render_size)
 	if _has_earth_moved or now != _drawn:
 		_take_heights()
 	if now == _drawn:

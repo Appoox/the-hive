@@ -4,7 +4,8 @@
 //
 // UV.x runs along the body in tiles, from the snout, and UV.y across it from -1 to 1. COLOR.rg
 // is the direction in which UV.y grows on the screen, from 0 to 1 instead of from -1 to 1, and
-// COLOR.b how thick the body is there, from its middle to its side, in tiles.
+// COLOR.b how thick the body is there, from its middle to its side, in tiles. COLOR.a is how much light falls on
+// it there: outside there is less and less where it goes down a hole. In the nest it is how much one sees of it.
 shader_type canvas_item;
 
 uniform vec4 back_colour : source_color;
@@ -56,5 +57,10 @@ void fragment() {
 	float edge = EDGE_WIDTH / max(COLOR.b, 0.02);
 	skin = mix(skin, edge_colour.rgb, smoothstep(1.0 - edge * 1.6, 1.0 - edge * 0.6, abs(across)));
 	float faded = 1.0 - smoothstep(1.0 - fwidth(across) * 1.3, 1.0, abs(across));
-	COLOR = vec4(skin, faded);
+	if (is_from_above) {
+		skin *= mix(0.05, 1.0, smoothstep(0.05, 1.0, COLOR.a));
+		COLOR = vec4(skin, faded * smoothstep(0.0, 0.18, COLOR.a));
+	} else {
+		COLOR = vec4(skin, faded * COLOR.a);
+	}
 }

@@ -1,4 +1,4 @@
-# A worm that comes through the ground, one that digs through a closed tunnel, what is left of the dead, and the ant that comes to fetch you. args: out=<dir> for pictures
+# A worm that digs in from above, one that gets away through the ground, what is left of the dead, and the ant that comes to fetch you. args: out=<dir> for pictures
 extends SceneTree
 var checks := 0; var failed := 0; var out := ""; var view; var world: World
 func ok(yes: bool, what: String, seen = "") -> void:
@@ -7,11 +7,14 @@ func ok(yes: bool, what: String, seen = "") -> void:
 func frames(n: int) -> void: for i in range(n): await process_frame
 func shot(name: String) -> void: if out != "": await frames(2); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
 func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.terrain, at)
+# Nothing is drawn meanwhile: that is most of what it costs.
 func run_until(is_so: Callable, seconds: float) -> bool:
+	RenderingServer.render_loop_enabled = false
 	for i in range(roundi(seconds * 20)):
-		if is_so.call(): return true
+		if is_so.call(): break
 		world.tick(view._driver.input)
 		if i % 20 == 0: await process_frame
+	RenderingServer.render_loop_enabled = true
 	return is_so.call()
 func _initialize() -> void: run()
 func run() -> void:
@@ -20,10 +23,15 @@ func run() -> void:
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(30)
 	world = view._driver.world; var nest := world.nest; world.raids().next_in = 1e9; world.colony.food = 900.0; var ant := world.find_ant(world.possessed_id)
 	world.raids()._tuning["digs_from"] = 1; world.raids()._tuning["digs_chance"] = 1.0
-	print("--- through the ground"); world.raids().visits = 6; var send := TickInput.new(); send.send_worm = true; world.tick(send); await frames(8); var worm := world.raids().worm
-	ok(worm != null and worm.is_in_ground(), "it comes from the side of the map", worm.mouth() if worm != null else ""); if worm == null: quit(1); return
-	await run_until(func() -> bool: return absf(worm.mouth().x - nest.nursery.x) < 10.0, 90.0)
-	put(ant, worm.mouth() + (Vector2(6, 0) if worm.mouth().x < nest.nursery.x else Vector2(-6, 0))); view._camera.jump(); await frames(30); await shot("digging_1"); await frames(20); await shot("digging_2")
+	print("--- from above"); world.raids().visits = 6; var send := TickInput.new(); send.send_worm = true; world.tick(send); await frames(8); var worm := world.raids().worm
+	ok(worm != null and worm.head.scene_id == SceneSim.SceneId.SURFACE and worm.digs_in, "it comes over the ground, and means to dig", worm.head.position if worm != null else ""); if worm == null: quit(1); return
+	var line: Vector2 = world.surface.entrances[0].place; worm.entrance_id = 0; worm.head.position = line + Vector2(-8, 4); worm.path.clear(); worm.path_scenes.clear(); worm.drag_body()
+	ant.is_steered = true; ant.entrance_id = 0; world.go_out(ant); ant.position = line + Vector2(1.5, 5.5); world.daytime.hour = 0.3; view._camera.jump()
+	ok(await run_until(func() -> bool: return worm.state == Worm.State.SEARCHING, 20.0), "it noses about above the nest"); await run_until(func() -> bool: return false, 4.0); view._camera.jump(); await frames(12); await shot("searching")
+	ok(await run_until(func() -> bool: ant.position = line + Vector2(1.5, 5.5); return worm.state == Worm.State.DIGGING, 40.0), "it digs in where the earth is loose", "after %.1f s" % worm.searched); await frames(3); await shot("breaks_in")
+	ok(nest.entrances.size() == 2 and nest.entrances[1].is_worms, "that is a new entrance", nest.entrances.map(func(e): return snappedf(e.x, 0.1))); await frames(20); await shot("hole")
+	world.come_in(ant); await run_until(func() -> bool: return worm.mouth().y > 6.0, 40.0)
+	put(ant, worm.mouth() + (Vector2(6, 0) if worm.mouth().x < 30.0 else Vector2(-6, 0))); view._camera.jump(); await frames(30); await shot("digging_1"); await frames(20); await shot("digging_2")
 	var drawn: WormRenderer = view._worm_renderers[0]; var least := INF; var most := -INF; var cracks := 0
 	for i in range(100):
 		await process_frame

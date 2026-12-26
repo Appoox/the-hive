@@ -71,6 +71,8 @@ func _draw_rills() -> void:
 	if pours <= 0.0:
 		return
 	for entrance in scene_sim.entrances:
+		if entrance.is_fallen_in:
+			continue
 		for i in range(Weather.DIRECTIONS):
 			var index := entrance.id * Weather.DIRECTIONS + i
 			var opening: float = weather.openings[index] if index < weather.openings.size() else 0.0

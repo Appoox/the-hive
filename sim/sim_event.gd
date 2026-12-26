@@ -48,6 +48,7 @@ enum Type {
 	ANT_GOT_STIFF,
 	ANT_WOKE_UP,
 	SNOW_DUG,
+	WORM_BROKE_GROUND,
 }
 
 var type: Type

@@ -646,6 +646,7 @@ func _lay_out() -> void:
 		if shown != _terrain_renderer and shown != _ant_renderers[SceneSim.SceneId.NEST]:
 			shown.modulate.a = _tipping.nest_shows()
 	_terrain_renderer.set_look({"sky_opacity": 0.0, "closes": 1.0 - _tipping.nest_shows()})
+	_worm_renderers[SceneSim.SceneId.NEST].rim_shows = 1.0 - smoothstep(0.0, 0.15, _tipping.share)
 	var view := Rect2(_camera.position - _camera.view_size(), _camera.view_size() * 2.0)
 	_sky.polygon = PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
 
@@ -672,6 +673,7 @@ func _stop_tipping() -> void:
 	for shown in _layers[SceneSim.SceneId.NEST].get_children():
 		shown.modulate.a = 1.0
 	_terrain_renderer.set_look({"sky_opacity": 1.0, "closes": 0.0})
+	_worm_renderers[SceneSim.SceneId.NEST].rim_shows = 1.0
 	_show_only(_shown_scene)
 	_cover_view()
 
@@ -1178,6 +1180,9 @@ func _show_events(events: Array[SimEvent]) -> void:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
 				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+		elif event.type == SimEvent.Type.WORM_BROKE_GROUND:
+			_ground_renderer.show_burst(event.position)
+			_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.WORM_DUG:
 			_terrain_renderer.rebuild_around(event.position, Worm.RADIUS.y + Raids.WIDER)
 		elif event.type == SimEvent.Type.SPOIL_DROPPED:

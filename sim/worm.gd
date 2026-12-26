@@ -15,6 +15,7 @@ enum State {
 	SINKING,  # Into the ground there.
 	DEAD,
 	DIGGING,  # Through the ground, or through a tunnel that has been closed.
+	SEARCHING,  # Above the nest, for a place where the earth is loose enough to dig in.
 }
 # What it is after.
 #
@@ -78,9 +79,14 @@ var sunk := 0.0
 var dead_for := 0.0
 var remains: Remains
 var faded_for := 0.0
-# Where its tunnel begins, if it has come through the ground: at the side of the nest's map, in
-# tiles. Else Vector2.INF.
-var hole := Vector2.INF
+# Whether it is large enough to dig through the ground, and whether it means to come in that way. Then it looks for loose
+# earth above the nest: for how long already, in seconds, and where it looks next, on the surface, in tiles.
+var can_dig := false
+var digs_in := false
+var searched := 0.0
+var looks_at := Vector2.INF
+# Whether it digs its way up and out again.
+var is_digging_out := false
 # While it digs: where to, where its last bite was, both in tiles, and on which side it goes past a
 # rock, 1 or -1. And the closed tunnel that it digs through, or null if it is out in the ground.
 var goal := Vector2.ZERO
@@ -128,7 +134,10 @@ func come_back() -> void:
 	bite_rest = 0.0
 	entrance_id = -1
 	is_on_trail = false
-	hole = Vector2.INF
+	digs_in = false
+	searched = 0.0
+	looks_at = Vector2.INF
+	is_digging_out = false
 	closed = null
 	head.stride_left = 0.0
 
@@ -138,9 +147,10 @@ func is_alive() -> bool:
 	return state != State.DEAD
 
 
-# Whether it is out in the ground, where nobody can see it or get at it.
+# Whether it is on its way in through the ground, where nobody in the nest can see it or get at it. On its way out its tail
+# is still among them.
 func is_in_ground() -> bool:
-	return state == State.DIGGING and closed == null
+	return state == State.DIGGING and closed == null and not is_digging_out
 
 
 # Notes down where the head has got to, and forgets what is further back than its tail.

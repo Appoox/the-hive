@@ -91,8 +91,15 @@ const THRUST_EVERY := 0.9
 # that up, in seconds.
 const LINED_UP := 1.9
 const LINES_UP_IN := 0.5
-# Where the rest of it is still in the ground it gets thinner over so many tiles.
-const OUT_OF_EARTH := 0.7
+# Outside, where it goes down a hole, it gets darker over so many tiles, and thinner by this share.
+const GOES_DOWN := 0.8
+const DOWN_THIN := 0.78
+# In the nest one still sees what lies outside on the ground close to the hole, from the side. It fades from so many tiles
+# away from the middle of the hole to so many.
+const OVER_THE_RIM := Vector2(1.0, 2.2)
+# What lies further back there is seen this much higher for each tile, or a body that lies straight away from the hole would be
+# squeezed into one point.
+const TOWARD_HORIZON := 0.4
 # How closely it looks for where the ground ends ahead of it, in tiles.
 const FEELS_EVERY := 0.1
 # It goes from 0, when its head strikes, to 1. Until the first of these it shovels, and until the
@@ -142,6 +149,9 @@ var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
 # How long an ant is, in tiles.
 var ant_length := 0.0
+# How much one sees in the nest of what lies over the rim, from 0 to 1: nothing any more once the view tips over, because then
+# one sees the ground itself.
+var rim_shows := 1.0
 
 # Its body as it was before the last tick and as it is now, by the number of the place, and
 # how far its head has come, in tiles, both times.
@@ -200,6 +210,10 @@ var _middles := PackedVector2Array()
 var _sides := PackedVector2Array()
 var _radii := PackedFloat32Array()
 var _away := PackedFloat32Array()
+# How much light falls on it there, from 0, down in a hole, to 1. In the nest: how much one sees of it there, over the rim.
+var _in_light := PackedFloat32Array()
+# The same for each place of its body, by its number.
+var _opacity := PackedFloat32Array()
 var _has_head := false
 var _under := Node2D.new()
 var _body := Node2D.new()
@@ -271,9 +285,27 @@ func _look() -> void:
 	for place in worm.body(scene_sim.id, PLACES):
 		_now[int(place.z)] = Vector2(place.x, place.y)
 	if not is_outside:
+		_look_over_the_rim(worm)
 		_feel_walls(worm, step)
 		_look_at_ground(worm)
 	_look_at_mouth(worm)
+
+
+# What lies outside, close to the hole, as it is seen from the nest: from the side, on the ground.
+func _look_over_the_rim(worm: Worm) -> void:
+	var surface := driver.world.surface
+	var first := surface.entrances[0]
+	_opacity.resize(PLACES)
+	_opacity.fill(1.0)
+	for place in worm.body(SceneSim.SceneId.SURFACE, PLACES):
+		var there := Vector2(place.x, place.y)
+		var away := there.distance_to(surface.nearest_entrance(there).place)
+		if away >= OVER_THE_RIM.y:
+			continue
+		var number := int(place.z)
+		_opacity[number] = 1.0 - smoothstep(OVER_THE_RIM.x, OVER_THE_RIM.y, away)
+		var high := surface.earth.height_at(Vector2(there.x, first.place.y)) + worm.radius + TOWARD_HORIZON * absf(there.y - first.place.y)
+		_now[number] = Vector2(there.x - first.place.x + first.x, -high)
 
 
 # What it has dug since the last tick, and what is ahead of it.
@@ -314,7 +346,7 @@ func _feel_walls(worm: Worm, step: Vector2) -> void:
 	for number in range(PLACES):
 		_room[number] = 0.0
 		_is_in_own[number] = 0.0
-		if not (_now.has(number) and _now.has(number + 1)):
+		if not (_now.has(number) and _now.has(number + 1)) or _now[number].y < 0.0:
 			continue
 		var away := (_now[number] - _now[number + 1]).normalized().orthogonal() * _wall_at(_come - number * spacing)
 		var close := away * (worm.radius + Raids.WIDER + 0.14)
@@ -580,6 +612,7 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 	_sides.clear()
 	_radii.clear()
 	_away.clear()
+	_in_light.clear()
 	var spacing := worm.length / (PLACES - 1)
 	# With hunger it gets thinner.
 	var withered := lerpf(1.0, HUNGRY_THIN, worm.weakness())
@@ -601,13 +634,23 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 		for share: float in [0.25, 0.5, 0.72, 0.88, 0.97, 1.0]:
 			line.insert(0, places[0] + ahead * AHEAD * worm.radius * share)
 			_away.insert(0, -AHEAD * worm.radius * share)
-	# What is still in the ground at the side of the map, where it comes from, nobody can see.
-	var is_cut := scene_sim.id == SceneSim.SceneId.NEST and worm.hole != Vector2.INF and first + places.size() < PLACES
+	# Outside, the rest of it is down in a hole wherever its body ends too soon.
+	var is_outside := scene_sim.id == SceneSim.SceneId.SURFACE
+	var is_front_down := is_outside and first > 0
+	var is_back_down := is_outside and first + places.size() < PLACES
 	for i in range(line.size()):
-		var from_cut := (_away[-1] - _away[i]) / OUT_OF_EARTH if is_cut else 1.0
+		var out := 1.0
+		if not is_outside and line[i].y < 0.0:
+			var number := clampf(_away[i] / spacing, 0.0, PLACES - 1.0)
+			out = lerpf(_opacity[floori(number)], _opacity[ceili(number)], fposmod(number, 1.0)) * rim_shows
+		if is_front_down:
+			out = minf(out, (_away[i] - _away[0]) / GOES_DOWN)
+		if is_back_down:
+			out = minf(out, (_away[-1] - _away[i]) / GOES_DOWN)
+		_in_light.append(out)
 		_sides.append((line[maxi(i - 1, 0)] - line[mini(i + 1, line.size() - 1)]).normalized().orthogonal())
 		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(line[i])) \
-			* sqrt(1.0 - (1.0 - minf(from_cut, 1.0)) ** 2.0))
+			* (lerpf(DOWN_THIN, 1.0, out) if is_outside else 1.0))
 	_middles = line
 
 
@@ -656,7 +699,14 @@ func _draw() -> void:
 		# On a stone its shadow lies on that, or falls down beside it, as those of the ants do. From one
 		# place to the next it changes only gently, or the line would fold over itself.
 		var falls := PackedVector2Array()
-		for i in range(4, _middles.size() - 2):
+		# What is down in a hole has none.
+		var from := 4
+		var to := _middles.size() - 2
+		while from < to and _in_light[from] < 0.7:
+			from += 1
+		while to > from and _in_light[to - 1] < 0.7:
+			to -= 1
+		for i in range(from, to):
 			falls.append(Footing.shadow_of(_middles[i], _ground_height(_middles[i]) + _radii[i], scene_sim as SurfaceSim))
 		var shadow := PackedVector2Array()
 		for i in range(falls.size()):
@@ -665,7 +715,7 @@ func _draw() -> void:
 			var last := mini(i + SHADOW_EASED, falls.size() - 1)
 			for k in range(first, last + 1):
 				sum += falls[k]
-			shadow.append((_middles[i + 4] + sum / (last - first + 1)) * tile_render_size)
+			shadow.append((_middles[i + from] + sum / (last - first + 1)) * tile_render_size)
 		if shadow.size() > 1:
 			draw_polyline(shadow, shadow_colour, _radii[int(_radii.size() / 2.0)] * 1.9 * tile_render_size, true)
 	if _has_head and _snapped_for < SNAP_TIME and _snapped_from != Vector2.INF:
@@ -691,6 +741,8 @@ func _draw_body() -> void:
 	if worm != null and worm.state == Worm.State.DEAD:
 		withered = lerpf(withered, 0.85, minf(worm.dead_for / 2.0, 1.0))
 	_skin.set_shader_parameter("withered", withered)
+	# Its face goes with its head when that is seen over the rim.
+	_front.modulate.a = _in_light[mini(6, _in_light.size() - 1)] if _has_head and scene_sim.id == SceneSim.SceneId.NEST else 1.0
 	# While it eats, the lower half of its head is its jaw, which is drawn by itself.
 	var is_open := _has_head and _mouthful() >= 0.0
 	var ahead := (_middles[0] - _middles[7]).normalized() if is_open else Vector2.ZERO
@@ -701,7 +753,7 @@ func _draw_body() -> void:
 	var corners := PackedInt32Array()
 	for i in range(_middles.size() - 1, -1, -1):
 		var side := _sides[i]
-		var told := Color(side.x * 0.5 + 0.5, side.y * 0.5 + 0.5, _radii[i])
+		var told := Color(side.x * 0.5 + 0.5, side.y * 0.5 + 0.5, _radii[i], _in_light[i])
 		# On the inner side of a tight bend it goes no further than the middle of that, or the band
 		# would fold over there.
 		var before := maxi(i - 3, 0)

@@ -400,8 +400,8 @@ func _entrance_of_worm(world: World) -> Entrance:
 	var worm := world.raids().worm
 	if world.raids().is_about() and worm.entrance_id >= 0:
 		return nest.entrances[worm.entrance_id]
-	if world.raids().is_about() and worm.hole != Vector2.INF:
-		return null
+	if world.raids().is_about() and worm.head.scene_id == SceneSim.SceneId.NEST:
+		return null  # It has come through the ground.
 	var nearest := nest.entrances[0]
 	for entrance in nest.entrances:
 		if absf(entrance.x - nest.alarm_place.x) < absf(nearest.x - nest.alarm_place.x):

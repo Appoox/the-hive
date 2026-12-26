@@ -285,9 +285,10 @@ const SLIDERS := {
 			["worm", "digs_chance", 0.0, 1.0, 0.05, ""],
 			["worm", "dig_speed", 0.1, 3.0, 0.1, " tiles/s"],
 			["worm", "through_time", 1.0, 120.0, 1.0, " s"],
-			["combat", "worm_felt", 0.0, 15.0, 0.5, " tiles"],
+			["worm", "searches_for", 0.0, 120.0, 2.0, " s"],
 		],
 		"dead": [
+			["combat", "worm_felt", 0.0, 15.0, 0.5, " tiles"],
 			["worm", "crumbs_most", 0.0, 100.0, 5.0, " crumbs"],
 			["colony", "crumbs_per_dead_ant", 0, 5, 1, " crumbs"],
 			["colony", "remains_last", 10.0, 900.0, 10.0, " s"],
@@ -366,9 +367,10 @@ const SLIDERS := {
 			["litter", "traffic_lasts", 10.0, 900.0, 10.0, " s"],
 			["litter", "tidies", 0.0, 1.0, 0.05, "/tile"],
 		],
-		"plants": [
+		"old": [
 			["litter", "sticks", 0, 60, 2, ""],
 			["litter", "twigs_last", 1.0, 40.0, 1.0, " days"],
+			["weather", "falls_in", 0.0, 20.0, 0.5, " rains"],
 		],
 	},
 	"winter": {

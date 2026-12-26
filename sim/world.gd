@@ -23,6 +23,8 @@ const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "q
 # How long an ant stands at the heap to lay its crumb down, in seconds, before it goes off again.
 const LAYS_DOWN_FOR := 0.4
 # How much of their lives the first ants have behind them, the youngest and the oldest, as shares.
+# A new entrance that is no further than this from where a worm has opened the ground is the worm's, in tiles.
+const HOLE_IS_THERE := 1.5
 const FIRST_AGES := Vector2(0.05, 0.25)
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
@@ -279,6 +281,8 @@ func tick(input: TickInput) -> void:
 	#    through the top of the ground comes out on the surface from here on.
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
+		entrance.is_worms = absf(entrance.x - _raids.hole_at) <= HOLE_IS_THERE
+		_raids.hole_at = INF if entrance.is_worms else _raids.hole_at
 	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
 	_seasons.update(self, tick_seconds)
@@ -710,6 +714,7 @@ func _arrive(ant: Ant) -> void:
 # out on the side that the thumb points to.
 func go_out(ant: Ant) -> void:
 	nest.ants.erase(ant)
+	nest.entrance_of(ant).passages += 1
 	_movement.leave(ant)
 	ant.drag_in = Vector2.ZERO
 	if ant.is_steered:
@@ -730,6 +735,7 @@ func come_in(ant: Ant) -> void:
 	if surface.litter != null and surface.litter.is_dragging(ant):
 		surface.litter.let_go(ant)
 	var entrance := nest.entrance_of(ant)
+	entrance.passages += 1
 	_enter_nest(ant, nest.rim_toward(entrance, ant.position.x - entrance.place.x))
 	_movement.face_in(ant, nest.terrain)
 	if ant.alarm_left > 0.0:

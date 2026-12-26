@@ -454,7 +454,7 @@ func pour(place: Vector2, amount: float) -> void:
 # Where a hole has opened, or got wider, no earth stays.
 func keep_holes_clear() -> void:
 	for entrance in entrances:
-		if entrance.radius > entrance.cleared:
+		if entrance.radius > entrance.cleared and not entrance.is_fallen_in:
 			entrance.cleared = entrance.radius
 			earth.keep_clear(entrance)
 
@@ -471,7 +471,7 @@ func put_on_the_ground(entrance: Entrance) -> void:
 func nearest_entrance(place: Vector2) -> Entrance:
 	var nearest := entrances[0]
 	for entrance in entrances:
-		if entrance.place.distance_to(place) < nearest.place.distance_to(place):
+		if not entrance.is_fallen_in and entrance.place.distance_to(place) < nearest.place.distance_to(place):
 			nearest = entrance
 	return nearest
 
@@ -491,7 +491,7 @@ func place_at_entrance(ant: Ant, bearing: float) -> void:
 func is_going_in(ant: Ant) -> bool:
 	for entrance in entrances:
 		var to_middle := entrance.place - ant.position
-		if to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
+		if not entrance.is_fallen_in and to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
 			ant.entrance_id = entrance.id
 			return true
 	return false

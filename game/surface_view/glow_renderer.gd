@@ -46,6 +46,8 @@ func _draw() -> void:
 	if scene_sim.alarm_scent.is_empty:
 		return
 	for entrance in scene_sim.entrances:
+		if entrance.is_fallen_in:
+			continue
 		var alarm := scene_sim.alarm_scent.at(entrance.place)
 		var strength := alarm / (alarm + HALF_BRIGHT) * brightness * (1.0 + PULSE * sin(_seconds * PULSES_PER_SECOND * TAU))
 		if strength > 0.01:

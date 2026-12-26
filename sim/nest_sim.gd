@@ -7,6 +7,9 @@ extends SceneSim
 
 # What WorldState leaves out: all the ways, which build_ways() and whoever needs one work out
 # again.
+# An entrance that falls in is full of earth from here to here, in tiles from the top.
+const FALLS_IN_FROM := 1.0
+const FALLS_IN_TO := 3.0
 const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
@@ -423,6 +426,37 @@ func look_for_entrances() -> Array[Entrance]:
 func _measure(entrance: Entrance) -> void:
 	var rims := Surface.rims_at(terrain, entrance.x)
 	entrance.radius = maxf(rims[0]["point"].distance_to(rims[1]["point"]) / 2.0, Entrance.SMALLEST_RADIUS)
+
+
+# An entrance falls in: earth fills the shaft right below the top. Only a hollow is left of it. Whoever wants to use it has
+# to dig it open again.
+func cave_in(entrance: Entrance) -> void:
+	entrance.is_fallen_in = true
+	entrance.cleared = 0.0
+	var x := entrance.x
+	var depth := FALLS_IN_FROM
+	while depth <= FALLS_IN_TO:
+		# The shaft may lean.
+		var left := x
+		while left > 0.0 and not terrain.is_solid(terrain.cell_at(Vector2(left, depth))) and x - left < LONGEST_FLOOR:
+			left -= 0.25
+		var right := x
+		while right < terrain.size_in_tiles().x and not terrain.is_solid(terrain.cell_at(Vector2(right, depth))) and right - x < LONGEST_FLOOR:
+			right += 0.25
+		terrain.fill_across(Vector2((left + right) / 2.0, depth), Vector2.DOWN, 0.3, (right - left) / 2.0 + 0.3)
+		x = (left + right) / 2.0
+		depth += 0.5
+
+
+# Whether an ant is where the earth would fall.
+func is_anybody_in_shaft(entrance: Entrance) -> bool:
+	return ants.any(func(ant: Ant) -> bool: return ant.position.y <= FALLS_IN_TO + 1.0 and absf(ant.position.x - entrance.x) <= FALLS_IN_TO)
+
+
+# Whether one that has fallen in has been dug open again.
+func is_open_again(entrance: Entrance) -> bool:
+	var rims := Surface.rims_at(terrain, entrance.x)
+	return rims.any(func(rim: Dictionary) -> bool: return way_in.distance_from(rim["square"], rim["index"]) < INF)
 
 
 # The rim of an entrance on one side: the left one for a `side` below 0, or else the

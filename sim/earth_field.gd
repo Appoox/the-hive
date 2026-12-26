@@ -28,6 +28,8 @@ const FEET_APART := 0.6
 # When rain takes a share off a heap, so many times that share of the steps between two places is evened out. Less
 # than this, in tiles, is gone.
 const SPREADS := 2.5
+# As much of a heap is left where something has broken through, as a share.
+const TORN_TO := 0.1
 const THINNEST := 0.012
 
 var width := 0
@@ -139,7 +141,7 @@ func _pour_within(reach: float, place: Vector2, poured: float, entrances: Array[
 					return false
 				k += 1
 	var holes := entrances.filter(func(entrance: Entrance) -> bool:
-		return entrance.place.distance_to(place) < reach * 3.0 + entrance.radius)
+		return not entrance.is_fallen_in and entrance.place.distance_to(place) < reach * 3.0 + entrance.radius)
 	k = 0
 	for y in range(cells.position.y, cells.end.y):
 		for x in range(cells.position.x, cells.end.x):
@@ -198,7 +200,23 @@ func wash(share: float, entrances: Array[Entrance]) -> void:
 					if before[i] == 0.0:
 						_note(x, y)
 	for entrance in entrances:
-		keep_clear(entrance)
+		if not entrance.is_fallen_in:
+			keep_clear(entrance)
+
+
+# Something large breaks through here: hardly anything is left of a heap so far around. What goes comes to lie further off,
+# too thin to matter.
+func tear(place: Vector2, reach: float) -> void:
+	_make_room_for_grass()
+	var from := Vector2i(((place - Vector2.ONE * reach) * CELLS_PER_TILE).floor()).clamp(Vector2i.ZERO, Vector2i(width - 1, height - 1))
+	var to := Vector2i(((place + Vector2.ONE * reach) * CELLS_PER_TILE).ceil()).clamp(Vector2i.ZERO, Vector2i(width - 1, height - 1))
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			var off := (Vector2(x + 0.5, y + 0.5) / CELLS_PER_TILE).distance_to(place) / reach
+			var high := heights[y * width + x]
+			if off < 1.0 and high > 0.0:
+				heights[y * width + x] = high * lerpf(TORN_TO, 1.0, smoothstep(0.7, 1.0, off))
+				_bury_grass(x, y)
 
 
 # Grass spreads over whatever nobody has dropped anything on, by this share.

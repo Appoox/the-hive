@@ -9,7 +9,7 @@ extends RefCounted
 # those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["rain_every", "rain_lasts", "dries_in", "scent_in_rain", "wall", "softens", "in_water"]
 const ZERO_OR_MORE: Array[String] = ["first_rain", "clouds_before", "soaks_down", "outings_in_rain", "runs_in", "seeps", "drowns_in", "rots",
-	"washes_off", "overgrown_in", "puddles", "in_puddle"]
+	"washes_off", "overgrown_in", "puddles", "in_puddle", "falls_in"]
 # It rains so much shorter or longer than usual, and the time between two rains is as uneven.
 const UNEVEN := Vector2(0.65, 1.35)
 # How long rain takes to get as hard as it gets, and to stop, and until the ground is soaked, in seconds.
@@ -24,6 +24,10 @@ const GAP := 0.15
 const DIRECTIONS := 16
 const WALL_REACHES := 2.2
 const WALL_STEP := 0.2
+# A worm's hole is in use if so many ants have gone through it since the last rain. And it is an entrance for good if the
+# wall around it leaves no more open than this, as a share.
+const IN_USE := 6
+const WALLED := 0.4
 # How often the ground outside changes, in seconds.
 const SHAPES_EVERY := 2.0
 # In how many seconds of hard rain the hollows are full. And they are empty again so many times as fast as the
@@ -78,6 +82,8 @@ var overgrown_in := 0.0
 # share.
 var puddles := 0.0
 var in_puddle := 1.0
+# After how many rains of the usual length a hole that a worm has left falls in, if nobody uses it, or 0 for never.
+var falls_in := 0.0
 
 # How much of the way around each entrance is open to water, from 0 to 1, by its ID. And the same for each
 # direction, one entrance after the other, for showing it.
@@ -87,6 +93,8 @@ var has_gaps := false
 var _until_look := 0.0
 var _rot_due := 0.0
 var _until_shape := SHAPES_EVERY
+# Whether it was raining when it looked at the holes last.
+var _has_poured := false
 # Whether another one says when it rains (follow).
 var _is_led := false
 
@@ -130,9 +138,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		openings.resize(world.nest.entrances.size() * DIRECTIONS)
 		for entrance in world.nest.entrances:
 			for i in range(DIRECTIONS):
-				openings[entrance.id * DIRECTIONS + i] = opening(entrance, i, world.surface.earth)
+				openings[entrance.id * DIRECTIONS + i] = opening(entrance, i, world.surface.earth) if not entrance.is_fallen_in else 0.0
 				has_gaps = has_gaps or openings[entrance.id * DIRECTIONS + i] > GAP
-			open_shares[entrance.id] = open_share(entrance, world.surface.earth)
+			open_shares[entrance.id] = open_share(entrance, world.surface.earth) if not entrance.is_fallen_in else 0.0
 	_run_in(world, dt)
 	_let_rot(world, dt)
 	_shape(world, dt)
@@ -151,11 +159,44 @@ func _shape(world: World, dt: float) -> void:
 	if _until_shape > 0.0:
 		return
 	_until_shape = SHAPES_EVERY
+	_close_old_holes(world)
 	if pours() > 0.0 and washes_off > 0.0:
 		surface.earth.wash(washes_off * pours() * SHAPES_EVERY / rain_lasts, surface.entrances)
 		world.report(SimEvent.Type.EARTH_WASHED, surface.id, surface.size / 2.0, -1)
 	elif overgrown_in > 0.0 and world.seasons().growth() > 0.0:
 		surface.earth.grow(SHAPES_EVERY / overgrown_in)
+
+
+# Every rain washes some earth into a hole that a worm has left (Raids). Ants that use it keep it clear, and with a wall of
+# earth around it it is an entrance like any other.
+func _close_old_holes(world: World) -> void:
+	var nest := world.nest
+	var is_over := _has_poured and pours() <= 0.0
+	_has_poured = pours() > 0.0
+	for entrance in nest.entrances:
+		if is_over:
+			entrance.passages = 0  # Now they have until the next one to show that they need it.
+		if entrance.is_fallen_in:
+			if nest.is_open_again(entrance):
+				entrance.is_fallen_in = false
+				entrance.fallen = 0.0
+			continue
+		if not entrance.is_worms or falls_in <= 0.0:
+			continue
+		if open_share(entrance, world.surface.earth) <= WALLED:
+			entrance.is_worms = false
+			entrance.fallen = 0.0
+			continue
+		if entrance.passages >= IN_USE:
+			entrance.fallen = 0.0
+			continue
+		entrance.fallen = minf(entrance.fallen + pours() * SHAPES_EVERY / (falls_in * rain_lasts), 1.0)
+		if entrance.fallen >= 1.0 and not nest.is_anybody_in_shaft(entrance):
+			nest.cave_in(entrance)
+			world.report(SimEvent.Type.TILE_COLLAPSED, nest.id, Vector2(entrance.x, NestSim.FALLS_IN_TO / 2.0))
+			for ant in world.surface.ants:
+				if ant.entrance_id == entrance.id:
+					ant.entrance_id = world.surface.nearest_entrance(ant.position).id
 
 
 # The rain comes and goes.
@@ -254,6 +295,8 @@ func _run_in(world: World, dt: float) -> void:
 		nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
 	var water := nest.terrain.water
 	for entrance in nest.entrances:
+		if entrance.is_fallen_in:
+			continue
 		var share := maxf(open_shares[entrance.id], FALLS_IN) if entrance.id < open_shares.size() else 0.0
 		water.run_in(nest.terrain, entrance, share * runs_in * pours() * dt)
 	water.update(nest.terrain, seeps * lerpf(1.0, SEEPS_IN_RAIN, pours()), dt)

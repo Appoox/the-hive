@@ -47,67 +47,205 @@ func _send() -> Worm:
 
 # --- Through the ground ------------------------------------------------------------------------
 
-func test_a_big_one_comes_from_the_side_of_the_map_to_the_larvae():
+# A big one, right beside the nest on the surface, on its way there.
+func _send_close() -> Worm:
 	var worm := _send()
+	worm.entrance_id = 0
+	worm.head.position = world.surface.entrances[0].place + Vector2(-7.0, 3.0)
+	worm.path.clear()
+	worm.path_scenes.clear()
+	worm.drag_body()
+	return worm
+
+
+func _no_heaps() -> void:
+	world.surface.earth.heights.fill(0.0)
+	world.surface.earth._is_any.fill(0)
+
+
+func test_a_big_one_looks_for_loose_earth_above_the_nest_and_digs_in_there():
+	var worm := _send_close()
+	assert_eq(worm.head.scene_id, SceneSim.SceneId.SURFACE)
+	assert_lt(_until(func() -> bool: return worm.state == Worm.State.SEARCHING, 10.0), INF)
+	var searched := _until(func() -> bool: return worm.state == Worm.State.DIGGING, 40.0)
+	assert_between(searched, Raids.SEARCHES_LEAST - 1.0, 32.0)
 	assert_eq(worm.head.scene_id, SceneSim.SceneId.NEST)
-	assert_true(worm.mouth().x < 2.0 or worm.mouth().x > 58.0, "from one side of 60 tiles")
 	assert_true(worm.is_in_ground())
+	var hole := world.raids().worm.head.position.x
+	world.tick(TickInput.away())
+	assert_eq(nest.entrances.size(), 2, "its hole is a way in from now on")
+	assert_almost_eq(nest.entrances[1].x, hole, 1.0)
+	assert_true(nest.entrances[1].is_worms)
+	assert_gt(world.weather().open_share(nest.entrances[1], world.surface.earth), 0.42, "there is no wall around it any more")
 	var took := _until(func() -> bool: return worm.state != Worm.State.DIGGING, 90.0)
-	assert_between(took, 25.0, 65.0, "about 28 tiles at 0.6 in a second")
-	assert_true(worm.head.is_on_surface())
+	assert_between(took, 8.0, 60.0, "14 tiles at 0.6 in a second")
 	assert_lt(worm.mouth().distance_to(nest.nursery), 9.0, "straight to the brood")
-	assert_lt(_until(func() -> bool: return worm.eaten >= 1.0, 30.0), INF, "it eats")
+	assert_lt(_until(func() -> bool: return worm.eaten >= 1.0, 60.0), INF, "it eats")
 
 
-func test_its_tunnel_stays_and_it_leaves_by_it():
-	var worm := _send()
-	var from := worm.hole
-	_until(func() -> bool: return worm.state == Worm.State.LEAVING, 200.0)
-	var events: Array[SimEvent] = []
-	for i in range(20 * 120):
+func test_without_loose_earth_it_goes_in_by_the_entrance():
+	_no_heaps()
+	var worm := _send_close()
+	assert_lt(_until(func() -> bool: return worm.state == Worm.State.HUNTING, 60.0), INF)
+	assert_eq(nest.entrances.size(), 1)
+	assert_gte(worm.searched, 30.0)
+
+
+func test_after_rain_the_earth_is_loose_everywhere():
+	_no_heaps()
+	var worm := _send_close()
+	var place := world.surface.entrances[0].place + Vector2(8.0, 0.0)
+	assert_false(world.raids().is_loose(place, world))
+	world.weather().wet = 1.0
+	assert_true(world.raids().is_loose(place, world))
+	assert_eq(worm.state, Worm.State.COMING)
+
+
+func test_grass_holds_the_earth():
+	_send_close()
+	var place := world.surface.entrances[0].place + Vector2(3.0, 0.0)
+	world.surface.pour(place, 0.3)
+	assert_true(world.raids().is_loose(place, world))
+	world.surface.earth.grow(1.0)
+	assert_false(world.raids().is_loose(place, world))
+
+
+func test_a_big_one_that_gets_away_digs_out_and_leaves_another_hole():
+	tuning["worm"]["digs_chance"] = 0.0
+	_build()
+	var worm := _send_close()
+	assert_true(worm.can_dig)
+	assert_false(worm.digs_in)
+	world.raids()._go_in(world, nest.entrances[0])
+	world.movement().place(worm.head, nest.terrain, nest.floor_below(nest.nursery))
+	worm.drag_body()
+	worm.state = Worm.State.LEAVING
+	world.tick(TickInput.away())
+	assert_true(worm.is_digging_out)
+	assert_false(worm.is_in_ground(), "its tail is still among them")
+	var took := _until(func() -> bool: return worm.head.scene_id == SceneSim.SceneId.SURFACE, 60.0)
+	assert_between(took, 8.0, 30.0, "about 14 tiles")
+	world.tick(TickInput.away())
+	assert_eq(nest.entrances.size(), 2)
+	assert_true(nest.entrances[1].is_worms)
+	for i in range(100):
 		world.tick(TickInput.away())
-		events.append_array(world.drain_events())
-		if world.raids().worm == null:
-			break
-	assert_null(world.raids().worm, "gone")
-	var left := events.filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.WORM_LEFT)
-	assert_eq(left[0].scene_id, SceneSim.SceneId.NEST)
-	assert_lt(left[0].position.distance_to(from), 1.5)
-	assert_false(nest.terrain.is_solid(nest.terrain.cell_at(from)))
-	var there := Surface.nearest(nest.terrain, from)
-	assert_lt(nest.way_to_brood.distance_from(there["square"], there["index"]), INF, "ants can go there now")
+	var bed := Surface.nearest(nest.terrain, nest.floor_below(nest.nursery))
+	assert_lt(nest.entrances[1].way.distance_from(bed["square"], bed["index"]), INF, "straight down to the brood")
+	assert_lt(_until(func() -> bool: return world.raids().worm == null, 120.0), INF, "it goes away")
 
 
-func test_it_goes_round_rocks():
-	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
-	for x: float in [16.0, 45.0]:
-		map["rocks"].append({"centre": [x, 13.5], "radius": [1.6, 4.5]})
-	for i in range(3):
-		_build(map)
-		for k in range(i):
-			world._rng.next_float()
-		var worm := _send()
-		assert_lt(_until(func() -> bool: return worm.state != Worm.State.DIGGING, 120.0), INF, "it gets there")
+func test_soldiers_can_hang_on_to_one_that_digs_out():
+	tuning["worm"]["digs_chance"] = 0.0
+	_build()
+	var worm := _send_close()
+	world.raids()._go_in(world, nest.entrances[0])
+	world.movement().place(worm.head, nest.terrain, nest.floor_below(nest.nursery))
+	worm.drag_body()
+	worm.state = Worm.State.LEAVING
+	world.tick(TickInput.away())
+	var ant := nest.ants[2]
+	ant.position = worm.mouth()
+	assert_true(world.raids().is_in_bite(ant))
 
 
-func test_ants_feel_it_before_it_is_there_and_nobody_sees_it():
-	var worm := _send()
-	var at := _until(func() -> bool: return nest.is_alarmed, 90.0)
-	assert_lt(at, INF)
-	assert_true(worm.is_in_ground(), "it is still digging")
-	assert_lt(worm.mouth().distance_to(nest.alarm_place), 9.0, "and there is alarm where it will come out")
-	for ant in nest.ants:
-		assert_false(world.raids().is_seen_from(ant.position, nest.id))
-
-
-func test_the_first_ones_still_come_over_the_ground():
+func test_small_ones_come_and_go_by_the_entrances():
 	tuning["worm"]["digs_from"] = 3
 	_build()
 	for number in range(3):
 		var worm := _send()
-		assert_eq(worm.is_in_ground(), number == 2)
+		assert_eq(worm.can_dig, number == 2)
 		worm.eaten = 3.0  # Or it would come back.
 		world.raids()._forget(world)
+
+
+func test_ants_feel_it_before_it_is_there_and_nobody_in_the_nest_sees_it():
+	var worm := _send_close()
+	_until(func() -> bool: return worm.state == Worm.State.DIGGING, 50.0)
+	nest.alarm_scent._values.fill(0.0)
+	assert_true(worm.is_in_ground())
+	for ant in nest.ants:
+		assert_false(world.raids().is_seen_from(ant.position, nest.id))
+	worm.head.position = nest.ants[3].position + Vector2(0.0, -4.0)
+	assert_true(world.raids().is_felt_from(nest.ants[3].position))
+
+
+# --- What becomes of its holes ---------------------------------------------------------------------
+
+func _dig_a_hole(x: float) -> Entrance:
+	for y in range(0, 30):
+		nest.terrain.clear_spoil(nest.terrain.apply_bite(Vector2(lerpf(x, 31.0, y / 30.0), y * 0.4), 0.7, INF))
+	world.raids().hole_at = x
+	for i in range(30):
+		world.tick(TickInput.away())
+	return nest.entrances[1]
+
+
+func _let_it_rain(seconds: float) -> void:
+	world.weather().rain = 1.0
+	world.weather().left = seconds
+	for i in range(roundi(seconds * 20)):
+		world.weather().rain = 1.0
+		world.tick(TickInput.away())
+
+
+func test_a_hole_that_nobody_uses_falls_in_after_some_rains():
+	var hole := _dig_a_hole(42.0)
+	assert_true(hole.is_worms)
+	hole.passages = 0
+	world.weather().falls_in = 2.0
+	world.weather().rain_lasts = 20.0
+	_let_it_rain(30.0)
+	assert_false(hole.is_fallen_in)
+	assert_gt(hole.fallen, 0.4)
+	hole.passages = 0
+	# Not while somebody is in there.
+	var ant := nest.ants[1]
+	hole.fallen = 1.0
+	world._movement.place(ant, nest.terrain, Vector2(hole.x, 1.6))
+	world.weather()._until_shape = 0.0
+	world.weather()._shape(world, 0.05)
+	assert_false(hole.is_fallen_in)
+	world._movement.place(ant, nest.terrain, nest.floor_below(nest.nursery))
+	hole.passages = 0
+	_let_it_rain(4.0)
+	assert_true(hole.is_fallen_in)
+	for i in range(100):
+		world.tick(TickInput.away())
+	var bed := Surface.nearest(nest.terrain, nest.floor_below(nest.nursery))
+	assert_eq(hole.way.distance_from(bed["square"], bed["index"]), INF, "nobody gets through any more")
+	assert_eq(world.surface.nearest_entrance(hole.place), nest.entrances[0])
+	assert_eq(nest.entrances.size(), 2)
+	# Whoever digs it open again has an entrance there.
+	for y in range(0, 12):
+		nest.terrain.clear_spoil(nest.terrain.apply_bite(Vector2(lerpf(42.0, 31.0, y / 30.0), y * 0.4), 0.8, INF))
+	for i in range(100):
+		world.tick(TickInput.away())
+	assert_false(hole.is_fallen_in)
+	assert_eq(nest.entrances.size(), 2)
+
+
+func test_one_that_ants_use_or_that_has_a_wall_stays():
+	var hole := _dig_a_hole(42.0)
+	world.weather().falls_in = 2.0
+	hole.passages = Weather.IN_USE
+	_let_it_rain(8.0)
+	assert_eq(hole.fallen, 0.0, "ants that go through keep it clear")
+	# But if nobody needs it any more after that, it falls in after all.
+	world.weather().rain = 0.0
+	world.weather().left = 0.0
+	world.weather().next_in = 1e9
+	for i in range(60):
+		world.tick(TickInput.away())
+	assert_lt(hole.passages, Weather.IN_USE)
+	hole.passages = 0
+	_let_it_rain(8.0)
+	assert_gt(hole.fallen, 0.0)
+	assert_true(hole.is_worms)
+	for i in range(60):
+		world.surface.pour(hole.place + Vector2.from_angle(i * 2.4) * 1.6, 0.12)
+	_let_it_rain(4.0)
+	assert_false(hole.is_worms)
 
 
 # --- Through what has been closed ---------------------------------------------------------------

@@ -11,7 +11,7 @@ const NOT_KEPT: Array[String] = ["way"]
 # however little has been dug open so far. Ants have to find their way into it.
 const SMALLEST_RADIUS := 0.5
 
-# Its place in SceneSim.entrances. An entrance never closes, so that never changes. The
+# Its place in SceneSim.entrances. An entrance is never taken away, not even when it has fallen in, so that never changes. The
 # first is the nest's own.
 var id: int
 # Where it is in the nest, in tiles from the left: somewhere in the opening, not
@@ -25,6 +25,13 @@ var radius := SMALLEST_RADIUS
 # and how far that reaches from the middle of the hole, in tiles. Hauling adds to it.
 var heap := 0.0
 var heap_reach := 0.0
+# Whether a worm has made it (Raids), and how many ants have gone through it since the last rain. If hardly any have, the
+# next one washes some earth into it, from 0 to 1 (Weather). Once it has fallen in only a hollow is left, and nobody can go
+# through.
+var is_worms := false
+var passages := 0
+var fallen := 0.0
+var is_fallen_in := false
 # How wide its hole was, from the middle to the edge, when earth was last cleared out of it.
 var cleared := 0.0
 # The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built

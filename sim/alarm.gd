@@ -164,6 +164,8 @@ func pass_through(nest: NestSim, surface: SurfaceSim) -> void:
 	if nest.alarm_scent.is_empty and surface.alarm_scent.is_empty:
 		return
 	for entrance in nest.entrances:
+		if entrance.is_fallen_in:
+			continue
 		nest.alarm_scent.share_with(surface.alarm_scent, Vector2(entrance.x, LINK_DEPTH), entrance.place, transfer)
 
 
@@ -184,7 +186,7 @@ func look(nest: NestSim, surface: SurfaceSim, movement: Movement, dt: float) -> 
 		return
 	# Alarm that comes in by itself, without any ant, comes from outside too.
 	for entrance in nest.entrances:
-		if nest.alarm_entrance == null and surface.alarm_scent.at(entrance.place) >= maxf(threshold, nest.alarm_scent.at(Vector2(entrance.x, LINK_DEPTH))):
+		if nest.alarm_entrance == null and not entrance.is_fallen_in and surface.alarm_scent.at(entrance.place) >= maxf(threshold, nest.alarm_scent.at(Vector2(entrance.x, LINK_DEPTH))):
 			hear_from_outside(nest, entrance)
 	if nest.way_to_alarm == null or nest.alarm_place.distance_to(_way_leads_to) > MOVED:
 		_way_leads_to = nest.alarm_place
