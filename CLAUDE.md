@@ -262,7 +262,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [ ] Item 13 — a third way to begin, where you choose what is in the game
 - [ ] Item 14 — play it
 
-After that comes v0.11, a full rival colony (`DESIGN.md` §15.10), and v0.12, a fungus and a choice of ants at the beginning.
+After that comes v0.11, the new look: pictures of models made in Blender (`DESIGN.md` §15.10), then v0.12, a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 

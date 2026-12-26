@@ -1469,18 +1469,29 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
 - **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there. And it comes "from wounds you can see", which close after about a season, while new ones open somewhere else.
 - **Thief ants stay silent** (§9.1), as they are in nature.
-- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them, so a scene is made in Blender to see what that would give. Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
-- **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
+- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them. A scene outside and a nest that were made in Blender convinced: see the new look (§15.10). Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
+- **After that** come the new look (v0.11), the rival colony (v0.12) and the fungus (v0.13), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
-- A rival colony is a version of its own (§15.10).
+- A rival colony is a version of its own (§15.11).
 
 **The numbers of the new food.** With fresh food that fills more and goes bad a colony has 35 ants after 30 minutes with the scripted player and 28 when left alone, four colonies each. In v0.9 it had 38 and 28, so it makes no difference that could be told from chance. It is meant to make one in winter.
 
 **The numbers of the building materials.** With them a colony has 37 ants after an hour with the scripted player, who does not use them, and without them 35, twelve colonies each. So laying stones and pressing clay costs nothing that could be told from chance. After 15 to 20 minutes most of the hill is covered.
 
-### 15.10 v0.11 — a rival colony
+### 15.10 v0.11 — the new look
 
-Decided on 26 December 2026, and to be built after v0.10:
+Decided on 26 December 2026, after seeing the same place outside and the same nest twice: as they are drawn now, and made in Blender. To be built when v0.10 is done.
+
+- **Everything gets pictures of real models:** ants, queen, worm, larvae, plants, stones, food, the ground and the nest. Blender takes them from above and from the side, with light from the upper left as everywhere here. The rules, the buttons and the nest as a slice stay as they are.
+- **"As real as in the pictures",** with every blade of grass and every grain of earth. The other choices were calmer ground, on which one sees ants more easily, and something like a painting. In the first picture the thin legs of the others got lost in the grass, so that has to be looked at on the phone.
+- **Ants stay black.** The Florida harvester ant, which ours are modelled on, is [dark rust red](https://edis.ifas.ufl.edu/publication/IN536/pdf).
+- **An ant has about 150 looks** (`AntShape`), with legs that are worked out in three dimensions already. So a picture of each can take the place of today's meshes, and they walk as they do now.
+
+### 15.11 v0.12 — a rival colony
+
+Decided on 26 December 2026, and to be built after the new look:
+
+- **They look like yours, but smell wrong.** Black too: "enemy colony can have wrong pheromone instead". Real ants tell their own from strangers [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), not by colour. How one sees that smell is still to be asked.
 
 - **A full colony,** which lives and grows as yours does, and whose nest you can go into. The other choice was a small one at the edge of the surface, of which you would only see the ants outside.
 - **What you can do there:** carry larvae home, which grow up as ants of yours, and kill the queen with your soldiers. Then that colony dies out, and later another one settles there. That is what honey ants do: a much stronger colony [raids a weaker one, kills or drives off its queen, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314).
@@ -1556,6 +1567,6 @@ Recorded so they are not forgotten, and not built. What the user took off this l
 - **Three ways of bringing food in, each with a food of its own.** Built in v0.9 (§8.8, §15.8), but for the seeds, which are still carried all the way. Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
-- Rival colonies. Decided on 26 December 2026: in v0.11 (§15.10)
+- Rival colonies. Decided on 26 December 2026: in v0.12 (§15.11)
 - Audio
 - Spoil as something that is counted

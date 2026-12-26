@@ -151,8 +151,9 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Seeds that fall, and others gather** | Leaf-cutting ants in trees: [some cut and drop, others gather below](https://www.nature.com/articles/s41598-022-26324-6.pdf) | With seeds instead of leaves |
 | **Sweet sap from a cut** | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
 | **A roof of plant pieces** on the hill | Thatching ant: [its hills are made of them](https://animaldiversity.org/accounts/Formica_obscuripes/). Wood ants' hills [hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | That it keeps rain out is our guess |
-| **The fungus** (v0.12) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
-| **The rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
+| **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
+| **Strangers that smell wrong** (v0.12) | Ants [know their own by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487) | The rivals look like yours, and one tells them apart by their smell |
+| **The rival colony** (v0.12) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
 
 ---
 

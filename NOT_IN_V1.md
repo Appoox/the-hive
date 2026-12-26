@@ -17,8 +17,8 @@ list, say so instead of building it.
    24 December 2026, it comes in v0.5 and carries the smell of food. And since
    25 December 2026 there is day and night (`DESIGN.md` §10.4). Decided on 26 December
    2026: rain and seasons come in v0.10 (`DESIGN.md` §15.9).
-3. **No rival ant colonies.** Decided on 26 December 2026: one comes in v0.11
-   (`DESIGN.md` §15.10).
+3. **No rival ant colonies.** Decided on 26 December 2026: one comes in v0.12
+   (`DESIGN.md` §15.11).
 4. **No permanent surface map change** — worn paths, cleared obstacles. Decided on
    26 December 2026: in v0.10 seeds sprout, ants clear their paths, rain shapes the
    ground, things grow over and rot, and worms leave holes (`DESIGN.md` §15.9). Worn
