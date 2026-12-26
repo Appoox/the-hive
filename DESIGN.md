@@ -736,7 +736,7 @@ Since v0.9 (`sim/foods.gd`, `sim/insect.gd`). Until then there were only crumbs,
 
 **Two numbers at the top** instead of one (§11.2), and three colours on the wind (§5.5): what you smell tells you what is there.
 
-A colony begins with some meat, 16 pieces, two drops, and two insects outside. In the tuning file all of this is one section, `foods`. Without it there are only crumbs, and everything is as it was.
+A colony begins with some meat, 16 pieces, or 8 in a small nest, and with two drops and two insects outside. In the tuning file all of this is one section, `foods`. Without it there are only crumbs, and everything is as it was.
 
 ---
 
@@ -1222,6 +1222,7 @@ What came up while building it:
 - **There were too many seeds.** After half an hour with a player 200 of them lay unused, while meat ran out, so nobody would ever have looked for seeds. Now a source has 12 to 48 instead of 20 to 80, and an insect comes every 150 seconds instead of 200.
 - **Ants carried meat past larvae that begged for it,** to the larder, from where another one fetched it. Now they give it to them on the way.
 - **An insect that is dropped in** first lay in the wall of the shaft. Now it tumbles down to a floor.
+- **Whatever the button lets you take hold of has to move.** With a thumb that was only a little way out an insect hardly did. Now your ant pulls with all it has, however far the thumb is out.
 
 **The numbers.** The same games were played with the three kinds, and with crumbs only as in v0.8, by the same scripted player. It goes by the two numbers at the top: for meat as long as there is less of that.
 
