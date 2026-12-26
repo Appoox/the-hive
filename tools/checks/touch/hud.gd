@@ -21,6 +21,10 @@ func tap(control: Control) -> void:
 func shot(name: String) -> void:
 	if arg.has("out"): await frames(3); root.get_texture().get_image().save_png("%s/%s.png" % [arg["out"], name])
 func rect_of(c: Control) -> Rect2: return Rect2(c.global_position, c.size)
+# So that the colony grows: seeds in the store, and meat in the larder.
+func feed(world: World) -> void:
+	world.colony.intake = 1.0; world.colony.food = maxf(world.colony.food, 200.0); var larder := world.foods().larder_of(world.nest)
+	if larder.food < 100.0: larder.food += 200.0; world.colony.meat += 200.0
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args(): arg[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	if FileAccess.file_exists("user://tuning_overlay.json"): DirAccess.remove_absolute("user://tuning_overlay.json")
@@ -87,10 +91,10 @@ func run() -> void:
 	ok(driver.speed == 1, "and then the game goes on at its own speed: %d" % driver.speed)
 	# What the numbers do.
 	driver.speed = 1; world.raids().next_in = 1e9
-	while world.living_ants().size() < 14: world.colony.intake = 1.0; world.colony.food = maxf(world.colony.food, 200.0); world.tick(TickInput.new())
+	while world.living_ants().size() < 14: feed(world); world.tick(TickInput.new())
 	await frames(8)
 	ok(numbers._said[1] == world.living_ants().size() and numbers._said[2] == world.colony.larvae.size() and numbers._said[0] == world.colony.crumbs_stored(), "later: %s" % [numbers._said])
-	while not world.nest.is_crowded: world.colony.intake = 1.0; world.colony.food = maxf(world.colony.food, 200.0); world.tick(TickInput.new())
+	while not world.nest.is_crowded: feed(world); world.tick(TickInput.new())
 	await frames(8)
 	ok(numbers._said[5] or not world.nest.is_crowded, "and it says when it is crowded: %d ants, room for %d" % [world.living_ants().size(), world.room()])
 	world.colony.food = 0.0; world.colony.intake = 0.0; ant.carried = Ant.Carried.FOOD

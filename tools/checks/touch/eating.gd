@@ -51,7 +51,7 @@ func run() -> void:
 	ok(await wait_for(func(): return larva.fed_for > 10.0, 12.0), "a larva is fed", larva.fed_for)
 	await strip("larva", 7, 6, Vector2i(150, 95), larva.place + Vector2(0.35, -0.3))
 	# The queen, fed by a nurse
-	queen.reserve = queen.lasts * 0.02; put(nurse, queen.mouth() + Vector2(signf(queen.facing) * 1.6, 0.0)); put(ant, queen.place + Vector2(-signf(queen.facing) * 3.0, -0.2)); view._camera.jump(); await seconds(0.3); nurse.state = Ant.State.NURSING; nurse.serves_queen = true; nurse.carried = Ant.Carried.FOOD; nurse.work_left = 40.0; nest.queen_nurse_id = nurse.id
+	queen.reserve = queen.lasts * 0.02; put(nurse, queen.mouth() + Vector2(signf(queen.facing) * 1.6, 0.0)); put(ant, queen.place + Vector2(-signf(queen.facing) * 3.0, -0.2)); view._camera.jump(); await seconds(0.3); nurse.state = Ant.State.NURSING; nurse.serves_queen = true; nurse.carried = Ant.Carried.MEAT; nurse.work_left = 40.0; nest.queen_nurse_id = nurse.id
 	await strip("queen_thin", 1, 2, Vector2i(230, 130), queen.place + Vector2(0.0, -0.4))
 	ok(await wait_for(func(): return queen.doing == Queen.Doing.EATING, 15.0), "a nurse feeds the queen")
 	await strip("queen_eats", 5, 6, Vector2i(180, 110), queen.place + Vector2(0.0, -0.4))

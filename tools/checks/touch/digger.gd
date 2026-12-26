@@ -33,7 +33,7 @@ func run() -> void:
 	ok(await run_until(func() -> bool: return worm.state != Worm.State.DIGGING, 60.0), "it comes out in the nest"); await frames(20); await shot("through")
 	print("--- the dead"); ant = world.find_ant(world.possessed_id); worm.health = 0.0; await frames(200); ok(worm.state == Worm.State.DEAD and nest.remains.size() >= 1, "killed, it stays and is food", nest.remains.map(func(b): return b.crumbs))
 	put(ant, worm.head.position + Vector2(0, 0)); view._camera.jump(); var dead: Ant = world._add_colony_ant(Ant.Caste.WORKER, nest.nursery); put(dead, nest.floor_below(ant.position + Vector2(-2.5, 0.3))); world.kill(dead); await frames(30); await shot("dead")
-	ok(world.deed() == Handling.Deed.TAKE_FOOD, "your ant can take some of it", world.deed())
+	ok(world.deed() == Handling.Deed.TAKE_MEAT, "your ant can take some of it", world.deed())
 	worm.remains.crumbs = ceili(worm.remains.full * 0.3); await frames(10); await shot("dead_half_eaten"); worm.remains.crumbs = 0; await frames(260); ok(world.raids().worm == null, "and it is gone when all of it has been taken")
 	print("--- the ant that fetches you"); ant = world.find_ant(world.possessed_id); ant.carried = Ant.Carried.NOTHING; ant.is_steered = true; ant.entrance_id = 0; world.go_out(ant); ant.position = world.surface.entrances[0].place + Vector2(16, 4); view._camera.jump(); await frames(10)
 	var caller: Ant = world._add_colony_ant(Ant.Caste.WORKER, Vector2(29.4, 4.0)); var met := false; world._add_colony_ant(Ant.Caste.WORKER, Vector2(29.4, 4.0))

@@ -31,6 +31,6 @@ func run() -> void:
 	for other in nest.ants: other.rest_left = minf(other.rest_left, 0.5); other.age = 10.0
 	for i in range(1500):
 		await process_frame
-		if nest.ants.any(func(a: Ant) -> bool: return a.state == Ant.State.NURSING and a.carried == Ant.Carried.FOOD and a.position.distance_to(nest.nursery) < 3.0): nursed = true; await shot("nurse"); break
-	ok(nursed, "a nurse comes with a crumb")
+		if nest.ants.any(func(a: Ant) -> bool: return a.state == Ant.State.NURSING and a.has_food() and a.position.distance_to(nest.nursery) < 3.0): nursed = true; await shot("nurse"); break
+	ok(nursed, "a nurse comes with something to eat")
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)
