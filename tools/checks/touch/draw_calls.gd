@@ -10,6 +10,7 @@ func run() -> void:
 	world.raids().next_in = 1e9  # No worms: it is about a colony that has grown.
 	view._driver.speed = 0
 	while world.tick_count < 35 * 1200: world.tick(TickInput.away())
+	world.drain_events()  # Or all that has been stored in that time would fly to the heaps now, at once.
 	view._driver.speed = 1
 	print("%d ants, %d on the surface, %d crumbs out there, %d in store" % [world.living_ants().size(), world.surface.ants.size(), world.surface.crumbs_left(), world.colony.crumbs_stored()])
 	for what in ["your ant in the nest", "your ant on the surface", "all of the nest", "all of the surface"]:
