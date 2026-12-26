@@ -274,7 +274,7 @@ func _come_up(world: World, rng: Rng) -> void:
 		place = Vector2(along - size.x, size.y - EDGE)
 	var head := worm.head
 	head.scene_id = SceneSim.SceneId.SURFACE
-	head.position = place.clamp(Vector2.ONE * EDGE, size - Vector2.ONE * EDGE)
+	head.position = world.surface.beside_trunks(place.clamp(Vector2.ONE * EDGE, size - Vector2.ONE * EDGE))
 	head.bearing = (size / 2.0 - head.position).angle()
 	head.wanted_bearing = head.bearing
 	worm.drag_body()
@@ -787,7 +787,7 @@ func is_loose(place: Vector2, world: World) -> bool:
 	if not is_heaped and world.weather().wet < WET_FROM:
 		return false
 	var nest_x := place.x - surface.entrances[0].place.x + world.nest.entrances[0].x
-	return surface.obstacle_near(place) == null \
+	return surface.obstacle_near(place) == null and not surface.has_root_at(place) \
 		and surface.entrances.all(func(entrance: Entrance) -> bool: return entrance.place.distance_to(place) > entrance.radius + worm.radius + BESIDE_HOLE) \
 		and _is_way_free(world.nest.terrain, Vector2(nest_x, 0.5), PI / 2.0)
 
@@ -840,7 +840,7 @@ func _break_out(world: World) -> void:
 	worm.entrance_id = -1
 	head.scene_id = SceneSim.SceneId.SURFACE
 	head.position = _on_surface(hole_at, world)
-	head.bearing = (_nearest_edge(head.position, world.surface.size) - head.position).angle()
+	head.bearing = (_nearest_edge(head.position, world.surface) - head.position).angle()
 	head.wanted_bearing = head.bearing
 	world.nest.way_to_worm = null
 	world.surface.earth.tear(head.position, TEARS_AROUND)
@@ -986,10 +986,10 @@ func _leave(world: World, dt: float) -> void:
 		if world.movement().follow(head, world.nest.terrain, entrance.way, dt, _share(world)):
 			_go_out(world, entrance)
 		return
-	var size := world.surface.size
-	var edge := _nearest_edge(head.position, size)
+	var edge := _nearest_edge(head.position, world.surface)
 	head.wanted_bearing = (edge - head.position).angle()
 	world.movement().walk(head, _share(world), dt, world.surface)
+	head.position = world.surface.beside_trunks(head.position, head.bearing)
 	if head.position.distance_to(edge) <= EDGE:
 		worm.state = Worm.State.SINKING
 
@@ -1009,17 +1009,19 @@ func _go_out(world: World, entrance: Entrance) -> void:
 	var head := worm.head
 	world.movement().leave(head)
 	head.scene_id = SceneSim.SceneId.SURFACE
-	head.bearing = (_nearest_edge(entrance.place, world.surface.size) - entrance.place).angle()
+	head.bearing = (_nearest_edge(entrance.place, world.surface) - entrance.place).angle()
 	head.wanted_bearing = head.bearing
 	head.position = entrance.place + Vector2.from_angle(head.bearing) * entrance.radius
 	world.nest.way_to_worm = null
 
 
-static func _nearest_edge(place: Vector2, size: Vector2) -> Vector2:
+# Straight ahead, to whichever side is nearest and has no tree in the way there.
+static func _nearest_edge(place: Vector2, surface: SurfaceSim) -> Vector2:
+	var size := surface.size
 	var edges: Array[Vector2] = [Vector2(EDGE, place.y), Vector2(size.x - EDGE, place.y), Vector2(place.x, EDGE), Vector2(place.x, size.y - EDGE)]
 	var nearest := edges[0]
 	for edge in edges:
-		if edge.distance_to(place) < nearest.distance_to(place):
+		if edge.distance_to(place) < nearest.distance_to(place) and surface.trunks.all(func(trunk: Trunk) -> bool: return trunk.distance_to(edge) > EDGE):
 			nearest = edge
 	return nearest
 

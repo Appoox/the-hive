@@ -25,7 +25,7 @@ class Stick:
 const ABOVE_ZERO: Array[String] = ["leaves_fall_in", "leaves_rot_in", "leaves_pace", "sticks_pace", "traffic_lasts", "twigs_last"]
 const ZERO_OR_MORE: Array[String] = ["sticks", "busy", "tidies"]
 # What WorldState leaves out, because it is worked out again (_mark_sticks).
-const NOT_KEPT: Array[String] = ["_has_stick", "_marked_for"]
+const NOT_KEPT: Array[String] = ["_has_stick", "_marked_for", "_thickness", "_thick_for"]
 # Every tile has its turn once in so many seconds: leaves fall and rot slowly, and there is no need to look
 # more often.
 const ROUND := 2.0
@@ -49,6 +49,9 @@ const IN_THE_WAY := 0.2
 const THINS_FROM := 0.25
 const THIN_STEPS := 5
 const TWIGS_FALL_EVERY := 90.0
+# How thickly leaves fall under an oak and under a pine, as shares of the usual.
+const UNDER_OAK := 1.5
+const UNDER_PINE := 0.25
 
 var leaves_fall_in := 1.0
 var leaves_rot_in := 1.0
@@ -79,6 +82,9 @@ var _next := 0
 var _due := 0.0
 var _is_any_leaf := false
 var _found_leaf := false
+# For every tile how thickly leaves fall there, as a share of the usual, and for how many trees that is.
+var _thickness := PackedFloat32Array()
+var _thick_for := 0
 # How long ago the last twig has fallen, in seconds.
 var _since_twig := 0.0
 
@@ -125,13 +131,15 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	var rots := seasons.share(Seasons.Season.SPRING) + seasons.share(Seasons.Season.SUMMER) if seasons.is_on else 1.0
 	_forget_steps(dt)
 	var change := falls * ROUND / leaves_fall_in - rots * ROUND / leaves_rot_in
+	if _thick_for != world.surface.trunks.size():
+		_look_at_trees(world.surface)
 	# Without any leaf there is nothing to look at.
 	_due = _due + leaves.size() * dt / ROUND if change > 0.0 or _is_any_leaf or _found_leaf or _next > 0 else 0.0
 	while _due >= 1.0:
 		_due -= 1.0
 		if change > 0.0 or leaves[_next] > 0.0:
 			# They fall more thickly here than there.
-			var thick := 0.65 + 0.35 * sin(_next * 12.9898 + floori(_next / float(_width)) * 4.1414)
+			var thick := (0.65 + 0.35 * sin(_next * 12.9898 + floori(_next / float(_width)) * 4.1414)) * (_thickness[_next] if not _thickness.is_empty() else 1.0)
 			leaves[_next] = clampf(leaves[_next] + change * (thick if change > 0.0 else 1.0), 0.0, 1.0)
 			_found_leaf = _found_leaf or leaves[_next] > 0.0
 		_next += 1
@@ -142,6 +150,22 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			_is_any_leaf = _found_leaf
 			_found_leaf = false
 	_let_twigs_rot(world, dt, rng, falls)
+
+
+# Most leaves come from the oak, and hardly any from the pine. Without trees they come from somewhere, as many here as there.
+func _look_at_trees(surface: SurfaceSim) -> void:
+	_thick_for = surface.trunks.size()
+	_thickness.clear()
+	if surface.trunks.is_empty():
+		return
+	_thickness.resize(leaves.size())
+	for tile in range(leaves.size()):
+		var place := Vector2(tile % _width + 0.5, floori(tile / float(_width)) + 0.5)
+		var share := surface.leaves_far
+		for trunk in surface.trunks:
+			var cover := trunk.cover(place, surface.crown)
+			share = lerpf(share, UNDER_OAK if trunk.kind == Trunk.Kind.OAK else UNDER_PINE, cover)
+		_thickness[tile] = 0.0 if surface.trunks.any(func(trunk: Trunk) -> bool: return trunk.distance_to(place) < 0.0) else share
 
 
 # Half of what ants have walked anywhere is forgotten after a while. Only a few tiles are ever walked on.
@@ -294,7 +318,7 @@ func let_stalk_fall(place: Vector2, height: float, number: int) -> void:
 func _let_fall(surface: SurfaceSim, chance: Rng) -> void:
 	var place := Vector2(chance.float_between(3.0, surface.size.x - 3.0), chance.float_between(3.0, surface.size.y - 3.0))
 	var stick := Stick.new(place, chance.float_between(-PI, PI), chance.float_between(STICK_LENGTH.x, STICK_LENGTH.y))
-	if surface.entrances[0].place.distance_to(place) > 3.0 and surface.obstacle_near(place) == null:
+	if surface.entrances[0].place.distance_to(place) > 3.0 and surface.obstacle_near(place) == null and not surface.has_root_at(place):
 		lying.append(stick)
 		stick_changes += 1
 

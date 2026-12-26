@@ -256,7 +256,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 7 — husks, bad food, sprouts and the dead, and a heap outside for them (`sim/waste.gd`, `DESIGN.md` §8.9)
 - [x] Item 8 — big worms that dig in where the earth is loose, and straight out again, and holes that fall in (`sim/raids.gd`, `DESIGN.md` §9)
 - [x] Item 9 — plants of twelve species that grow from lost seeds and on the waste heap, and carry seeds in autumn, flowers that draw insects, and ground that is richer in some places (`sim/plants.gd`, `sim/soil.gd`, `game/plant_shape.gd`, `DESIGN.md` §10.8)
-- [ ] Item 10 — the foot of a tree at the edge of the map, where nuts, leaves and twigs fall
+- [ ] Item 10 — an oak and a pine at the edges of the map, where acorns, mushrooms, leaves and twigs fall. The rules are done (`sim/trunk.gd`, `DESIGN.md` §10.9) and switched off until the trees are drawn, which waits for the answer about 3D
 - [ ] Item 11 — small stones on the hill, resin in the store, and clay on tunnel walls
 - [ ] Item 12 — climbing plants, and cutting them: sap, and a roof for the hill
 - [ ] Item 13 — a third way to begin, where you choose what is in the game

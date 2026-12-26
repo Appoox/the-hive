@@ -62,6 +62,7 @@ static func _classes() -> Dictionary:
 		"Begun": [Digging.Begun, [Vector2.ZERO]],
 		"Store": [NestSim.Store, [Vector2.ZERO]],
 		"Bite": [Digging.Bite, [Vector2.ZERO, 1.0, Vector2.DOWN]],
+		"Trunk": [Trunk, []],
 		"Brood": [Brood, []],
 		"Handling": [Handling, []],
 		"Alarm": [Alarm, []],

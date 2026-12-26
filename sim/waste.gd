@@ -119,7 +119,7 @@ func add(what: Of, scene: SceneSim, place: Vector2, kind := Crumb.Kind.GRASS_SEE
 func leave_husk(ant: Ant, scene: SceneSim, nest: NestSim) -> void:
 	if is_on and ant.meal_kind == Crumb.Kind.VIOLET_SEED:
 		add(Of.SEED, scene, nest.floor_below(NestSim.nose_of(ant)) if scene == nest else ant.position, Crumb.Kind.VIOLET_SEED)
-	elif is_on and ant.scene_id == nest.id and ant.meal_kind >= 0 and not Crumb.is_fresh(ant.meal_kind as Crumb.Kind):
+	elif is_on and ant.scene_id == nest.id and ant.meal_kind >= 0 and Crumb.is_whole(ant.meal_kind as Crumb.Kind):
 		add(Of.HUSK, nest, nest.floor_below(NestSim.nose_of(ant)), ant.meal_kind as Crumb.Kind)
 
 
@@ -149,7 +149,7 @@ func _let_sprout(world: World, dt: float, rng: Rng) -> void:
 		# A number is drawn only now that something sprouts.
 		_sprouts_due -= 1.0
 		var which := floori(rng.next_float() * store.kinds.size())
-		if Crumb.is_fresh(store.kinds[which] as Crumb.Kind):
+		if not Crumb.is_whole(store.kinds[which] as Crumb.Kind):
 			continue
 		store.food -= crumb
 		world.colony.food = maxf(world.colony.food - crumb, 0.0)

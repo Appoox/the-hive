@@ -259,7 +259,7 @@ func _is_growing(world: World) -> bool:
 func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
 	var seasons := world.seasons()
 	plant.rich = soil.at(plant.place)
-	plant.light = light_of(plant)
+	plant.light = light_of(plant) * world.surface.light_at(plant.place)
 	if plant.is_dying:
 		plant.withered += LOOKS_EVERY / WITHERS
 		if plant.withered >= 1.0:
@@ -335,9 +335,9 @@ func light_of(plant: Plant) -> float:
 	return light
 
 
-# Whether an entrance has opened right where it stands.
+# Whether an entrance has opened right where it stands, or a tree is there. In a colony from before there were trees that happens.
 func _is_undermined(plant: Plant, surface: SurfaceSim) -> bool:
-	return surface.entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(plant.place) < entrance.radius + plant.stem())
+	return surface.has_root_at(plant.place) or surface.entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(plant.place) < entrance.radius + plant.stem())
 
 
 func _remove(plant: Plant) -> void:
@@ -376,7 +376,7 @@ func is_ground(place: Vector2, surface: SurfaceSim) -> bool:
 	if not Rect2(Vector2.ZERO, surface.size).grow(-FROM_EDGE).has_point(place):
 		return false
 	var obstacle := surface.obstacle_near(place)
-	return (obstacle == null or obstacle.distance_to(place) >= FROM_STONE) \
+	return (obstacle == null or obstacle.distance_to(place) >= FROM_STONE) and surface.trunks.all(func(trunk: Trunk) -> bool: return trunk.is_clear(place, FROM_STONE)) \
 		and surface.entrances.all(func(entrance: Entrance) -> bool: return entrance.is_fallen_in or entrance.place.distance_to(place) >= entrance.radius + FROM_ENTRANCE) \
 		and near(place, FROM_STEM + THICKEST).all(func(plant: Plant) -> bool: return plant.place.distance_to(place) >= FROM_STEM + plant.stem())
 

@@ -161,6 +161,7 @@ res://
     plants.gd               #   What becomes of the plants: roots, light, seeds, winter (§10.8)
     plant.gd                #   One plant: its species, and how large it is
     soil.gd                 #   How rich the ground is, tile by tile (§10.8)
+    trunk.gd                #   The foot of a tree at the edge of the map, with its roots (§10.9)
     weather.gd              #   Clouds and rain, and what they do (§10.5)
     water.gd                #   Water that has run into the nest, cell by cell (§10.5)
     daytime.gd              #   Day and night (§10.4)
@@ -993,6 +994,20 @@ Since v0.10 (`sim/plants.gd`, `sim/plant.gd`), decided by cards on 26 December 2
 
 Still to come: climbing and cutting them (§15.9).
 
+### 10.9 Trees
+
+Decided on 26 December 2026. The rules are there (`sim/trunk.gd`), but switched off until the trees are drawn: `data/tuning.json` has no section "trees" yet. How they are drawn waits for the answer to whether the game becomes 3D (§15.9).
+
+**An oak stands at one edge of the map and a pine at the opposite one,** in the north and in the south, and which is where differs from game to game. To an ant a trunk is as wide as a house, so its middle lies far outside the map. What there is of it is a wall of bark, about 35 tiles long, that comes six tiles onto the map (`sticks_out`), and five to ten roots that reach up to 19 tiles further. No root comes near the line on which entrances open.
+
+**Ants climb over the roots** as they do over stones: slowly up, and as fast as usual on top. Up the bark nobody gets, and whoever comes up against it goes along it.
+
+**What falls lies under them** (`crown`, 26 tiles around the bark). Nuts that come from nowhere are acorns now, and lie under the oak, more of them in autumn (§10.6). An acorn is far too large for an ant. It lies there split, and ants fetch it piece by piece. A piece keeps, but it neither sprouts nor leaves a husk. Most mushrooms stand under a tree (`falls_near`), and most new twigs lie there. Leaves fall thickest under the oak, a little less thickly elsewhere (`leaves_far`), and hardly at all under the pine.
+
+**It is darker there** (`shade`), so plants stay smaller.
+
+A colony from before there were trees gets them, and whatever stood there makes room.
+
 ---
 
 ## 11. Input and presentation
@@ -1414,11 +1429,12 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Hills wear down** in about an hour, and workers mend a wall only after water has run in. Leaves in the way are cleared by "both player ants and NPCs".
 - **Plants** (§10.8): any seed or nut that lies outside takes root, whoever has dropped it, and so do those on the waste heap. Once a year, in autumn, a plant carries more of its kind: "Make the number of seeds random as in nature, but fertile land should have more". They are large, up to four tiles wide, with leaves above the ants. A few wild ones stand far out from the beginning. Close together they stay smaller, the smallest die, and there is no limit to how many there can be.
 - **Variety in the plants:** violets, flowers that carry nothing, more plants with food, no two alike, and "different leafs as well".
-- **A tree at the edge of the map, still to be built.** One sees its foot: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
+- **Trees at the edge of the map** (§10.9), still to be drawn. One sees the foot of each: a wall of bark along one side, with roots that reach onto the ground. Nuts, leaves and twigs fall mostly there.
 - **Building materials, still to be built:** small stones that are laid on the hill, so that rain washes less of it away, drops of resin from the tree, which keep berries, mushrooms and bread good for longer, and clay on tunnel walls, which slows water and worms.
 - **Each worm is 1.3 times as strong as the last** instead of 1.2. First it was to be 1.4, but longer games showed that no colony would last with that (§9).
 - **Two trees instead of one:** an oak at one edge of the map and a pine at the opposite one, because resin comes from pines, and leaves and acorns do not. And **no worm digs in** where a hill is covered with small stones.
 - **Climbing and cutting plants, still to be built.** One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
+- **3D, still to be discussed** ("Don't build, but let's discuss the possibility of changing this game to 3D?"). What was laid out: a 3D look with the same rules and the nest still a slice, the same and climbing anywhere outside, or tunnels in every direction, which would be another game. The proposal is the first of them, and a small test on a branch of its own before anything is decided.
 - **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).

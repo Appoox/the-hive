@@ -26,6 +26,7 @@ const EDGE_MARGIN := 3.0
 # Hollows: how far the smallest and the largest reach, in tiles, and what their places come from besides the seed.
 const PUDDLE_REACH := Vector2(0.7, 2.3)
 const PUDDLE_SEED := 4711
+const TREE_SEED := 3301
 # How often to look for a better place for food before making do with the last.
 const MOST_TRIES := 100
 # Stones and twigs lie at least this far from each other, in tiles, so that ants always
@@ -128,6 +129,14 @@ var _obstacle_near := PackedInt32Array()
 # are, from the tuning.
 var obstacle_changes := 0
 var _twigs := {}
+# The trees at the edge of the map, or none, and what the "trees" section of data/tuning.json says about them: how far from the bark their
+# leaves reach, in tiles, how much of what may come from a tree lies under one, as a share, and how much of the light they take there.
+var trunks: Array[Trunk] = []
+var crown := 0.0
+var falls_near := 0.0
+var shade := 0.0
+# How many leaves fall far from the oak, as a share of the usual.
+var leaves_far := 1.0
 # Leaves and small sticks, or null if there are none in this game (Litter).
 var litter: Litter
 # The plants that stand here, or null if there are none in this game. And how much more seldom each kind of food comes from nowhere
@@ -382,7 +391,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 		else:
 			foraging.choose_way(ant, self, dt, rng)
 			movement.walk(ant, 1.0, dt, self)
-		ant.position = ant.position.clamp(Vector2.ZERO, size)
+		ant.position = beside_trunks(ant.position.clamp(Vector2.ZERO, size), ant.bearing)
 		if plants != null:
 			ant.position = plants.beside_stems(ant.position, ant.bearing)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
@@ -424,7 +433,7 @@ func lay_out_puddles(count: int, seed_number: int) -> void:
 		for turn in range(MOST_TRIES):
 			var reach := lerpf(PUDDLE_REACH.x, PUDDLE_REACH.y, chance.next_float())
 			var place := Vector2(chance.float_between(EDGE_MARGIN + reach, size.x - EDGE_MARGIN - reach), chance.float_between(EDGE_MARGIN + reach, size.y - EDGE_MARGIN - reach))
-			if absf(place.y - size.y / 2.0) < reach + OBSTACLE_TO_OPENINGS + 1.0 or obstacles.any(func(obstacle: Obstacle) -> bool: return obstacle.distance_to(place) < reach + 0.3) \
+			if absf(place.y - size.y / 2.0) < reach + OBSTACLE_TO_OPENINGS + 1.0 or trunks.any(func(trunk: Trunk) -> bool: return not trunk.is_clear(place, reach)) or obstacles.any(func(obstacle: Obstacle) -> bool: return obstacle.distance_to(place) < reach + 0.3) \
 					or puddles.any(func(other: Vector3) -> bool: return Vector2(other.x, other.y).distance_to(place) < reach + other.z + 1.0):
 				continue
 			puddles.append(Vector3(place.x, place.y, reach))
@@ -452,7 +461,7 @@ func take_away(obstacle: Obstacle) -> void:
 	_note_all_tiles()
 
 
-# Another one has fallen, if there are fewer than at the beginning.
+# Another one has fallen, if there are fewer than at the beginning. Mostly it lies under a tree.
 func let_twig_fall(rng: Rng) -> void:
 	var twigs := 0
 	for obstacle in obstacles:
@@ -473,12 +482,18 @@ func _note_all_tiles() -> void:
 # How high the ground is at a place, in tiles: on a stone or a twig, or on a heap of earth.
 func height_at(place: Vector2) -> float:
 	var obstacle := obstacle_near(place)
-	return maxf(obstacle.height_at(place), earth.height_at(place)) if obstacle != null else earth.height_at(place)
+	var high := maxf(obstacle.height_at(place), earth.height_at(place)) if obstacle != null else earth.height_at(place)
+	for trunk in trunks:
+		high = maxf(high, trunk.height_at(place))
+	return high
 
 
 # How steeply it goes up for an ant at this place that walks `way`, in tiles up for every tile
 # ahead. Below 0 it goes down.
 func rise(place: Vector2, way: Vector2) -> float:
+	for trunk in trunks:
+		if trunk.is_near(place) and trunk.height_at(place) >= earth.height_at(place):
+			return trunk.rise(place, way)
 	var obstacle := obstacle_near(place)
 	if obstacle != null and obstacle.distance_to(place) <= Obstacle.FEET_APART / 2.0 and obstacle.height_at(place) >= earth.height_at(place):
 		return obstacle.rise(place, way)
@@ -487,7 +502,7 @@ func rise(place: Vector2, way: Vector2) -> float:
 
 # Whether the ground around a place is level, so that nobody there has to look any closer.
 func is_level_near(place: Vector2) -> bool:
-	return obstacle_near(place) == null and not earth.is_any_near(place)
+	return obstacle_near(place) == null and not earth.is_any_near(place) and not trunks.any(func(trunk: Trunk) -> bool: return trunk.is_near(place))
 
 
 # Pours so many cubic tiles of earth out at a place. Off a stone it slides, and lies beside it.
@@ -555,6 +570,20 @@ func _grow(source: FoodSource, rng: Rng) -> void:
 		for kind in range(likelier.size()):
 			likelier[kind] *= fewer[kind]
 		source.kind = Crumb.pick(farness(source.position), rng, likelier)
+		_let_fall_from_tree(source, rng)
+
+
+# Nuts that come from nowhere fall from the oak, if there is one: those are acorns, and lie under it. Mushrooms mostly stand under a tree too.
+func _let_fall_from_tree(source: FoodSource, rng: Rng) -> void:
+	if trunks.is_empty() or (source.kind != Crumb.Kind.NUT and (source.kind != Crumb.Kind.MUSHROOM or rng.next_float() >= falls_near)):
+		return
+	var place := under_tree(rng, Trunk.Kind.OAK if source.kind == Crumb.Kind.NUT else -1, FOOD_TO_OBSTACLE)
+	if place == Vector2.INF:
+		return
+	source.kind = Crumb.Kind.ACORN if source.kind == Crumb.Kind.NUT else source.kind
+	source.position = place
+	source.crumbs = _crumbs_at(place)
+	source.full = source.crumbs
 
 
 # Somewhere by chance where food can lie: not close to the first entrance, nor to a stone.
@@ -588,12 +617,84 @@ func _is_clear(place: Vector2) -> bool:
 	for obstacle in obstacles:
 		if obstacle.distance_to(place) < FOOD_TO_OBSTACLE:
 			return false
-	return true
+	return trunks.all(func(trunk: Trunk) -> bool: return trunk.is_clear(place, FOOD_TO_OBSTACLE))
 
 
 # Any place that is not close to the edge of the map.
 func _somewhere(rng: Rng) -> Vector2:
 	return Vector2(rng.float_between(EDGE_MARGIN, size.x - EDGE_MARGIN), rng.float_between(EDGE_MARGIN, size.y - EDGE_MARGIN))
+
+
+# --- Trees --------------------------------------------------------------------------
+
+# The two trees, always the same on the same ground: they come from its seed. The oak stands in the north or in the south, and the pine at
+# the other edge. They were there first, so whatever lies where they stand makes room.
+func plant_trees(trees_tuning: Dictionary, seed_number: int, rng: Rng) -> void:
+	crown = float(trees_tuning["crown"])
+	falls_near = float(trees_tuning["falls_near"])
+	shade = float(trees_tuning["shade"])
+	leaves_far = float(trees_tuning["leaves_far"])
+	if not trunks.is_empty():
+		return
+	var chance := Rng.new(seed_number + TREE_SEED)
+	var is_north := chance.next_float() < 0.5
+	trunks.append(Trunk.grow(Trunk.Kind.OAK, size, is_north, float(trees_tuning["sticks_out"]), chance))
+	trunks.append(Trunk.grow(Trunk.Kind.PINE, size, not is_north, float(trees_tuning["sticks_out"]), chance))
+	obstacles = obstacles.filter(func(obstacle: Obstacle) -> bool: return _is_clear_of_trees(obstacle))
+	_note_all_tiles()
+	for source: FoodSource in sources + drops:
+		if source.crumbs > 0 and not _is_clear(source.position):
+			source.position = place_for_food(rng)
+	for insect in insects:
+		if not _is_clear(insect.position):
+			insect.position = place_for_food(rng)
+
+
+static func are_trees_valid(trees_tuning: Dictionary) -> bool:
+	return trees_tuning.is_empty() or TuningCheck.passes("Trees", trees_tuning, ["sticks_out", "crown"], ["falls_near", "shade", "leaves_far"], [])
+
+
+# This place, or if that is up the bark of a tree the nearest beside it. Whoever is on its way to `bearing` goes along the bark.
+func beside_trunks(place: Vector2, bearing := INF) -> Vector2:
+	for trunk in trunks:
+		if trunk.distance_to(place) < Trunk.HALF_ANT:
+			return trunk.beside(place, bearing).clamp(Vector2.ZERO, size)
+	return place
+
+
+# Somewhere by chance under a tree of this kind, or under any, with nothing in the way within `gap` tiles. Vector2.INF if there is none.
+func under_tree(rng: Rng, of: int, gap: float) -> Vector2:
+	var there := trunks.filter(func(trunk: Trunk) -> bool: return of < 0 or trunk.kind == of)
+	if there.is_empty():
+		return Vector2.INF
+	for i in range(MOST_TRIES):
+		var place: Vector2 = there[rng.int_between(0, there.size() - 1)].under_crown(crown, size, EDGE_MARGIN, gap, rng)
+		if place != Vector2.INF and place.distance_to(entrances[0].place) >= _food_distance_min and _is_clear(place):
+			return place
+	return Vector2.INF
+
+
+# How much light gets to a place, from 0 to 1: the trees take some of it.
+func light_at(place: Vector2) -> float:
+	var light := 1.0
+	for trunk in trunks:
+		light *= 1.0 - shade * trunk.cover(place, crown)
+	return light
+
+
+# Whether there is a root of a tree at this place, or its bark.
+func has_root_at(place: Vector2) -> bool:
+	return trunks.any(func(trunk: Trunk) -> bool: return trunk.height_at(place) > 0.0)
+
+
+# A stone or a twig may lie beside the roots, but not on them.
+func _is_clear_of_trees(obstacle: Obstacle) -> bool:
+	var count := maxi(ceili(obstacle.from.distance_to(obstacle.to)), 1)
+	for trunk in trunks:
+		for i in range(count + 1):
+			if not trunk.is_clear(obstacle.from.lerp(obstacle.to, i / float(count)), obstacle.radius + OBSTACLE_GAP * 0.5):
+				return false
+	return true
 
 
 # --- Stones and twigs ---------------------------------------------------------------
@@ -635,6 +736,9 @@ func _lay_down(kind: Obstacle.Kind, rng: Rng, measure: Callable) -> void:
 	var measures: Vector2 = measure.call()
 	for i in range(MOST_TRIES):
 		var middle := _somewhere(rng)
+		if kind == Obstacle.Kind.TWIG and not trunks.is_empty() and rng.next_float() < falls_near:
+			var under := under_tree(rng, -1, 0.0)
+			middle = under if under != Vector2.INF else middle
 		var half := Vector2.from_angle(rng.float_between(-PI, PI)) * measures.x / 2.0
 		var obstacle := Obstacle.new(kind, middle - half, middle + half, measures.y)
 		if _has_room(obstacle):
@@ -657,7 +761,7 @@ func _has_room(obstacle: Obstacle) -> bool:
 	for other in obstacles:
 		if not obstacle.is_clear_of(other, OBSTACLE_GAP):
 			return false
-	return true
+	return _is_clear_of_trees(obstacle)
 
 
 # Notes down which tiles are near one of the obstacles.
