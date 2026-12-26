@@ -76,11 +76,15 @@ class Drawn:
 			var along := Vector2.from_angle(piece.turn) * piece.half.x
 			var across := Vector2.from_angle(piece.turn + PI / 2.0) * piece.half.y
 			var region := PlantPictures.region(piece.part, piece.number)
+			var tint := piece.tint
+			if PlantPictures.LEAVES_ARE_PAINTED and piece.part not in PlantPictures.BLOSSOMS:
+				# It is as green as it is painted, and this only makes it younger, older or drier than that.
+				tint = tint / PlantShape.GREEN[plant.species]
 			var first := corners.size()
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				corners.append((piece.place + along * corner.x + across * corner.y) * size * tile)
 				places.append((region.position + region.size * (corner * 0.5 + Vector2(0.5, 0.5))) / whole)
-				colours.append(Color(piece.tint, (piece.high.x if corner.x < 0.0 else piece.high.y) * size / HIGHEST))
+				colours.append(Color(tint, (piece.high.x if corner.x < 0.0 else piece.high.y) * size / HIGHEST))
 			order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
 	func _draw_fruit() -> void:
@@ -110,6 +114,7 @@ func _ready() -> void:
 		skin.shader = PLANT_SHADER
 		skin.set_shader_parameter("tile_px", tile_render_size)
 	_fruit.set_shader_parameter("is_fruit", true)
+	_leaves.set_shader_parameter("leaves_are_painted", PlantPictures.LEAVES_ARE_PAINTED)
 	_shade.set_shader_parameter("is_shadow", true)
 	ground.draw.connect(_draw_stems)
 

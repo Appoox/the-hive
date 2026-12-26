@@ -13,6 +13,12 @@ enum Part {
 	DANDELION_LEAF, POPPY_LEAF, DANDELION, CLOCK, POPPY, POPPY_POD, DAISY_LEAF, WHEAT_EAR }
 
 const PICTURE := preload("res://game/pictures/plants.png")
+# Whether the leaves in it are painted in colours of their own. Ours are not: red says how light a place is, and green and blue which way
+# it faces, so that every leaf is lit from the same side however it lies. Whoever paints leaves by hand sets this to true (ART.md).
+const LEAVES_ARE_PAINTED := false
+# Blossoms are in colour in any case.
+const BLOSSOMS: Array[Part] = [Part.SUNFLOWER, Part.RIPE_SUNFLOWER, Part.BELL, Part.STRAWBERRY_BLOSSOM, Part.VIOLET, Part.CLOVER, Part.DAISY, Part.DANDELION,
+	Part.CLOCK, Part.POPPY, Part.POPPY_POD]
 const CELL := 512
 const SIZE := Vector2i(CELL * 4, CELL * 4)
 # In the lower half there are small cells, half as wide and high. Which one each of those parts is in, and how many it takes beside each

@@ -6,13 +6,16 @@
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd
 #
-# And the pictures of all kinds of food (food_pictures.gdshader), which are all in one: with `food`
-# after it, it draws only those.
+# After a `--` it draws something else instead:
+#
+#   food     all kinds of food (food_pictures.gdshader)
+#   plants   all leaves and blossoms (plant_pictures.gdshader)
+#   guides   both of those once more, with the name of everything beside it, for whoever paints
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# And all leaves and blossoms (plant_pictures.gdshader), with `plants` after it. How to put pictures of your own in their place is in
-# ART.md.
+# Whoever has put pictures of their own in the place of those must not run `food` or `plants` any more: that would draw over them. How to
+# replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
 # uses it.
@@ -53,6 +56,10 @@ const ANT_TILES := 3.4
 const LEVELS := Vector2(0.235, 0.625)
 # How thick the edge around the ant is, in lengths of its body: thick, because an icon is small.
 const EDGE := 0.036
+# Of the guides: what is behind everything, how green leaves are there, and the frames and names.
+const GUIDE_BACK := Color(0.86, 0.87, 0.82)
+const GUIDE_LEAF := Color(0.35, 0.51, 0.21, 0.0)
+const GUIDE_INK := Color(0.25, 0.25, 0.3)
 # Everything is drawn larger than it is needed, and made smaller then: that is smoother.
 const FINER := 3
 
@@ -68,15 +75,17 @@ func _initialize() -> void:
 func _draw_all() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	if "plants" in OS.get_cmdline_user_args():
+	var wanted := OS.get_cmdline_user_args()
+	if "plants" in wanted:
 		await _draw_plants()
+	if "food" in wanted:
+		await _draw_food(true)
+	if "guides" in wanted:
+		await _draw_guides()
+	if not wanted.is_empty():
 		quit()
 		return
-	await _draw_food()
-	if "food" in OS.get_cmdline_user_args():
-		quit()
-		return
-	await _draw_plants()
+	await _draw_food(false)  # The icon shows a berry.
 	_look = load(VIEW).instantiate()  # Only for its colours.
 	await _draw_splash()
 	await _draw_icon()
@@ -86,7 +95,7 @@ func _draw_all() -> void:
 
 # --- The food -------------------------------------------------------------------------------------
 
-func _draw_food() -> void:
+func _draw_food(is_kept: bool) -> void:
 	var viewport := _viewport(FoodPictures.SIZE, true)
 	var sheet := ColorRect.new()
 	sheet.size = Vector2(FoodPictures.SIZE * FINER)
@@ -96,7 +105,8 @@ func _draw_food() -> void:
 	viewport.add_child(sheet)
 	await _wait(6)
 	_finer_food = ImageTexture.create_from_image(viewport.get_texture().get_image())
-	_picture(viewport, FoodPictures.SIZE).save_png(PICTURES + "food.png")
+	if is_kept:
+		_picture(viewport, FoodPictures.SIZE).save_png(PICTURES + "food.png")
 	viewport.queue_free()
 
 
@@ -115,6 +125,67 @@ func _draw_plants() -> void:
 	await _wait(4)
 	_picture(viewport, size).save_png(PICTURES + "plants.png")
 	viewport.queue_free()
+
+
+# --- Guides for whoever paints ---------------------------------------------------------------------
+
+# What is where in both pictures, each with a frame and a name (ART.md).
+func _draw_guides() -> void:
+	var places: Array[Rect2] = []
+	var names: Array[String] = []
+	var tints: Array[Color] = []
+	for kind in range(Crumb.Kind.size()):
+		for number in range(FoodPictures.DIFFERENT):
+			places.append(FoodPictures.region(kind, number))
+			names.append("%s %d" % [_name_of(Crumb.Kind.keys()[kind]), number + 1])
+			tints.append(Color.WHITE)
+	await _draw_guide(FoodPictures.PICTURE, places, names, tints, null, 13, "guide_food.jpg")
+	places.clear()
+	names.clear()
+	tints.clear()
+	for part in range(PlantPictures.Part.size()):
+		var is_blossom := part in PlantPictures.BLOSSOMS
+		for number in range(3):
+			var place := PlantPictures.region(part, number)
+			if place in places:
+				break
+			places.append(place)
+			names.append(_name_of(PlantPictures.Part.keys()[part]) + (" %d" % (number + 1) if PlantPictures.region(part, 1) != PlantPictures.region(part, 0) else ""))
+			tints.append(Color.WHITE if is_blossom else GUIDE_LEAF)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://game/surface_view/plant.gdshader")
+	skin.set_shader_parameter("leaves_are_painted", PlantPictures.LEAVES_ARE_PAINTED)
+	await _draw_guide(PlantPictures.PICTURE, places, names, tints, skin, 26, "guide_plants.jpg")
+
+
+func _draw_guide(picture: Texture2D, places: Array[Rect2], names: Array[String], tints: Array[Color], skin: Material, letters: int, file_name: String) -> void:
+	var size := Vector2i(picture.get_size())
+	var viewport := _viewport(size, false)
+	var back := ColorRect.new()
+	back.color = GUIDE_BACK
+	back.size = Vector2(size * FINER)
+	viewport.add_child(back)
+	var parts := Node2D.new()
+	parts.scale = Vector2.ONE * FINER
+	parts.material = skin
+	parts.draw.connect(func() -> void:
+		for i in range(places.size()):
+			parts.draw_texture_rect_region(picture, places[i], places[i], tints[i]))
+	viewport.add_child(parts)
+	var words := Node2D.new()
+	words.scale = parts.scale
+	words.draw.connect(func() -> void:
+		for i in range(places.size()):
+			words.draw_rect(places[i].grow(-letters / 26.0), GUIDE_INK, false, letters / 13.0)
+			words.draw_string(ThemeDB.fallback_font, places[i].position + Vector2(0.4, 1.15) * letters, names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, letters, GUIDE_INK))
+	viewport.add_child(words)
+	await _wait(6)
+	_picture(viewport, Vector2i(1024, roundi(1024.0 * size.y / size.x))).save_jpg(OUT + file_name, 0.85)
+	viewport.queue_free()
+
+
+func _name_of(key: String) -> String:
+	return key.to_lower().replace("_", " ")
 
 
 # --- The splash screen ----------------------------------------------------------------------------

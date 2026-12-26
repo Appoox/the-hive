@@ -18,6 +18,8 @@ uniform float clear_px = 1.0;
 uniform float clear_share = 0.0;
 // Fruit comes from a picture that is in colour throughout.
 uniform bool is_fruit = false;
+// Whether leaves have colours of their own (PlantPictures.LEAVES_ARE_PAINTED). Then COLOR only says how those change in the course of a year.
+uniform bool leaves_are_painted = false;
 // Its shadow: only its shape counts then, and how high it is says how far aside it falls, in tiles for every tile.
 uniform bool is_shadow = false;
 uniform vec2 falls = vec2(0.13, 0.19);
@@ -52,7 +54,7 @@ void fragment() {
 	} else {
 		// Which small cell of the picture this is, out of eight by eight (PlantPictures). Blossoms are in colour, and leaves are not.
 		vec2 cell = floor(UV * 8.0);
-		bool is_in_colour = is_fruit || (cell.x > 3.5 && cell.y < 1.5) || (cell.x == 5.0 && cell.y == 3.0)
+		bool is_in_colour = is_fruit || leaves_are_painted || (cell.x > 3.5 && cell.y < 1.5) || (cell.x == 5.0 && cell.y == 3.0)
 			|| (cell.y == 4.0 && (cell.x == 1.0 || cell.x == 4.0 || cell.x > 5.5)) || (cell.y == 5.0 && cell.x > 3.5);
 		vec3 colour = seen.rgb * tint;
 		if (!is_in_colour) {

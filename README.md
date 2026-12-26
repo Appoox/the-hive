@@ -199,8 +199,9 @@ screen, so without `--headless`:
 "$GODOT" --path . -s res://tools/draw_art.gd
 ```
 
-It draws the pictures of the food as well, `game/pictures/food.png`. With `-- food` at the end of that line
-it draws only those, which takes a few seconds.
+With `-- food` or `-- plants` at the end of that line it draws the pictures of the food or of all leaves and
+blossoms instead, in `game/pictures/`. **Not if you have put pictures of your own there:** it draws over them.
+`ART.md` lists everything that is drawn, and how to replace it.
 
 ## After deleting or renaming a scene or script
 

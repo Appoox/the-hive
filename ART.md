@@ -1,0 +1,174 @@
+# Everything that is drawn, and how to replace it
+
+All of it was drawn by Claude, most of it by code, so everything here is yours to change. This page says what there is, where it is, and what to do to put something else in its place. Whoever draws something new adds a line here.
+
+There are three ways, from the quickest to the slowest:
+
+1. **Other colours:** a click in the Godot editor. Works for almost everything (§1).
+2. **Another picture:** swap a file. Works for food, plants, the icon and the splash screen (§2).
+3. **A picture instead of code:** a few lines have to change first. For everything else (§3).
+
+---
+
+## 1. Other colours
+
+1. Open `game/nest_view/nest_view.tscn` in Godot and click on its only node.
+2. The Inspector on the right lists all colours: the soil, the ground outside, stones, twigs, ants, the queen, the worm, larvae, meat, water, the night, and every scent.
+3. Change one, save the scene, and start it with F6.
+
+What goes with one of these colours gets it by itself. An ant's edge, for example, or the shade on the worm's belly.
+
+---
+
+## 2. Pictures that can be swapped today
+
+| File | Size | What is in it |
+|---|---|---|
+| `game/pictures/food.png` | 512 × 1280 | All food, four pictures of each kind, each 128 × 128 |
+| `game/pictures/plants.png` | 2048 × 2048 | All leaves, blossoms, blades and ears |
+| `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
+| `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
+| `art/splash.png` | 2400 × 1080 | What one sees while the game starts. On some screens the sides are cut off |
+
+**How to swap one:**
+
+1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
+2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
+3. Commit the `.png` together with its `.import`.
+4. Never run `tools/draw_art.gd` with `food` or `plants` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+
+**Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
+
+### What is where in `food.png`
+
+![The food, with names](art/guide_food.jpg)
+
+- Each kind has a row, and four pictures, so that a heap does not look stamped.
+- Light comes from the upper left. The pictures are never turned much, so paint it in.
+- How large a kind is drawn is in `LARGER` in `game/food_pictures.gd`. Raise its number if yours looks too small.
+- Food that has gone bad, husks and sprouts are made out of these by code.
+
+### What is where in `plants.png`
+
+![The plants, with names](art/guide_plants.jpg)
+
+- **Leaves have their stalk at the left edge and their tip at the right,** in the middle of the cell. Blossoms are seen from above. The free space at the bottom is for more.
+- **Our leaves are stored in a way that nobody can paint.** Red says how light a place is, and green and blue which way it faces. So code can light every leaf from the same side, however it lies, and give it its colour. In the picture above that has been done already.
+- **To paint leaves in normal colours,** paint all of them, about as green as they are in summer, and set `LEAVES_ARE_PAINTED` in `game/plant_pictures.gd` to `true`. They still turn yellow in autumn and dry in winter, but no light falls on them any more. So paint a soft one, or none at all.
+- Which leaves a plant has, how many and how large, is in `game/plant_shape.gd`.
+
+`tools/draw_art.gd -- guides` makes both labelled pictures anew.
+
+---
+
+## 3. What code draws
+
+"Colours" says what they are called in the Inspector (§1).
+
+### Animals
+
+| What | Where | Colours | What moves |
+|---|---|---|---|
+| Workers, soldiers, winged queens, thief ants | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
+| The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
+| The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
+| Eggs, larvae, pupae | `game/brood_renderer.gd` | `larva_colour` | They grow, wriggle and nibble |
+| Beetle, caterpillar, fly | `game/finds.gdshader` | In the file | They get smaller as they are cut up |
+
+### Food and what goes with it
+
+| What | Where | Colours |
+|---|---|---|
+| Pieces of meat | `game/morsel_texture.gd` | `meat_colour` |
+| Sweet drops, each on a leaf | `game/finds.gdshader` | `drop_colour` |
+| What food outside lies on: an ear, a sunflower's head, a twig of nuts, a blueberry twig, a mushroom, a crust | `game/surface_view/food_source.gdshader` | In the file |
+| Husks, mould, shoots | `game/waste_renderer.gd`, out of `food.png` | In the file |
+
+### The world outside
+
+| What | Where | Colours |
+|---|---|---|
+| The ground: grass, dry and rich places, hills of earth, puddles, snow, leaves that lie about, and the entrances | `game/surface_view/ground.gdshader` | `ground_colour`, `ground_dark_colour`, `ground_dry_colour`, `heap_colour`, `hole_colour`, `fallen_leaf_colour` |
+| Stones and twigs | `game/surface_view/obstacle.gdshader` | `stone_colour`, `lichen_colour`, `twig_colour` |
+| Small sticks | `game/surface_view/litter_renderer.gd` | `stick_colour` |
+| Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |
+| Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
+| Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |
+
+### The nest
+
+| What | Where | Colours |
+|---|---|---|
+| Soil, the dark edge around tunnels, stones, daylight in a shaft | `game/terrain.gdshader` | `soil_colour`, `soil_deep_colour`, `open_colour`, `open_deep_colour`, `rim_colour`, `rock_colour`, `rock_edge_colour` |
+| Loose dirt, and earth that flies when a worm digs | `game/terrain.gdshader`, `game/moving_earth.gd` | `spoil_colour`, `spoil_load_colour` |
+| Water, and how it runs down | `game/water.gdshader`, `game/rill.gd` | `water_colour`, `water_light_colour` |
+| The sky | `game/nest_view/nest_view.gd` | `sky_colour`, `night_sky_colour`, `cloudy_sky_colour` |
+
+### On the screen
+
+| What | Where | Colours |
+|---|---|---|
+| The signs before the numbers, and those for weather and seasons | `game/hud/signs.gd` | In the file |
+| What the large button shows | `game/hud/deed_button.gd` | From the things themselves |
+| Pause, scent, alarm, going on as a soldier, another colony | `game/hud/`, a file for each button | In the files |
+| What is behind every button | `game/input/touch_control.gd` | `FILL_COLOUR` and others, in the file |
+| The hands that show strokes | `game/hud/hands.gd` | In the file |
+| The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |
+
+### Putting a picture in the place of code
+
+Say what you have painted, and Claude builds it in. For whoever does it by hand:
+
+1. Save it as a `.png` with a transparent ground in `game/pictures/`.
+2. Click it in Godot, go to the Import tab, switch on Mipmaps → Generate, and press Reimport. Without that it flickers when it is drawn small.
+3. In the script from the table, load it and draw it where the shape was drawn before:
+
+```gdscript
+const PICTURE := preload("res://game/pictures/beetle.png")
+
+func _draw() -> void:
+	draw_texture_rect(PICTURE, Rect2(middle - half, half * 2.0), false, colour)
+```
+
+**How to paint it:**
+
+- **Size:** on the OnePlus 12 a tile is about 180 pixels wide, and an ant is three quarters of that long. 256 pixels for a tile are enough for everything.
+- **Animals face to the right.** From the side their feet are at the bottom.
+- **Light comes from the upper left.** Whatever gets turned in the game, such as ants or leaves, should have hardly any light painted on it, or it will come from the wrong side.
+- **No shadow on the ground.** The game draws that.
+
+**An ant out of pictures** would need a head, the middle of the body, the abdomen, one leg in two parts, one feeler in two parts and a pair of jaws, each as its own small picture. All of that twice, from the side and from above. Code goes on moving them. While an ant turns round, or the view tips over, one would see that the parts are flat.
+
+---
+
+## 4. Code or pictures?
+
+You asked on 26 December 2026 which is better. Neither is for everything:
+
+| | Drawn by code | Pictures |
+|---|---|---|
+| **Looks** | Clean, but a little like a computer made it | Whatever you can paint. The only way to a style of your own |
+| **Movement** | Every leg by itself, and a body that bends any way | Only what has been painted, or parts that code moves |
+| **The world changes all the time** | Digging, water, snow and hills just work | Hard: a picture does not know where somebody will dig |
+| **Zoom** | Always sharp | Blurred when it is shown larger than it is |
+| **Changing it** | Colours at once, shapes only by code | By you, in any painting program |
+| **Cost for the phone** | Large areas are dear, small things cheap | Cheap, but it takes up memory |
+| **Size of the app** | Nearly nothing | A few megabytes |
+
+**What I would do:**
+
+- **Pictures** for what only lies there or gets turned: food, plants, insects, stones, leaves, signs and buttons.
+- **Code** for what bends or changes: walls, soil, water, snow, hills, smells, and the worm's body.
+- **Both** for ants and the queen: you paint the parts, and code moves them.
+
+---
+
+## 5. Still to decide
+
+**Which things do you want to paint first?** I would then turn exactly those into picture files, so that you only have to swap them. From the easiest to the hardest: signs and buttons, insects, stones and twigs, the queen, ants.
+
+---
+
+## 6. Pictures from elsewhere
+
+So far there are none. If one comes in that neither you nor Claude has drawn, write down here who made it, where it is from, and under what licence. This repository is public, and so is the app once it is in a store.

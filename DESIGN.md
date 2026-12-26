@@ -987,7 +987,7 @@ Since v0.10 (`sim/plants.gd`, `sim/plant.gd`), decided by cards on 26 December 2
 
 **Ants plant violets.** They only eat the sweet piece that sits on the seed, which is worth half a crumb (`violet_fills`), and throw the seed on the waste heap, where a new violet grows. That is [what real ants do](https://pmc.ncbi.nlm.nih.gov/articles/PMC4587374/), and [at least 11,000 species of plants](https://pmc.ncbi.nlm.nih.gov/articles/PMC2674952/) have seeds that ants carry like that.
 
-**Flowers draw insects.** With eight of them in bloom insects come a quarter more often, and up to a half with many (`draws_insects`), and some lie right beside the flowers. So one finds meat there. Their own seeds are of no use to ants and fly with the wind: half of the flowers have a young one in spring (`flowers_spread`), and dandelions far away.
+**Flowers draw insects.** With eight of them in bloom insects come a quarter more often, and up to a half with many (`draws_insects`), and some lie right beside the flowers. So one finds meat there. Their own seeds are of no use to ants and fly with the wind: half of the flowers have a young one in spring (`young_ones`), and dandelions far away. Berry bushes have as many, close by, from runners, because berries rot before spring. Real strawberries and raspberries spread like that too.
 
 **When a game begins** there are seven plants far out that carry something, one of each species, and six patches of flowers (`wild`, `wild_flowers`). The more plants of a kind there are, the less of that kind appears from nowhere (§8.1): with three hazels half as many nuts. In a colony left alone there are about 45 plants after three years, two hours.
 
@@ -1024,6 +1024,8 @@ Food running low is communicated by the food number plus larvae visibly weakenin
 Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. Since v0.9 that is two numbers, seeds and pieces of meat (§8.8). What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food or meat when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
 
 ### 11.3 Art
+
+Everything that is drawn, and how to put something else in its place, is listed in `ART.md`.
 
 - **Vector**, 1920×1080 design resolution, `canvas_items` stretch.
 - **Silhouette and atmosphere.** Ants as near-black shapes. This hides limited animation skill, is thematically correct underground, and is far cheaper than readable detail.

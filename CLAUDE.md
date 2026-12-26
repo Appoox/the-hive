@@ -266,6 +266,8 @@ After that comes v0.11, a full rival colony (`DESIGN.md` §15.10), and v0.12, a 
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
+What is drawn, by what, and how to replace it, is in `ART.md`. Whoever draws something new adds a line there.
+
 ### v0.4 — done
 
 One game: digging that pays off on the surface, food that makes the nest grow,
