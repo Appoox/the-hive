@@ -17,16 +17,17 @@
 # All of that is about the nest. Out on the surface, which is seen from above, there
 # is no outline to keep to, and an ant walks whichever way it faces (walk).
 #
-# An ant never lets go of the surface to fall or jump, but it can reach across a
+# An ant holds on to whatever it is on, but it can reach across a
 # gap no wider than step_across_reach: to a surface that faces it, if the thumb
 # turns straight away from the one it is on (_step_across), or over a hole in
-# its way (_step_over).
+# its way (_step_over). And one that hangs from a ceiling lets go of it if the
+# thumb pulls straight away from that, and falls, however deep it is (_hangs).
 class_name Movement
 extends RefCounted
 
 # The keys read from the "movement" and "terrain" sections of tuning.json.
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
-	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed", "climb_speed"]
+	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed", "climb_speed", "lets_go_in", "gravity"]
 const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg", "stroke_dig_time"]
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
@@ -44,6 +45,12 @@ const FEEL_STEP := PI / 12.0
 # times as far as stepping over it. Down off a ledge and on along the floor
 # below is at most 1.41 times as far as the slant, so an ant walks that.
 const GAP_RATIO := 1.5
+# A surface is a ceiling if its normal points down by at least this much: up to a slope of 60 degrees.
+const CEILING := 0.5
+# No ant falls faster than this, in tiles a second. They are light, and the air holds them back.
+const FASTEST_FALL := 18.0
+# How fast it is when it has just let go: as if it had fallen for so many seconds.
+const START_OF_FALL := 0.02
 # How far behind the far end of a bite to look for ground, in cells, and how finely.
 # Undug ground is found within one cell of there.
 const LOOK_AHEAD_CELLS := 2.0
@@ -65,6 +72,10 @@ var corner_ease: float
 var keep_going_below: float
 # The widest gap an ant steps across, in tiles. 0 keeps it on its surface.
 var step_across_reach: float
+# For how long the thumb has to pull an ant away from a ceiling until it lets go, in seconds, or 0 if it never does. And how much faster it
+# gets while it falls, in tiles a second for every second.
+var lets_go_in := 0.0
+var gravity := 1.0
 # How much of its crawling speed and of its turn rate an ant has left while it
 # carries something, as shares of 1 (DESIGN.md §6.4).
 var carry_speed_share: float
@@ -110,6 +121,8 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	movement.turn_rate = float(movement_tuning["turn_rate"])
 	movement.corner_ease = float(movement_tuning["corner_ease"])
 	movement.step_across_reach = float(movement_tuning["step_across_reach"])
+	movement.lets_go_in = float(movement_tuning["lets_go_in"])
+	movement.gravity = float(movement_tuning["gravity"])
 	movement.carry_speed_share = float(movement_tuning["carry_speed_mult"])
 	var turn_penalty := float(movement_tuning["carry_turn_penalty"])
 	movement.carry_turn_share = 1.0 - turn_penalty
@@ -134,6 +147,9 @@ static func from_dict(movement_tuning: Dictionary, terrain_tuning: Dictionary) -
 	# At 90 degrees every drag would count as perpendicular and steer nothing.
 	if deadzone < 0.0 or deadzone >= 90.0:
 		push_error("Movement: perpendicular_deadzone_deg must be from 0 to under 90, got %s." % deadzone)
+		return null
+	if movement.lets_go_in < 0.0 or movement.gravity <= 0.0:
+		push_error("Movement: lets_go_in must not be negative and gravity must be above 0, got %s and %s." % [movement.lets_go_in, movement.gravity])
 		return null
 	if movement.step_across_reach < 0.0:
 		push_error("Movement: step_across_reach must not be negative, got %s." % movement.step_across_reach)
@@ -227,7 +243,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if ant.crossing:
 		# Crossing its hole or a gap, it has nothing underfoot, and is on its way to
 		# the wall. It gets there whatever the thumb does, and at full speed.
-		distance = _cross(ant, terrain, distance)
+		distance = _cross(ant, terrain, distance, dt)
 	else:
 		_stay_on_surface(ant, terrain)
 	if not ant.crossing and not ant.is_on_surface():
@@ -241,6 +257,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 	if strength == 0.0:
 		ant.followed_drag = Vector2.ZERO  # The next drag is a new one.
 		ant.facing_gap_time = 0.0
+		ant.lets_go_for = 0.0
 	if strength > 0.0 or not ant.dig_intent:
 		ant.dig_direction = Vector2.ZERO  # The next dig starts afresh.
 		ant.is_through = false
@@ -258,7 +275,7 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 			_crawl(ant, terrain, along)
 			ant.hole_distance -= along
 	elif strength > 0.0:
-		if turned and not _step_across(ant, terrain, drag, dt):
+		if turned and not _step_across(ant, terrain, drag, dt) and not _hangs(ant, terrain, drag, dt):
 			_crawl(ant, terrain, distance * strength, drag)
 	elif ant.dig_intent and not was_crossing and not ant.is_through:
 		# Digging is the standing-still action (DESIGN.md §11.1). An ant that has
@@ -288,7 +305,7 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 	_feel_dirt(ant, terrain)
 	var distance := full_speed(ant) * share * dt
 	if ant.crossing:
-		distance = _cross(ant, terrain, distance)
+		distance = _cross(ant, terrain, distance, dt)
 	else:
 		_stay_on_surface(ant, terrain)
 	if ant.is_on_surface():
@@ -319,7 +336,7 @@ func flee(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> void:
 	_feel_dirt(ant, terrain)
 	var distance := full_speed(ant) * dt
 	if ant.crossing:
-		_cross(ant, terrain, distance)
+		_cross(ant, terrain, distance, dt)
 	else:
 		_stay_on_surface(ant, terrain)
 	if not ant.crossing and ant.is_on_surface():
@@ -362,7 +379,7 @@ func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
 	_feel_dirt(ant, terrain)
 	if ant.crossing:
 		# It was on its way over a gap when it stopped being in a hurry.
-		_cross(ant, terrain, full_speed(ant) * dt)
+		_cross(ant, terrain, full_speed(ant) * dt, dt)
 	else:
 		_stay_on_surface(ant, terrain)
 	if not ant.crossing and ant.is_on_surface() and _turn(ant, dt) and share > 0.0:
@@ -508,6 +525,8 @@ func _crawl(ant: Ant, terrain: Terrain, distance: float, drag := Vector2.ZERO, f
 		if agrees < agreed and drag.dot(ant.normal) > 0.0 and _step_over(ant, terrain, drag, agrees < 0):
 			_cross(ant, terrain, distance)
 			return
+		if agrees < 0 and ant.normal.y >= CEILING and drag.y > 0.0 and _let_go(ant, terrain):
+			return  # The lowest place of the ceiling: from here on it would go up again.
 
 
 # Steps over a gap in the ant's way (DESIGN.md §6.1). The surface has just turned
@@ -544,6 +563,31 @@ func _step_across(ant: Ant, terrain: Terrain, drag: Vector2, dt: float) -> bool:
 	if _face_gap(ant, dt):
 		_set_off(ant, terrain, _place_across(ant, terrain, drag, far_side))
 		_cross(ant, terrain, full_speed(ant) * dt)
+	return true
+
+
+# An ant that hangs from a ceiling, and is pulled straight away from that, holds still for a moment and lets go (DESIGN.md §6.1). Unlike
+# for a step across it does not matter whether the thumb has turned there or the surface has, as at the end of a wall that one climbs down:
+# down is down. Returns whether that is what it is doing this tick.
+func _hangs(ant: Ant, terrain: Terrain, drag: Vector2, dt: float) -> bool:
+	if lets_go_in <= 0.0 or ant.normal.y < CEILING or drag.dot(ant.normal) <= 0.0 or _agreement(drag, _segment(ant, terrain)) != 0:
+		ant.lets_go_for = 0.0
+		return false
+	ant.lets_go_for += dt
+	return ant.lets_go_for < lets_go_in or _let_go(ant, terrain)
+
+
+# The ant falls straight down, onto whatever is there. Returns whether there is anything: at the rim of an opening there may be none.
+func _let_go(ant: Ant, terrain: Terrain) -> bool:
+	if lets_go_in <= 0.0:
+		return false
+	var below := Surface.first_hit(terrain, ant.position, Vector2.DOWN, terrain.height_tiles())
+	if below.is_empty():
+		return false
+	ant.lets_go_for = 0.0
+	below["facing_sign"] = -ant.facing_sign  # It goes on the way it was going.
+	_set_off(ant, terrain, below)
+	ant.fall_speed = gravity * START_OF_FALL
 	return true
 
 
@@ -734,9 +778,13 @@ func _is_open_ahead(terrain: Terrain, centre: Vector2, direction: Vector2) -> bo
 
 # Takes an ant `distance` tiles further across a gap, or into the hole it has
 # just dug: straight across to the wall it is making for. Returns how much of the
-# distance is left once it is there.
-func _cross(ant: Ant, terrain: Terrain, distance: float) -> float:
+# distance is left once it is there. One that falls goes as far as it falls in `dt` seconds.
+func _cross(ant: Ant, terrain: Terrain, distance: float, dt := 0.0) -> float:
 	var gap := ant.position.distance_to(ant.landing)
+	var falls := ant.fall_speed > 0.0
+	if falls:
+		ant.fall_speed = minf(ant.fall_speed + gravity * dt, FASTEST_FALL)
+		distance = ant.fall_speed * dt
 	if distance < gap:
 		ant.position = ant.position.move_toward(ant.landing, distance)
 		return 0.0
@@ -744,6 +792,9 @@ func _cross(ant: Ant, terrain: Terrain, distance: float) -> float:
 	ant.crossing = false
 	# Attaches it there, or nearby if the wall has been dug since.
 	_stay_on_surface(ant, terrain)
+	if falls:
+		ant.fall_speed = 0.0
+		return 0.0  # It lands, and that is it for this tick.
 	return distance - gap
 
 

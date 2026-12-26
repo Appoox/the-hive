@@ -27,6 +27,10 @@ const SLIDERS := {
 			["movement", "corner_ease", 0.0, 0.6, 0.01, " s"],
 			["movement", "step_across_reach", 0.0, 3.0, 0.1, " tiles"],
 		],
+		"fall": [
+			["movement", "lets_go_in", 0.0, 1.5, 0.05, " s"],
+			["movement", "gravity", 2.0, 60.0, 1.0, " tiles/s²"],
+		],
 		"fetch": [
 			["foraging", "food_reach", 0.4, 2.0, 0.1, " tiles"],
 			["movement", "carry_speed_mult", 0.1, 1.0, 0.05, "x"],

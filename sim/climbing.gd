@@ -26,7 +26,7 @@ const BESIDE_STEM := 0.14
 # How straight the thumb has to pull there, as a cosine: 30 degrees to either side.
 const STRAIGHT_AT := 0.86
 # An ant can go over from one limb to another within this many tiles of where they meet, and from one stalk to the next near the ground.
-const FORK_REACH := 0.17
+const FORK_REACH := 0.3
 const NEXT_STALK := 0.5
 # The drag has to point along the other one so much better, and at least so well, as a cosine. After that it keeps to it for a moment, in
 # seconds.
@@ -40,6 +40,9 @@ const STEPS_OFF := 0.12
 const END_ON := 0.12
 # When the thumb has turned this far, in radians, since the ant got on, the drag means what it says again.
 const TURNED := 1.0
+# An ant hangs if its back points down by at least this much, and is pulled down if the drag does by at least that.
+const HANGS := -0.35
+const PULLED_DOWN := 0.75
 # How often it is looked for somebody who could climb for seeds, and after how long one gives up, both in seconds.
 const LOOKS_EVERY := 1.0
 const PATIENCE := 60.0
@@ -100,6 +103,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			elif ant.state == Ant.State.CLIMBING:
 				_walk_there(ant, world, dt, rng)
 			continue
+		if ant.fall_speed > 0.0:
+			_fall_on(ant, world, dt)
+			continue
 		var plant := plants.find(ant.plant_id)
 		if plant == null or (not ant.is_steered and ant.state != Ant.State.CLIMBING):
 			fall(ant, world)  # The plant is gone, or the ant has something more urgent to do and lets go.
@@ -114,7 +120,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 			_crawl(ant, limbs, plant, _drag(ant), speed, dt, world)
 		else:
 			_fetch(ant, limbs, plant, speed, dt, world, rng)
-		if ant.plant_id != NOBODY:
+		if ant.plant_id != NOBODY and ant.fall_speed <= 0.0:
 			_settle(ant, limbs, plant)
 	for id: int in _limbs.keys():
 		if not world.surface.ants.any(func(ant: Ant) -> bool: return ant.plant_id == id):
@@ -219,13 +225,28 @@ func _get_off(ant: Ant, plant: Plant, drag: Vector2, world: World) -> void:
 	ant.wanted_bearing = ant.bearing
 
 
-# It falls, from wherever it is, and comes to lie below. That hurts nobody who is so light.
+# It lets go and falls, from wherever it is. That hurts nobody who is so light. On the way it turns until its feet are down.
 func fall(ant: Ant, world: World) -> void:
-	var ahead := Vector2(ant.perch_ahead.x, ant.perch_ahead.y)
+	var level := Vector2(ant.perch_ahead.x, ant.perch_ahead.y)
+	if level.length() < 0.1:
+		level = Vector2.from_angle(ant.bearing)
+	ant.perch_ahead = Vector3(level.x, level.y, 0.0).normalized()
+	ant.perch_up = Vector3(0.0, 0.0, 1.0)
+	ant.bearing = level.angle()
+	ant.wanted_bearing = ant.bearing
+	ant.limb = NOBODY
+	ant.goes_round_for = 0.0
+	ant.lets_go_for = 0.0
+	ant.fall_speed = world.movement().gravity * Movement.START_OF_FALL
+
+
+func _fall_on(ant: Ant, world: World, dt: float) -> void:
+	ant.fall_speed = minf(ant.fall_speed + world.movement().gravity * dt, Movement.FASTEST_FALL)
+	ant.perch.z -= ant.fall_speed * dt
+	if ant.perch.z > 0.0:
+		return
 	_leave(ant)
 	ant.position = world.surface.plants.beside_stems(ant.position.clamp(Vector2.ZERO, world.surface.size))
-	ant.bearing = ahead.angle() if ahead.length() > 0.1 else ant.bearing
-	ant.wanted_bearing = ant.bearing
 	if ant.state == Ant.State.CLIMBING:
 		world.foraging().take_over(ant)
 
@@ -234,6 +255,8 @@ func _leave(ant: Ant) -> void:
 	ant.plant_id = NOBODY
 	ant.drag_on = Vector2.ZERO
 	ant.goes_round_for = 0.0
+	ant.lets_go_for = 0.0
+	ant.fall_speed = 0.0
 
 
 # Works out where in space it is now, and above which place on the ground.
@@ -258,11 +281,15 @@ func _crawl(ant: Ant, limbs: Limbs, plant: Plant, drag: Vector2, speed: float, d
 	var strength := minf(drag.length(), 1.0)
 	if strength < 0.05:
 		ant.goes_round_for = 0.0
+		ant.lets_go_for = 0.0
 		return
 	drag = drag.normalized()
 	var limb := limbs.find(ant.limb)
 	var pull := _pull_along(limb, ant.limb_at, drag)
 	if ant.keeps_to_it <= 0.0 and _goes_over(ant, limb, limbs, plant, drag, pull):
+		return
+	if _lets_go(ant, limb, drag, pull, world.movement().lets_go_in, dt):
+		fall(ant, world)
 		return
 	if _goes_round(ant, limb, drag, pull, dt):
 		return
@@ -352,6 +379,18 @@ func _side_on(goes_to: Limbs.Limb, from: Limbs.Limb, limbs: Limbs, ant: Ant) -> 
 	return ant.limb_side
 
 
+# An ant that hangs below something, or has got to the tip of it, lets go when the thumb pulls it down for a moment, as from a ceiling in the
+# nest (Movement). So however one has got up there, pulling down always gets one to the ground. Returns whether it lets go now.
+func _lets_go(ant: Ant, limb: Limbs.Limb, drag: Vector2, pull: float, after: float, dt: float) -> bool:
+	var hangs := out_of(limb, ant.limb_at).z * ant.limb_side <= HANGS and absf(pull) < 0.7
+	var is_at_tip := ant.limb_at >= 0.995 and pull > 0.0
+	if after <= 0.0 or drag.y < PULLED_DOWN or not (hangs or is_at_tip):
+		ant.lets_go_for = 0.0
+		return false
+	ant.lets_go_for += dt
+	return ant.lets_go_for >= after
+
+
 # Pushed against what it is on, it goes round to the other side after a moment. Returns whether it does nothing else meanwhile.
 func _goes_round(ant: Ant, limb: Limbs.Limb, drag: Vector2, pull: float, dt: float) -> bool:
 	var through := seen(-out_of(limb, ant.limb_at) * ant.limb_side)
@@ -376,7 +415,7 @@ func is_ripe(plant: Plant, world: World) -> bool:
 # The number of the seed that is nearest to this ant, no further than it can reach, or -1. In an ear one is as good as another.
 func seed_near(ant: Ant, world: World) -> int:
 	var plant := world.surface.plants.find(ant.plant_id) if ant.plant_id != NOBODY and world.surface.plants != null else null
-	if plant == null or not is_ripe(plant, world):
+	if plant == null or ant.fall_speed > 0.0 or not is_ripe(plant, world):
 		return -1
 	var limbs := limbs_of(plant, world)
 	var found := -1

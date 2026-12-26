@@ -206,6 +206,8 @@ func _values():
 		"turn_rate": func(): return movement.call().turn_rate,
 		"perpendicular_deadzone_deg": func(): return snappedf(rad_to_deg(asin(movement.call().keep_going_below)), 0.001),
 		"step_across_reach": func(): return movement.call().step_across_reach,
+		"lets_go_in": func(): return movement.call().lets_go_in,
+		"gravity": func(): return movement.call().gravity,
 		"corner_ease": func(): return movement.call().corner_ease,
 		"dig_time_base": func(): return _view.terrain.dig_time_at(Vector2i.ZERO),
 		"dig_bite_radius": func(): return movement.call().dig_bite_radius,

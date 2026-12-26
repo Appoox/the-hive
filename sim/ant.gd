@@ -168,6 +168,10 @@ var followed_drag := Vector2.ZERO
 var followed_normal := Vector2(0, -1)
 # How long it has been turning to face a gap, in seconds.
 var facing_gap_time := 0.0
+# For how long the thumb has pulled it away from the ceiling that it hangs from, in seconds. And how fast it falls, in tiles a second, or 0 if
+# it does not: from a ceiling in the nest, or from a plant.
+var lets_go_for := 0.0
+var fall_speed := 0.0
 
 # How much longer it lays alarm, in seconds (Alarm). And how much longer it does what alarm
 # or the sight of the worm made it do, now that there is neither where it is (Defence).

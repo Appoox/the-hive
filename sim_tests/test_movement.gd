@@ -11,7 +11,7 @@ const DT := 0.05  # one tick at 20 Hz
 # Steps across a gap are off but in their own tests, so that the others say what
 # an ant does on its surface.
 const MOVEMENT_TUNING := {"crawl_speed": 1.0, "turn_rate": PI, "corner_ease": 0.5, "perpendicular_deadzone_deg": 20.0,
-	"step_across_reach": 0.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5}
+	"step_across_reach": 0.0, "carry_speed_mult": 0.5, "carry_turn_penalty": 0.5, "still_held_deg": 45.0, "lets_go_in": 0.0, "gravity": 26.0, "loose_dirt_speed": 0.35, "climb_speed": 0.5}
 const TERRAIN_TUNING := {"cells_per_tile": 4, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0, "dig_bite_radius": 0.3,
 	"dig_bite_overlap": 0.0, "dig_aim_limit_deg": 45.0, "stroke_dig_time": 0.4}
 # The shipped starting values, for tests of what a whole tunnel turns out like.
@@ -329,6 +329,75 @@ func test_it_rolls_over_on_the_way_across():
 		assert_almost_eq(ant.display_normal, Vector2(0, 1), Vector2(1e-4, 1e-4), "without spinning")
 		height = ant.height()
 	assert_almost_eq(height, 1.0, 1e-4)
+
+
+# --- Letting go of a ceiling -------------------------------------------------
+
+func _setup_falling(map: Dictionary, lets_go_in := 0.3) -> void:
+	terrain = Terrain.from_dict(map, TERRAIN_TUNING)
+	var tuning := MOVEMENT_TUNING.duplicate()
+	tuning.merge({"step_across_reach": 1.6, "lets_go_in": lets_go_in, "turn_rate": PI * 4.0}, true)
+	movement = Movement.from_dict(tuning, TERRAIN_TUNING)
+
+
+# As _drag(), but without looking at how far it gets in a tick.
+func _pull(ant: Ant, drag: Vector2, ticks: int) -> void:
+	ant.move_intent = drag
+	_ticks(ant, ticks)
+
+
+func test_pulled_down_from_a_high_ceiling_it_lets_go_and_falls_to_the_floor():
+	_setup_falling(_corridor_map(Vector2(0, 1), 6.0))
+	var ant := _ant_at(Vector2(12, 9.0))
+	assert_almost_eq(ant.normal, Vector2(0, 1), Vector2(1e-4, 1e-4), "it hangs")
+	_pull(ant, Vector2.DOWN, 5)
+	assert_almost_eq(ant.position, Vector2(12, 9.0), Vector2(1e-4, 1e-4), "at first it holds on, and still")
+	_pull(ant, Vector2.DOWN, 2)
+	assert_true(ant.crossing)
+	var before := ant.position.y
+	var step := 0.0
+	while ant.crossing:
+		_pull(ant, Vector2.ZERO, 1)
+		if ant.crossing:
+			assert_gt(ant.position.y - before, step, "ever faster")
+		step = ant.position.y - before
+		before = ant.position.y
+	assert_almost_eq(ant.position, Vector2(12, 15.0), Vector2(1e-4, 1e-4), "straight down")
+	assert_almost_eq(ant.normal, Vector2(0, -1), Vector2(1e-4, 1e-4))
+	assert_eq(ant.fall_speed, 0.0)
+	_pull(ant, Vector2.RIGHT, 10)
+	assert_gt(ant.position.x, 12.0, "and goes on from there")
+
+
+func test_it_lets_go_as_well_when_a_wall_ends_that_it_climbs_down():
+	# A shaft that opens into the ceiling of a high chamber.
+	_setup_falling({"width_tiles": 24, "height_tiles": 24, "tunnels": [{"width": 3.0, "points": [[12, 2], [12, 12]]}],
+		"chambers": [{"centre_x": 12, "floor_y": 19.0, "width": 14, "height": 8}]})
+	var ant := _ant_at(Vector2(13.5, 6.0))
+	for i in range(400):
+		_pull(ant, Vector2.DOWN, 1)
+		if ant.position.y > 18.9:
+			break
+	assert_almost_eq(ant.position.y, 19.0, 0.05, "the thumb pulled down all the while")
+
+
+func test_from_a_floor_or_a_wall_nobody_falls():
+	_setup_falling(_corridor_map(Vector2(0, 1), 6.0))
+	var on_floor := _ant_at(Vector2(12, 15.0))
+	_pull(on_floor, Vector2.DOWN, 20)
+	assert_almost_eq(on_floor.position.y, 15.0, 1e-3)
+	_setup_falling(_corridor_map(Vector2(1, 0), 6.0))
+	var on_wall := _ant_at(Vector2(9.0, 12))
+	_pull(on_wall, Vector2.RIGHT, 20)
+	assert_false(on_wall.crossing)
+	assert_almost_eq(on_wall.position.x, 9.0, 1e-3)
+
+
+func test_at_zero_it_never_lets_go():
+	_setup_falling(_corridor_map(Vector2(0, 1), 6.0), 0.0)
+	var ant := _ant_at(Vector2(12, 9.0))
+	_pull(ant, Vector2.DOWN, 40)
+	assert_almost_eq(ant.position.y, 9.0, 1e-3)
 
 
 func test_an_ant_on_the_inner_side_of_a_loop_can_get_off_it():

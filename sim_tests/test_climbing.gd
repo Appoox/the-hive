@@ -230,6 +230,43 @@ func test_pushed_against_a_leaf_it_goes_round_to_the_other_side():
 	assert_eq(ant.limb_side, 1, "and up again")
 
 
+func test_pulled_down_for_longer_it_lets_go_and_falls():
+	var plant := _before(Plant.Species.SUNFLOWER)
+	var leaf := _beside_leaf(plant)
+	_pull(Vector2(signf(leaf.way_at(0.5).x), 0.0), 0.8)
+	ant.limb_at = 0.6
+	_rest()
+	var above := ant.position
+	_pull(Vector2.DOWN, 0.3)
+	assert_eq(ant.limb_side, -1, "first it goes round")
+	_pull(Vector2.DOWN, 0.3)
+	assert_gt(ant.fall_speed, 0.0, "then it lets go")
+	_pull(Vector2.DOWN, 0.6)
+	assert_eq(ant.plant_id, -1)
+	assert_almost_eq(ant.position.x, above.x, 0.5, "and lands right below")
+
+
+func test_wherever_it_is_pulling_down_gets_it_to_the_ground():
+	for species in range(12):
+		_build()
+		var plant := _before(species)
+		plant.leaves = 1.0
+		_pull(Vector2.UP, 0.8)
+		var all := climbing.limbs_of(plant, world).all
+		for i in range(0, all.size(), 3):
+			for side: int in [1, -1]:
+				ant.plant_id = plant.id
+				ant.limb = all[i].id
+				ant.limb_at = 0.7
+				ant.limb_side = side
+				ant.drag_on = Vector2.ZERO
+				var ticks := 0
+				while ant.plant_id != -1 and ticks < 120:
+					_pull(Vector2.DOWN, 0.05)
+					ticks += 1
+				assert_eq(ant.plant_id, -1, "species %d, limb %d, side %d" % [species, all[i].id, side])
+
+
 func test_up_onto_the_blossom_from_below():
 	var plant := _before(Plant.Species.SUNFLOWER, 1.3)
 	_pull(Vector2.UP, 0.8)
@@ -256,9 +293,14 @@ func test_when_its_leaf_comes_down_so_does_the_ant():
 	assert_eq(ant.plant_id, plant.id)
 	plant.leaves = 0.0
 	_rest()
+	assert_gt(ant.fall_speed, 0.0)
+	var highest := ant.perch.z
+	_pull(Vector2.UP, 0.1)
+	assert_lt(ant.perch.z, highest, "whatever the thumb does")
+	_pull(Vector2.ZERO, 1.0)
 	assert_eq(ant.plant_id, -1)
+	assert_eq(ant.fall_speed, 0.0)
 	assert_lt(ant.position.distance_to(plant.place), 4.0)
-	assert_eq(ant.health, ant.health)
 
 
 # --- Seeds -------------------------------------------------------------------------------------------------------
@@ -369,9 +411,10 @@ func test_a_worker_lets_go_when_there_is_something_more_urgent():
 			break
 	assert_gt(one.perch.z, 1.5)
 	one.state = Ant.State.IDLE
-	world.tick(TickInput.away())
+	for i in range(20):
+		world.tick(TickInput.away())
 	assert_eq(one.plant_id, -1)
-	assert_lt(one.position.distance_to(plant.place), 2.5)
+	assert_lt(one.position.distance_to(plant.place), 6.0)
 
 
 # --- Everything else ------------------------------------------------------------------------------------------------
