@@ -85,6 +85,8 @@ var right: float
 var crumbs := 0
 # How many of those are no meat, where she lays only for that (Foods).
 var seeds := 0
+# What the last of them is of, if it is no meat.
+var crumb_kind := Crumb.Kind.GRASS_SEED
 # How many eggs she can lay for what she has eaten, and how much longer she lives without eating
 # again, in seconds (Eating). Where she lives off the store neither of them matters.
 var eggs := 0
@@ -173,8 +175,9 @@ func lay(new_larva_id: int) -> void:
 
 
 # Somebody gives her a crumb. If she is busy it waits in front of her.
-func take_crumb(is_for_eggs := true) -> void:
+func take_crumb(is_for_eggs := true, kind := Crumb.Kind.GRASS_SEED) -> void:
 	crumbs += 1
+	crumb_kind = kind
 	if not is_for_eggs:
 		seeds += 1
 

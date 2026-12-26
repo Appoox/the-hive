@@ -45,6 +45,9 @@ class Errand:
 class Store:
 	var place: Vector2
 	var food := 0.0
+	# What each crumb of the heap is of (Crumb.Kind), and for how long it has been lying there, in seconds.
+	var kinds := PackedByteArray()
+	var ages := PackedFloat32Array()
 	# Where the floor under it is, and how far that goes on to both sides of it, in tiles. And what
 	# that was worked out for: Terrain.changes().
 	var foot := Vector2.ZERO
@@ -53,6 +56,46 @@ class Store:
 
 	func _init(at: Vector2) -> void:
 		place = at
+
+	# So many crumbs lie here. If food has come or gone in any other way than in somebody's jaws, as at the
+	# start or when the worm has been here, this puts right what they are of.
+	func tidy(count: int) -> void:
+		while kinds.size() < count:
+			lay(Crumb.kept(kinds.size()))
+		if kinds.size() > count:
+			kinds.resize(count)
+			ages.resize(count)
+
+	func lay(kind: Crumb.Kind) -> void:
+		kinds.append(kind)
+		ages.append(0.0)
+
+	# Somebody takes one: what is fresh first, and of that the oldest, before it goes bad.
+	func take() -> Crumb.Kind:
+		return remove(_first()) if not kinds.is_empty() else Crumb.Kind.GRASS_SEED
+
+	# What that one is of.
+	func next() -> Crumb.Kind:
+		return kinds[_first()] as Crumb.Kind if not kinds.is_empty() else Crumb.Kind.GRASS_SEED
+
+	func _first() -> int:
+		var first := kinds.size() - 1
+		var oldest := -1.0
+		for i in range(kinds.size()):
+			if Crumb.is_fresh(kinds[i] as Crumb.Kind) and ages[i] > oldest:
+				oldest = ages[i]
+				first = i
+		return first
+
+	# The last one comes to lie where this one was.
+	func remove(index: int) -> Crumb.Kind:
+		var kind := kinds[index] as Crumb.Kind
+		kinds[index] = kinds[-1]
+		ages[index] = ages[-1]
+		kinds.resize(kinds.size() - 1)
+		ages.resize(ages.size() - 1)
+		return kind
+
 
 var terrain: Terrain
 
@@ -413,8 +456,8 @@ func jaws_place(ant: Ant) -> Vector2:
 
 
 # In the nest it falls to the floor.
-func drop_crumb(place: Vector2) -> void:
-	loose_crumbs.append(floor_below(place))
+func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED) -> void:
+	super(floor_below(place), kind)
 
 
 func drop_meat(place: Vector2) -> void:

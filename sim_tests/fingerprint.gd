@@ -15,7 +15,7 @@ static func of(world: World) -> PackedByteArray:
 		for ant in scene.ants:
 			state.append(_ant(ant))
 		state.append(scene.forage_scent.snapshot())
-		state.append(scene.loose_crumbs)
+		state.append([scene.loose_crumbs, scene.loose_kinds])
 		state.append(scene.alarm_scent.snapshot())
 		state.append(scene.worm_scent.snapshot())
 	var terrain := world.nest.terrain
@@ -41,7 +41,9 @@ static func of(world: World) -> PackedByteArray:
 	for obstacle in world.surface.obstacles:
 		state.append([obstacle.kind, obstacle.from, obstacle.to, obstacle.radius])
 	for source in world.surface.sources:
-		state.append([source.position, source.crumbs])
+		state.append([source.position, source.crumbs, source.kind])
+	for store in world.nest.stores:
+		state.append([store.place, store.food, store.kinds, store.ages])
 	state.append([world.colony.food, world.colony.intake, world.colony.next_larva, world.colony.soldier_ratio,
 		world.colony.is_dead, world.colony.gifts, world.colony.alert, world.colony.is_queen_dead])
 	var queen := world.nest.queen
@@ -75,4 +77,4 @@ static func _ant(ant: Ant) -> Array:
 		ant.caste, ant.state, ant.carried, ant.reserve, ant.full_reserve,
 		ant.larva.id if ant.larva != null else -1, ant.was_acting, ant.closing_time,
 		ant.alarm_left, ant.roused_left, ant.has_passed_on, ant.is_passing_on, ant.health, ant.is_biting,
-		ant.smelled_worm, ant.is_daring]
+		ant.smelled_worm, ant.is_daring, ant.load_kind, ant.meal_kind]

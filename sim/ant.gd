@@ -34,6 +34,9 @@ enum State {
 	BRINGING_MEAT,   # Taking a piece of one to the larder beside the brood.
 }
 
+# What `meal_kind` is when it eats meat.
+const MEAT_MEAL := -1
+
 var id: int
 var caste := Caste.WORKER
 var state := State.IDLE
@@ -157,6 +160,8 @@ var is_biting := false
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING
+# And if that is a crumb, what it is of.
+var load_kind := Crumb.Kind.GRASS_SEED
 # If that is loose dirt: how many cells of ground it was.
 var load_cells := 0
 # The dead insect that it has hold of: its id, or -1, and at which place around its edge.
@@ -192,6 +197,8 @@ var crop := 0.0
 # mouth to mouth with another: that one's id, and whether it is the one that gives. In seconds.
 var busy_left := 0.0
 var meal_left := 0.0
+# What it eats then: a kind of crumb, or meat.
+var meal_kind := 0
 var share_left := 0.0
 var shares_with := -1
 var is_giving := false

@@ -289,11 +289,14 @@ func is_a_crumb(amount: float) -> bool:
 	return _food_per_crumb > 0.0 and amount >= _food_per_crumb
 
 
-# Takes a crumb out of a store again, if there is a whole one in there.
-func take_crumb(store: NestSim.Store) -> void:
-	if is_a_crumb(store.food):
-		store.food -= _food_per_crumb
-		food -= _food_per_crumb
+# Takes a crumb out of a store again, if there is a whole one in there. Returns what it is of.
+func take_crumb(store: NestSim.Store) -> Crumb.Kind:
+	if not is_a_crumb(store.food):
+		return Crumb.Kind.GRASS_SEED
+	store.tidy(crumbs_in(store.food))
+	store.food -= _food_per_crumb
+	food -= _food_per_crumb
+	return store.take()
 
 
 # The worm eats this many crumbs of a store, or as many as there are.

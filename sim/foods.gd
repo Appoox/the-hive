@@ -19,8 +19,8 @@ extends RefCounted
 # The keys this class reads from the "foods" section of data/tuning.json: those that must be above 0,
 # those that may be 0 too, and those that are whole numbers.
 const ABOVE_ZERO: Array[String] = ["drop_drinks", "drop_interval", "drink_crumbs", "insect_interval", "insect_pieces", "insect_pieces_far",
-	"pieces_per_ant", "drag_speed", "your_pull", "meat_per_larva", "eggs_per_piece", "calls_for_help"]
-const ZERO_OR_MORE: Array[String] = ["drop_count", "drink_time", "insect_count", "waits_for_help", "cut_time", "starting_meat", "enough_meat"]
+	"pieces_per_ant", "drag_speed", "your_pull", "meat_per_larva", "eggs_per_piece", "calls_for_help", "fresh_fills"]
+const ZERO_OR_MORE: Array[String] = ["drop_count", "drink_time", "insect_count", "waits_for_help", "cut_time", "starting_meat", "enough_meat", "fresh_lasts"]
 const WHOLE: Array[String] = ["drop_count", "drop_drinks", "insect_count", "insect_pieces", "insect_pieces_far", "eggs_per_piece", "starting_meat", "enough_meat"]
 # An ant takes hold of an insect when she is so close to its edge, in tiles.
 const HOLDS_WITHIN := 0.5
@@ -45,6 +45,8 @@ const FROM_WALL := 0.9
 const SAME_NURSERY := Vector2(9.0, 1.5)
 # An ant that has got nothing else to eat takes meat, from this hunger on, as a share.
 const EATS_MEAT_FROM := 0.7
+# Whether anything has gone bad is looked at once in so many ticks.
+const SPOILS_EVERY := 20
 # What is dropped into the nest falls so much faster every second, in tiles a second.
 const FALLS := 26.0
 # How long an ant bows when she lays a piece down, in seconds.
@@ -52,6 +54,10 @@ const LAYS_DOWN_FOR := 0.45
 
 # Whether there are three kinds at all.
 var is_on := false
+# How many times as much there is in a crumb that is fresh as in a seed (Crumb), and for how long it is any
+# good in a store, in seconds. With 0 it keeps too.
+var fresh_fills := 1.0
+var fresh_lasts := 0.0
 # How many sweet drops there are, how many ants can drink of one, how long until an empty one is full
 # again somewhere else, how long an ant drinks, in seconds, and how many crumbs that is worth.
 var drop_count := 0
@@ -121,6 +127,7 @@ func retune(foods_tuning: Dictionary) -> void:
 func lay_out(world: World, rng: Rng) -> void:
 	if not is_on:
 		return
+	_mix_kinds(world.surface, rng)
 	for i in range(drop_count):
 		_new_drop(world.surface, rng)
 	for i in range(insect_count):
@@ -134,6 +141,10 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	if not is_on:
 		return
 	var surface := world.surface
+	if not surface.has_kinds:
+		_mix_kinds(surface, rng)  # A colony from before there were any.
+	if fresh_lasts > 0.0 and world.tick_count % SPOILS_EVERY == 0:
+		_let_spoil(world, dt * SPOILS_EVERY)
 	_bring_new_ones(surface, dt, rng)
 	surface.is_meat_wanted = not has_enough_meat(world.colony)
 	surface.thirsty_below = drink_crumbs * world.colony.food_per_crumb() * THIRSTY
@@ -161,6 +172,28 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 
 # --- What lies about --------------------------------------------------------------------------
+
+# From now on the food outside is of different kinds.
+func _mix_kinds(surface: SurfaceSim, rng: Rng) -> void:
+	surface.has_kinds = true
+	for source in surface.sources:
+		source.kind = Crumb.pick(surface.farness(source.position), rng)
+
+
+# What is fresh gets old in the stores, and is thrown away when it has gone bad.
+func _let_spoil(world: World, dt: float) -> void:
+	var crumb := world.colony.food_per_crumb()
+	for store in world.nest.stores:
+		store.tidy(world.colony.crumbs_in(store.food))
+		for i in range(store.kinds.size() - 1, -1, -1):
+			if not Crumb.is_fresh(store.kinds[i] as Crumb.Kind):
+				continue
+			store.ages[i] += dt
+			if store.ages[i] >= fresh_lasts and store.food >= crumb:
+				store.food -= crumb
+				world.colony.food = maxf(world.colony.food - crumb, 0.0)
+				world.report(SimEvent.Type.CRUMB_SPOILED, world.nest.id, store.place, store.remove(i))
+
 
 func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng) -> void:
 	while surface.drops.size() < drop_count:

@@ -160,7 +160,8 @@ func test_an_ant_drinks_her_fill_and_gives_it_to_the_others_at_home():
 	assert_lt(_until(func() -> bool: return other.scene_id == SceneSim.SceneId.NEST and not other.has_drunk, 60.0), INF, "she takes it home")
 	assert_eq(other.discouraged_left, 0.0)
 	assert_gt(surface.forage_scent.at(_home() + FAR * 0.5), 0.0, "and lays a trail")
-	assert_lt(_until(func() -> bool: return other.crop < 1.0, 200.0), INF, "there she gives it away")
+	assert_lt(_until(func() -> bool: return other.crop < 10.0, 200.0), INF, "there she gives it away")
+	assert_true(nest.ants.any(func(hungry: Ant) -> bool: return hungry != other and hungry.reserve > hungry.full_reserve * 0.8), "and the others have it")
 	assert_eq(world.colony.food, 0.0, "none of it goes to the stores")
 
 

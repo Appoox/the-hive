@@ -38,6 +38,7 @@ enum Type {
 	MEAT_CUT,
 	MEAT_STORED,
 	MEAT_TAKEN,
+	CRUMB_SPOILED,  # What it was of is in subject_id (Crumb.Kind).
 	INSECT_HOME,
 }
 

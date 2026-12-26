@@ -162,7 +162,7 @@ func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
 		return true
 	if crumb < 0:
 		return takes_from_remains(ant, scene)
-	scene.loose_crumbs.remove_at(crumb)
+	ant.load_kind = scene.take_loose_crumb(crumb)
 	ant.carried = Ant.Carried.FOOD
 	ant.state = Ant.State.RETURNING
 	return true
@@ -177,6 +177,7 @@ func takes_from_remains(ant: Ant, scene: SceneSim) -> bool:
 		return false
 	body.crumbs -= 1
 	ant.carried = Ant.Carried.MEAT if has_meat and body.is_meat() else Ant.Carried.FOOD
+	ant.load_kind = body.kind
 	ant.state = Ant.State.RETURNING
 	return true
 
@@ -378,6 +379,7 @@ func pick_up(ant: Ant, surface: SurfaceSim) -> void:
 	if food != null:
 		food.crumbs -= 1
 		ant.carried = Ant.Carried.FOOD
+		ant.load_kind = food.kind
 		ant.state = Ant.State.RETURNING
 		ant.is_scouting = false
 

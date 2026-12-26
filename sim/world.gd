@@ -156,6 +156,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	for find: Dictionary in nest_map.get("seeds", []):
 		world.nest.buried.append(Remains.new(Remains.Of.SEEDS, world.nest.buried.size(), Vector2(float(find["place"][0]), float(find["place"][1])),
 			int(find["crumbs"]), INF))
+		world.nest.buried[-1].kind = Crumb.KEPT[(world.nest.buried.size() * 3) % Crumb.KEPT.size()]
 	world._tell_how_to_eat()
 	world.nest.queen.reserve = world.nest.queen.lasts
 	world.nest.build_ways(world._movement)
@@ -480,6 +481,14 @@ func foods() -> Foods:
 	return _foods
 
 
+# What the crumb is of that the player's ant has in its jaws, or would take up with this deed.
+func crumb_kind_here(deed_now: Handling.Deed) -> Crumb.Kind:
+	var ant := find_ant(possessed_id)
+	if ant == null:
+		return Crumb.Kind.GRASS_SEED
+	return _handling.kind_here(ant, self) if deed_now == Handling.Deed.TAKE_FOOD else ant.load_kind
+
+
 func foraging() -> Foraging:
 	return _foraging
 
@@ -526,8 +535,11 @@ func kill(ant: Ant, is_eaten := false) -> void:
 func store_crumb(ant: Ant) -> void:
 	nest.share_out(colony.food)
 	var before := colony.food
+	var store := nest.store_near(ant.position)
+	store.tidy(colony.crumbs_in(store.food))
 	colony.store_crumb()
-	nest.store_near(ant.position).food += colony.food - before
+	store.food += colony.food - before
+	store.lay(ant.load_kind)
 	report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, ant.position, ant.id)
 
 
@@ -727,6 +739,7 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 # What the nest and the queen have to know of how ants eat.
 func _tell_how_to_eat() -> void:
 	nest.crumb_size = colony.food_per_crumb() if _eating.is_on else 0.0
+	_eating.fresh_fills = _foods.fresh_fills if _foods.is_on else 1.0
 	nest.queen.eggs_per_crumb = _eating.eggs_per_crumb if _eating.is_on else 0
 	if _foods.is_on:
 		nest.queen.eggs_per_crumb = _foods.eggs_per_piece

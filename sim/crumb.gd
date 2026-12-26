@@ -1,0 +1,37 @@
+# sim/crumb.gd
+# What a crumb of food is of (DESIGN.md §8.8). Every place outside where food lies has one kind of it, and
+# each crumb keeps its kind: in an ant's jaws, on the heap in a store, and wherever somebody drops it.
+#
+# Seeds and nuts keep for as long as you like. Berries, mushrooms and bread are fresh: they fill more, but
+# they go bad after a while in the store (Foods).
+class_name Crumb
+extends RefCounted
+
+enum Kind { GRASS_SEED, SUNFLOWER_SEED, NUT, BERRY, MUSHROOM, BREAD }
+
+# From this one on they are fresh.
+const FIRST_FRESH := Kind.BERRY
+# How far out each kind is found most, on the scale of SurfaceSim.farness, and how much more seldom it is
+# further from there. So the small ones lie near the nest, and nuts and bread in the corners.
+const FOUND_AT: Array[float] = [0.0, 0.45, 0.85, 0.15, 0.55, 1.0]
+const FOUND_WITHIN := 0.35
+const FOUND_ANYWHERE := 0.08
+# What is in a store that nobody has carried there, such as at the start: some of each that keeps.
+const KEPT: Array[Kind] = [Kind.GRASS_SEED, Kind.SUNFLOWER_SEED, Kind.GRASS_SEED, Kind.NUT, Kind.GRASS_SEED]
+
+
+static func is_fresh(kind: Kind) -> bool:
+	return kind >= FIRST_FRESH
+
+
+# What grows or lies in a place that is so far out.
+static func pick(farness: float, rng: Rng) -> Kind:
+	var pulls: Array[float] = []
+	for at in FOUND_AT:
+		var off := (farness - at) / FOUND_WITHIN
+		pulls.append(FOUND_ANYWHERE + exp(-off * off))
+	return rng.pick(pulls) as Kind
+
+
+static func kept(number: int) -> Kind:
+	return KEPT[number % KEPT.size()]

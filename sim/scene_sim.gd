@@ -31,6 +31,8 @@ var worm_scent: PheromoneField
 # Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
 # that lies in sources and in the granary is not among them.
 var loose_crumbs := PackedVector2Array()
+# What each of them is of (Crumb.Kind).
+var loose_kinds := PackedByteArray()
 # The same with pieces of meat.
 var loose_meat := PackedVector2Array()
 # What has died here and has neither been carried off nor withered, the oldest first.
@@ -58,14 +60,25 @@ func entrance_of(ant: Ant) -> Entrance:
 
 
 # Somebody lets go of a crumb here.
-func drop_crumb(place: Vector2) -> void:
+func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED) -> void:
+	loose_kinds.resize(loose_crumbs.size())  # In a colony from before there were kinds they had none.
 	loose_crumbs.append(place)
+	loose_kinds.append(kind)
+
+
+# Somebody takes the crumb with this number up, and gets to know what it is of.
+func take_loose_crumb(index: int) -> Crumb.Kind:
+	loose_kinds.resize(loose_crumbs.size())
+	var kind := loose_kinds[index] as Crumb.Kind
+	loose_crumbs.remove_at(index)
+	loose_kinds.remove_at(index)
+	return kind
 
 
 # An ant lets go of the crumb or the piece of meat in its jaws, wherever it is.
 func let_fall(ant: Ant) -> void:
 	if ant.carried == Ant.Carried.FOOD:
-		drop_crumb(jaws_place(ant))
+		drop_crumb(jaws_place(ant), ant.load_kind)
 	elif ant.carried == Ant.Carried.MEAT:
 		drop_meat(jaws_place(ant))
 	else:

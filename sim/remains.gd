@@ -24,6 +24,8 @@ var parts := PackedVector2Array()
 var insect: Insect
 # How fast it is falling, in tiles a second, on its way down into the nest (Foods).
 var falls := 0.0
+# What buried seeds are of.
+var kind := Crumb.Kind.GRASS_SEED
 # How much there was, and how much is left.
 var full: int
 var crumbs: int

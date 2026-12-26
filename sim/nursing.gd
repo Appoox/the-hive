@@ -154,7 +154,7 @@ func _fetch_crumb(ant: Ant, world: World, dt: float) -> void:
 	elif world.movement().follow(ant, nest.terrain, way, dt) or nest.is_at_heap(ant, true):
 		var store := nest.store_near(ant.position)
 		if world.colony.is_a_crumb(store.food):
-			world.colony.take_crumb(store)
+			ant.load_kind = world.colony.take_crumb(store)
 			ant.carried = Ant.Carried.FOOD
 			world.report(SimEvent.Type.FOOD_TAKEN, nest.id, ant.position, ant.id)
 		else:
@@ -174,7 +174,7 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 	if ant.position.distance_to(queen.mouth()) <= HANDS_OVER_WITHIN:
 		var is_for_eggs := ant.carried == Ant.Carried.MEAT or not world.foods().is_on
 		ant.carried = Ant.Carried.NOTHING
-		queen.take_crumb(is_for_eggs)
+		queen.take_crumb(is_for_eggs, ant.load_kind)
 		if is_for_eggs:
 			world.colony.next_larva = maxf(world.colony.next_larva - queen.eggs_per_crumb, 0.0)
 		world.report(SimEvent.Type.QUEEN_FED, world.nest.id, NestSim.nose_of(ant), ant.id)
@@ -244,7 +244,7 @@ func feed(ant: Ant, place: Vector2, world: World) -> int:
 			around.append(larva)
 	around.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
 		return a.fed_for < b.fed_for or (a.fed_for == b.fed_for and a.id < b.id))
-	var crumb := world.colony.food_per_crumb() if ant.carried == Ant.Carried.FOOD else 0.0
+	var crumb := world.eating().worth(ant.load_kind, world.colony) if ant.carried == Ant.Carried.FOOD else 0.0
 	var eaters := around.slice(0, PER_CRUMB)
 	if ant.carried == Ant.Carried.MEAT:
 		world.foods().put_back(world.colony.feed_meat(eaters, world.colony.food_per_crumb()), world)

@@ -54,6 +54,9 @@ const TWIG_SPREAD := 0.25
 class FoodSource:
 	var position := Vector2.ZERO
 	var crumbs := 0
+	var kind := Crumb.Kind.GRASS_SEED
+	# How many there were when it was full.
+	var full := 0
 
 
 var size := Vector2.ZERO
@@ -68,6 +71,8 @@ var insects: Array[Insect] = []
 # Foods says so. What they have no use for does not draw them.
 var is_meat_wanted := true
 var thirsty_below := 0.0
+# Whether the food that grows here is of different kinds (Crumb). Foods sees to that.
+var has_kinds := false
 # How far the wind carries the smell of a source, in tiles, by how much it gets wider on
 # every tile of the way, to either side, and how far it can be smelled all round, wherever
 # the wind goes.
@@ -411,6 +416,9 @@ func is_going_in(ant: Ant) -> bool:
 func _grow(source: FoodSource, rng: Rng) -> void:
 	source.position = place_for_food(rng)
 	source.crumbs = _crumbs_at(source.position)
+	source.full = source.crumbs
+	if has_kinds:
+		source.kind = Crumb.pick(farness(source.position), rng)
 
 
 # Somewhere by chance where food can lie: not close to the first entrance, nor to a stone.

@@ -48,6 +48,8 @@ var begs_from := 0.0
 # How long a crumb lasts one that eats it, and how long two ants stand mouth to mouth, in seconds.
 var meal_time := 0.0
 var share_time := 0.0
+# How many times as much there is in a crumb that is fresh (Crumb). Foods says so.
+var fresh_fills := 1.0
 # How long the queen lives without food, in seconds, from which hunger on somebody brings her a
 # crumb whether she is to lay or not, as a share, and how many eggs she lays for one.
 var queen_starve_time := 0.0
@@ -137,8 +139,8 @@ func _digest(ant: Ant, colony: Colony) -> void:
 		ant.crop = 0.0
 		swallow(ant, amount, colony)
 	if ant.has_food() and ant.hunger() >= EATS_ITS_LOAD_FROM:
+		_begin_meal(ant, colony, ant.load_kind if ant.carried == Ant.Carried.FOOD else Ant.MEAT_MEAL)
 		ant.carried = Ant.Carried.NOTHING
-		_begin_meal(ant, colony)
 	ant.vigour = lerpf(1.0, faint_speed, faintness(ant)) if ant.is_steered else 1.0
 
 
@@ -163,6 +165,11 @@ func give_from_crop(ant: Ant) -> void:
 	ant.is_giving = true
 
 
+# How much food there is in a crumb of this kind, or in a piece of meat (Ant.MEAT_MEAL).
+func worth(kind: int, colony: Colony) -> float:
+	return colony.food_per_crumb() * (fresh_fills if kind >= Crumb.FIRST_FRESH else 1.0)
+
+
 # So much food goes into an ant: first what it needs, and the rest into its crop.
 func swallow(ant: Ant, amount: float, colony: Colony) -> void:
 	var need := (ant.full_reserve - ant.reserve) * colony.upkeep()
@@ -172,8 +179,9 @@ func swallow(ant: Ant, amount: float, colony: Colony) -> void:
 
 
 # An ant eats a crumb, which has just been taken from wherever it was.
-func _begin_meal(ant: Ant, colony: Colony) -> void:
-	swallow(ant, colony.food_per_crumb(), colony)
+func _begin_meal(ant: Ant, colony: Colony, kind: int) -> void:
+	swallow(ant, worth(kind, colony), colony)
+	ant.meal_kind = kind
 	ant.meal_left = meal_time
 	if not ant.is_steered:
 		ant.busy_left = meal_time
@@ -212,7 +220,7 @@ func _go_to_eat(ant: Ant, world: World, dt: float) -> void:
 			ant.state = Ant.State.IDLE
 			ant.stride_left = 0.0
 			world.foods().take_piece(larder, ant, world)
-			_begin_meal(ant, world.colony)
+			_begin_meal(ant, world.colony, Ant.MEAT_MEAL)
 		return
 	if ant.is_on_surface() and not _can_get_food(ant, world):
 		ant.state = Ant.State.IDLE
@@ -229,9 +237,8 @@ func _take_from_store(ant: Ant, world: World) -> void:
 	var store := world.nest.store_near(ant.position)
 	if not world.colony.is_a_crumb(store.food):
 		return
-	world.colony.take_crumb(store)
+	_begin_meal(ant, world.colony, world.colony.take_crumb(store))
 	world.report(SimEvent.Type.FOOD_TAKEN, world.nest.id, ant.position, ant.id)
-	_begin_meal(ant, world.colony)
 
 
 func _feed_yours(ant: Ant, world: World) -> void:
@@ -253,10 +260,10 @@ func _eat_outside(ant: Ant, world: World) -> void:
 		var body := world.surface.remains_near(ant.position, world.food_reach()) if source == null else null
 		if source != null:
 			source.crumbs -= 1
-			_begin_meal(ant, world.colony)
+			_begin_meal(ant, world.colony, source.kind)
 		elif body != null:
 			body.crumbs -= 1
-			_begin_meal(ant, world.colony)
+			_begin_meal(ant, world.colony, Ant.MEAT_MEAL if body.is_meat() else body.kind)
 	if not ant.is_steered and ant.state == Ant.State.FORAGING and ant.hunger() >= GOES_HOME_FROM and world.nest.crumbs_to_spare > 0:
 		ant.state = Ant.State.RETURNING
 

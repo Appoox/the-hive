@@ -159,6 +159,8 @@ const SLIDERS := {
 			["worm", "starve_time", 0.0, 1800.0, 10.0, " s"],
 			["worm", "comes_back_after", 0.0, 900.0, 5.0, " s"],
 			["worm", "hungry_vigour", 0.1, 1.0, 0.05, "x"],
+			["foods", "fresh_lasts", 0.0, 1800.0, 30.0, " s"],
+			["foods", "fresh_fills", 0.5, 4.0, 0.1, "x"],
 		],
 		"drops": [
 			["foods", "drop_count", 0, 8, 1, ""],

@@ -178,7 +178,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.foods().store_piece(ant, world)
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
-			scene.drop_crumb(scene.jaws_place(ant))
+			scene.drop_crumb(scene.jaws_place(ant), ant.load_kind)
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
 			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP)
@@ -211,7 +211,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.carried = Ant.Carried.NOTHING
 			world.store_crumb(ant)
 		Deed.FEED_QUEEN:
-			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or not world.foods().is_on)
+			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or not world.foods().is_on, ant.load_kind)
 			ant.carried = Ant.Carried.NOTHING
 			if not world.eating().is_on:
 				world.colony.feed_queen()
@@ -313,6 +313,21 @@ func _can_found_store(ant: Ant, nest: NestSim) -> bool:
 	return ends.y - ends.x >= STORE_FLOOR
 
 
+# What the crumb is of that the ant would take up here, for the button's sign.
+func kind_here(ant: Ant, world: World) -> Crumb.Kind:
+	var scene := world.scenes[ant.scene_id]
+	var loose := scene.loose_crumb_near(ant.position, take_reach)
+	if loose >= 0:
+		return (scene.loose_kinds[loose] if loose < scene.loose_kinds.size() else 0) as Crumb.Kind
+	var body := scene.remains_near(ant.position, food_reach)
+	if body != null:
+		return body.kind
+	if scene == world.surface:
+		var source := world.surface.food_near(ant.position, food_reach)
+		return source.kind if source != null else Crumb.Kind.GRASS_SEED
+	return world.nest.store_near(ant.position).next()
+
+
 # Takes the crumb away from wherever the ant has found it: deed_for() has made sure that
 # there is one.
 func _take_crumb(ant: Ant, world: World) -> void:
@@ -320,11 +335,14 @@ func _take_crumb(ant: Ant, world: World) -> void:
 	var loose := scene.loose_crumb_near(ant.position, take_reach)
 	var body := scene.remains_near(ant.position, food_reach)
 	if loose >= 0:
-		scene.loose_crumbs.remove_at(loose)
+		ant.load_kind = scene.take_loose_crumb(loose)
 	elif body != null:
 		body.crumbs -= 1
+		ant.load_kind = body.kind
 	elif scene == world.surface:
-		world.surface.food_near(ant.position, food_reach).crumbs -= 1
+		var source := world.surface.food_near(ant.position, food_reach)
+		source.crumbs -= 1
+		ant.load_kind = source.kind
 	else:
-		world.colony.take_crumb(world.nest.store_near(ant.position))
+		ant.load_kind = world.colony.take_crumb(world.nest.store_near(ant.position))
 		world.report(SimEvent.Type.FOOD_TAKEN, scene.id, ant.position, ant.id)
