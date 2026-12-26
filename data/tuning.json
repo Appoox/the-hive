@@ -120,7 +120,7 @@
   },
 
   "small_start": {
-    "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (sim/nest_plan.gd). It grows more slowly at first, so the first worm comes later too.",
+    "_comment": "A new colony with a small nest (DESIGN.md §15.5): these values take the place of those in the sections of the same name. It has a single chamber, which is for the queen, the brood and the store together (sim/nest_plan.gd). It grows more slowly at first, so the first worm comes later too. It has only half as much meat to begin with.",
     "colony": {
       "starting_ants": 6,
       "starting_soldiers": 2,
@@ -129,6 +129,9 @@
     },
     "worm": {
       "first_arrival": 540.0
+    },
+    "foods": {
+      "starting_meat": 8
     }
   },
 
@@ -142,7 +145,7 @@
   },
 
   "surface": {
-    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants climb over: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. The WIND carries the smell of food as far as food_smell_reach tiles, in a strip that gets wider by food_smell_widening tiles to either side on every tile of the way. All round it food can only be smelled from within food_smell_near tiles. The chance that an ant looking for food turns toward it, each time it chooses its way, is as large as the smell is strong there: 1 at the food, less the further off, and less toward the edges of the strip. It is drawn as far as that, too. About every wind_turn_interval seconds the wind turns, by up to wind_turn_deg to either side. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed crumbs x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 87 with the 47 crumbs that a source has on average, every 270 seconds. The colony stops a little short of that, because the queen does not count on all of it (intake_trusted). EARTH that has been carried out of the nest lies no steeper than earth_steepness tiles up for every tile to the side. Everybody climbs over that as well.",
+    "_comment": "The ground above the nest, seen from above, with the entrance in its middle. STONES and TWIGS lie on it, which ants climb over: stone_count stones between stone_radius_min and stone_radius_max tiles from the middle to the edge, with many small ones for every large one, and twig_count twigs, twig_length_min to twig_length_max tiles long and about twig_radius from the middle to the edge. Like the size of the ground they only count when a colony starts, so they have no sliders. FOOD lies in food_source_count places, nowhere nearer to the entrance than food_distance_min tiles. The further out, the more: food_per_source crumbs at that distance, evenly more beyond it, up to food_per_source_far in the corners. The WIND carries the smell of food as far as food_smell_reach tiles, in a strip that gets wider by food_smell_widening tiles to either side on every tile of the way. All round it food can only be smelled from within food_smell_near tiles. The chance that an ant looking for food turns toward it, each time it chooses its way, is as large as the smell is strong there: 1 at the food, less the further off, and less toward the edges of the strip. It is drawn as far as that, too. About every wind_turn_interval seconds the wind turns, by up to wind_turn_deg to either side. Food respawn drives the whole economy ceiling. If the colony plateaus too low, this is the first number to raise. One empty source grows back every food_respawn_interval seconds, however many are empty, and somewhere else. So a shorter interval is more food. What grows back can feed crumbs x food_per_crumb / (food_respawn_interval x food_upkeep_per_ant) ants: 52 with the 28 crumbs that a source has on average, every 270 seconds. Ants live on sweet drops as well, and what they can raise larvae on is meat (foods). EARTH that has been carried out of the nest lies no steeper than earth_steepness tiles up for every tile to the side. Everybody climbs over that as well.",
     "width_tiles": 120,
     "height_tiles": 80,
     "food_source_count": 6,
