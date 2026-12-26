@@ -40,7 +40,6 @@ const NOBODY := -2  # Touch indices count up from 0, and the mouse is TouchContr
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
-var crumb_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
@@ -57,7 +56,7 @@ var has_foods: bool:
 
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
-# how far the sun or the moon has got, and pieces of meat.
+# how far the sun or the moon has got, pieces of meat, and what kind of crumb the ant has.
 var _said: Array = []
 var _signs := Signs.new()
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
@@ -72,7 +71,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_signs.crumb_colour = crumb_colour
 	_signs.larva_colour = larva_colour
 	_signs.meat_colour = meat_colour
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (4.0 if has_foods else 3.0) + SIGN_SIZE \
@@ -131,7 +129,7 @@ func _read() -> void:
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
 		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
-		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored()]
+		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -164,7 +162,7 @@ func _draw() -> void:
 	frame.border_color = TouchControl.DIM_COLOUR
 	draw_style_box(frame, Rect2(middle - Vector2.ONE * SIGN_SIZE / 2.0, Vector2.ONE * SIGN_SIZE))
 	if _said[3] == Ant.Carried.FOOD:
-		_signs.draw_crumb(self, middle, CARRIED_RADIUS, crumb_colour)
+		FoodPictures.draw(self, _said[10], 0, middle, CARRIED_RADIUS)
 	elif _said[3] == Ant.Carried.MEAT:
 		_signs.draw_piece(self, middle, CARRIED_RADIUS * 1.2, meat_colour)
 	elif _said[3] == Ant.Carried.LARVA:

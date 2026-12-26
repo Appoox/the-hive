@@ -11,6 +11,8 @@ const SIZE := 48.0
 const LARVA_RADII := Vector2(23.0, 12.65)
 const CRUMBS: Array[Vector2] = [Vector2(-11.5, 9.0), Vector2(11.5, 9.0), Vector2(0.0, -10.5)]
 const CRUMB_RADIUS := 11.5
+# What those are of: some of what there is.
+const SHOWN: Array[Crumb.Kind] = [Crumb.Kind.SUNFLOWER_SEED, Crumb.Kind.NUT, Crumb.Kind.BERRY]
 const PIECES: Array[Vector2] = [Vector2(-10.0, 5.0), Vector2(11.0, -5.0)]
 const PIECE_RADIUS := 15.0
 # How much darker one crumb is than the next.
@@ -30,7 +32,6 @@ const MOON_COLOUR := Color(0.86, 0.9, 1.0)
 const NIGHT_COLOUR := Color(0.13, 0.12, 0.13)
 
 var larva_colour := Color.WHITE
-var crumb_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var worm_colour := Color.WHITE
 var queen_colour := Color.WHITE
@@ -57,7 +58,7 @@ func draw_larva(canvas: CanvasItem, middle: Vector2, share := 1.0) -> void:
 # The canvas needs mipmaps for them (TEXTURE_FILTER_LINEAR_WITH_MIPMAPS).
 func draw_crumbs(canvas: CanvasItem, middle: Vector2) -> void:
 	for i in range(CRUMBS.size()):
-		draw_crumb(canvas, middle + CRUMBS[i], CRUMB_RADIUS, crumb_colour.darkened(CRUMB_SHADE * i))
+		FoodPictures.draw(canvas, SHOWN[i], i, middle + CRUMBS[i], CRUMB_RADIUS)
 
 
 # Pieces of meat, as they lie in the larder.

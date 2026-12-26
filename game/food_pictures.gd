@@ -1,0 +1,30 @@
+# game/food_pictures.gd
+# The pictures of all kinds of food that is stored in crumbs (Crumb.Kind, DESIGN.md §8.8, §11.3): there are
+# four of each kind, all in one picture that tools/draw_art.gd has drawn. As copies out of one picture a
+# hundred crumbs are drawn in one go.
+#
+# Whoever draws them needs texture_filter LINEAR_WITH_MIPMAPS.
+class_name FoodPictures
+extends RefCounted
+
+const PICTURE := preload("res://art/food.png")
+const CELL := 128
+const DIFFERENT := 4
+const SIZE := Vector2i(CELL * DIFFERENT, CELL * 6)
+# How large each kind is, as half of what its picture is wide, in crumbs' radii: seeds are long, and
+# mushrooms and bread large.
+const LARGER: Array[float] = [1.75, 1.6, 1.3, 1.2, 1.55, 1.5]
+# What fresh food looks like when it has gone bad.
+const BAD_COLOUR := Color(0.5, 0.47, 0.33)
+
+
+# Draws one crumb. `radius` is what a round one would have, `number` which one it is, so that not all look
+# alike, and `bad` how far it has gone bad, from 0 to 1.
+static func draw(canvas: CanvasItem, kind: int, number: int, middle: Vector2, radius: float, tint := Color.WHITE, bad := 0.0) -> void:
+	var half := radius * LARGER[kind]
+	canvas.draw_texture_rect_region(PICTURE, Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0), region(kind, number),
+		tint if bad <= 0.0 else tint * Color.WHITE.lerp(BAD_COLOUR, bad))
+
+
+static func region(kind: int, number: int) -> Rect2:
+	return Rect2(Vector2(posmod(number, DIFFERENT), kind) * CELL, Vector2(CELL, CELL))

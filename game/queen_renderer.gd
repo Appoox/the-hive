@@ -170,7 +170,6 @@ var tile_render_size: float = 0.0
 # Her colours: the owning view's exports.
 var colour := Color.BLACK
 var stripe_colour := Color.WHITE
-var crumb_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var wound_colour := Color.BLACK
 var dead_colour := Color.WHITE
@@ -584,7 +583,7 @@ func _draw_crumb() -> void:
 	if world.foods().is_on and queen.seeds == 0:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(middle, radius * 1.2), false, meat_colour)
 	else:
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle, radius), false, crumb_colour)
+		FoodPictures.draw(self, queen.crumb_kind, 1, middle, radius)
 
 
 func _draw_line(points: Array, line_colour: Color, width: float) -> void:

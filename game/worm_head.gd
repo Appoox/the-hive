@@ -53,7 +53,8 @@ var edge_colour := Color.BLACK
 # Inside its mouth.
 var mouth_colour := Color(0.3, 0.05, 0.07)
 var larva_colour := Color.WHITE
-var crumb_colour := Color.WHITE
+# What the crumbs are of that it eats (Crumb.Kind).
+var crumb_kinds := PackedByteArray()
 var edge_width := 0.035
 
 
@@ -157,7 +158,7 @@ func _draw_crumbs(canvas: CanvasItem, radius: float, share: float, tile: float) 
 			continue
 		var from := CRUMBS_FROM + Vector2(CRUMBS_APART * (i % 3), -0.16 if i >= 3 else 0.0)
 		var place := from.lerp(LIPS, raked) * radius
-		canvas.draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * tile * (1.0 - raked * raked * 0.6)), false, crumb_colour)
+		FoodPictures.draw(canvas, crumb_kinds[i % crumb_kinds.size()] if not crumb_kinds.is_empty() else 0, i, place, CRUMB_RADIUS * tile * (1.0 - raked * raked * 0.6))
 
 
 # What is left of a shape beyond this line across it.

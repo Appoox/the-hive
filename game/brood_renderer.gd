@@ -35,10 +35,10 @@ const PUPA_BODY: Array[Rect2] = [Rect2(-0.5, 0.02, 0.47, 0.36), Rect2(0.13, -0.0
 const PUPA_LEGS: Array[Vector2] = [Vector2(0.28, 0.12), Vector2(0.42, 0.36), Vector2(0.0, 0.42), Vector2(0.14, 0.13), Vector2(0.2, 0.4),
 	Vector2(-0.24, 0.42), Vector2(0.02, 0.12), Vector2(-0.06, 0.42), Vector2(-0.46, 0.4)]
 const PUPA_EYE := Vector2(0.72, -0.02)
-# Seeds in the ground: one for so many crumbs, half its length and half its width, how far apart
-# they lie, in tiles, and how much of the colour of the soil they have while they are buried.
+# Seeds in the ground: one for so many crumbs, how large, how far apart they lie, in tiles, and how much of
+# the colour of the soil they have while they are buried.
 const CRUMBS_PER_SEED := 1.6
-const SEED_SIZE := Vector2(0.155, 0.095)
+const SEED_RADIUS := 0.115
 const SEEDS_APART := 0.13
 const SEEDS_BURIED := 0.34
 const CRUMB_RADIUS := 0.105
@@ -60,12 +60,14 @@ class Meal:
 	var from: Vector2
 	var is_drop: bool  # from the crop of its nurse, and not a piece of a crumb
 	var is_meat: bool
+	var kind: int  # Crumb.Kind, if it is neither
 	var since := 0.0
 
-	func _init(nurse: Vector2, is_from_crop: bool, is_of_meat: bool) -> void:
+	func _init(nurse: Vector2, is_from_crop: bool, is_of_meat: bool, of: int) -> void:
 		from = nurse
 		is_drop = is_from_crop
 		is_meat = is_of_meat
+		kind = of
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -75,13 +77,11 @@ var scene_sim: SceneSim
 var queen_renderer: QueenRenderer
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
-var crumb_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
 var young_colour := Color.WHITE
-var seed_colour := Color.WHITE
 var soil_colour := Color.BLACK
 
 var _seconds := 0.0
@@ -110,8 +110,8 @@ func _process(delta: float) -> void:
 
 # A larva has been fed, from the crop of its nurse or with a piece of a crumb. `from` is where she has
 # her jaws, in tiles.
-func show_meal(larva_id: int, from: Vector2, is_from_crop: bool, is_meat := false) -> void:
-	_meals[larva_id] = Meal.new(from, is_from_crop, is_meat)
+func show_meal(larva_id: int, from: Vector2, is_from_crop: bool, is_meat: bool, kind: int) -> void:
+	_meals[larva_id] = Meal.new(from, is_from_crop, is_meat, kind)
 
 
 # An ant has let go of a crumb: `from` is where its jaws are, in tiles. The sim has it on the floor
@@ -138,9 +138,10 @@ func _draw() -> void:
 	for body in scene_sim.remains:
 		if body.of == Remains.Of.SEEDS:
 			_draw_seeds(body, 0.0)
-	for crumb in scene_sim.loose_crumbs:
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect((crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size),
-			false, crumb_colour)
+	for i in range(scene_sim.loose_crumbs.size()):
+		var crumb := scene_sim.loose_crumbs[i]
+		FoodPictures.draw(self, scene_sim.loose_kinds[i] if i < scene_sim.loose_kinds.size() else 0, hash(crumb),
+			(crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size)
 	for piece in scene_sim.loose_meat:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect((piece - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * 1.3 * tile_render_size), false, meat_colour)
 	for larva in world.colony.larvae:
@@ -155,13 +156,8 @@ func _draw() -> void:
 func _draw_seeds(find: Remains, soiled: float) -> void:
 	for i in range(ceili(find.crumbs / CRUMBS_PER_SEED)):
 		var place := find.position + Vector2.from_angle(i * 2.39996 + find.subject_id) * SEEDS_APART * sqrt(i)
-		draw_set_transform(place * tile_render_size, i * 1.7 + find.subject_id, Vector2.ONE * tile_render_size)
-		var outline := AntShape.ellipse(Vector2.ZERO, SEED_SIZE)
-		var tint := seed_colour.darkened(0.12 * (i % 3)).lerp(soil_colour, soiled)
-		draw_colored_polygon(outline, tint)
-		outline.append(outline[0])
-		draw_polyline(outline, tint.darkened(0.4), 0.022, true)
-		draw_line(Vector2(-SEED_SIZE.x * 0.6, 0.0), Vector2(SEED_SIZE.x * 0.7, 0.0), tint.lightened(0.25), 0.02, true)
+		FoodPictures.draw(self, find.kind, i + find.subject_id, place * tile_render_size, SEED_RADIUS * tile_render_size,
+			Color.WHITE.darkened(0.1 * (i % 3)).lerp(soil_colour, soiled))
 
 
 # How much higher the middle of something this thick is drawn than where it lies. In the nest
@@ -212,8 +208,10 @@ func _draw_piece(meal: Meal, place: Vector2, mouth: Vector2, length: float) -> v
 	var radius := DROP_RADIUS if meal.is_drop else PIECE_RADIUS
 	if meal.is_meat:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at / length, radius * 1.15 * sqrt(left) / length), false, meat_colour)
+	elif meal.is_drop:
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour)
 	else:
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour if meal.is_drop else crumb_colour)
+		FoodPictures.draw(self, meal.kind, 0, at / length, radius * sqrt(left) / length)
 
 
 # A pupa lies on its side. The older it is, the more it has the colour of an ant.

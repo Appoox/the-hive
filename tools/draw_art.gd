@@ -1,10 +1,15 @@
 # tools/draw_art.gd
 # Draws the game's icon and its splash screen (DESIGN.md §15.5) and writes them to art/. The
-# icon is an ant with a crumb in a chamber. The splash screen is the game's name, dug into the
+# icon is an ant with a berry in a chamber. The splash screen is the game's name, dug into the
 # ground, with a colony living in it. Both are in the game's own ground and colours. Run it
 # again when those have changed, and then let the editor import the pictures.
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd
+#
+# And the pictures of all kinds of food (food_pictures.gdshader), which are all in one: with `food`
+# after it, it draws only those.
+#
+#   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
 # uses it.
@@ -46,6 +51,8 @@ const EDGE := 0.036
 const FINER := 3
 
 var _look: Node
+# The pictures of the food, before they were made smaller: the icon shows one of them large.
+var _finer_food: ImageTexture
 
 
 func _initialize() -> void:
@@ -55,11 +62,31 @@ func _initialize() -> void:
 func _draw_all() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	await _draw_food()
+	if "food" in OS.get_cmdline_user_args():
+		quit()
+		return
 	_look = load(VIEW).instantiate()  # Only for its colours.
 	await _draw_splash()
 	await _draw_icon()
 	_look.free()
 	quit()
+
+
+# --- The food -------------------------------------------------------------------------------------
+
+func _draw_food() -> void:
+	var viewport := _viewport(FoodPictures.SIZE, true)
+	var sheet := ColorRect.new()
+	sheet.size = Vector2(FoodPictures.SIZE * FINER)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://tools/food_pictures.gdshader")
+	sheet.material = skin
+	viewport.add_child(sheet)
+	await _wait(6)
+	_finer_food = ImageTexture.create_from_image(viewport.get_texture().get_image())
+	_picture(viewport, FoodPictures.SIZE).save_png(OUT + "food.png")
+	viewport.queue_free()
 
 
 # --- The splash screen ----------------------------------------------------------------------------
@@ -127,6 +154,7 @@ func _draw_splash() -> void:
 		world._movement.place(ant, world.nest.terrain, corners[places[i][0]] + places[i][1])
 		ant.heading = places[i][2]
 		ant.carried = places[i][3]
+		ant.load_kind = Crumb.Kind.BERRY if i == 0 else Crumb.Kind.SUNFLOWER_SEED
 	for i in range(world.colony.larvae.size()):
 		world.colony.larvae[i].place = world.nest.floor_below(bowl + Vector2(-0.75 + i * 0.8, -0.2)) - Vector2(0.0, 0.1)
 	await _wait(20)
@@ -206,14 +234,14 @@ func _ant(length: float, place: Vector2, edge: float) -> LargeAnt:
 	ant.edge = edge
 	ant.colour = _look.ant_colour if edge > 0.0 else Color.WHITE
 	ant.edge_colour = _look.possessed_colour
-	ant.crumb_colour = _look.crumb_colour if edge > 0.0 else Color.WHITE
+	ant.food = _finer_food if edge > 0.0 else null
 	ant.length_px = length * FINER
 	ant.position = (place - Vector2(length * ANT_MIDDLE, 0.0)) * FINER
 	return ant
 
 
 # An ant from the side like those in the game, but drawn finer, because here it is as large as a
-# thumb. It has a crumb in its jaws. All of it is in lengths of its body: how far ahead of its
+# thumb. It has a berry in its jaws. All of it is in lengths of its body: how far ahead of its
 # middle, and how high above the ground.
 class LargeAnt:
 	extends Node2D
@@ -250,17 +278,20 @@ class LargeAnt:
 	const FAR := 0.1
 	const LINE := 0.24
 	const LINE_WIDTH := 0.0035
+	# How much of its picture a berry fills.
+	const BERRY_FILLS := 0.74
 
 	var edge: float
 	var colour: Color
 	var edge_colour: Color
-	var crumb_colour: Color
+	# All kinds of it (FoodPictures), or null: then the crumb is as plain as the ant.
+	var food: Texture2D
 	var length_px: float
 
 	func _draw() -> void:
 		if edge > 0.0:
-			_draw_ant(edge, edge_colour, edge_colour, edge_colour)
-		_draw_ant(0.0, colour, colour.lightened(FAR), crumb_colour)
+			_draw_ant(edge, edge_colour, edge_colour)
+		_draw_ant(0.0, colour, colour.lightened(FAR))
 		if edge > 0.0:
 			_shade()
 			for leg in NEAR_LEGS:
@@ -269,7 +300,7 @@ class LargeAnt:
 				_limb(leg, LEG_WIDTHS, 0.0, colour)
 
 	# All of it, with this much added all round.
-	func _draw_ant(more: float, body: Color, far: Color, crumb: Color) -> void:
+	func _draw_ant(more: float, body: Color, far: Color) -> void:
 		for leg in FAR_LEGS:
 			_limb(leg, LEG_WIDTHS, more, far)
 		_limb(FEELERS[0], FEELER_WIDTHS, more, far)
@@ -277,7 +308,13 @@ class LargeAnt:
 		_oval(WAIST, Vector2(0.045, 0.05), 0.0, more, body)
 		_oval(THORAX, Vector2(0.17, 0.082), 0.08, more, body)
 		_oval(HEAD, Vector2(0.105, 0.09), -0.25, more, body)
-		_oval(CRUMB, Vector2.ONE * CRUMB_RADIUS, 0.0, more, crumb)
+		if food == null or more > 0.0:
+			_oval(CRUMB, Vector2.ONE * CRUMB_RADIUS, 0.0, more, body)
+		else:
+			# A berry: it is as round as its outline.
+			var cell := FoodPictures.region(Crumb.Kind.BERRY, 1)
+			var half := Vector2.ONE * CRUMB_RADIUS / BERRY_FILLS * length_px
+			draw_texture_rect_region(food, Rect2(_at(CRUMB) - half, half * 2.0), Rect2(cell.position * FINER, cell.size * FINER))
 		for jaw in JAWS:
 			_limb(jaw, JAW_WIDTHS, more, body)
 		_limb(FEELERS[1], FEELER_WIDTHS, more, body)
@@ -298,7 +335,6 @@ class LargeAnt:
 				line.append(ABDOMEN + (Vector2(ring + bulge * 0.6, across * sqrt(1.0 - ring * ring)) * Vector2(0.215, 0.138)).rotated(0.1))
 			_limb(line, [0.0045], 0.0, Color(colour.lightened(SHINE), 0.8))
 		_oval(HEAD + Vector2(0.03, 0.022), Vector2(0.02, 0.024), 0.0, 0.0, colour.lightened(0.55))
-		_oval(CRUMB + Vector2(-0.018, 0.026), Vector2(0.045, 0.035), 0.4, 0.0, crumb_colour.lightened(0.35))
 
 	# In pixels, with the height upwards.
 	func _at(place: Vector2) -> Vector2:

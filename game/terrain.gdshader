@@ -14,8 +14,9 @@ shader_type canvas_item;
 uniform sampler2D terrain_data : filter_linear, repeat_disable;
 uniform vec2 map_size_px = vec2(1.0);
 // How high soil is heaped up on top of the ground, in tiles, from left to right. That begins so far
-// left of the map (x) and is so long (y), in pixels at 1x zoom. And how large a tile is.
-uniform sampler2D mounds : filter_linear, repeat_disable;
+// left of the map (x) and is so long (y), in pixels at 1x zoom. And how large a tile is. Without any the
+// ground is flat, as in the icon (tools/draw_art.gd).
+uniform sampler2D mounds : hint_default_black, filter_linear, repeat_disable;
 uniform vec2 mounds_px = vec2(0.0, 1.0);
 uniform float tile_px = 100.0;
 

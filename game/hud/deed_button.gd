@@ -32,7 +32,6 @@ const BEETLE_LEGS: Array[Array] = [[Vector2(0.3, 0.3), Vector2(0.5, 0.8), Vector
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
-var crumb_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var queen_colour := Color.WHITE
 var soil_colour := Color.WHITE
@@ -43,6 +42,8 @@ var drop_colour := Color.WHITE
 var _deed := Handling.Deed.NONE
 # Whether it is meat that the ant has in its jaws, and not a crumb.
 var _gives_meat := false
+# What the crumb is of that it is about (Crumb.Kind).
+var _kind := 0
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
@@ -75,9 +76,11 @@ func _read() -> void:
 	var deed := driver.world.deed()
 	var ant := driver.possessed_ant()
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
-	if (deed == _deed and gives_meat == _gives_meat) or _is_held:
+	var kind := driver.world.crumb_kind_here(deed)
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind) or _is_held:
 		return
 	_deed = deed
+	_kind = kind
 	_gives_meat = gives_meat
 	visible = deed != Handling.Deed.NONE
 	queue_redraw()
@@ -123,7 +126,7 @@ func _draw() -> void:
 			# Where there is no store yet the heap is still to come.
 			var opacity := 1.0 if _deed == Handling.Deed.STORE_FOOD else 0.28
 			for crumb in HEAP:
-				draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(middle + crumb, HEAP_CRUMB_RADIUS), false, Color(crumb_colour.darkened(0.12), opacity))
+				FoodPictures.draw(self, _kind, roundi(crumb.x), middle + crumb, HEAP_CRUMB_RADIUS, Color(0.88, 0.88, 0.88, opacity))
 		Handling.Deed.TAKE_LARVA:
 			_draw_larva(middle + Vector2(0.0, 22.0))
 			_draw_arrow(middle - Vector2(0.0, 32.0), -1.0)
@@ -172,7 +175,7 @@ func _draw() -> void:
 
 
 func _draw_crumb(at: Vector2) -> void:
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at, CRUMB_RADIUS), false, crumb_colour)
+	FoodPictures.draw(self, _kind, 0, at, CRUMB_RADIUS)
 
 
 # What the ant has in its jaws to give away.

@@ -153,7 +153,6 @@ var tile_render_size: float = 0.0
 # The ant's length in tiles, and its colour: the owning view's exports.
 var body_length: float = 0.0
 var colour := Color.BLACK
-var crumb_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
@@ -224,6 +223,8 @@ class DrawnAnt:
 	var pose: AntPose
 	var look: Vector3i  # Which mesh it is (AntShape.look).
 	var carried: Ant.Carried
+	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
+	var number := 0  # And which picture of it.
 	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
 	var is_marked: bool  # the player's
 	# Whether it rakes back earth now, how far round its front feet are, and whether it faces
@@ -289,6 +290,8 @@ func _process(delta: float) -> void:
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
 			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.size_share(ant.larva))
+		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
+		drawn.number = ant.id
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
@@ -515,7 +518,9 @@ func _draw_shadow(drawn: DrawnAnt, length_px: float, zoom: float) -> void:
 			lines.append(footing.seen(leg[i + 1]) + per_height * leg[i + 1].y)
 	draw_multiline(lines, shadow_colour, _shape.leg_width(), true)
 	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look)), null, footing.of_body(length_px).translated(of_body), shadow_colour)
-	if drawn.carried != Ant.Carried.NOTHING:
+	if drawn.carried == Ant.Carried.FOOD:
+		FoodPictures.draw(self, drawn.kind, drawn.number, _held(drawn) + of_body, CRUMB_RADIUS * length_px * drawn.load_share, shadow_colour)
+	elif drawn.carried != Ant.Carried.NOTHING:
 		var place := _held(drawn) + of_body
 		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(place, CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size), false, shadow_colour)
 
@@ -680,8 +685,11 @@ func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
 # too if the ant has one.
 func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	var centre := _held(drawn)
+	if drawn.carried == Ant.Carried.FOOD:
+		FoodPictures.draw(self, drawn.kind, drawn.number, centre, CRUMB_RADIUS * length_px * drawn.load_share)
+		return
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
-	var load_colour := crumb_colour if drawn.carried == Ant.Carried.FOOD else spoil_colour
+	var load_colour := spoil_colour
 	var picture: Texture2D = CrumbTexture.get_texture()
 	if drawn.carried == Ant.Carried.MEAT:
 		half *= MEAT_LARGER
@@ -751,4 +759,7 @@ func _draw_meal(drawn: DrawnAnt, length_px: float) -> void:
 	var in_jaws := smoothstep(TAKES_IN.x, TAKES_IN.y, gone * driver.world.eating().meal_time)
 	var left := 1.0 - floorf(gone * BITES) / BITES
 	var radius := CRUMB_RADIUS * length_px * sqrt(left) * in_jaws
-	draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(_held(drawn), radius), false, crumb_colour)
+	if drawn.kind == Ant.MEAT_MEAL:
+		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(_held(drawn), radius * MEAT_LARGER), false, meat_colour)
+	else:
+		FoodPictures.draw(self, drawn.kind, drawn.number, _held(drawn), radius)

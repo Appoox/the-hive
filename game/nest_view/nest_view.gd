@@ -98,7 +98,6 @@ const KEEPS_EVERY := 60.0
 @export var queen_colour := Color(0.36, 0.13, 0.07)
 @export var queen_stripe_colour := Color(0.86, 0.66, 0.4)
 # What a colony has in its nest besides ants.
-@export var crumb_colour := Color(0.93, 0.78, 0.38)
 # Pieces of insects, and of whatever else has died.
 @export var meat_colour := Color(0.82, 0.46, 0.37)
 # Food that goes from mouth to mouth.
@@ -120,8 +119,6 @@ const KEEPS_EVERY := 60.0
 # The notch beside the player's ant that points to the other nest.
 @export var kin_colour := Color(1.0, 0.72, 0.3)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
-# Seeds that lie buried in the ground.
-@export var seed_colour := Color(0.86, 0.66, 0.34)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
 @export var worm_scent_colour := Color(0.68, 0.36, 0.95)
@@ -292,7 +289,6 @@ func _end() -> void:
 	_end_picture.chronicle = _driver.world.chronicle
 	_end_picture.show_nest_at = _show_past
 	_end_picture.signs.larva_colour = larva_colour
-	_end_picture.signs.crumb_colour = crumb_colour
 	_end_picture.signs.worm_colour = worm_colour
 	_end_picture.signs.queen_colour = queen_colour.lightened(0.45)
 	_end_picture.begins_anew.connect(_begin_again, CONNECT_DEFERRED)
@@ -562,7 +558,6 @@ func _build_hud() -> void:
 	hud.add_child(_pause_button)
 	_colony_numbers = ColonyNumbers.new()
 	_colony_numbers.driver = _driver
-	_colony_numbers.crumb_colour = crumb_colour
 	_colony_numbers.meat_colour = meat_colour
 	_colony_numbers.larva_colour = larva_colour
 	_colony_numbers.soil_colour = spoil_load_colour
@@ -570,7 +565,6 @@ func _build_hud() -> void:
 	hud.add_child(_colony_numbers)
 	_deed_button = DeedButton.new()
 	_deed_button.driver = _driver
-	_deed_button.crumb_colour = crumb_colour
 	_deed_button.meat_colour = meat_colour
 	_deed_button.larva_colour = larva_colour
 	_deed_button.drop_colour = Color(drop_colour, 1.0)
@@ -661,7 +655,6 @@ func _build_nest() -> void:
 	_colony_renderer.world = _driver.world
 	_colony_renderer.scene_sim = nest
 	_colony_renderer.tile_render_size = _tile_size
-	_colony_renderer.crumb_colour = crumb_colour
 	_colony_renderer.meat_colour = meat_colour
 	layer.add_child(_colony_renderer)
 	_queen_renderer = QueenRenderer.new()
@@ -672,7 +665,6 @@ func _build_nest() -> void:
 	queen_renderer.tile_render_size = _tile_size
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
-	queen_renderer.crumb_colour = crumb_colour
 	queen_renderer.meat_colour = meat_colour
 	queen_renderer.dead_colour = spoil_load_colour
 	queen_renderer.wound_colour = worm_bite_colour.darkened(0.75)
@@ -746,7 +738,6 @@ func _build_surface() -> void:
 	var food_renderer := FoodRenderer.new()
 	food_renderer.scene_sim = surface
 	food_renderer.tile_render_size = _tile_size
-	food_renderer.crumb_colour = crumb_colour
 	layer.add_child(food_renderer)
 	_add_finds(layer, surface)
 	_add_brood(layer, surface)
@@ -814,7 +805,6 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
 	renderer.soil_colour = heap_colour
 	renderer.shadow_colour = shadow_colour
 	renderer.larva_colour = larva_colour
-	renderer.crumb_colour = crumb_colour
 	renderer.ant_colour = ant_colour
 	renderer.ant_length = ant_length_tiles
 	layer.add_child(renderer)
@@ -836,13 +826,11 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.world = _driver.world
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
-	renderer.crumb_colour = crumb_colour
 	renderer.meat_colour = meat_colour
 	renderer.drop_colour = drop_colour
 	renderer.larva_colour = larva_colour
 	renderer.ant_colour = ant_colour
 	renderer.young_colour = young_colour
-	renderer.seed_colour = seed_colour
 	renderer.soil_colour = soil_colour
 	layer.add_child(renderer)
 	_brood_renderers[scene_sim.id] = renderer
@@ -856,7 +844,6 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.tile_render_size = _tile_size
 	renderer.body_length = ant_length_tiles
 	renderer.colour = ant_colour
-	renderer.crumb_colour = crumb_colour
 	renderer.meat_colour = meat_colour
 	renderer.crop_colour = crop_colour
 	renderer.drop_colour = drop_colour
@@ -950,7 +937,11 @@ func _show_events(events: Array[SimEvent]) -> void:
 		elif event.type == SimEvent.Type.QUEEN_FED:
 			_queen_renderer.take_crumb(event.position)
 		elif event.type == SimEvent.Type.FOOD_DEPOSITED or event.type == SimEvent.Type.FOOD_TAKEN:
-			_colony_renderer.show_crumb(_jaws_of(event), event.type == SimEvent.Type.FOOD_TAKEN)
+			var bearer := _driver.world.find_ant(event.subject_id)
+			var kind := 0
+			if bearer != null:
+				kind = bearer.load_kind if event.type == SimEvent.Type.FOOD_DEPOSITED or bearer.carried == Ant.Carried.FOOD else maxi(bearer.meal_kind, 0) as Crumb.Kind
+			_colony_renderer.show_crumb(_jaws_of(event), event.type == SimEvent.Type.FOOD_TAKEN, kind)
 		elif event.type == SimEvent.Type.MEAT_STORED or event.type == SimEvent.Type.MEAT_TAKEN:
 			_colony_renderer.show_piece(_jaws_of(event), event.type == SimEvent.Type.MEAT_TAKEN)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
@@ -973,7 +964,8 @@ func _show_larva_fed(event: SimEvent) -> void:
 	# If it has just had meat it has enough of that.
 	var has_meat := not is_from_crop and _driver.world.foods().is_on and _driver.world.colony.larvae.any(func(larva: Colony.Larva) -> bool:
 		return larva.id == event.subject_id and not _driver.world.colony.lacks_meat(larva, 0.9))
-	_brood_renderers[event.scene_id].show_meal(event.subject_id, _jaws(nurse) if nurse != null else event.position, is_from_crop, has_meat)
+	_brood_renderers[event.scene_id].show_meal(event.subject_id, _jaws(nurse) if nurse != null else event.position, is_from_crop, has_meat,
+		nurse.load_kind if nurse != null else Crumb.Kind.GRASS_SEED)
 
 
 # Where the ant that an event is about has its jaws, as it is drawn, in tiles.
