@@ -45,7 +45,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
 | `touch.sh start` (`out=<dir>`) | the start picture, the hidden tools, and that a colony is kept when the app is left | 26 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
-| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 12 |
+| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 15 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 8 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
@@ -56,6 +56,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped | 5 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh eating` (`out=<dir>`) | an ant that eats at the heap, feeds another, a larva that is fed, a queen who is fed and one who starves, and yours that gets faint | 9 |
+| `touch.sh foods` (`out=<dir>`) | the three kinds of food: drinking, biting a piece off an insect, pulling it along with others, one that falls into the nest, and the larder | 15 |
 | `touch.sh climb` (`out=<dir>`) | your ant walks over a stone and a twig: it tilts, is slow on the way up and at full speed on top | 4 |
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |

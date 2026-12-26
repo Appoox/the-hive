@@ -120,6 +120,8 @@ res://
     brood.gd                #   Where the larvae lie, and who carries them
     nursing.gd              #   Workers that feed the larvae and the queen (§8.2, §8.3)
     eating.gd               #   How ants eat: at the heap, from mouth to mouth, outside (§8.6)
+    foods.gd                #   Sweet drops, seeds and meat: how each comes home (§8.8)
+    insect.gd               #   A dead insect outside, and where ants take hold of it
     remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
     handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
@@ -170,7 +172,9 @@ res://
     ant_renderer.gd
     ant_shape.gd            #   What an ant looks like, from every side: legs, feelers, jaws
     ant_pose.gd             #   How an ant is drawn, blended between ticks
-    colony_renderer.gd      #   Draws the food in the granary
+    colony_renderer.gd      #   Draws the food in the granary, and the meat in the larder
+    finds_renderer.gd       #   Draws insects and sweet drops, with finds.gdshader (§8.8)
+    finds.gdshader
     brood_renderer.gd       #   Draws eggs, larvae and pupae, seeds, and crumbs that lie about
     thief_renderer.gd       #   Draws thief ants and their gallery
     worm_renderer.gd        #   How the worm crawls, with worm.gdshader for its skin
@@ -184,7 +188,7 @@ res://
       thumb_input.gd        #   One thumb → tick_input.gd
       touch_control.gd      #   What every button and slider is built on
     hud/
-      colony_numbers.gd     #   Food, ants, larvae and what your ant carries (§11.2)
+      colony_numbers.gd     #   Seeds, meat, ants, larvae and what your ant carries (§11.2)
       signs.gd              #   What stands before a number instead of a word
       hands.gd              #   Small moving hands that show the strokes (§15.5)
       pause_button.gd
@@ -267,7 +271,7 @@ Fixed, and documented because changing it changes behaviour:
 3. Update terrain. Nothing is left to do here: tunnels are closed in step 0, and digging is in step 6
 4. Rebuild the distance fields if terrain has changed since the last time, one per tick (§6.3), and open the entrances that this has made
 5. Update the worm, or how long it is until the next one
-6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, those that feed them or the queen, and those that are hungry, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
+6. Update ants (arrays iterated in stable id order): first those that alarm or the worm concerns, then those that carry larvae, those that feed them or the queen, those that are hungry, and those that drag an insect or bring meat, and then all others, those in the nest first, each digging as part of its own step; between the two scenes, let food grow back on the surface
 7. Update colony (where the queen goes, her laying and her hunger, how hungry everybody is, larva maturation and starvation)
 8. Check fail conditions
 9. Emit accumulated events
@@ -436,7 +440,7 @@ This is cheap, and it earns the off-screen awareness signal for free: **the entr
 
 - **Faint in-world wisps at all times**, in both scenes: strands of vapour that curl where the scent lies (`game/scent.gdshader`).
 - **A full heatmap on a toggle button**, available in both scenes: scent shown plainly, by how strong it is. The button is in the top right corner and has a sign, no words.
-- **The smell of food** (§6.3) as faint golden strands that the wind carries off every source, and that end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it before it comes into view. The wind itself is to be seen by the dust that drifts over the ground (`game/surface_view/wind_renderer.gd`).
+- **The smell of food** (§6.3) as faint golden strands that the wind carries off every source, and that end where ants cannot smell it any more (`game/surface_view/food_smell.gdshader`). They all lead to the food, so the player finds it before it comes into view. Since v0.9 (§8.8) they have the colour of what is there: gold for seeds, light green for something sweet, and a warm red like that of flesh for insects. The wind itself is to be seen by the dust that drifts over the ground (`game/surface_view/wind_renderer.gd`).
 - **Alarm** in the same two ways, in red. Nothing else in the game is that red.
 - **The worm's scent** in violet (§9): what lies on the ground in the same two ways, and what the wind carries off it as strands, like the smell of food.
 
@@ -582,7 +586,7 @@ Minimal set for v1:
 
 `IDLE` · `FORAGING` · `RETURNING` · `DIGGING` · `HAULING_SPOIL` · `CARRYING_BROOD` · `FLEEING` · `ATTACKING`
 
-And since 25 December 2026 `CLEARING` (§7.5), `CALLING` (§7.6), `NURSING` (§8.2) and `SWARMING` (§8.7).
+And since 25 December 2026 `CLEARING` (§7.5), `CALLING` (§7.6), `NURSING` (§8.2), `SWARMING` (§8.7), and `PULLING` and `BRINGING_MEAT` (§8.8).
 
 Idle ants wander the nest and drift toward the strongest scent, resting in between. This is not filler — it is what makes the colony look alive and what makes trail formation visible.
 
@@ -620,7 +624,7 @@ Soldiers are idle as long as there is no alarm.
 
 ### 7.5 The dead
 
-Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store. A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
+Since 25 December 2026 what has died is food (`sim/remains.gd`). Wood ants [eat their dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/), and here all of them do. An ant lies where it fell, on its back, with one crumb on it (`crumbs_per_dead_ant`), and a worm with up to `crumbs_most`, 30, less for a small one. Outside foragers smell it as they smell any food. In the nest idle workers carry it to a store, and since v0.9 to the larder, because it is meat (§8.8). A worm gets thinner as they do. After `remains_last`, four minutes, what is left has withered. Of a worker that the worm has swallowed nothing is left.
 
 So a worm that you kill is worth a lot: the first one eight crumbs, more than a colony starts with.
 
@@ -641,13 +645,14 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 - **There can be up to four stores** (v0.7). A crumb that the player puts down on the floor of a chamber with room for a heap, away from any other store and from the brood, is the first of a new one. The others bring their food to whichever store is nearest, so one close to an entrance gets it in faster. The colony's food is still one pool, but whoever takes a crumb takes it from the store that it is at, and so does the worm. Ants that want one go to the nearest store in which there is any.
 - The granary is a real location with real contents. The worm can raid it. A location worth defending is worth more than a number.
 - On the surface it lies in **sources**, crumbs close together. There are always as many sources, but some of them are empty. Food smells, so that ants find it from a few tiles away (§6.3).
-- **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 20, at the least distance, and evenly more beyond it, up to `food_per_source_far`, 80, in the corners. So the way out there pays.
-- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: the 47 crumbs that one has on average, every 270 seconds, feed 87 ants, and every 135 seconds twice as many.
+- **The further from the first entrance, the more of it** (v0.4): `food_per_source` crumbs, 12 (20 until v0.9), at the least distance, and evenly more beyond it, up to `food_per_source_far`, 48 (80 until v0.9), in the corners. So the way out there pays.
+- Since v0.9 this is about seeds. Two more kinds of food come home in ways of their own (§8.8).
+- Surface food respawns over time: one empty source grows back every `food_respawn_interval` seconds, however many are empty, and **somewhere else**, so there is always a new one to find. So that one number caps what the surface can yield, and with it the size of the colony: the 28 crumbs that one has on average, every 270 seconds, feed 52 ants, and every 135 seconds twice as many.
 
 ### 8.2 Brood
 
 - **Egg, larva, pupa, adult** (since 25 December 2026; until then a larva became an ant at once). Of the five minutes that it takes, a quarter is for the egg (`egg_share`) and a third for the pupa (`pupa_share`). The words "larva" and "larvae" stand for all of the brood wherever the difference does not matter: in the numbers at the top, for carrying it, and for the worm, which eats any of it.
-- **Larvae are fed by nurses** (`sim/nursing.gd`). Eggs and pupae need nothing, but a larva cannot get at the stores by itself. A worker fetches a crumb and gives it to up to four of them that lie close together. That lasts each `fed_lasts`, 45 seconds. After that it begs, does not grow and goes hungry. In real colonies it is mostly the young workers that nurse and [the old ones that go out](https://pmc.ncbi.nlm.nih.gov/articles/PMC8388608/), so the older ones only do it here when a larva has gone without already. The player can feed them too, by the button.
+- **Larvae are fed by nurses** (`sim/nursing.gd`). Eggs and pupae need nothing, but a larva cannot get at the stores by itself. A worker fetches a crumb and gives it to up to four of them that lie close together. That lasts each `fed_lasts`, 45 seconds. After that it begs, does not grow and goes hungry. (Since v0.9 it only grows on meat, §8.8. On seeds, and on what a nurse has drunk, it stays alive.) In real colonies it is mostly the young workers that nurse and [the old ones that go out](https://pmc.ncbi.nlm.nih.gov/articles/PMC8388608/), so the older ones only do it here when a larva has gone without already. The player can feed them too, by the button.
 - Larvae are immobile, fragile, and the entire point of the colony.
 - Maturation: `larva_maturation_time` = 5 minutes since v0.5. It was 90 seconds, so there were never more than three larvae at once and often none, and a worm would have found nothing to eat (§15.4). The first three are of different ages, so the first of them is an ant after 75 seconds.
 - **There are only so many beds** (v0.7), one for every 0.8 tiles of the nursery's floor that is free. When all are taken the queen waits, the number of larvae turns amber, and workers widen the nursery. So the wider it is, the faster a colony can grow.
@@ -658,6 +663,8 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 ### 8.3 Birth
 
 **The queen lays for what she eats** (since the second round of v0.8, §15.7). A crumb is good for two eggs (`eggs_per_crumb`), and nobody lays without eating. She cannot go to the stores herself, so a worker brings her a crumb (`sim/nursing.gd`), and she turns to it and eats. Nurses go to her before they go to the larvae.
+
+**With three kinds of food she lays for meat** (since v0.9, §8.8): one egg for a piece. A seed only keeps her alive. She is due the next piece while the ants are well fed, at most every `egg_interval`, more slowly the hungrier they are on average, and not at all once they go hungry or once the stores and their crops would not last them another two minutes. The larvae come first: she only gets a piece if there is enough for those that want one. What follows was the rule until then, and still is when there are only crumbs.
 
 **How often she is fed goes by the food that comes in, not by what is in the store.** What comes in beyond what the ants eat is what there is to raise larvae on. She is due another crumb as soon as that has paid for two more ants, with all that they eat until they are grown and what she eats for them, and at most every two `egg_interval`. What comes in is averaged over about the last `intake_time` (10 minutes).
 
@@ -710,6 +717,26 @@ Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens i
 - **Both live on all the time,** each with its own food, worms and thief ants, whether you are there or not. That is the bet: whoever looks after the one leaves the other alone.
 - **If one of them dies, you go on in the other.** It is over when both are dead.
 - There is one daughter, no more. What her daughters would do is left open.
+
+### 8.8 Three kinds of food
+
+Since v0.9 (`sim/foods.gd`, `sim/insect.gd`). Until then there were only crumbs, and a colony lived on whatever it found. Real ants need two things: [sugars are what the workers live on, and protein is for the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/), and colonies with larvae [go for food with protein first](https://www.eurekalert.org/news-releases/498156). So it matters what you look for, and not only how far you go. Each kind also comes home in a way of its own:
+
+- **Sweet drops** are for the ants themselves. A drop lies on a fallen leaf, and 14 ants can drink their fill there (`drop_drinks`). An ant [carries that home in her crop](https://pubmed.ncbi.nlm.nih.gov/29506650/), two crumbs' worth, and gives it to the others from mouth to mouth (§8.6). It cannot be stored. One sees who has drunk: her hind part is full, and shines amber between its dark plates, as real ones do. When a drop is used up its leaf lies there empty, until the wind carries it off and there is a new one somewhere else.
+- **Seeds** are the crumbs that there have been all along (§8.1). They are carried home one by one, and keep. Ants live on them when there is nothing sweet.
+- **Dead insects** are meat. **Larvae grow on nothing else,** and the queen lays for nothing else (§8.3). A larva eats three pieces until it is grown (`meat_per_larva`), and an egg costs one. A beetle, a caterpillar or a fly has 16 pieces near the nest and up to 40 in the corners, and is up to four times as long as an ant.
+
+**Several ants carry an insect home.** Whoever finds one takes hold and pulls. Alone she cannot move a large one, so after a while she bites off a piece and takes that home, and on the way she lays three times as much scent as with a crumb (`calls_for_help`). Others follow it and take hold as well, all round, and once there are enough of them they set off: at full speed with an ant for every six pieces (`pieces_per_ant`, `drag_speed`), more slowly with fewer, and not at all with less than six tenths of that. They go round stones. Real ants do both, [carry large pieces together and cut them up](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/).
+
+**At the entrance it depends on how wide that is.** Through a wide one the insect falls in, tumbles down the shaft to a floor, and is taken apart there. In front of a narrow one they all cut it up, and carry it in piece by piece. So an entrance that you dig wide (§10.3) gets meat in faster.
+
+**The larder** is a heap beside the brood, at the end of the nursery's floor, so the nurses have it near. When the nursery moves (§8.2) there is a new one, and the old one is used up first. But whoever brings meat gives it to a larva that is waiting for some, or to the queen, on the way there. Whatever has died is meat as well: ants, and above all worms (§7.5). With 30 pieces (`enough_meat`) the others leave insects alone and look for the rest. And if the stores are empty a hungry ant eats of the meat, before she starves.
+
+**You can do all of it,** and the button's sign says what: drink, bite off a piece, take hold, let go (§11.1). Your ant pulls like two (`your_pull`), and not toward home but wherever the thumb points. One that lies near the nest you can drag alone, slowly. For a larger one it takes others: bite off a piece and carry it home, and they come along your trail.
+
+**Two numbers at the top** instead of one (§11.2), and three colours on the wind (§5.5): what you smell tells you what is there.
+
+A colony begins with some meat, 16 pieces, two drops, and two insects outside. In the tuning file all of this is one section, `foods`. Without it there are only crumbs, and everything is as it was.
 
 ---
 
@@ -817,7 +844,7 @@ Since 25 December 2026 (`sim/daytime.gd`). A day lasts `length`, ten minutes, th
 - Movement: **drag toward a direction.** Absolute adhesion handles all vertical traversal, so there is no jump and no precision-timing input.
 - Dig: **by strokes of the thumb.** A drag that sets off into the ground under the ant, at most 45° from straight in, does not steer but is a stroke, and each stroke is a bite of the jaws that way (§4.2). Two or three open a hole. The thumb can lift in between or rub to and fro, and you dig as fast as you stroke. When it breaks through, more strokes do nothing until the thumb has paused for a moment. (Until v0.5 the thumb was held still to dig. The player tried both on 25 December 2026: strokes feel better.)
 - View: the camera follows the possessed ant, which stays in the middle, and never rotates, so a drag means the same on every surface. It stops at the map's edges, and in the nest shows sky above ground.
-- Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
+- Pick up / drop: one button that is only there while there is something to do, and whose sign says what (v0.5, `game/hud/deed_button.gd`): take up a crumb or a larva, put it down, store the crumb, feed the queen with it, or close the tunnel. Since v0.9 also: drink, bite a piece off an insect, take hold of it, and let go. It is in the bottom corner on the side of the thumb that is not steering, and changes over when the other one does.
 - Alarm: a dedicated button. Manual, because laying alarm should be a decision the player can get wrong. It is above the one for taking things up, by the thumb that is not steering (v0.5, `game/hud/alarm_button.gd`), and a thumb's width away from that, about 10 mm, so that nobody hits it who only slides up a little (`alarm_button_gap`, an export of the nest view).
 - Going on as another ant: a small button beside the one for taking things up, toward the middle of the screen (third round of v0.8, `game/hud/caste_button.gd`). It is only there while there is a soldier near, or a worker if you are a soldier (§7.4), and as far from the other one as the alarm button is.
 - Collapse tunnel: the same button as for taking things up, held for a second (§4.6).
@@ -835,7 +862,7 @@ Permanently visible: food count, ant count, larva count, carried-item icon. Noth
 
 Food running low is communicated by the food number plus larvae visibly weakening.
 
-Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
+Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. Since v0.9 that is two numbers, seeds and pieces of meat (§8.8). What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food or meat when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
 
 ### 11.3 Art
 
@@ -851,6 +878,7 @@ Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the sc
   - A soldier is a little longer than a worker, and has a much larger head and larger jaws.
   - The queen bends the end of her abdomen to the ground, the larva comes out, and a worker [takes it from her](https://www.eurekalert.org/multimedia/917367) and carries it to the others. A crumb that she is brought she nibbles up first.
   - **Crumbs are laid down and taken up** (second round of v0.8, `game/colony_renderer.gd`). Each has a place of its own on the heap, always as low as it can lie, and stays there. An ant bows, and the crumb goes in an arc from its jaws to its place, or back. One that is let go of on the way falls to the floor.
+  - **Insects, drops and meat** (v0.9, `game/finds_renderer.gd`, `game/finds.gdshader`). A beetle has shiny wing cases, a caterpillar lies curled up, and one sees through a fly's wings. An insect gets smaller from the outside in as it is cut up, and one sees its flesh where it has been. Ants stand round it, look at it, and step backward or forward as it goes. In the nest it lies on its back, with its legs drawn up, as dead insects do.
   - **Eating is seen.** The crumb in an ant's jaws gets smaller with every bite. Two ants that share food step up to each other, stroke each other with their feelers, and a golden drop goes from mouth to mouth. A larva nibbles at its piece. The queen fills out when she has eaten.
   - **The worm** (second round of v0.5, `game/worm_renderer.gd`, `game/worm.gdshader`) is a round body with [smooth, shiny scales](https://encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/blindsnakes), as real blind snakes have them, and a forked tongue that flicks out now and then. Outside it winds from side to side, and its body slides along windings that lie still on the ground. In a tunnel it goes as snakes do there: it [presses bends of its body against the walls and straightens them to push its front ahead](https://en.wikipedia.org/wiki/Concertina_movement), and then pulls the rest after it. When soldiers bite it, it writhes.
   - **Earth that has been carried out is brown,** and lit from one side like the stones, so that one sees how high it lies (third round of v0.8, `game/surface_view/ground.gdshader`). A load tumbles apart as it is dropped. The nest is a slice through the ground, and so whatever lies along that line is seen from the side there, on top of the ground: a hill that you make beside the entrance as well.
@@ -1210,6 +1238,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Terrain smoothing** (§6.1) — a 3 × 3 average before tracing the outline. Simple and deterministic; features thinner than two cells vanish from the outline.
 - **A digging ant goes into its own hole** (§4.2) — needed for "dig under the feet" to make tunnels rather than craters.
 - **How an ant steps across a gap** (§6.1) — the decision was that it can step to a surface that faces it. Stepping over a hole in its way, facing the gap for a moment first, and stepping across rather than being turned back are defaults I added: without them it still got stuck, or set off when it was not asked to.
+- **How the three foods work in detail** (§8.8) — the decisions were three kinds, as in nature, that sweet drops are drunk and passed on from mouth to mouth, that larvae need meat to grow and the queen for her eggs, that several ants carry an insect home, the faster the more there are, that you can pull too and your trail brings helpers, that it is cut up at the entrance if that is too narrow, and two numbers at the top. That an ant which pulls in vain bites off a piece after a while, that ants leave insects alone once there is enough meat, that they eat of it when the stores are empty, that whatever has died is meat too, that the larder is beside the brood, that a wide entrance takes an insect whole, and that each food smells in a colour of its own are defaults I added.
 - **How ants eat in detail** (§8.6) — the decisions were that a hungry ant eats at the heap and then feeds others it meets, that ants outside eat where they find food, that workers feed the queen, two eggs for a crumb, and that she starves after about ten minutes. From which hunger on they go, that food goes to the queen first, that ants share evenly when the stores are empty, that nobody eats during alarm, and that your ant is faint before it starves by how much, are defaults I added.
 - **The queen lays when she is fed so that she lives, too** (§8.3) — because a crumb is good for two eggs, whoever brings it and why. So a colony with food in its stores raises a few ants even while nothing comes in.
 - **The queen counts each larva as the ant it will be** (§8.3) — the decision was that she lays by the food that comes in beyond what the ants eat. Counting the larvae too is a default I added. Otherwise she notices them only once they are ants, and has laid a few too many by then.
@@ -1237,7 +1266,7 @@ Recorded so they are not forgotten, and not built. What the user took off this l
 - Designation-based digging. Since v0.7 workers finish the tunnel that the player has begun (§4.4), which is part of it
 - Follower squad
 - Weather and seasons
-- **Three ways of bringing food in, each with a food of its own.** Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
+- **Three ways of bringing food in, each with a food of its own.** Built in v0.9 (§8.8, §15.8), but for the seeds, which are still carried all the way. Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
 - Rival colonies

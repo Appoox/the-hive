@@ -64,22 +64,31 @@ is a use for a stroke, a small hand shows it.
 - **Drag** to crawl, and up the shaft to go out. On the surface you walk
   wherever you drag. Walk onto the dark hole to go back in. While it is off
   the screen, a notch beside your outline points there.
-- **Golden strands** are the smell of food. The wind carries it off, and turns every
-  few minutes. Go against the wind along them, and you get to the food. The further from the
-  first entrance, the more there is.
+- **Golden, light green and reddish strands** are the smell of food: of seeds, of something
+  sweet, and of a dead insect. The wind carries it off, and turns every few minutes. Go
+  against the wind along them, and you get to the food. The further from the first entrance,
+  the more there is.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
-  sign says what: take up a crumb or a larva, put it down, or close the tunnel
-  behind you, for which you hold it for a second. The one well above it raises the alarm.
-- Take a crumb of **food** to the heap in the second chamber. On the way you lay
+  sign says what: take something up, put it down, drink, take hold of an insect, or close the
+  tunnel behind you, for which you hold it for a second. The one well above it raises the alarm.
+- **Seeds** are for the ants. Take one to the heap in the second chamber. On the way you lay
   a trail that is five times as strong as the others'. The ones that come across
-  it follow it. Or bring it to the **queen**, and she lays two eggs. She comes to meet you.
-- **Everybody has to eat.** Hungry ants eat a crumb at the heap, and feed others from mouth
-  to mouth: you see a golden drop between them. Workers bring crumbs to the queen, and
-  without them she lays nothing, gets thin, and starves after ten minutes. Your ant eats by
+  it follow it.
+- **Sweet drops** lie on fallen leaves. Drink your fill, and your hind part turns amber. At
+  home you feed everybody with it that you meet. So do the others.
+- **Dead insects** are meat, and that is what a colony grows on: larvae need it to grow, and the
+  queen lays an egg for every piece. A small one you can drag home: take hold with the
+  button, and it goes where your thumb points. A large one takes several. Bite off a piece and
+  carry it home, and the others come along your trail and pull with you. Through an entrance
+  that is wide enough it falls into the nest whole. The pieces go to the heap beside the
+  larvae, or straight to the **queen**, who comes to meet you, or to a larva.
+- **Everybody has to eat.** Hungry ants eat a seed at the heap, and feed others from mouth
+  to mouth: you see a golden drop between them. Workers bring food to the queen, and
+  without it she gets thin, and starves after ten minutes. Your ant eats by
   itself when it is at food. If you stay far out for more than five minutes its outline fades
   and it gets slower: go to the nearest food, or home.
 - After four and a half minutes the first **worm** comes. It follows your trails to
@@ -94,9 +103,9 @@ is a use for a stroke, a small hand shows it.
 - **A worm gets hungry too.** One that has hardly found anything comes back after a minute or
   two, thinner and weaker. After five minutes without a bite it dies, wherever it is, and is
   food for you. So hide the larvae from it, or shut it in.
-- **What has died is food,** a worm above all. The others carry it home, and you can too.
+- **What has died is meat,** a worm above all. The others carry it home, and you can too.
 - **An egg** becomes a **larva** and then a **pupa.** Of these only larvae eat: the others bring
-  them crumbs, and so can you, with the button. One that wriggles a lot is begging.
+  them food, and so can you, with the button. One that wriggles a lot is begging.
 - **When a soldier is near** there is a third button with a soldier on it, beside the lower one:
   tap it, and you go on as that soldier. Then hold the lower button to bite the worm. The
   redder your edge, the more you are hurt. With the same button you become a worker again.
@@ -108,12 +117,12 @@ is a use for a stroke, a small hand shows it.
   founds a second nest. A golden notch beside your outline points to it: walk on over the
   edge of the ground on that side. Bring them crumbs, or a larva. Both live on whether you
   are there or not.
-- **Seeds** in the ground are food for whoever digs as far as that.
+- **In the ground** there are seeds too, for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.
-- **At the top** you see how many crumbs, ants and larvae the colony has, and what
-  your ant carries. Crumbs turn amber when there are none left, and ants when the
-  nest has no room for another.
+- **At the top** you see how many seeds and how many pieces of meat, how many ants and larvae
+  the colony has, and what your ant carries. Food turns amber when there is none left, and
+  ants when the nest has no room for another. So you know what to look for.
 - The buttons in the **top right corner** pause the game and show scent plainly.
 - **Swipe into the ground** to dig, in the nest: every swipe is a bite that way, and
   two or three open a hole. Lift in between, or rub to and fro. When you break

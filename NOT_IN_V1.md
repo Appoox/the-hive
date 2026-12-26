@@ -35,6 +35,8 @@ list, say so instead of building it.
 11. **No nurse ants physically feeding larvae.** Larvae draw from the pool.
     Decided on 25 December 2026: nurses feed them now (`DESIGN.md` §8.2).
 12. **No resource other than food.** No building material, no water.
+    Decided on 25 December 2026: there are three kinds of food now, seeds, sweet drops and
+    insects (`DESIGN.md` §8.8). Building material and water stay out.
 13. **No hard population cap.** The ceiling emerges from food and map size.
 
 ## Player and control
