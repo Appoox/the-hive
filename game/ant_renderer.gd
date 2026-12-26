@@ -122,6 +122,8 @@ const MEAT_LARGER := 1.35
 const SHOWS_FROM := 0.12
 const PLATES := 4
 const SWELLS := 0.16
+# In how many steps it fills, for the eye.
+const CROP_STEPS := 8
 const SIPS := 1.6
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
@@ -155,6 +157,7 @@ var crumb_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
+var _crop_meshes: Dictionary[int, ArrayMesh] = {}
 var spoil_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
@@ -701,22 +704,45 @@ func _draw_crop(drawn: DrawnAnt, length_px: float) -> void:
 	var there := _shape.hind_part(drawn.look)
 	if drawn.footing != null:
 		there = drawn.footing.of_body(length_px) * there
-	var share := smoothstep(SHOWS_FROM, 1.0, drawn.full)
-	# It swells as well, and between the plates it is amber, brightest where light falls through it.
-	there = there * Transform2D(0.0, Vector2.ONE * (1.0 + SWELLS * share), 0.0, Vector2.ZERO)
-	var whole := AntShape.ellipse(Vector2.ZERO, Vector2.ONE * 0.96)
-	for i in range(whole.size()):
-		whole[i] = there * whole[i]
-	draw_colored_polygon(whole, drawn.tint.lerp(crop_colour.darkened(0.45), 0.35 + 0.5 * share))
+	var step := roundi(smoothstep(SHOWS_FROM, 1.0, drawn.full) * (CROP_STEPS - 1))
+	draw_mesh(_crop_mesh(step), null, there * Transform2D(0.0, Vector2.ONE * (1.0 + SWELLS * step / (CROP_STEPS - 1)), 0.0, Vector2.ZERO))
+
+
+# How that looks when it is so far full, as part of a circle with a radius of 1. It is one mesh and not
+# several pieces, because in a colony that has drunk there are dozens of them, and a phone minds that.
+func _crop_mesh(step: int) -> ArrayMesh:
+	if _crop_meshes.has(step):
+		return _crop_meshes[step]
+	var share := step / float(CROP_STEPS - 1)
+	var points := PackedVector2Array([Vector2.ZERO])
+	var skin := Color(crop_colour.darkened(0.45), 0.35 + 0.5 * share)
+	var colours := PackedColorArray([skin])
+	var corners := PackedInt32Array()
+	var rim := AntShape.ellipse(Vector2.ZERO, Vector2.ONE * 0.96)
+	for i in range(rim.size()):
+		points.append(rim[i])
+		colours.append(skin)
+		corners.append_array([0, i + 1, (i + 1) % rim.size() + 1])
 	for i in range(PLATES):
 		var at := (i + 0.5) / PLATES * 2.0 - 1.0
 		var half := sqrt(1.0 - at * at) * 0.8
 		var wide := (0.4 + 0.45 * share) / PLATES * 0.7
-		var band := PackedVector2Array()
+		var first := points.size()
 		for corner: Vector2 in [Vector2(at - wide, -half * 0.96), Vector2(at + wide, -half * 0.9), Vector2(at + wide * 1.5, 0.0), Vector2(at + wide, half * 0.9),
 				Vector2(at - wide, half * 0.96), Vector2(at - wide * 0.6, 0.0)]:
-			band.append(there * corner)
-		draw_colored_polygon(band, Color(crop_colour, lerpf(0.25, 0.75, share)))
+			points.append(corner)
+			colours.append(Color(crop_colour, lerpf(0.25, 0.75, share)))
+		for corner: int in [0, 1, 2, 0, 2, 5, 5, 2, 3, 5, 3, 4]:
+			corners.append(first + corner)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = corners
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	_crop_meshes[step] = mesh
+	return mesh
 
 
 # The crumb that an ant eats. It has just come into its jaws, and gets smaller with every bite.
