@@ -10,7 +10,7 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
@@ -72,6 +72,11 @@ var heading := 0.0
 var is_in_dirt := false
 # Whether it is in water (Water), and slow because of that.
 var is_in_water := false
+# If it drags a leaf or a stick off a path (Litter): where to, for how many seconds more it tries, and how long the
+# stick is, in tiles.
+var drags_to := Vector2.ZERO
+var drags_for := 0.0
+var stick_length := 0.0
 
 # What the player wants, set by input and read by Movement. move_intent is a
 # direction in tile space, length 0 to 1, where the length scales speed.

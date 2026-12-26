@@ -37,6 +37,8 @@ static func _classes() -> Dictionary:
 		"PheromoneField": [PheromoneField, []],
 		"Weather": [Weather, []],
 		"Seasons": [Seasons, []],
+		"Litter": [Litter, []],
+		"Stick": [Litter.Stick, [Vector2.ZERO, 0.0, 1.0]],
 		"Water": [Water, []],
 		"Ant": [Ant, [0]],
 		"Colony": [Colony, []],

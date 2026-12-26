@@ -214,6 +214,18 @@
     "cold_drains": 5.0,
     "winter_speed": 0.6
   },
+  "litter": {
+    "_comment": "What lies about outside and is in the way (DESIGN.md §10.7). In autumn leaves lie everywhere after leaves_fall_in seconds, and in spring and summer they have rotted after leaves_rot_in seconds. In them everybody walks leaves_pace times as fast, and over one of the small sticks sticks_pace times. There are `sticks` of those. A tile is part of a path if ants have walked `busy` tiles on it lately: half of that is forgotten after traffic_lasts seconds. For every tile that a worker walks there it takes up a leaf or a stick with the chance tidies, and drags it aside. A large twig rots within about twigs_last seasons, and in autumn new ones fall.",
+    "leaves_fall_in": 420.0,
+    "leaves_rot_in": 360.0,
+    "leaves_pace": 0.65,
+    "sticks": 24,
+    "sticks_pace": 0.5,
+    "busy": 4.0,
+    "traffic_lasts": 120.0,
+    "tidies": 0.25,
+    "twigs_last": 8.0
+  },
   "thieves": {
     "_comment": "Thief ants (DESIGN.md §9.1). They come first_arrival seconds after the start for the first time, and then interval seconds after they have left. They dig their gallery at gallery_speed tiles a second, and a party of so many comes out of it every party_every seconds, until they have takes_most larvae.",
     "first_arrival": 1500.0,

@@ -98,6 +98,8 @@ const KEEPS_EVERY := 60.0
 @export var stone_colour := Color(0.6, 0.605, 0.575)
 @export var lichen_colour := Color(0.6, 0.62, 0.4)
 @export var twig_colour := Color(0.46, 0.345, 0.235)
+@export var stick_colour := Color(0.52, 0.4, 0.27)
+@export var fallen_leaf_colour := Color(0.76, 0.44, 0.16)
 @export var shadow_colour := Color(0.05, 0.08, 0.04, 0.45)
 # Forage scent: the strands of vapour, and the plain picture from weak to strong.
 @export var scent_wisp_colour := Color(1.0, 1.0, 0.97)
@@ -701,13 +703,8 @@ func _show_season() -> void:
 	if not seasons.is_on or (seasons.year == _season_shows.x and seasons.snow == _season_shows.y):
 		return
 	_season_shows = Vector2(seasons.year, seasons.snow)
-	# Leaves fall all through autumn, and lie under the snow until they have rotted in spring.
-	var through := seasons.year - Seasons.Season.AUTUMN
-	var leaves := smoothstep(0.02, 0.75, through) if through > 0.0 else 1.0 - smoothstep(0.1, 0.55, seasons.year)
-	if _driver.world.daytime.days < Seasons.Season.AUTUMN and seasons.begins_in == 0.0:
-		leaves = 0.0  # Nobody has seen an autumn yet.
 	_ground_renderer.set_look({"season": Vector3(seasons.share(Seasons.Season.SPRING), seasons.share(Seasons.Season.SUMMER), seasons.share(Seasons.Season.AUTUMN)),
-		"leaves": leaves, "snow": seasons.snow})
+		"snow": seasons.snow})
 	_obstacle_renderer.set_look({"snow": seasons.snow})
 	_terrain_renderer.set_look({"snow": seasons.snow})
 
@@ -930,6 +927,12 @@ func _build_surface() -> void:
 	food_renderer.tile_render_size = _tile_size
 	layer.add_child(food_renderer)
 	_add_rain(layer, false)
+	var litter_renderer := LitterRenderer.new()
+	litter_renderer.scene_sim = surface
+	litter_renderer.tile_render_size = _tile_size
+	litter_renderer.colour = stick_colour
+	litter_renderer.shadow_colour = shadow_colour
+	layer.add_child(litter_renderer)
 	_add_finds(layer, surface)
 	_add_brood(layer, surface)
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
@@ -1051,6 +1054,8 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.crop_colour = crop_colour
 	renderer.drop_colour = drop_colour
 	renderer.spoil_colour = spoil_load_colour
+	renderer.stick_colour = stick_colour
+	renderer.leaf_colour = fallen_leaf_colour
 	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
 	renderer.alarm_colour = alarm_colour

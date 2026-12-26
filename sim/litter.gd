@@ -1,0 +1,255 @@
+# sim/litter.gd
+# What lies about on the surface and is in the way (DESIGN.md §10.7): leaves that fall in autumn and have rotted by
+# summer, and small sticks. Everybody walks more slowly where that lies. But where many ants go, workers drag it
+# aside, one leaf or stick at a time, and so there are paths. The large twigs that ants climb over (Obstacle) rot
+# as well, over years, and new ones fall.
+class_name Litter
+extends RefCounted
+
+
+# A small stick: where its middle is, which way it lies, and how long it is, in tiles.
+class Stick:
+	var place: Vector2
+	var bearing: float
+	var length: float
+
+	func _init(at: Vector2, way: float, how_long: float) -> void:
+		place = at
+		bearing = way
+		length = how_long
+
+
+# The keys this class reads from the "litter" section of data/tuning.json: those that must be above 0, and
+# those that may be 0 too.
+const ABOVE_ZERO: Array[String] = ["leaves_fall_in", "leaves_rot_in", "leaves_pace", "sticks_pace", "traffic_lasts", "twigs_last"]
+const ZERO_OR_MORE: Array[String] = ["sticks", "busy", "tidies"]
+# Every tile has its turn once in so many seconds: leaves fall and rot slowly, and there is no need to look
+# more often.
+const ROUND := 2.0
+# From how many leaves on one of them is worth dragging away, how many it takes along, and how many lie where it
+# is dropped, as shares of a tile that is full of them.
+const WORTH_IT := 0.3
+const TAKES := 0.45
+const DROPS := 0.3
+# How far aside an ant drags something, in tiles, and for how long it tries, in seconds.
+const ASIDE := Vector2(1.8, 3.2)
+const TRIES := 9.0
+# How close it is to a stick when it comes across it, in tiles, and how long sticks are.
+const NEAR := 0.45
+const STICK_LENGTH := Vector2(0.7, 1.5)
+# Within so far of a stick's line one has to climb over it, in tiles.
+const IN_THE_WAY := 0.2
+# A twig gets thinner in the last part of its life, as a share of that, in so many steps. New ones fall in
+# autumn, so many seconds apart.
+const THINS_FROM := 0.25
+const THIN_STEPS := 5
+const TWIGS_FALL_EVERY := 90.0
+
+var leaves_fall_in := 1.0
+var leaves_rot_in := 1.0
+var leaves_pace := 1.0
+var sticks := 0.0
+var sticks_pace := 1.0
+var busy := 0.0
+var traffic_lasts := 1.0
+var tidies := 0.0
+var twigs_last := 1.0
+
+# For every tile: how many leaves lie there, from 0 to 1, and how far ants have walked on it lately, in tiles.
+var leaves := PackedFloat32Array()
+var traffic := PackedFloat32Array()
+var lying: Array[Stick] = []
+# Goes up whenever leaves have come or gone, and whenever a stick has, so that whoever draws them can tell.
+var leaf_changes := 0
+var stick_changes := 0
+
+var _width := 0
+var _next := 0
+var _due := 0.0
+var _is_any_leaf := false
+var _found_leaf := false
+# How long ago the last twig has fallen, in seconds.
+var _since_twig := 0.0
+
+
+# Reads and checks the "litter" tuning section. Without one there is none, and it returns null, as it does after
+# push_error if anything is missing or out of range.
+static func from_dict(litter_tuning: Dictionary, size: Vector2) -> Litter:
+	if litter_tuning.is_empty() or not is_tuning_valid(litter_tuning):
+		return null
+	var litter := Litter.new()
+	litter._width = int(size.x)
+	litter.leaves.resize(int(size.x) * int(size.y))
+	litter.traffic.resize(litter.leaves.size())
+	litter.retune(litter_tuning)
+	return litter
+
+
+static func is_tuning_valid(litter_tuning: Dictionary) -> bool:
+	return litter_tuning.is_empty() or TuningCheck.passes("Litter", litter_tuning, ABOVE_ZERO, ZERO_OR_MORE, [])
+
+
+# Takes new values between ticks.
+func retune(litter_tuning: Dictionary) -> void:
+	for key: String in ABOVE_ZERO + ZERO_OR_MORE:
+		set(key, float(litter_tuning[key]))
+
+
+# The sticks that lie there from the beginning, always the same on the same ground: they come from its seed.
+func strew(surface: SurfaceSim, seed_number: int) -> void:
+	var chance := Rng.new(seed_number + 977)
+	for i in range(roundi(sticks)):
+		_let_fall(surface, chance)
+
+
+# One tick of `dt` seconds. A number is drawn only when something falls.
+func update(world: World, dt: float, rng: Rng) -> void:
+	var seasons := world.seasons()
+	var falls := seasons.share(Seasons.Season.AUTUMN) if seasons.is_on else 0.0
+	var rots := seasons.share(Seasons.Season.SPRING) + seasons.share(Seasons.Season.SUMMER) if seasons.is_on else 1.0
+	_due += leaves.size() * dt / ROUND
+	var kept := pow(0.5, ROUND / traffic_lasts)
+	var change := falls * ROUND / leaves_fall_in - rots * ROUND / leaves_rot_in
+	while _due >= 1.0:
+		_due -= 1.0
+		traffic[_next] *= kept
+		if change > 0.0 or leaves[_next] > 0.0:
+			# They fall more thickly here than there.
+			var thick := 0.65 + 0.35 * sin(_next * 12.9898 + floori(_next / float(_width)) * 4.1414)
+			leaves[_next] = clampf(leaves[_next] + change * (thick if change > 0.0 else 1.0), 0.0, 1.0)
+			_found_leaf = _found_leaf or leaves[_next] > 0.0
+		_next += 1
+		if _next >= leaves.size():
+			_next = 0
+			if _is_any_leaf or _found_leaf:
+				leaf_changes += 1
+			_is_any_leaf = _found_leaf
+			_found_leaf = false
+	_let_twigs_rot(world, dt, rng, falls)
+
+
+# How fast one walks at this place, as a share of the usual.
+func pace_at(place: Vector2) -> float:
+	var tile := _tile(place)
+	if tile < 0:
+		return 1.0
+	var pace := lerpf(1.0, leaves_pace, smoothstep(0.15, 0.8, leaves[tile])) if _is_any_leaf or _found_leaf else 1.0
+	if sticks_pace < 1.0 and _stick_near(place, IN_THE_WAY) != null:
+		pace *= sticks_pace
+	return pace
+
+
+# --- Ants --------------------------------------------------------------------------------------
+
+func is_dragging(ant: Ant) -> bool:
+	return ant.carried == Ant.Carried.LEAF or ant.carried == Ant.Carried.STICK
+
+
+# An ant has walked so far outside, and is here now. It may take something up that lies on a path.
+func tread(ant: Ant, walked: float, rng: Rng) -> void:
+	var tile := _tile(ant.position)
+	if tile < 0 or walked <= 0.0:
+		return
+	traffic[tile] += walked
+	if traffic[tile] < busy or tidies <= 0.0 or ant.is_steered or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING \
+			or not ant.state in [Ant.State.FORAGING, Ant.State.RETURNING]:
+		return
+	var stick := _stick_near(ant.position, NEAR)
+	if stick == null and leaves[tile] < WORTH_IT:
+		return
+	if rng.next_float() >= tidies * walked:
+		return
+	var side := 1.0 if rng.next_float() < 0.5 else -1.0
+	ant.drags_to = ant.position + Vector2.from_angle(ant.bearing + side * PI / 2.0) * lerpf(ASIDE.x, ASIDE.y, rng.next_float())
+	ant.drags_for = TRIES
+	if stick != null:
+		ant.carried = Ant.Carried.STICK
+		ant.stick_length = stick.length
+		lying.erase(stick)
+		stick_changes += 1
+	else:
+		ant.carried = Ant.Carried.LEAF
+		leaves[tile] = maxf(leaves[tile] - TAKES, 0.0)
+		leaf_changes += 1
+
+
+# One tick in the life of an ant that drags something aside.
+func drag(ant: Ant, surface: SurfaceSim, movement: Movement, dt: float) -> void:
+	ant.drags_for -= dt
+	ant.wanted_bearing = (ant.drags_to - ant.position).angle()
+	movement.walk(ant, 1.0, dt, surface)
+	if ant.drags_for <= 0.0 or ant.position.distance_to(ant.drags_to) < 0.35:
+		let_go(ant)
+
+
+func let_go(ant: Ant) -> void:
+	if ant.carried == Ant.Carried.STICK:
+		lying.append(Stick.new(ant.position + Vector2.from_angle(ant.bearing) * 0.4, wrapf(ant.bearing + PI / 2.0, -PI, PI), ant.stick_length))
+		stick_changes += 1
+	elif ant.carried == Ant.Carried.LEAF:
+		var tile := _tile(ant.position)
+		if tile >= 0:
+			leaves[tile] = minf(leaves[tile] + DROPS, 1.0)
+			leaf_changes += 1
+	ant.carried = Ant.Carried.NOTHING
+
+
+# --- What falls and rots --------------------------------------------------------------------------
+
+func _stick_near(place: Vector2, reach: float) -> Stick:
+	for stick in lying:
+		var off := place - stick.place
+		if absf(off.x) > stick.length or absf(off.y) > stick.length:
+			continue
+		var way := Vector2.from_angle(stick.bearing)
+		var along := clampf(off.dot(way), -stick.length / 2.0, stick.length / 2.0)
+		if off.distance_to(way * along) < reach:
+			return stick
+	return null
+
+
+func _let_fall(surface: SurfaceSim, chance: Rng) -> void:
+	var place := Vector2(chance.float_between(3.0, surface.size.x - 3.0), chance.float_between(3.0, surface.size.y - 3.0))
+	var stick := Stick.new(place, chance.float_between(-PI, PI), chance.float_between(STICK_LENGTH.x, STICK_LENGTH.y))
+	if surface.entrances[0].place.distance_to(place) > 3.0 and surface.obstacle_near(place) == null:
+		lying.append(stick)
+		stick_changes += 1
+
+
+# A large twig lasts `twigs_last` seasons, or half as long or half as long again. In autumn others fall, and small
+# sticks with them, until there are as many as at the beginning.
+func _let_twigs_rot(world: World, dt: float, rng: Rng, falls: float) -> void:
+	var surface := world.surface
+	var season := (world.daytime.length if world.daytime.length > 0.0 else Seasons.DAY) * maxf(world.seasons().days, 0.1)
+	for obstacle in surface.obstacles:
+		if obstacle.kind != Obstacle.Kind.TWIG:
+			continue
+		if obstacle.left <= 0.0:
+			# How old it is already nobody knows. It is the same every time on the same ground.
+			obstacle.left = twigs_last * season * (0.15 + 1.35 * fposmod(obstacle.from.x * 0.731 + obstacle.from.y * 0.377, 1.0))
+			obstacle.lasts = twigs_last * season
+			obstacle.full = obstacle.radius
+		obstacle.left -= dt
+		var thin := ceilf(clampf(obstacle.left / (obstacle.lasts * THINS_FROM), 0.0, 1.0) * THIN_STEPS) / THIN_STEPS
+		var radius := obstacle.full * lerpf(0.35, 1.0, thin)
+		if not is_equal_approx(radius, obstacle.radius):
+			obstacle.radius = radius
+			surface.obstacle_changes += 1
+	for obstacle in surface.obstacles:
+		if obstacle.kind == Obstacle.Kind.TWIG and obstacle.left <= 0.0:
+			surface.take_away(obstacle)
+			break
+	if falls <= 0.5:
+		return
+	_since_twig += dt
+	if _since_twig >= TWIGS_FALL_EVERY:
+		_since_twig = 0.0
+		surface.let_twig_fall(rng)
+		if lying.size() < roundi(sticks):
+			_let_fall(surface, rng)
+
+
+func _tile(place: Vector2) -> int:
+	var x := floori(place.x)
+	var tile := floori(place.y) * _width + x
+	return tile if x >= 0 and x < _width and tile >= 0 and tile < leaves.size() else -1

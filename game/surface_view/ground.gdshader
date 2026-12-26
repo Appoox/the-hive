@@ -32,10 +32,11 @@ uniform vec4 hole_colour : source_color;
 uniform float grain_strength = 0.16;
 // How wet it is, from 0 to 1.
 uniform float wet = 0.0;
-// How much of spring, summer and autumn there is now, how many fallen leaves lie about, and how much snow, all
-// from 0 to 1 (Seasons).
+// How much of spring, summer and autumn there is now, and how much snow lies, all from 0 to 1 (Seasons). And how
+// many fallen leaves lie on every tile (Litter), and whether there are any at all.
 uniform vec3 season = vec3(0.0);
-uniform float leaves = 0.0;
+uniform sampler2D leaves : hint_default_black, filter_linear, repeat_disable;
+uniform bool has_leaves = false;
 uniform float snow = 0.0;
 // While the view tips over (Tipping): how far up something is seen for every tile that it is high, in the
 // ground's own squashed pixels; between which lines there is any ground, from the horizon to the cut; the
@@ -200,10 +201,10 @@ vec4 leaf(vec2 p, float square, float own_layer) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 cell = floor(p / square) + vec2(float(x), float(y));
 			float own = hash(cell + own_layer * 13.7);
-			if (own > leaves * 0.8) {
+			vec2 at = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.1), hash(cell + 8.9))) * square;
+			if (own + 0.04 > textureLod(leaves, at / ground_size_px, 0.0).r * 0.95) {
 				continue;  // They come one by one.
 			}
-			vec2 at = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.1), hash(cell + 8.9))) * square;
 			float way = hash(cell + 5.7) * 6.2832;
 			vec2 q = vec2((p.x - at.x) * cos(way) + (p.y - at.y) * sin(way), -(p.x - at.x) * sin(way) + (p.y - at.y) * cos(way));
 			float length = square * (0.3 + 0.16 * hash(cell + 21.3));
@@ -265,7 +266,7 @@ void fragment() {
 	if (puddle_count > 0) {
 		colour = with_puddles(p, colour);
 	}
-	if (leaves > 0.0) {
+	if (has_leaves) {
 		vec4 fallen = leaf(p, 30.0, 0.0);
 		colour = mix(colour * (1.0 - 0.3 * leaf(p - vec2(1.6, 2.2), 30.0, 0.0).a), fallen.rgb, fallen.a);
 	}

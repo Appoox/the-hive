@@ -345,10 +345,12 @@ const SLIDERS := {
 			["seasons", "autumn_rain", 0.0, 4.0, 0.1, "x"],
 			["seasons", "winter_snow", 0.0, 4.0, 0.1, "x"],
 		],
-		"harvest": [
+		"crop": [
 			["seasons", "spring_growth", 0.0, 4.0, 0.1, "x"],
 			["seasons", "summer_insects", 0.0, 4.0, 0.1, "x"],
 			["seasons", "autumn_growth", 0.0, 4.0, 0.1, "x"],
+			["litter", "leaves_fall_in", 30.0, 1200.0, 30.0, " s"],
+			["litter", "leaves_rot_in", 30.0, 1200.0, 30.0, " s"],
 		],
 		"cold": [
 			["weather", "washes_off", 0.0, 1.0, 0.02, "x"],
@@ -356,6 +358,17 @@ const SLIDERS := {
 			["seasons", "winter_hunger", 0.1, 2.0, 0.05, "x"],
 			["seasons", "cold_drains", 0.5, 20.0, 0.5, "x"],
 			["seasons", "winter_speed", 0.2, 1.0, 0.05, "x"],
+		],
+		"paths": [
+			["litter", "leaves_pace", 0.1, 1.0, 0.05, "x"],
+			["litter", "sticks_pace", 0.1, 1.0, 0.05, "x"],
+			["litter", "busy", 0.0, 40.0, 0.5, " tiles"],
+			["litter", "traffic_lasts", 10.0, 900.0, 10.0, " s"],
+			["litter", "tidies", 0.0, 1.0, 0.05, "/tile"],
+		],
+		"plants": [
+			["litter", "sticks", 0, 60, 2, ""],
+			["litter", "twigs_last", 1.0, 40.0, 1.0, " days"],
 		],
 	},
 }
@@ -375,6 +388,8 @@ const BUTTON_SIZE := Vector2(130.0, 90.0)
 const NARROWEST_TAB := 100.0
 # There are eight groups, so their tabs are narrower.
 const NARROWEST_GROUP := 78.0
+# A group with more pages than this has such narrow tabs for them too. There is room for eight.
+const MOST_WIDE_TABS := 6
 const ROW_HEIGHT := 135.0
 const PANEL_COLOUR := Color(0.05, 0.04, 0.03, 0.8)
 # Seconds for which a button says something other than its name after a tap, and
@@ -462,8 +477,11 @@ func _build_panel() -> void:
 		_last_page[group] = SLIDERS[group].keys()[0]
 		_tab_rows[group] = _new_row(column)
 	for group: String in SLIDERS:
+		var is_full: bool = SLIDERS[group].size() > MOST_WIDE_TABS
+		if is_full:
+			_tab_rows[group].add_theme_constant_override("separation", GROUP_GAP)
 		for page_name: String in SLIDERS[group]:
-			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name))
+			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name), NARROWEST_GROUP if is_full else NARROWEST_TAB)
 			var page := VBoxContainer.new()
 			page.add_theme_constant_override("separation", 0)
 			column.add_child(page)

@@ -28,6 +28,13 @@ var to: Vector2
 var radius: float
 
 
+# Of a twig: how many seconds it has left until it has rotted away, how many it had, and how thick it was (Litter).
+# 0 as long as nobody has looked.
+var left := 0.0
+var lasts := 0.0
+var full := 0.0
+
+
 func _init(obstacle_kind: Kind, line_from: Vector2, line_to: Vector2, half_width: float) -> void:
 	kind = obstacle_kind
 	from = line_from

@@ -117,6 +117,8 @@ const TAKES_IN := Vector2(0.08, 0.26)
 const LARGEST_LOAD := 1.9
 # A piece of meat is so much larger than a crumb.
 const MEAT_LARGER := 1.35
+# With how many points the outline of a leaf is drawn that an ant drags.
+const LEAF_POINTS := 14
 # From how full on its crop shows, as a share, between how many plates of its hind part, and how often
 # it sips in a second while it drinks.
 const SHOWS_FROM := 0.12
@@ -155,6 +157,8 @@ var tipping: Tipping
 # The ant's length in tiles, and its colour: the owning view's exports.
 var body_length: float = 0.0
 var colour := Color.BLACK
+var stick_colour := Color.WHITE
+var leaf_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
@@ -225,6 +229,7 @@ class DrawnAnt:
 	var pose: AntPose
 	var look: Vector3i  # Which mesh it is (AntShape.look).
 	var carried: Ant.Carried
+	var stick_length := 0.0  # Of the stick that it drags, in tiles.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
 	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
@@ -296,6 +301,7 @@ func _process(delta: float) -> void:
 			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.size_share(ant.larva))
 		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
 		drawn.number = ant.id
+		drawn.stick_length = ant.stick_length
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
@@ -754,6 +760,9 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.FOOD:
 		FoodPictures.draw(self, drawn.kind, drawn.number, centre, CRUMB_RADIUS * length_px * drawn.load_share)
 		return
+	if drawn.carried == Ant.Carried.STICK or drawn.carried == Ant.Carried.LEAF:
+		_draw_litter(drawn, centre, length_px)
+		return
 	var half := Vector2.ONE * CRUMB_RADIUS * length_px * drawn.load_share * drawn.load_size
 	var load_colour := spoil_colour
 	var picture: Texture2D = CrumbTexture.get_texture()
@@ -770,6 +779,27 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# A stick across its jaws, or a leaf that it pulls along by its stalk (Litter). That is only seen outside, from above.
+func _draw_litter(drawn: DrawnAnt, centre: Vector2, length_px: float) -> void:
+	if drawn.carried == Ant.Carried.STICK:
+		var length := drawn.stick_length / body_length * length_px
+		var points := PackedVector2Array()
+		for point: Vector2 in [Vector2(0.02, -0.5), Vector2(-0.03, -0.1), Vector2(0.03, 0.2), Vector2(0.0, 0.5)]:
+			points.append(centre + point * length)
+		var thickness := LitterRenderer.THICKNESS / body_length * length_px
+		draw_polyline(points, stick_colour.darkened(0.45), thickness * 1.25, true)
+		draw_polyline(points, stick_colour, thickness * 0.85, true)
+		return
+	var outline := PackedVector2Array()
+	for i in range(LEAF_POINTS):
+		var round_it := TAU * i / LEAF_POINTS
+		outline.append(centre + Vector2(0.32 + 0.34 * cos(round_it), 0.17 * sin(round_it) * (1.0 - 0.25 * cos(round_it))) * length_px)
+	draw_colored_polygon(outline, leaf_colour)
+	outline.append(outline[0])
+	draw_polyline(outline, leaf_colour.darkened(0.35), 0.02 * length_px, true)
+	draw_line(centre, centre + Vector2(0.64, 0.0) * length_px, leaf_colour.darkened(0.3), 0.016 * length_px, true)
 
 
 # What it has drunk shines through its hind part, between the dark plates on that: in real ants these

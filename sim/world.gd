@@ -166,8 +166,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world.nest.queen.reserve = world.nest.queen.lasts
 	world.nest.build_ways(world._movement)
 	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
-	if world.surface == null:
+	if world.surface == null or not Litter.is_tuning_valid(tuning.get("litter", {})):
 		return null
+	world._take_litter(tuning, true)
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
@@ -299,6 +300,8 @@ func tick(input: TickInput) -> void:
 		_arrive(ant)
 	surface.regrow(tick_seconds * _seasons.growth(), _rng)
 	surface.blow(tick_seconds, _rng)
+	if surface.litter != null:
+		surface.litter.update(self, tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
 	_alarm.lay(self, tick_seconds)
@@ -349,7 +352,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -386,6 +389,7 @@ func retune(tuning: Dictionary) -> bool:
 	if _seasons == null:
 		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	_seasons.retune(tuning.get("seasons", {}))
+	_take_litter(tuning, surface.litter == null)
 	colony.retune(tuning["colony"])
 	nest.queen.retune(tuning["queen"])
 	_tell_how_to_eat()
@@ -686,6 +690,8 @@ func go_out(ant: Ant) -> void:
 # it came from, facing down.
 func come_in(ant: Ant) -> void:
 	surface.ants.erase(ant)
+	if surface.litter != null and surface.litter.is_dragging(ant):
+		surface.litter.let_go(ant)
 	var entrance := nest.entrance_of(ant)
 	_enter_nest(ant, nest.rim_toward(entrance, ant.position.x - entrance.place.x))
 	_movement.face_in(ant, nest.terrain)
@@ -776,6 +782,18 @@ func _tell_how_to_eat() -> void:
 	_foraging.calls_for_help = _foods.calls_for_help if _foods.is_on else 1.0
 	if _eating.is_on:
 		nest.queen.lasts = _eating.queen_starve_time
+
+
+# Leaves and sticks, for a new colony or one from before there were any.
+func _take_litter(tuning: Dictionary, is_new: bool) -> void:
+	var litter_tuning: Dictionary = tuning.get("litter", {})
+	surface.remember_twigs(tuning.get("surface", {}))
+	if is_new:
+		surface.litter = Litter.from_dict(litter_tuning, surface.size)
+		if surface.litter != null:
+			surface.litter.strew(surface, world_seed)
+	elif not litter_tuning.is_empty():
+		surface.litter.retune(litter_tuning)
 
 
 # Whether the next egg is one for a queen: the colony is large enough, and there are not as many

@@ -111,6 +111,12 @@ var _wind_left := 0.0
 var _built_with := {}
 # For each tile, indexed y * width + x, which of the obstacles is near it, or -1.
 var _obstacle_near := PackedInt32Array()
+# Goes up whenever one has come or gone, or got thinner, so that whoever draws them can tell. And how large new twigs
+# are, from the tuning.
+var obstacle_changes := 0
+var _twigs := {}
+# Leaves and small sticks, or null if there are none in this game (Litter).
+var litter: Litter
 
 
 # Builds the surface from the "surface" tuning section, with the first of the nest's
@@ -320,6 +326,12 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 		if not ant.is_steered and (ant.state >= Ant.State.CARRYING_BROOD or ant.busy_left > 0.0):
 			continue  # Those are up to Brood and Defence, or are eating.
 		var before := ant.position
+		if litter != null and litter.is_dragging(ant):
+			if not ant.is_steered:
+				litter.drag(ant, self, movement, dt)
+				ant.position = ant.position.clamp(Vector2.ZERO, size)
+				continue
+			litter.let_go(ant)  # The player has other things to do.
 		if ant.is_steered:
 			var strength := minf(ant.move_intent.length(), 1.0) if ant.insect_id < 0 else 0.0
 			if strength > 0.0:
@@ -337,6 +349,8 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 		ant.position = ant.position.clamp(Vector2.ZERO, size)
 		foraging.lay_trail(ant, self, ant.position, ant.position.distance_to(before))
 		foraging.pick_up(ant, self)
+		if litter != null:
+			litter.tread(ant, ant.position.distance_to(before), rng)
 		if ant.position != before and is_going_in(ant):
 			home.append(ant)
 	return home
@@ -381,8 +395,32 @@ func pace_at(place: Vector2) -> float:
 		for puddle in puddles:
 			var off := place - Vector2(puddle.x, puddle.y)
 			if absf(off.x) < puddle.z and off.length() < puddle_reach(puddle.z):
-				return pace * puddle_pace
-	return pace
+				return pace * puddle_pace * (litter.pace_at(place) if litter != null else 1.0)
+	return pace * (litter.pace_at(place) if litter != null else 1.0)
+
+
+# A twig has rotted away.
+func take_away(obstacle: Obstacle) -> void:
+	obstacles.erase(obstacle)
+	_note_all_tiles()
+
+
+# Another one has fallen, if there are fewer than at the beginning.
+func let_twig_fall(rng: Rng) -> void:
+	var twigs := 0
+	for obstacle in obstacles:
+		twigs += 1 if obstacle.kind == Obstacle.Kind.TWIG else 0
+	if twigs >= int(_twigs["twig_count"]):
+		return
+	_lay_twig(rng)
+	_note_all_tiles()
+
+
+func _note_all_tiles() -> void:
+	_obstacle_near.fill(-1)
+	for index in range(obstacles.size()):
+		_note_tiles(index)
+	obstacle_changes += 1
 
 
 # How high the ground is at a place, in tiles: on a stone or a twig, or on a heap of earth.
@@ -513,10 +551,9 @@ func _somewhere(rng: Rng) -> Vector2:
 # Lays stones and twigs about, by chance. The long ones first, while there is room for
 # them. One that finds no place is left out.
 func _strew(surface_tuning: Dictionary, rng: Rng) -> void:
+	remember_twigs(surface_tuning)
 	for i in range(int(surface_tuning["twig_count"])):
-		_lay_down(Obstacle.Kind.TWIG, rng, func() -> Vector2: return Vector2(
-			rng.float_between(float(surface_tuning["twig_length_min"]), float(surface_tuning["twig_length_max"])),
-			float(surface_tuning["twig_radius"]) * rng.float_between(1.0 - TWIG_SPREAD, 1.0 + TWIG_SPREAD)))
+		_lay_twig(rng)
 	var smallest := float(surface_tuning["stone_radius_min"])
 	var times_as_large := float(surface_tuning["stone_radius_max"]) / smallest
 	for i in range(int(surface_tuning["stone_count"])):
@@ -528,6 +565,18 @@ func _strew(surface_tuning: Dictionary, rng: Rng) -> void:
 	_obstacle_near.fill(-1)
 	for index in range(obstacles.size()):
 		_note_tiles(index)
+
+
+# How many twigs there are at the beginning, and how large: new ones are like them.
+func remember_twigs(surface_tuning: Dictionary) -> void:
+	for key: String in ["twig_count", "twig_length_min", "twig_length_max", "twig_radius"]:
+		_twigs[key] = float(surface_tuning.get(key, 0.0))
+
+
+func _lay_twig(rng: Rng) -> void:
+	_lay_down(Obstacle.Kind.TWIG, rng, func() -> Vector2: return Vector2(
+		rng.float_between(_twigs["twig_length_min"], _twigs["twig_length_max"]),
+		_twigs["twig_radius"] * rng.float_between(1.0 - TWIG_SPREAD, 1.0 + TWIG_SPREAD)))
 
 
 # Lays one obstacle down where there is room for it. measure() says how long its line is

@@ -51,6 +51,8 @@ var scene_sim: SurfaceSim
 var tile_render_size: float = 0.0
 
 var _mesh := ArrayMesh.new()
+# For which changes of the obstacles that is.
+var _shows := 0
 var _points := PackedVector2Array()
 var _out_from := PackedVector2Array()
 var _colours := PackedColorArray()
@@ -97,6 +99,12 @@ func rebuild() -> void:
 	arrays[Mesh.ARRAY_COLOR] = _colours
 	arrays[Mesh.ARRAY_INDEX] = _triangles
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+func _process(_delta: float) -> void:
+	if scene_sim.obstacle_changes != _shows:
+		_shows = scene_sim.obstacle_changes
+		rebuild()
 
 
 func _draw() -> void:
