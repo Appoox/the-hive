@@ -251,6 +251,7 @@ func test_one_that_is_too_wide_is_cut_up_at_the_entrance():
 	assert_lt(_until(func() -> bool: return insect.pieces == 0, 120.0), INF)
 	_tick(40.0)
 	assert_eq(_stored(), 12, "every piece of it")
+	assert_eq(world.chronicle.crumbs_brought, 12)
 	assert_eq(surface.insects.size(), 0)
 
 
@@ -265,6 +266,7 @@ func test_through_a_wide_entrance_it_goes_in_whole():
 	assert_lt(_until(func() -> bool: return nest.remains.is_empty(), 120.0), INF, "there they take it apart")
 	_tick(30.0)
 	assert_eq(_stored(), 12)
+	assert_eq(world.chronicle.crumbs_brought, 12, "and it is remembered with the food they brought home")
 
 
 func test_what_is_dropped_in_tumbles_down_to_a_floor():

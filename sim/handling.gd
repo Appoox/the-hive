@@ -279,6 +279,7 @@ func _take_piece(ant: Ant, world: World) -> void:
 		scene.loose_meat.remove_at(loose)
 	elif body != null and body.is_meat():
 		body.crumbs -= 1
+		world.report(SimEvent.Type.MEAT_CUT, scene.id, ant.position, ant.id)
 	elif scene == world.surface:
 		world.foods().cut(ant, world.surface.insect_near(ant.position, take_reach), world)
 		return

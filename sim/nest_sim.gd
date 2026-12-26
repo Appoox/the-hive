@@ -627,7 +627,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				_dig(ant, movement, foraging, digging, dt, events)
 				continue
 			if ant.state == Ant.State.CLEARING:
-				_clear(ant, movement, foraging, dt)
+				_clear(ant, movement, foraging, dt, events)
 				continue
 			if ant.state != Ant.State.FORAGING and ant.state != Ant.State.RETURNING:
 				foraging.idle(ant, self, movement, hauling, digging, dt, rng, closing)
@@ -674,16 +674,19 @@ func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, d
 
 
 # One tick in the life of an ant that fetches food from something that has died in the nest.
-func _clear(ant: Ant, movement: Movement, foraging: Foraging, dt: float) -> void:
+func _clear(ant: Ant, movement: Movement, foraging: Foraging, dt: float, events: Array[SimEvent]) -> void:
 	if remains.is_empty() or (ant.is_on_surface() and way_to_remains != null and way_to_remains.distance_from(ant.square, ant.segment_index) == INF):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = foraging.stride
 	elif way_to_remains == null:
 		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.
-	elif movement.follow(ant, terrain, way_to_remains, dt) and not foraging.takes_from_remains(ant, self):
-		way_to_remains = null  # They are gone. What is left lies somewhere else.
-		ant.state = Ant.State.IDLE
-		ant.stride_left = foraging.stride
+	elif movement.follow(ant, terrain, way_to_remains, dt):
+		if not foraging.takes_from_remains(ant, self):
+			way_to_remains = null  # They are gone. What is left lies somewhere else.
+			ant.state = Ant.State.IDLE
+			ant.stride_left = foraging.stride
+		elif ant.carried == Ant.Carried.MEAT:
+			events.append(SimEvent.new(SimEvent.Type.MEAT_CUT, id, ant.position, ant.id))
 
 
 # One tick in the life of an ant that makes room: on its way to where the next bite goes,

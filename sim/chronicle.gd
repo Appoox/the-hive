@@ -17,6 +17,7 @@ var seconds := 0.0
 var ants := PackedInt32Array()
 var most_ants := 0
 var larvae_raised := 0
+# Crumbs, and pieces of meat (Foods).
 var crumbs_brought := 0
 # When each worm came, in seconds, and how its visit ended (Visit).
 var worms_at := PackedInt32Array()
@@ -48,7 +49,7 @@ func hear(event: SimEvent) -> void:
 	match event.type:
 		SimEvent.Type.LARVA_MATURED:
 			larvae_raised += 1
-		SimEvent.Type.FOOD_DEPOSITED:
+		SimEvent.Type.FOOD_DEPOSITED, SimEvent.Type.MEAT_CUT:
 			crumbs_brought += 1
 		SimEvent.Type.QUEEN_DIED:
 			queen_died_at = roundi(seconds)
