@@ -278,7 +278,9 @@ func test_a_stiff_ant_dies_in_the_night_or_wakes_up_in_spring():
 	world.daytime.hour = 0.75
 	_tick(150.0)
 	assert_false(ant in surface.stiff)
-	assert_eq(surface.remains.size(), 1)
+	assert_false(ant in world.living_ants())
+	# There is meat enough, so nobody will eat it.
+	assert_eq(surface.waste.map(func(piece: Waste.Piece) -> int: return piece.of), [Waste.Of.DEAD_ANT])
 	_build()
 	_winter()
 	ant = _out(Vector2(9.0, 3.0))

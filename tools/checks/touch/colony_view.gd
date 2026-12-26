@@ -169,7 +169,9 @@ func sliders() -> void:
 		for s: TouchSlider in tune._sliders[tab]:
 			count += 1
 			var bottom: float = (s.get_global_transform_with_canvas() * s.size).y
-			fits = fits and s.is_visible_in_tree() and bottom <= root.get_visible_rect().size.y and s._written(s.value) == JSON.stringify(float(s.file_value))
+			var is_right := s.is_visible_in_tree() and bottom <= root.get_visible_rect().size.y and s._written(s.value) == JSON.stringify(float(s.file_value))
+			if not is_right: print("      %s: visible %s, bottom %.0f, written %s, in the file %s" % [s.value_name, s.is_visible_in_tree(), bottom, s._written(s.value), JSON.stringify(float(s.file_value))])
+			fits = fits and is_right
 			var on_grid := (s.file_value - s.lowest) / s.step
 			if absf(on_grid - roundf(on_grid)) > 1e-6: ok(false, "%s cannot be set back to %s by hand" % [s.value_name, s.file_value])
 		if tab in ["movement", "go out"]: await shot("3_" + tab.replace(" ", "_"))
