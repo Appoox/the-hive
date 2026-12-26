@@ -1,7 +1,7 @@
 # game/hud/deed_button.gd
 # The button for what the player's ant can do where it is (DESIGN.md §11.1, §15.4): take up
 # a crumb, a larva or a piece of meat, put it down, bring food to the store or to the queen, drink,
-# take hold of an insect, or close a tunnel.
+# take hold of an insect, clear a leaf or a stick away, or close a tunnel.
 # It is only there while there is something to do, and its sign says what (sim/handling.gd).
 class_name DeedButton
 extends TouchControl
@@ -25,6 +25,9 @@ const HEAP_CRUMB_RADIUS := 9.0
 # A piece of meat, a drop, which is round below and pointed on top, and a beetle: half its length.
 const PIECE_RADIUS := 27.0
 const DROP_RADIUS := 23.0
+# How long a leaf is, from its stalk to its tip, and a stick.
+const LEAF_LENGTH := 74.0
+const STICK_LENGTH := 82.0
 const BEETLE := 36.0
 # Not packed arrays: Godot 4.8 takes constant ones for what they are not, and draws wild lines.
 const BEETLE_LEGS: Array[Array] = [[Vector2(0.3, 0.3), Vector2(0.5, 0.8), Vector2(0.85, 0.88)],
@@ -38,10 +41,14 @@ var soil_colour := Color.WHITE
 var thief_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE
+var leaf_colour := Color.WHITE
+var stick_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # Whether it is meat that the ant has in its jaws, and not a crumb.
 var _gives_meat := false
+# Whether it is a stick that it clears away, and not a leaf.
+var _is_stick := false
 # What the crumb is of that it is about (Crumb.Kind).
 var _kind := 0
 # How far the ant has got with closing a tunnel, from 0 to 1.
@@ -77,8 +84,10 @@ func _read() -> void:
 	var ant := driver.possessed_ant()
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
 	var kind := driver.world.crumb_kind_here(deed)
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind) or _is_held:
+	var is_stick := ant != null and (ant.carried == Ant.Carried.STICK or (deed == Handling.Deed.TAKE_LITTER and driver.world.surface.litter.has_stick_at(ant.position)))
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick) or _is_held:
 		return
+	_is_stick = is_stick
 	_deed = deed
 	_kind = kind
 	_gives_meat = gives_meat
@@ -166,6 +175,12 @@ func _draw() -> void:
 			_draw_arrow(middle, 1.0)
 			for crumb in HEAP:
 				_draw_piece(middle + crumb, HEAP_CRUMB_RADIUS * 1.2, meat_colour.darkened(0.12))
+		Handling.Deed.TAKE_LITTER:
+			_draw_litter(middle + Vector2(0.0, 22.0))
+			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
+		Handling.Deed.PUT_DOWN_LITTER:
+			_draw_litter(middle - Vector2(0.0, 22.0))
+			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
 		Handling.Deed.TAKE_HOLD:
 			draw_mesh(_beetle_sign, null, Transform2D(0.0, middle + Vector2(0.0, 20.0)), TEXT_COLOUR)
 			_draw_arrow(middle - Vector2(0.0, 46.0), -1.0)
@@ -176,6 +191,13 @@ func _draw() -> void:
 
 func _draw_crumb(at: Vector2) -> void:
 	FoodPictures.draw(self, _kind, 0, at, CRUMB_RADIUS)
+
+
+func _draw_litter(at: Vector2) -> void:
+	if _is_stick:
+		LitterRenderer.draw_sign(self, at, STICK_LENGTH, stick_colour)
+	else:
+		Signs.draw_leaf(self, at + Vector2(-0.46, 0.2) * LEAF_LENGTH, Vector2.from_angle(-0.4), LEAF_LENGTH, leaf_colour)
 
 
 # What the ant has in its jaws to give away.

@@ -31,6 +31,8 @@ enum Deed {
 	STORE_MEAT,
 	TAKE_HOLD,       # Of an insect, to drag it along. The thumb says where to.
 	LET_GO,
+	TAKE_LITTER,     # A leaf or a small stick, to clear the way.
+	PUT_DOWN_LITTER,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -98,6 +100,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return _where_meat_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
 		return Deed.PUT_DOWN_DIRT
+	if ant.carried == Ant.Carried.LEAF or ant.carried == Ant.Carried.STICK:
+		return Deed.PUT_DOWN_LITTER
 	if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 		return Deed.TAKE_LARVA
 	var scene := world.scenes[ant.scene_id]
@@ -110,7 +114,11 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if not is_in_nest:
 		if world.surface.food_near(ant.position, food_reach) != null:
 			return Deed.TAKE_FOOD
-		return Deed.DRINK if world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony) else Deed.NONE
+		if world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony):
+			return Deed.DRINK
+		# Under the snow nobody gets at it.
+		var litter := world.surface.litter
+		return Deed.TAKE_LITTER if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position) else Deed.NONE
 	var store := world.nest.store_near(ant.position)
 	if ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food):
 		return Deed.TAKE_FOOD
@@ -169,6 +177,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.foods().take_hold(ant, _insect_to_pull(ant, world), world.surface)
 		Deed.LET_GO:
 			ant.insect_id = -1
+		Deed.TAKE_LITTER:
+			world.surface.litter.take(ant)
+		Deed.PUT_DOWN_LITTER:
+			world.surface.litter.let_go(ant)
 		Deed.TAKE_MEAT:
 			_take_piece(ant, world)
 		Deed.PUT_DOWN_MEAT:

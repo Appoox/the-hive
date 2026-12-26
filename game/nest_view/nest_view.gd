@@ -740,6 +740,8 @@ func _build_hud() -> void:
 	_colony_numbers.meat_colour = meat_colour
 	_colony_numbers.larva_colour = larva_colour
 	_colony_numbers.soil_colour = spoil_load_colour
+	_colony_numbers.leaf_colour = fallen_leaf_colour
+	_colony_numbers.stick_colour = stick_colour.lightened(0.35)
 	_colony_numbers.held_long.connect(_toggle_tools)
 	hud.add_child(_colony_numbers)
 	_deed_button = DeedButton.new()
@@ -749,6 +751,8 @@ func _build_hud() -> void:
 	_deed_button.drop_colour = Color(drop_colour, 1.0)
 	_deed_button.queen_colour = queen_colour.lightened(0.25)
 	_deed_button.soil_colour = spoil_load_colour
+	_deed_button.leaf_colour = fallen_leaf_colour
+	_deed_button.stick_colour = stick_colour.lightened(0.35)
 	_deed_button.thief_colour = thief_colour.lightened(0.35)
 	_thumb_buttons = Control.new()
 	_thumb_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE

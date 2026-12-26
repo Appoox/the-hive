@@ -128,6 +128,18 @@ func draw_season(canvas: CanvasItem, middle: Vector2, season: Seasons.Season) ->
 						canvas.draw_line(at, at + (way * end).normalized().rotated(side * 0.8) * 6.0, SNOW_COLOUR, 2.5, true)
 
 
+# A fallen leaf with its midrib, from its stalk this way, so long.
+static func draw_leaf(canvas: CanvasItem, from: Vector2, way: Vector2, length: float, colour: Color) -> void:
+	var outline := PackedVector2Array()
+	for i in range(24):
+		var share := i / 12.0 if i <= 12 else 2.0 - i / 12.0
+		outline.append(from + way * length * share + way.orthogonal() * (1.0 if i <= 12 else -1.0) * length * 0.27 * sin(PI * pow(share, 0.85)))
+	canvas.draw_colored_polygon(outline, colour)
+	outline.append(outline[0])
+	canvas.draw_polyline(outline, colour.darkened(0.35), maxf(length * 0.025, 1.0), true)
+	canvas.draw_line(from, from + way * length * 0.96, colour.darkened(0.35), maxf(length * 0.03, 1.0), true)
+
+
 # Pointed at both ends, from `from` this way, so long, and half so wide for its length.
 func _draw_leaf(canvas: CanvasItem, from: Vector2, way: Vector2, length: float, wide: float, colour: Color) -> void:
 	var outline := PackedVector2Array()

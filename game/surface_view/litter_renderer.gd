@@ -34,6 +34,13 @@ func _draw() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+# A plain one, slanting, as a sign.
+static func draw_sign(canvas: CanvasItem, middle: Vector2, length: float, tint: Color) -> void:
+	canvas.draw_set_transform(middle, -0.5)
+	draw_stick(canvas, length, length * 0.11, tint, 0)
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 # One stick around the origin, along x. `number` says which way it is crooked.
 static func draw_stick(canvas: CanvasItem, length: float, thickness: float, tint: Color, number: int, is_shadow := false) -> void:
 	var side := 1.0 if number % 2 == 0 else -1.0

@@ -45,6 +45,8 @@ var driver: WorldDriver
 var meat_colour := Color.WHITE
 var larva_colour := Color.WHITE
 var soil_colour := Color.WHITE
+var leaf_colour := Color.WHITE
+var stick_colour := Color.WHITE
 
 # Whether there is any night at all.
 var has_days: bool:
@@ -178,6 +180,10 @@ func _draw() -> void:
 		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
 	elif _said[3] == Ant.Carried.SPOIL:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, soil_colour)
+	elif _said[3] == Ant.Carried.LEAF:
+		Signs.draw_leaf(self, middle + Vector2(-0.4, 0.2) * SIGN_SIZE, Vector2.from_angle(-0.45), SIGN_SIZE * 0.9, leaf_colour)
+	elif _said[3] == Ant.Carried.STICK:
+		LitterRenderer.draw_sign(self, middle, SIGN_SIZE * 0.86, stick_colour)
 	if has_days:
 		middle.x += SIGN_SIZE + SKY_GAP
 		_signs.draw_sky(self, middle, _said[7], _said[8])

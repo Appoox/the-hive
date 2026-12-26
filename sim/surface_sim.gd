@@ -326,12 +326,10 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 		if not ant.is_steered and (ant.state >= Ant.State.CARRYING_BROOD or ant.busy_left > 0.0):
 			continue  # Those are up to Brood and Defence, or are eating.
 		var before := ant.position
-		if litter != null and litter.is_dragging(ant):
-			if not ant.is_steered:
-				litter.drag(ant, self, movement, dt)
-				ant.position = ant.position.clamp(Vector2.ZERO, size)
-				continue
-			litter.let_go(ant)  # The player has other things to do.
+		if litter != null and litter.is_dragging(ant) and not ant.is_steered:
+			litter.drag(ant, self, movement, dt)
+			ant.position = ant.position.clamp(Vector2.ZERO, size)
+			continue
 		if ant.is_steered:
 			var strength := minf(ant.move_intent.length(), 1.0) if ant.insect_id < 0 else 0.0
 			if strength > 0.0:

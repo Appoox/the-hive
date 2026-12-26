@@ -1,7 +1,8 @@
 # sim/litter.gd
 # What lies about on the surface and is in the way (DESIGN.md §10.7): leaves that fall in autumn and have rotted by
 # summer, and small sticks. Everybody walks more slowly where that lies. But where many ants go, workers drag it
-# aside, one leaf or stick at a time, and so there are paths. The large twigs that ants climb over (Obstacle) rot
+# aside, one leaf or stick at a time, and so there are paths. The player's ant can do that anywhere (Handling), and
+# drops it wherever it likes. The large twigs that ants climb over (Obstacle) rot
 # as well, over years, and new ones fall.
 class_name Litter
 extends RefCounted
@@ -162,12 +163,29 @@ func tread(ant: Ant, walked: float, rng: Rng) -> void:
 	var side := 1.0 if rng.next_float() < 0.5 else -1.0
 	ant.drags_to = ant.position + Vector2.from_angle(ant.bearing + side * PI / 2.0) * lerpf(ASIDE.x, ASIDE.y, rng.next_float())
 	ant.drags_for = TRIES
+	take(ant)
+
+
+# Whether there is something here that the player's ant can take up: a stick, or enough leaves.
+func has_some_at(place: Vector2) -> bool:
+	var tile := _tile(place)
+	return _stick_near(place, NEAR) != null or (tile >= 0 and leaves[tile] >= WORTH_IT)
+
+
+func has_stick_at(place: Vector2) -> bool:
+	return _stick_near(place, NEAR) != null
+
+
+# It takes up what lies here, a stick rather than a leaf.
+func take(ant: Ant) -> void:
+	var stick := _stick_near(ant.position, NEAR)
 	if stick != null:
 		ant.carried = Ant.Carried.STICK
 		ant.stick_length = stick.length
 		lying.erase(stick)
 		stick_changes += 1
 	else:
+		var tile := _tile(ant.position)
 		ant.carried = Ant.Carried.LEAF
 		leaves[tile] = maxf(leaves[tile] - TAKES, 0.0)
 		leaf_changes += 1

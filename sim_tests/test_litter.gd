@@ -46,6 +46,13 @@ func _mean() -> float:
 	return sum / litter.leaves.size()
 
 
+# The button is held for one tick.
+func _press() -> TickInput:
+	var input := TickInput.new()
+	input.act = true
+	return input
+
+
 # A worker outside, on its way home to the entrance from here.
 func _walker(from: Vector2) -> Ant:
 	var ant := world.nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id)[0] as Ant
@@ -132,7 +139,43 @@ func test_a_stick_is_dragged_off_a_path():
 	assert_eq(ant.state, Ant.State.RETURNING, "and the ant goes on home")
 
 
-func test_nobody_takes_one_into_the_nest_and_the_player_never_has_one():
+func test_the_player_takes_leaves_and_sticks_with_the_button():
+	var yours := world.find_ant(world.possessed_id)
+	yours.entrance_id = 0
+	world.go_out(yours)
+	yours.position = surface.entrances[0].place + Vector2(8.0, 8.0)
+	assert_eq(world.deed(), Handling.Deed.NONE)
+	litter.leaves.fill(1.0)
+	assert_eq(world.deed(), Handling.Deed.TAKE_LITTER)
+	var tile := litter._tile(yours.position)
+	world.tick(_press())
+	world.tick(TickInput.new())
+	assert_eq(yours.carried, Ant.Carried.LEAF)
+	assert_lt(litter.leaves[tile], 0.6)
+	assert_eq(world.deed(), Handling.Deed.PUT_DOWN_LITTER)
+	# It keeps the leaf while it walks, and drops it when the player says so.
+	for i in range(40):
+		world.tick(TickInput.new(Vector2.RIGHT))
+	assert_eq(yours.carried, Ant.Carried.LEAF)
+	world.tick(_press())
+	world.tick(TickInput.new())
+	assert_eq(yours.carried, Ant.Carried.NOTHING)
+	# A stick comes first.
+	litter.lying.append(Litter.Stick.new(yours.position, 0.0, 1.1))
+	world.tick(_press())
+	world.tick(TickInput.new())
+	assert_eq(yours.carried, Ant.Carried.STICK)
+	assert_eq(litter.lying.size(), 0)
+	# Whoever the player leaves behind with one lets go of it.
+	world.foraging().take_over(yours)
+	world.possessed_id = -1
+	for i in range(3):
+		world.tick(TickInput.away())
+	assert_eq(yours.carried, Ant.Carried.NOTHING)
+	assert_eq(litter.lying.size(), 1)
+
+
+func test_nobody_takes_one_into_the_nest():
 	var ant := _walker(surface.entrances[0].place + Vector2(4.0, 0.0))
 	ant.carried = Ant.Carried.STICK
 	ant.stick_length = 1.0
@@ -141,12 +184,6 @@ func test_nobody_takes_one_into_the_nest_and_the_player_never_has_one():
 	world.come_in(ant)
 	assert_eq(ant.carried, Ant.Carried.NOTHING)
 	assert_eq(litter.lying.size(), 1)
-	var yours := world.find_ant(world.possessed_id)
-	yours.entrance_id = 0
-	world.go_out(yours)
-	yours.carried = Ant.Carried.LEAF
-	world.tick(TickInput.new(Vector2.RIGHT))
-	assert_eq(yours.carried, Ant.Carried.NOTHING)
 
 
 func test_twigs_rot_and_new_ones_fall_in_autumn():
