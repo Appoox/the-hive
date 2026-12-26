@@ -44,7 +44,7 @@ func run() -> void:
 	plant.grown = 1.0; ant.position = plant.place + Vector2(-1.0, 0.7); view._camera.jump(); await frames(50); await shot("under")
 	ok(view._plant_renderer._clear > 0.95, "around your ant one sees through the leaves", view._plant_renderer._clear)
 	var body: Vector2 = view._driver.drawn_pose(ant).position; var seen := await colour_at(body); ok(seen.get_luminance() < 0.3, "so it can be seen under them", seen)
-	ant.position = plant.place + Vector2(-1.6, 0.0); ant.bearing = 0.0; await frames(5); await pull(Vector2.RIGHT, 110)
+	ant.position = plant.place + Vector2(-1.6, 0.36); ant.bearing = 0.0; await frames(5); await pull(Vector2.RIGHT, 110)  # Straight against it your ant would climb it (on_plants).
 	ok(ant.position.x > plant.place.x + 0.3 and absf(ant.position.y - plant.place.y) > plant.stem(), "it walks round the stem, not through it", ant.position - plant.place)
 	world.daytime.days = 1; world.daytime.hour = 0.62; world.tick(TickInput.new()); await seconds(3.0); ok(plant.seeds > 0, "late in summer it carries seeds", plant.seeds); view._camera.jump(); await frames(12); await shot("ripe")
 	world.daytime.days = 2; world.daytime.hour = 0.1; for a in s.ants: if a != ant: a.reserve = a.full_reserve

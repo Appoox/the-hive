@@ -110,10 +110,10 @@ func test_larvae_die_of_the_frost_and_ants_only_get_stiff():
 
 func test_stiff_ants_are_slow():
 	var ant := nest.ants[2]
-	var quick := world._movement._full_speed(ant)
+	var quick := world._movement.full_speed(ant)
 	ant.chill = 1.0
 	world._movement.stiff_share = 0.2
-	assert_almost_eq(world._movement._full_speed(ant), quick * 0.2, 0.001)
+	assert_almost_eq(world._movement.full_speed(ant), quick * 0.2, 0.001)
 
 
 func test_a_larva_that_is_saved_in_time_gets_over_it():
