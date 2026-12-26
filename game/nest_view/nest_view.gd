@@ -42,6 +42,9 @@ const BEHIND_NEST := -8
 const BEHIND_ALL := -9
 # How much air lies over the ground at the horizon, seen from the side.
 const HAZE := 0.75
+# While it leans over because the ant climbs a plant (Leaning) the sky is so much paler at the horizon, as a share, over so many tiles.
+const PALER_AT_HORIZON := 0.35
+const SKY_PALES_OVER := 3.5
 # Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
 const JAWS_AHEAD := 0.55
 const JAWS_HIGH := 0.24
@@ -196,6 +199,11 @@ var _snow_renderer: SnowRenderer
 var _pits_show := 0
 var _wind_renderer: WindRenderer
 var _night_renderer: NightRenderer
+var _trunk_renderer: TrunkRenderer
+var _food_renderer: FoodRenderer
+var _fall_renderer: FallRenderer
+var _resin_outside: ResinRenderer
+var _rain_above: RainRenderer
 # What the sky has been drawn for last: how dark it is, how thick the clouds are, and how wet the ground is. How
 # hard it has rained in that picture, and for how long.
 var _sky_shows := Vector3(-1.0, 0.0, 0.0)
@@ -221,6 +229,12 @@ var _is_steered_on_right := false
 var _thumb_input: ThumbInput
 var _camera: CameraController
 var _ant_renderers: Dictionary[SceneSim.SceneId, AntRenderer] = {}
+# And the ants that are up on a plant outside.
+var _climber_renderer: AntRenderer
+# What of the surface ends at the horizon while the view tips over.
+var _clipped: Dictionary[Node, bool] = {}
+# For how far a lean of the view the crumbs on the ground were drawn last.
+var _leaned_for := 1.0
 # While the view tips over from one scene to the other: how, or null. And the ant that it follows, by its ID:
 # it only tips over to go along with that one, and not to another one that you go on as.
 var _tipping: Tipping
@@ -583,6 +597,8 @@ func _go_along() -> void:
 
 # From where it is now, and that may be halfway.
 func _tip_over(scene_id: SceneSim.SceneId) -> void:
+	if _tipping is Leaning:
+		_stop_tipping()  # It has only just come down from a plant.
 	if _tipping == null:
 		_tipping = Tipping.new()
 		var entrance := _driver.world.surface.entrances[0]
@@ -620,18 +636,66 @@ func _tip_over(scene_id: SceneSim.SceneId) -> void:
 func _tip_on(delta: float) -> void:
 	if _tipping == null or _driver.speed == 0:
 		return
-	var goal := 1.0 if _shown_scene == SceneSim.SceneId.SURFACE else 0.0
+	var goal := _tipping.goal(_shown_scene)
 	_tipping.go_on(delta)
-	_tipping.share = move_toward(_tipping.share, goal, delta / tip_time)
-	if _tipping.share == goal:
+	_tipping.share = move_toward(_tipping.share, goal, delta / tip_time) if tip_time > 0.0 else goal
+	if _tipping.share == goal and not _tipping.stays():
 		_stop_tipping()
 	else:
 		_lay_out()
 
 
+# Whatever is drawn again forgets that it is clipped.
+func _clip_again(shown: CanvasItem) -> void:
+	if _clipped.has(shown):
+		RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
+
+
+# When the player's ant climbs a plant the view leans over (Leaning), and rises again when it is down.
+func _lean_along() -> void:
+	var ant := _driver.possessed_ant() if not _is_watching else null
+	var plants := _driver.world.surface.plants
+	var plant := plants.find(ant.plant_id) if ant != null and plants != null and ant.plant_id >= 0 else null
+	var leaning := _tipping as Leaning
+	if leaning != null:
+		if leaning.is_up != (plant != null):
+			leaning.is_up = plant != null
+			leaning.change_scene()  # It does not jump from the stem to the ground, or back.
+		if plant != null:
+			leaning.foot = plant.place
+	if plant == null or _tipping != null or _shown_scene != SceneSim.SceneId.SURFACE:
+		return
+	leaning = Leaning.new()
+	leaning.share = 1.0
+	leaning.is_surface_shown = true
+	leaning.foot = plant.place
+	leaning.line_y = plant.place.y
+	_tipping = leaning
+	var was := _ant_renderers[SceneSim.SceneId.SURFACE].last_marked()
+	if was != null:
+		leaning.come_over(Tipping.turned_in(was.pose, was.yaw, was.footing), leaning.in_space(SceneSim.SceneId.SURFACE, was.pose.position, was.footing.height if was.footing != null else 0.0))
+		leaning.change_scene()
+	_ant_renderers[SceneSim.SceneId.SURFACE].tipping = leaning
+	_climber_renderer.tipping = leaning
+	_camera.tipping = leaning
+	_tell_leaning(leaning)
+	_sky.visible = true
+	_lay_out()
+
+
+# Those that look different then, or null when the view is as always again.
+func _tell_leaning(leaning: Leaning) -> void:
+	_plant_renderer.leaning = leaning
+	_night_renderer.leaning = leaning
+	_fall_renderer.leaning = leaning
+	_rain_above.leaning = leaning
+	_worm_renderers[SceneSim.SceneId.SURFACE].leaning = leaning
+
+
 # Lays both scenes out as they are seen now.
 func _lay_out() -> void:
 	_sky.color = _sky_now()
+	var leaning := _tipping as Leaning
 	var half := _camera.view_size().y / 2.0
 	var line := _tipping.line_at().y * _tile_size
 	_tipping.reach_up = (line - _camera.position.y + half) / _tile_size + 0.5
@@ -642,16 +706,33 @@ func _lay_out() -> void:
 	# stones and twigs.
 	var shows := _tipping.surface_shows(_tile_size)
 	var stands_up := _tipping.surface_shows(_tile_size, Tipping.HIGHEST)
+	# These see to it themselves, or are not on the ground.
+	var see_to_it: Array[Node] = [_ant_renderers[SceneSim.SceneId.SURFACE], _climber_renderer, _plant_renderer, _plant_renderer.front]
+	if leaning != null:
+		see_to_it.append_array([_trunk_renderer, _rain_above, _wind_renderer, _night_renderer, _fall_renderer])
+	_clipped.clear()
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
-		if shown != _ant_renderers[SceneSim.SceneId.SURFACE] and shown != _plant_renderer:
+		if shown not in see_to_it:
+			_clipped[shown] = true
 			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _pebble_renderer] else shows)
 			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
 	var relief := _tipping.relief(_tile_size)
 	_obstacle_renderer.set_look(relief)
 	_pebble_renderer.set_look(relief)
-	_plant_renderer.set_look(relief)
-	relief["haze_colour"] = Color(_sky.color, HAZE * cos(_tipping.angle()))
 	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
+	var standing := relief.duplicate()
+	if leaning != null:
+		var air := _sky.color.lerp(Color.WHITE, PALER_AT_HORIZON)
+		standing.merge(leaning.distance(_tile_size, air))
+		standing.merge({"leaned": leaning.leaned(), "line_px": leaning.line_y * _tile_size})
+		# What hangs on the bark is flat, and so is not to be seen from the side.
+		_resin_outside.modulate.a = 1.0 - leaning.leaned()
+		if leaning.share != _leaned_for:
+			_leaned_for = leaning.share
+			_food_renderer.queue_redraw()  # Crumbs do not get flat (FoodPictures).
+	_plant_renderer.set_look(standing)
+	_trunk_renderer.set_look(standing)
+	relief["haze_colour"] = Color(_sky.color if leaning == null else standing["haze"], HAZE * cos(_tipping.angle()))
 	_ground_renderer.set_look(relief)
 	for shown in _layers[SceneSim.SceneId.NEST].get_children():
 		if shown != _terrain_renderer and shown != _ant_renderers[SceneSim.SceneId.NEST]:
@@ -660,6 +741,15 @@ func _lay_out() -> void:
 	_worm_renderers[SceneSim.SceneId.NEST].rim_shows = 1.0 - smoothstep(0.0, 0.15, _tipping.share)
 	var view := Rect2(_camera.position - _camera.view_size(), _camera.view_size() * 2.0)
 	_sky.polygon = PackedVector2Array([view.position, Vector2(view.end.x, view.position.y), view.end, Vector2(view.position.x, view.end.y)])
+	if leaning != null:
+		# Toward the horizon it is paler.
+		var horizon: float = standing["horizon"]
+		var high := minf(view.position.y, horizon - SKY_PALES_OVER * _tile_size)
+		_sky.polygon = PackedVector2Array([Vector2(view.position.x, high), Vector2(view.end.x, high), Vector2(view.end.x, horizon - SKY_PALES_OVER * _tile_size),
+			Vector2(view.end.x, horizon + 2.0), Vector2(view.position.x, horizon + 2.0), Vector2(view.position.x, horizon - SKY_PALES_OVER * _tile_size)])
+		var pale := Color(standing["haze"], 1.0)
+		_sky.vertex_colors = PackedColorArray([_sky.color, _sky.color, _sky.color, pale, pale, _sky.color])
+		_sky.color = Color.WHITE
 
 
 # Only one of them is to be seen again, just as it always is.
@@ -668,19 +758,26 @@ func _stop_tipping() -> void:
 		return
 	_tipping = null
 	_camera.tipping = null
+	_climber_renderer.tipping = null
+	_tell_leaning(null)
+	_food_renderer.queue_redraw()
+	_resin_outside.modulate.a = 1.0
 	_sky.visible = false
+	_sky.vertex_colors = PackedColorArray()
 	for id in _layers:
 		_layers[id].transform = Transform2D.IDENTITY
 		_layers[id].z_index = 0
 		_ant_renderers[id].tipping = null
 		_ant_renderers[id].z_index = 0
+	_clipped.clear()
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
 		RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), false)
 		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
-	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9)}
+	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9), "flatness": 1.0}
 	_obstacle_renderer.set_look(from_above)
 	_pebble_renderer.set_look(from_above)
 	_plant_renderer.set_look(from_above)
+	_trunk_renderer.set_look(from_above.merged({"leaned": 0.0, "haze": Color(0.0, 0.0, 0.0, 0.0)}))
 	from_above["haze_colour"] = Color(0.0, 0.0, 0.0, 0.0)
 	_ground_renderer.set_look(from_above)
 	for shown in _layers[SceneSim.SceneId.NEST].get_children():
@@ -692,6 +789,8 @@ func _stop_tipping() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_driver) and _climber_renderer != null:
+		_lean_along()
 	_tip_on(delta)
 	_until_keep -= delta
 	if _until_keep <= 0.0:
@@ -904,7 +1003,7 @@ func _build_nest() -> void:
 	layer.add_child(thief_renderer)
 	_add_finds(layer, nest)
 	_add_worm(layer, nest)
-	_add_ants(layer, nest)
+	_ant_renderers[nest.id] = _add_ants(layer, nest)
 	var water_renderer := WaterRenderer.new()
 	water_renderer.driver = _driver
 	water_renderer.scene_sim = nest
@@ -950,14 +1049,14 @@ func _build_surface() -> void:
 		"shadow_colour": shadow_colour,
 	})
 	layer.add_child(_obstacle_renderer)
-	var trunk_renderer := TrunkRenderer.new()
-	trunk_renderer.driver = _driver
-	trunk_renderer.scene_sim = surface
-	trunk_renderer.tile_render_size = _tile_size
-	trunk_renderer.shadow_colour = shadow_colour
-	layer.add_child(trunk_renderer)
+	_trunk_renderer = TrunkRenderer.new()
+	_trunk_renderer.driver = _driver
+	_trunk_renderer.scene_sim = surface
+	_trunk_renderer.tile_render_size = _tile_size
+	_trunk_renderer.shadow_colour = shadow_colour
+	layer.add_child(_trunk_renderer)
 	_pebble_renderer = _add_pebbles(layer)
-	_add_resin(layer, surface)
+	_resin_outside = _add_resin(layer, surface)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
 	_food_smell_renderer.tile_render_size = _tile_size
@@ -975,10 +1074,10 @@ func _build_surface() -> void:
 	_wind_renderer.tile_render_size = _tile_size
 	_wind_renderer.colour = wind_colour
 	layer.add_child(_wind_renderer)
-	var food_renderer := FoodRenderer.new()
-	food_renderer.scene_sim = surface
-	food_renderer.tile_render_size = _tile_size
-	layer.add_child(food_renderer)
+	_food_renderer = FoodRenderer.new()
+	_food_renderer.scene_sim = surface
+	_food_renderer.tile_render_size = _tile_size
+	layer.add_child(_food_renderer)
 	_buried_smell_renderer = BuriedSmellRenderer.new()
 	_buried_smell_renderer.scene_sim = surface
 	_buried_smell_renderer.driver = _driver
@@ -1003,20 +1102,32 @@ func _build_surface() -> void:
 	layer.add_child(_plant_renderer.ground)
 	_add_waste(layer, surface)
 	_add_finds(layer, surface)
-	_add_brood(layer, surface)
+	_fall_renderer = FallRenderer.new()
+	_fall_renderer.driver = _driver
+	_fall_renderer.scene_sim = surface
+	_fall_renderer.tile_render_size = _tile_size
+	_add_brood(layer, surface).fall_renderer = _fall_renderer
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
-	_add_ants(layer, surface)
+	_ant_renderers[surface.id] = _add_ants(layer, surface)
+	_ant_renderers[surface.id].shows = AntRenderer.Shows.ON_GROUND
 	layer.add_child(_plant_renderer)
-	_add_rain(layer, true)
+	# Those that are up on a plant, before the leaves behind them and behind those before them.
+	_climber_renderer = _add_ants(layer, surface)
+	_climber_renderer.shows = AntRenderer.Shows.UP
+	layer.add_child(_plant_renderer.front)
+	layer.add_child(_fall_renderer)
+	_rain_above = _add_rain(layer, true)
 	_night_renderer = NightRenderer.new()
 	_night_renderer.driver = _driver
 	_night_renderer.tile_render_size = _tile_size
 	_night_renderer.colour = night_colour
 	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _buried_smell_renderer, _worm_smell_renderer]
 	layer.add_child(_night_renderer)
+	for shown: CanvasItem in layer.get_children():
+		shown.draw.connect(_clip_again.bind(shown))
 
 
-func _add_rain(layer: Node2D, are_drops: bool) -> void:
+func _add_rain(layer: Node2D, are_drops: bool) -> RainRenderer:
 	var renderer := RainRenderer.new()
 	renderer.driver = _driver
 	renderer.scene_sim = _driver.world.surface
@@ -1025,13 +1136,15 @@ func _add_rain(layer: Node2D, are_drops: bool) -> void:
 	renderer.water_colour = water_colour
 	renderer.light_colour = water_light_colour
 	layer.add_child(renderer)
+	return renderer
 
 
-func _add_resin(layer: Node2D, scene_sim: SceneSim) -> void:
+func _add_resin(layer: Node2D, scene_sim: SceneSim) -> ResinRenderer:
 	var renderer := ResinRenderer.new()
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
+	return renderer
 
 
 func _add_pebbles(layer: Node2D) -> PebbleRenderer:
@@ -1136,7 +1249,7 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	return renderer
 
 
-func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
+func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	var renderer := AntRenderer.new()
 	renderer.driver = _driver
 	renderer.scene_sim = scene_sim
@@ -1160,7 +1273,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> void:
 	renderer.kin_colour = kin_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
-	_ant_renderers[scene_sim.id] = renderer
+	return renderer
 
 
 # Puts one of the two scenes on screen.
@@ -1263,6 +1376,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_colony_renderer.show_crumb(_jaws_of(event), event.type == SimEvent.Type.FOOD_TAKEN, kind)
 		elif event.type == SimEvent.Type.MEAT_STORED or event.type == SimEvent.Type.MEAT_TAKEN:
 			_colony_renderer.show_piece(_jaws_of(event), event.type == SimEvent.Type.MEAT_TAKEN)
+		elif event.type == SimEvent.Type.SEED_FELL:
+			_fall_renderer.show_fall(event.position, event.subject_id / 100.0)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
 			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
 		elif event.type == SimEvent.Type.LARVA_FED:

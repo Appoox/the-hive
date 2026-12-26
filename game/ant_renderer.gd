@@ -17,6 +17,8 @@ extends Node2D
 # WALKING. An ant that moves more slowly than this, in tiles a second, stands still, and is
 # only drawn standing after so many seconds of that: it hardly moves while it sets off.
 const STANDS_BELOW := 0.12
+# In how many seconds an ant on a plant gets most of the way when it goes over to another leaf, or round to the other side of one.
+const GOES_OVER_IN := 0.055
 const STANDS_AFTER := 0.09
 # When it turns on the spot its legs step as if it went round in a circle of this radius, in
 # tiles.
@@ -223,6 +225,9 @@ class Gait:
 	var carried := Ant.Carried.NOTHING
 	var carried_for := INF
 	var bows_for := 0.0
+	# Up on a plant while the view leans over: how it was drawn last, in space.
+	var is_perched := false
+	var perched := Transform3D.IDENTITY
 
 	func _init(first: AntPose) -> void:
 		pose = first
@@ -236,8 +241,17 @@ class Gait:
 		return acos(clampf(ant_pose.facing, -1.0, 1.0))
 
 
+# Which ants of the scene it draws: all of them, only those that are below the leaves of plants, or only those above. Seen from above those are
+# the ones on top of a leaf, and while the view leans over (Leaning) all that are up on a plant (Climbing).
+enum Shows { ALL, ON_GROUND, UP }
+
+var shows := Shows.ALL
+
+
 class DrawnAnt:
 	var pose: AntPose
+	# If it is up on a plant and the view leans over: how it is turned in space, and where it is.
+	var perched := Transform3D.IDENTITY
 	var look: Vector3i  # Which mesh it is (AntShape.look).
 	var carried: Ant.Carried
 	var stick_length := 0.0  # Of the stick that it drags, in tiles.
@@ -301,6 +315,8 @@ func _process(delta: float) -> void:
 	for ant in scene_sim.ants:
 		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
+		if shows != Shows.ALL and (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant))) != (shows == Shows.UP):
+			continue
 		var pose := driver.drawn_pose(ant)
 		var drop := _step_up_to_the_other(ant, pose)
 		var gait: Gait = _gaits.get(ant.id)
@@ -325,6 +341,8 @@ func _process(delta: float) -> void:
 		drawn.raked = gait.raked
 		drawn.side = 1.0 if gait.yaw < PI / 2.0 else -1.0
 		drawn.yaw = gait.yaw
+		if pose.is_up and tipping != null:
+			drawn.perched = _ease_over(gait, pose, delta)
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
@@ -384,7 +402,7 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> 
 	var turned := absf(gait.yaw - yaw_before)
 	if pose.scene_id == SceneSim.SceneId.SURFACE:
 		turned = absf(angle_difference(before.bearing, pose.bearing))
-	var moved := before.position.distance_to(pose.position) / level
+	var moved := Vector2(before.position.distance_to(pose.position), pose.high - before.high).length() / level
 	var stepped := maxf(moved, turned * TURN_RADIUS)
 	# One that drags something walks backward.
 	var goes_back := pose.scene_id == SceneSim.SceneId.SURFACE and moved >= turned * TURN_RADIUS \
@@ -491,7 +509,7 @@ func _draw() -> void:
 	if scene_sim.id == SceneSim.SceneId.SURFACE:
 		# All the shadows first, so that none falls on another ant.
 		for drawn in _drawn:
-			if view.grow(body_length).has_point(drawn.pose.position) and not drawn.is_winged:
+			if view.grow(body_length).has_point(drawn.pose.position) and not drawn.is_winged and not drawn.pose.is_up:
 				_place(drawn.pose, zoom)
 				_draw_shadow(drawn, length_px, zoom)
 	for drawn in _drawn:
@@ -534,12 +552,15 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 	var seen_ants: Array[DrawnAnt] = []
 	for drawn in _drawn:
 		var below := tipping.seen(tipping.in_space(scene_sim.id, drawn.pose.position)).y - tipping.line_at().y
+		if drawn.pose.is_up:
+			seen_ants.append(drawn)
+			continue
 		# Beyond the horizon, or in front of the cut, there is no ground to see for it to stand on.
 		if drawn.is_marked or (below > -tipping.horizon() and below < tipping.cut() if is_outside else tipping.nest_shows() > 0.0):
 			seen_ants.append(drawn)
 	if is_outside:
 		for drawn in seen_ants:
-			if not drawn.is_winged:
+			if not drawn.is_winged and not drawn.pose.is_up:
 				# On whatever it stands on.
 				var high := drawn.footing.height * cos(tipping.angle()) / tipping.squash(scene_sim.id)
 				draw_set_transform((drawn.pose.position - Vector2(0.0, high)) * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
@@ -551,6 +572,9 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			continue
 		var turned := Tipping.turned_in(drawn.pose, drawn.yaw, drawn.footing)
 		var at := tipping.in_space(scene_sim.id, drawn.pose.position, drawn.footing.height if drawn.footing != null else 0.0)
+		if drawn.pose.is_up:
+			turned = drawn.perched.basis
+			at = drawn.perched.origin
 		if drawn.is_marked:
 			var come := tipping.come_over(turned, at)
 			turned = come.basis
@@ -575,6 +599,20 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			_draw_load(drawn, length_px, edge_px)
 		elif drawn.meal > 0.0:
 			_draw_meal(drawn, length_px)
+
+
+# How an ant up on a plant is turned in space, and where it is. Where it goes over to another leaf, or round to the other side of one, that takes
+# it a moment.
+func _ease_over(gait: Gait, pose: AntPose, delta: float) -> Transform3D:
+	var now := Transform3D(Tipping.turned_in(pose, 0.0, null), tipping.in_space(scene_sim.id, pose.position, pose.high))
+	if not gait.is_perched:
+		gait.is_perched = true
+		gait.perched = now
+	else:
+		var share := 1.0 - exp(-delta / GOES_OVER_IN)
+		var turned := gait.perched.basis.get_rotation_quaternion().slerp(now.basis.get_rotation_quaternion(), share)
+		gait.perched = Transform3D(Basis(turned), gait.perched.origin.lerp(now.origin, share))
+	return gait.perched
 
 
 # The player's ant as it was drawn last, or null if it was not in this scene.

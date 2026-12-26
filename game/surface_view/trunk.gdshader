@@ -17,7 +17,24 @@ uniform float leaves = 1.0;
 uniform float snow = 0.0;
 uniform float seconds = 0.0;
 
+// While the view tips over (Tipping.relief) or leans (Leaning): how far up something is seen for every tile that it is high, and between which
+// lines there is ground, in the ground's own squashed pixels. The colour of the air, how far the view has leaned over, from 0 to 1, and about
+// which line. And where the trunk stands, how thick it is, and how large a tile is, all in pixels.
+uniform float slant = 0.0;
+uniform vec2 between = vec2(-1e9, 1e9);
+uniform vec4 haze : source_color = vec4(0.0);
+uniform float leaned = 0.0;
+uniform float line_px = 0.0;
+uniform vec2 middle_px = vec2(0.0);
+uniform float radius_px = 1.0;
+uniform float tile_px = 32.0;
+
 const vec3 LIGHT_FROM = vec3(-0.46, -0.6, 0.65);
+// The same for a wall that one looks at from the side.
+const vec3 LIGHT_ON_WALL = vec3(-0.62, -0.42, 0.66);
+// From how many tiles before the horizon to how many beyond it a tree goes over into the colour of the air, and how much of it is left then.
+const vec2 HAZE_FROM = vec2(-3.0, 26.0);
+const float LEAST_LEFT = 0.0;
 // How many tiles the pictures are wide and high, how deep the bark is, in tiles, and how large a step in the picture is that tells how
 // steep it is.
 const float BARK_TILES = 6.0;
@@ -27,9 +44,26 @@ const float PIXEL = 1.4 / 1024.0;
 const float WIDEST = 4.0;
 
 varying flat float what;
+varying float hazy;
+varying float ground_px;
 
 void vertex() {
 	what = floor(COLOR.r * 5.0 + 0.5);
+	hazy = 0.0;
+	ground_px = VERTEX.y;
+	if (what < 0.5 && middle_px.y < line_px) {
+		// From above its bark draws together further up. From the side it goes straight up from the ground, or from the horizon.
+		vec2 from = VERTEX - middle_px;
+		float out_from = length(from);
+		VERTEX = mix(VERTEX, middle_px + from / out_from * max(out_from, radius_px), leaned);
+		float beyond = (between.x - VERTEX.y) / tile_px;
+		hazy = leaned * (1.0 - LEAST_LEFT) * smoothstep(HAZE_FROM.x, HAZE_FROM.y, beyond);
+		VERTEX.y = max(VERTEX.y, between.x) - UV.x * tile_px * slant;
+		COLOR.a = mix(COLOR.a, 1.0, leaned);
+	} else if (what > 0.5 && what < 1.5) {
+		// As high as the back of the root is there.
+		VERTEX.y -= sqrt(max(1.0 - UV.y * UV.y, 0.0)) * root_high * COLOR.b * 4.0 * COLOR.a * tile_px * slant;
+	}
 }
 
 float hash(vec2 p) {
@@ -57,6 +91,16 @@ vec4 lit_bark(vec2 at, vec2 steep, vec2 way, out float flat_there) {
 	return vec4(here.rgb * (0.36 + 1.0 * max(dot(normal, LIGHT_FROM), 0.0)), here.a);
 }
 
+// Bark that goes straight up, seen from the side. `out_of` is which way out of the tree is there, on the ground.
+vec3 standing_bark(vec2 at, vec2 out_of) {
+	vec2 uv = at / BARK_TILES;
+	vec4 here = texture(bark, uv);
+	vec2 lean = (here.a - vec2(texture(bark, uv + vec2(PIXEL, 0.0)).a, texture(bark, uv + vec2(0.0, PIXEL)).a)) * DEEP / (PIXEL * BARK_TILES);
+	// In the picture up the tree is up, and further round it is further to the left.
+	vec3 normal = normalize(vec3(out_of.x - lean.y, 0.4 * out_of.y - lean.x, 0.92 * abs(out_of.y) + 0.08));
+	return here.rgb * (0.34 + 0.95 * max(dot(normal, LIGHT_ON_WALL), 0.0));
+}
+
 vec3 snowed(vec3 colour, float flat_there, vec2 at) {
 	float lies = smoothstep(0.62, 0.9, flat_there + 0.22 * (value_noise(at * 2.3) - 0.5) + 0.12 * (value_noise(at * 9.0) - 0.5));
 	return mix(colour, vec3(0.9, 0.93, 0.98) * (0.72 + 0.3 * flat_there), lies * smoothstep(0.15, 0.8, snow));
@@ -75,7 +119,17 @@ void fragment() {
 		vec3 colour = snowed(seen.rgb, flat_there * (1.0 - told.b * 0.5), UV) * mix(0.1, 1.0, told.a);
 		// Where it meets the ground it is dark, and its edge is ragged.
 		float ragged = UV.x - 0.34 * value_noise(vec2(UV.y * 1.7, 3.0)) - 0.2 * (1.0 - seen.a);
-		COLOR = vec4(colour * mix(0.5, 1.0, smoothstep(0.0, 0.7, ragged)), smoothstep(0.0, 0.1, ragged));
+		float shows = smoothstep(0.0, 0.1, ragged);
+		if (leaned > 0.0) {
+			if (middle_px.y < line_px) {
+				colour = mix(mix(colour, standing_bark(UV, -way), leaned), haze.rgb, hazy);
+				shows = mix(shows, 1.0 - smoothstep(0.75, 1.0, hazy), leaned);
+			} else {
+				// The one in front would hide everything, so it stays as it is, and fades.
+				shows *= 1.0 - smoothstep(0.0, 0.5, leaned);
+			}
+		}
+		COLOR = vec4(colour * mix(0.5, 1.0, max(smoothstep(0.0, 0.7, ragged), hazy)), shows);
 	} else if (what < 1.5) {
 		// UV.x is how far along the root it is, in tiles, and UV.y how far out from its middle, as a share. g is where the root points, b how
 		// wide it is, and a how much of it is above the ground.
@@ -111,5 +165,8 @@ void fragment() {
 		float cover = first + second * (1.0 - first);
 		vec3 colour = cover > 0.001 ? (upper.rgb * first + lower.rgb * 0.8 * second * (1.0 - first)) / cover : vec3(0.0);
 		COLOR = vec4(colour * 0.92, cover * (1.0 - smoothstep(0.1, 0.6, snow)));
+	}
+	if (what > 0.5 && ground_px < between.x) {
+		COLOR.a = 0.0;  // Beyond the horizon there is no ground to be seen.
 	}
 }

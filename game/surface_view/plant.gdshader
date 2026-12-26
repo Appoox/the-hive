@@ -16,24 +16,39 @@ uniform float seconds = 0.0;
 uniform vec2 clear_at = vec2(-1e6);
 uniform float clear_px = 1.0;
 uniform float clear_share = 0.0;
-// Fruit comes from a picture that is in colour throughout.
+// Fruit comes from a picture that is in colour throughout. It is round, so it is as high in the picture as it is wide, however flat the view
+// makes the ground: COLOR.r says how far below its middle this corner is, in pixels.
 uniform bool is_fruit = false;
+uniform float flatness = 1.0;
 // Whether leaves have colours of their own (PlantPictures.LEAVES_ARE_PAINTED). Then COLOR only says how those change in the course of a year.
 uniform bool leaves_are_painted = false;
 // Its shadow: only its shape counts then, and how high it is says how far aside it falls, in tiles for every tile.
 uniform bool is_shadow = false;
 uniform vec2 falls = vec2(0.13, 0.19);
 
+// While the view leans over (Leaning): where the horizon is, and how far beyond it one still sees anything, in the pixels of the picture. Whatever
+// stands beyond it is drawn as if it stood on it, and goes over into the colour of the air there.
+uniform float horizon = -1e9;
+uniform float furthest = 400.0;
+uniform vec4 haze_colour : source_color = vec4(0.0);
+
 const float HIGHEST = 6.0;
 const vec3 LIGHT_FROM = vec3(-0.42, -0.62, 0.66);
 const float GONE = 0.8;
 
+// How much of the air there is before it, right at the horizon and at the furthest.
+const vec2 HAZY = vec2(0.3, 0.86);
+
 varying vec2 at;
 varying vec3 tint;
+varying float beyond;
 
 void vertex() {
 	float high = COLOR.a * HIGHEST;
-	tint = COLOR.rgb;
+	tint = is_fruit ? vec3(1.0) : COLOR.rgb;
+	if (is_fruit) {
+		VERTEX.y += COLOR.r * (1.0 / max(flatness, 0.05) - 1.0);
+	}
 	COLOR = vec4(1.0);
 	// Each part of a plant sways in its own time, and what is higher sways further.
 	float own = VERTEX.x * 0.021 + VERTEX.y * 0.017;
@@ -43,6 +58,10 @@ void vertex() {
 	} else {
 		VERTEX.y -= high * tile_px * slant;
 	}
+	beyond = horizon - MODEL_MATRIX[3].y;
+	if (beyond > 0.0) {
+		VERTEX.y += beyond / length(MODEL_MATRIX[1].xy);
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 
@@ -50,7 +69,8 @@ void fragment() {
 	vec4 seen = texture(TEXTURE, UV);
 	float shown = seen.a;
 	if (is_shadow) {
-		COLOR = vec4(0.0, 0.0, 0.0, shown * 0.2);
+		// On the sky there is none.
+		COLOR = vec4(0.0, 0.0, 0.0, shown * 0.2 * step(beyond, 0.0) * step(horizon, at.y));
 	} else {
 		// Which small cell of the picture this is, out of eight by eight (PlantPictures). Blossoms are in colour, and leaves are not.
 		vec2 cell = floor(UV * 8.0);
@@ -70,6 +90,11 @@ void fragment() {
 			colour = tint * seen.r * (0.56 + 0.98 * max(dot(normal, light), 0.0)) * 1.3 + vec3(0.07, 0.075, 0.05) * shine;
 		}
 		shown *= 1.0 - clear_share * GONE * (1.0 - smoothstep(0.55, 1.0, distance(at, clear_at) / clear_px));
+		if (haze_colour.a > 0.0) {
+			float far = beyond / furthest;
+			colour = mix(colour, haze_colour.rgb, haze_colour.a * (far > 0.0 ? mix(HAZY.x, HAZY.y, min(far * 1.4, 1.0)) : HAZY.x * smoothstep(-0.35, 0.0, far)));
+			shown *= 1.0 - smoothstep(0.7, 1.0, far);
+		}
 		COLOR = vec4(colour, shown);
 	}
 }

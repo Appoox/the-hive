@@ -11,6 +11,9 @@ uniform float clouds = 0.0;
 uniform float seconds = 0.0;
 // Whether it snows instead.
 uniform bool snows = false;
+// While the view leans over (Leaning): how far, from 0 to 1, and how flat the ground is seen, as a share. Then one sees the drops fall.
+uniform float leaned = 0.0;
+uniform float flatness = 1.0;
 uniform vec4 drop_colour : source_color = vec4(0.85, 0.93, 1.0, 1.0);
 // What the light is like under clouds: laid over everything, as thick as its alpha says.
 uniform vec4 cloud_colour : source_color = vec4(0.2, 0.25, 0.32, 0.3);
@@ -95,10 +98,44 @@ float flakes(vec2 place, float square, float own_layer) {
 	return seen;
 }
 
+// Drops, or flakes, that fall before whatever there is, as beside the nest (game/terrain.gdshader). `p` is in tiles of the picture.
+float falling(vec2 p) {
+	float seen = 0.0;
+	if (snows) {
+		for (int i = 0; i < 3; i++) {
+			float near = 1.0 - float(i) * 0.25;
+			float square = 0.66 * near;
+			vec2 q = p + vec2(sin(seconds * 0.7 + float(i) * 2.0 + p.y * 0.95) * 0.16, -seconds * 0.8 * near) + float(i) * 11.7;
+			vec2 cell = floor(q / square);
+			if (hash(cell + float(i) * 5.1) < rain * 0.8) {
+				vec2 at = (cell + 0.25 + 0.5 * vec2(hash(cell + 2.3), hash(cell + 9.4))) * square;
+				seen = max(seen, 1.0 - smoothstep(0.016 * near, 0.036 * near, distance(q, at)));
+			}
+		}
+		return seen;
+	}
+	for (int i = 0; i < 2; i++) {
+		float apart = i == 0 ? 0.25 : 0.39;
+		vec2 q = vec2(p.x - p.y * 0.1, p.y);
+		float column = floor(q.x / apart);
+		float own = hash(vec2(column, float(i) * 7.0 + 1.0));
+		float down = q.y / 1.8 - seconds * (5.0 + own * 1.5) + own * 9.0;
+		float number = floor(down);
+		if (hash(vec2(column * 1.7 + float(i), number)) < rain * 0.6) {
+			float along = fract(down);
+			float across = abs(fract(q.x / apart) - 0.5) * apart;
+			seen = max(seen, smoothstep(0.5, 0.78, along) * (1.0 - smoothstep(0.78, 0.82, along)) * (1.0 - smoothstep(0.004, 0.013, across)));
+		}
+	}
+	return seen;
+}
+
 void fragment() {
 	float seen = 0.0;
 	for (int i = 0; i < 3; i++) {
-		if (snows) {
+		if (are_drops && leaned > 0.5) {
+			seen = i == 0 ? falling(vec2(UV.x, UV.y * flatness)) : seen;
+		} else if (snows) {
 			seen = max(seen, are_drops ? flakes(UV + float(i) * 5.3, SQUARES[i], float(i)) : 0.0);
 		} else {
 			seen = max(seen, layer(UV + float(i) * 5.3, SQUARES[i], float(i)));

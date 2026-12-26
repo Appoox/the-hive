@@ -75,6 +75,8 @@ var world: World
 var scene_sim: SceneSim
 # The queen, in the nest: a larva that she lays comes out of her as she shows it.
 var queen_renderer: QueenRenderer
+# Outside, what draws seeds while they fall from a plant.
+var fall_renderer: FallRenderer
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 var meat_colour := Color.WHITE
@@ -140,6 +142,8 @@ func _draw() -> void:
 			_draw_seeds(body, 0.0)
 	for i in range(scene_sim.loose_crumbs.size()):
 		var crumb := scene_sim.loose_crumbs[i]
+		if fall_renderer != null and fall_renderer.is_falling(crumb):
+			continue
 		FoodPictures.draw(self, scene_sim.loose_kinds[i] if i < scene_sim.loose_kinds.size() else 0, hash(crumb),
 			(crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size)
 	for piece in scene_sim.loose_meat:

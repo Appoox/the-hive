@@ -25,6 +25,9 @@ var are_drops := false
 var water_colour := Color.WHITE
 var light_colour := Color.WHITE
 
+# How the view leans over now, or null. Set by the view.
+var leaning: Leaning
+
 var _rain := ShaderMaterial.new()
 var _seconds := 0.0
 var _rills := Node2D.new()
@@ -49,6 +52,8 @@ func _process(delta: float) -> void:
 	_rain.set_shader_parameter("clouds", weather.clouds())
 	_rain.set_shader_parameter("seconds", _seconds)
 	_rain.set_shader_parameter("snows", weather.snows)
+	_rain.set_shader_parameter("leaned", leaning.leaned() if leaning != null else 0.0)
+	_rain.set_shader_parameter("flatness", leaning.squash(SceneSim.SceneId.SURFACE) if leaning != null else 1.0)
 	queue_redraw()
 	_rills.queue_redraw()
 

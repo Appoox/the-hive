@@ -26,6 +26,8 @@ var opacity := 0.0
 var scents: Array[CanvasItem] = []
 # Whether the player only looks on.
 var is_watching := false
+# How the view leans over now, or null. Set by the view.
+var leaning: Leaning
 
 var _dark := ShaderMaterial.new()
 
@@ -49,7 +51,13 @@ func _process(_delta: float) -> void:
 	_dark.set_shader_parameter("opacity", opacity * darkness * (LOOKING_ON if is_watching else 1.0))
 	_dark.set_shader_parameter("radii", RADII if is_there else Vector2(-1.0, -1.0))
 	if is_there:
-		_dark.set_shader_parameter("seen_from", driver.drawn_pose(ant).position)
+		var pose := driver.drawn_pose(ant)
+		var seen_from := pose.position
+		if leaning != null:
+			# As high up as it is, that is further north on the ground.
+			seen_from.y -= pose.high * cos(leaning.angle()) / leaning.squash(SceneSim.SceneId.SURFACE)
+		_dark.set_shader_parameter("seen_from", seen_from)
+		_dark.set_shader_parameter("flatness", leaning.squash(SceneSim.SceneId.SURFACE) if leaning != null else 1.0)
 	queue_redraw()
 
 

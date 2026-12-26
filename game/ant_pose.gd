@@ -21,6 +21,11 @@ var height := 1.0
 # Ant.bearing: on the surface, which is seen from above, this is all there is to tell
 # about which way it is turned.
 var bearing := 0.0
+# If it is up on a plant (Climbing): how high, in tiles, and which way is ahead and up for it, in space.
+var is_up := false
+var high := 0.0
+var ahead := Vector3.RIGHT
+var up := Vector3(0.0, 0.0, 1.0)
 
 
 static func of(ant: Ant) -> AntPose:
@@ -31,6 +36,11 @@ static func of(ant: Ant) -> AntPose:
 	pose.facing = ant.facing()
 	pose.height = ant.height()
 	pose.bearing = ant.bearing
+	if ant.plant_id >= 0:
+		pose.is_up = true
+		pose.high = ant.perch.z
+		pose.ahead = ant.perch_ahead
+		pose.up = ant.perch_up
 	return pose
 
 
@@ -50,4 +60,13 @@ func blended_to(next: AntPose, weight: float) -> AntPose:
 	pose.facing = lerpf(facing * told, next.facing, weight)
 	pose.height = lerpf(height * told, next.height, weight)
 	pose.bearing = lerp_angle(bearing, next.bearing, weight)
+	pose.is_up = next.is_up
+	pose.high = lerpf(high, next.high, weight)
+	pose.ahead = next.ahead
+	pose.up = next.up
+	if is_up and next.is_up and (ahead.dot(next.ahead) < 0.9999 or up.dot(next.up) < 0.9999):
+		var from := Basis(ahead, up, ahead.cross(up)).orthonormalized().get_rotation_quaternion()
+		var turned := Basis(from.slerp(Basis(next.ahead, next.up, next.ahead.cross(next.up)).orthonormalized().get_rotation_quaternion(), weight))
+		pose.ahead = turned.x
+		pose.up = turned.y
 	return pose

@@ -152,6 +152,8 @@ var ant_length := 0.0
 # How much one sees in the nest of what lies over the rim, from 0 to 1: nothing any more once the view tips over, because then
 # one sees the ground itself.
 var rim_shows := 1.0
+# How the view of the surface leans over now, or null. Set by the view.
+var leaning: Leaning
 
 # Its body as it was before the last tick and as it is now, by the number of the place, and
 # how far its head has come, in tiles, both times.
@@ -207,6 +209,9 @@ var _holes: Array[Vector3] = []
 # way its side is, how thick it is there, and how far from its head, both in tiles. Empty if
 # none of it is here.
 var _middles := PackedVector2Array()
+# The same line on the ground, for its shadow. It is another only while the view leans over: then the middle line is where that is in the
+# picture, and as its body is round it is as thick there as from above.
+var _on_ground := PackedVector2Array()
 var _sides := PackedVector2Array()
 var _radii := PackedFloat32Array()
 var _away := PackedFloat32Array()
@@ -636,6 +641,9 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 			_away.insert(0, -AHEAD * worm.radius * share)
 	# Outside, the rest of it is down in a hole wherever its body ends too soon.
 	var is_outside := scene_sim.id == SceneSim.SceneId.SURFACE
+	_on_ground = line
+	if leaning != null and is_outside:
+		line = _seen_from_side(line, worm.radius)
 	var is_front_down := is_outside and first > 0
 	var is_back_down := is_outside and first + places.size() < PLACES
 	for i in range(line.size()):
@@ -649,9 +657,17 @@ func _draw_out(places: PackedVector2Array, first: int, worm: Worm) -> void:
 			out = minf(out, (_away[-1] - _away[i]) / GOES_DOWN)
 		_in_light.append(out)
 		_sides.append((line[maxi(i - 1, 0)] - line[mini(i + 1, line.size() - 1)]).normalized().orthogonal())
-		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(line[i])) \
+		_radii.append(worm.radius * _thickness(_away[i], worm) * _swollen(worm, _away[i]) * withered * Footing.larger_at(_ground_height(_on_ground[i])) \
 			* (lerpf(DOWN_THIN, 1.0, out) if is_outside else 1.0))
 	_middles = line
+
+
+# Where in the picture this line is while the view leans over. Its body is as high above the ground as it is thick.
+func _seen_from_side(line: PackedVector2Array, radius: float) -> PackedVector2Array:
+	var there := PackedVector2Array()
+	for place in line:
+		there.append(leaning.seen(leaning.in_space(scene_sim.id, place, _ground_height(place) + radius)))
+	return there
 
 
 # How high the ground is there that it crawls over, in tiles: on a stone or a twig.
@@ -695,6 +711,10 @@ func _draw() -> void:
 		_draw_hole(Vector2(hole.x, hole.y), minf(hole.z / 5.0, 1.0))
 	if _middles.is_empty():
 		return
+	# What it is drawn on is squashed then, and it is not.
+	var unsquashed := leaning.layout(scene_sim.id, tile_render_size).affine_inverse() if leaning != null else Transform2D.IDENTITY
+	_body.transform = unsquashed
+	_front.transform = unsquashed
 	if scene_sim.id == SceneSim.SceneId.SURFACE:
 		# On a stone its shadow lies on that, or falls down beside it, as those of the ants do. From one
 		# place to the next it changes only gently, or the line would fold over itself.
@@ -707,7 +727,7 @@ func _draw() -> void:
 		while to > from and _in_light[to - 1] < 0.7:
 			to -= 1
 		for i in range(from, to):
-			falls.append(Footing.shadow_of(_middles[i], _ground_height(_middles[i]) + _radii[i], scene_sim as SurfaceSim))
+			falls.append(Footing.shadow_of(_on_ground[i], _ground_height(_on_ground[i]) + _radii[i], scene_sim as SurfaceSim))
 		var shadow := PackedVector2Array()
 		for i in range(falls.size()):
 			var sum := Vector2.ZERO
@@ -715,11 +735,11 @@ func _draw() -> void:
 			var last := mini(i + SHADOW_EASED, falls.size() - 1)
 			for k in range(first, last + 1):
 				sum += falls[k]
-			shadow.append((_middles[i + from] + sum / (last - first + 1)) * tile_render_size)
+			shadow.append((_on_ground[i + from] + sum / (last - first + 1)) * tile_render_size)
 		if shadow.size() > 1:
 			draw_polyline(shadow, shadow_colour, _radii[int(_radii.size() / 2.0)] * 1.9 * tile_render_size, true)
 	if _has_head and _snapped_for < SNAP_TIME and _snapped_from != Vector2.INF:
-		_draw_snapped_ant(_middles[6])
+		_draw_snapped_ant(_on_ground[6])
 
 
 func _draw_hole(place: Vector2, opacity: float) -> void:

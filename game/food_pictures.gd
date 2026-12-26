@@ -21,8 +21,14 @@ const BAD_COLOUR := Color(0.5, 0.47, 0.33)
 # Draws one crumb. `radius` is what a round one would have, `number` which one it is, so that not all look
 # alike, and `bad` how far it has gone bad, from 0 to 1.
 static func draw(canvas: CanvasItem, kind: int, number: int, middle: Vector2, radius: float, tint := Color.WHITE, bad := 0.0) -> void:
-	var half := radius * LARGER[kind]
-	canvas.draw_texture_rect_region(PICTURE, Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0), region(kind, number),
+	var half := Vector2.ONE * radius * LARGER[kind]
+	if tint.v > 0.0:
+		# While the view leans over the ground is squashed, but a crumb is as high as it is wide. A shadow is black, and lies flat.
+		var squashed := canvas.get_global_transform().get_scale()
+		if squashed.y < squashed.x * 0.98:
+			half.y *= squashed.x / maxf(squashed.y, 0.05)
+			middle.y -= half.y * 0.5
+	canvas.draw_texture_rect_region(PICTURE, Rect2(middle - half, half * 2.0), region(kind, number),
 		tint if bad <= 0.0 else tint * Color.WHITE.lerp(BAD_COLOUR, bad))
 
 

@@ -9,6 +9,8 @@ uniform float opacity;
 // means that nobody is there to see anything.
 uniform vec2 seen_from;
 uniform vec2 radii;
+// How flat the ground is seen while the view leans over (Leaning), as a share: what it is dark around stays round in the picture.
+uniform float flatness = 1.0;
 varying vec2 place;
 
 void vertex() {
@@ -16,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	float away = distance(place, seen_from);
+	float away = length((place - seen_from) * vec2(1.0, flatness));
 	float dark = radii.y < 0.0 ? 1.0 : smoothstep(radii.x, radii.y, away);
 	COLOR = vec4(night_colour.rgb, opacity * dark);
 }

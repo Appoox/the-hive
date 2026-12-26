@@ -55,6 +55,15 @@ var _at := Vector3.ZERO
 var _is_known := false
 
 
+# How far it is to tip, while this scene is the one to be seen, and whether the view stays like that then. Leaning stops halfway.
+func goal(shown: SceneSim.SceneId) -> float:
+	return 1.0 if shown == SceneSim.SceneId.SURFACE else 0.0
+
+
+func stays() -> bool:
+	return false
+
+
 # From 0, straight from the side, to a quarter turn, straight from above.
 func angle() -> float:
 	return smoothstep(0.0, 1.0, share) * PI / 2.0
@@ -130,6 +139,8 @@ func in_space(scene_id: SceneSim.SceneId, place: Vector2, height := 0.0) -> Vect
 # told with its right side it would be a mirror image, which cannot be turned from one into the other.) In the nest
 # it stands on the outline with its feet to the ground, and `yaw` is how far it has turned round there.
 static func turned_in(pose: AntPose, yaw: float, footing: Footing) -> Basis:
+	if pose.is_up:
+		return Basis(pose.ahead, pose.up, pose.ahead.cross(pose.up)).orthonormalized()
 	if pose.scene_id == SceneSim.SceneId.SURFACE:
 		var ahead := Vector3(cos(pose.bearing), sin(pose.bearing), 0.0)
 		var left := Vector3(sin(pose.bearing), -cos(pose.bearing), 0.0)

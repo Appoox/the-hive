@@ -3,6 +3,9 @@
 # there is under the leaves. A tree never changes, so each is one mesh, made once.
 #
 # The sim says how each root runs and how wide it is. How the bark goes up from the ground is made up here.
+#
+# While the view leans over (Leaning) the one in the north stands there as a wall of bark that goes up out of the picture, and the further away
+# it is the paler. The one in the south would be in the way, and fades.
 class_name TrunkRenderer
 extends Node2D
 
@@ -22,6 +25,8 @@ const ROUND_SHADE := 3.0
 # is there, and how much light gets there. One looks along it from above, so further up it is seen shorter and shorter.
 const RINGS: Array[Vector4] = [Vector4(2.5, 0.0, 0.1, 1.0), Vector4(1.7, 0.95, 0.3, 1.0), Vector4(0.9, 2.1, 0.5, 1.0), Vector4(0.2, 3.5, 0.72, 0.95), Vector4(-0.6, 5.9, 0.88, 0.8),
 	Vector4(-1.6, 9.5, 0.95, 0.55), Vector4(-3.2, 16.0, 1.0, 0.27), Vector4(-6.0, 28.0, 1.0, 0.05), Vector4(-30.0, 60.0, 1.0, 0.0)]
+# Seen from above there is bark only where that is on the map. From the side one sees all of the front.
+const ALL_ROUND := 1.5
 # A root comes out of the bark over so many tiles, and goes into the ground at its tip over so many.
 const COMES_OUT := 2.2
 const GOES_IN := 2.4
@@ -38,6 +43,8 @@ var tile_render_size: float = 0.0
 var shadow_colour := Color.BLACK
 
 var _skins: Array[ShaderMaterial] = []
+# How the view has tipped, for trees that are put together later.
+var _look := {}
 var _shows := 0
 var _seconds := 0.0
 
@@ -53,6 +60,20 @@ func _process(delta: float) -> void:
 		_skins[i].set_shader_parameter("seconds", _seconds)
 		_skins[i].set_shader_parameter("snow", seasons.snow)
 		_skins[i].set_shader_parameter("leaves", _leaves(seasons.year) if scene_sim.trunks[i].kind == Trunk.Kind.OAK and seasons.is_on else 1.0)
+
+
+# How the view has tipped (Tipping.relief), and while it leans over what there is beyond the horizon, how far it has leaned, and about which
+# line, in pixels (Leaning).
+func set_look(relief: Dictionary) -> void:
+	_look = relief
+	for skin in _skins:
+		_take_look(skin)
+
+
+func _take_look(skin: ShaderMaterial) -> void:
+	for uniform_name: String in ["slant", "between", "haze", "leaned", "line_px"]:
+		if _look.has(uniform_name):
+			skin.set_shader_parameter(uniform_name, _look[uniform_name])
 
 
 static func _leaves(year: float) -> float:
@@ -75,6 +96,10 @@ func _rebuild() -> void:
 		skin.set_shader_parameter("shadow_colour", shadow_colour)
 		skin.set_shader_parameter("root_high", Trunk.HIGH[trunk.kind])
 		skin.set_shader_parameter("root_eased", Trunk.EASED)
+		skin.set_shader_parameter("tile_px", tile_render_size)
+		skin.set_shader_parameter("middle_px", trunk.middle * tile_render_size)
+		skin.set_shader_parameter("radius_px", trunk.radius * tile_render_size)
+		_take_look(skin)
 		_skins.append(skin)
 		var foot := _Foot.new()
 		foot.material = skin
@@ -88,6 +113,8 @@ class _Foot:
 	var mesh: ArrayMesh
 
 	func _draw() -> void:
+		# While the view leans over it is seen much higher up than it lies here.
+		RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, Rect2(-1e5, -1e5, 2e5, 2e5))
 		draw_mesh(mesh, null)
 
 
@@ -156,10 +183,10 @@ class _Shape:
 		_add_net(first, count, 2)
 
 	func _add_wall() -> void:
-		var count := ceili(_side * 2.0 * _trunk.radius / ROUND)
+		var count := ceili(ALL_ROUND * 2.0 * _trunk.radius / ROUND)
 		var first := _points.size()
 		for i in range(count + 1):
-			var turn := lerpf(-_side, _side, i / float(count))
+			var turn := lerpf(-ALL_ROUND, ALL_ROUND, i / float(count))
 			var way := _trunk.inward.rotated(turn)
 			# It bulges where a root goes out, and draws back between two of them.
 			var bulge := _bulge(way)
