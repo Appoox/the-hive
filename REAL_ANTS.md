@@ -169,7 +169,8 @@ Asked about on 26 December 2026. Ours only use the earth that they dig out, and 
 | Western harvester ant | Earth, covered with small stones from around the nest | [Probably against wind and heavy rain](https://antwiki.org/wiki/Pogonomyrmex_occidentalis). Nobody seems to have tested that |
 | Wood ants, thatching ant | Needles, twigs and stalks | [Hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) |
 | Wood ant *Formica paralugubris* | Drops of tree resin among the needles | [Keep bacteria and fungus in the nest down](https://pmc.ncbi.nlm.nih.gov/articles/PMC2275180) |
-| Leaf-cutting ant *Atta vollenweideri* | Clay that it brings along | [Coats loose, sandy walls with it](https://link.springer.com/article/10.1007/s10905-011-9290-8) |
+| Leaf-cutting ant *Atta vollenweideri* | Clay that it was offered in a lab | [Coats loose, sandy walls with it](https://link.springer.com/article/10.1007/s10905-011-9290-8) |
+| Florida harvester ant | Soil from deep down | It does not look for it. What it digs below is dropped and picked up again on the way up, and [some of it ends up in the walls and floors further up](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0139922). In that study a nest reached red clay at a depth of about 1.5 metres |
 | Jet ant, *Lasius fuliginosus* | Cardboard from crumbs of wood, spit and honeydew | [The walls of its nest, inside hollow trees](https://link.springer.com/article/10.1007/s13592-023-01037-5) |
 | Weaver ants, *Oecophylla* | Living leaves, glued with silk from their larvae | [Nests up in the trees](https://en.wikipedia.org/wiki/Weaver_ant) |
 | Carpenter ants, *Camponotus* | None: they [hollow out wood, and do not eat it](https://ohioline.osu.edu/factsheet/hyg-2063) | Galleries inside a trunk |

@@ -42,7 +42,9 @@ list, say so instead of building it.
     Decided on 25 December 2026: nurses feed them now (`DESIGN.md` §8.2).
 12. **No resource other than food.** No building material, no water.
     Decided on 25 December 2026: there are three kinds of food now, seeds, sweet drops and
-    insects (`DESIGN.md` §8.8). Building material and water stay out.
+    insects (`DESIGN.md` §8.8). Building material and water stay out. Decided on 26 December
+    2026: in v0.10 ants lay small stones on their hill, bring in resin, and coat walls with
+    clay (`DESIGN.md` §15.9). None of it is counted.
 13. **No hard population cap.** The ceiling emerges from food and map size.
 
 ## Player and control

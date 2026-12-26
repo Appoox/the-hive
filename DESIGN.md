@@ -996,7 +996,7 @@ Still to come: climbing and cutting them (§15.9).
 
 ### 10.9 Trees
 
-Decided on 26 December 2026. The rules are there (`sim/trunk.gd`), but switched off until the trees are drawn: `data/tuning.json` has no section "trees" yet. How they are drawn waits for the answer to whether the game becomes 3D (§15.9).
+Decided on 26 December 2026. The rules are there (`sim/trunk.gd`), but switched off until the trees are drawn: `data/tuning.json` has no section "trees" yet.
 
 **An oak stands at one edge of the map and a pine at the opposite one,** in the north and in the south, and which is where differs from game to game. To an ant a trunk is as wide as a house, so its middle lies far outside the map. What there is of it is a wall of bark, about 35 tiles long, that comes six tiles onto the map (`sticks_out`), and five to ten roots that reach up to 19 tiles further. No root comes near the line on which entrances open.
 
@@ -1434,7 +1434,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Each worm is 1.3 times as strong as the last** instead of 1.2. First it was to be 1.4, but longer games showed that no colony would last with that (§9).
 - **Two trees instead of one:** an oak at one edge of the map and a pine at the opposite one, because resin comes from pines, and leaves and acorns do not. And **no worm digs in** where a hill is covered with small stones.
 - **Climbing and cutting plants, still to be built.** One can climb them, seen from the side as in the nest, and cut them with strokes as one digs, but it has to feel different: "We can adjust the feeling as we go". Whatever has no hold any more falls. A cut bleeds sweet sap, and leaves and stalks make a roof for the hill, which keeps out rain and cold and rots after a year. Workers go on where you have begun to cut, and by themselves only fetch ripe seeds. They carry them down or drop them, and so can you.
-- **3D, still to be discussed** ("Don't build, but let's discuss the possibility of changing this game to 3D?"). What was laid out: a 3D look with the same rules and the nest still a slice, the same and climbing anywhere outside, or tunnels in every direction, which would be another game. The proposal is the first of them, and a small test on a branch of its own before anything is decided.
+- **3D: not in this game.** "For now, just curious. Maybe we will push that to a V3 of the game", and "Later, finish v0.10 first". What was laid out is in §17.
+- **Stones on the hill** are laid by "workers by themselves", as the western harvester ant does it.
 - **After that** come the rival colony (v0.11) and the fungus (v0.12), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A third way to begin,** where you choose what is in the game.
 - A rival colony is a version of its own (§15.10).
@@ -1508,6 +1509,8 @@ Where the questionnaires did not settle something, I have specified a default ra
 ## 17. Open for v2, deliberately
 
 Recorded so they are not forgotten, and not built. What the user took off this list on 25 December 2026 is in §15.7:
+
+- **3D, perhaps in a v3** (26 December 2026). There are three ways to do it. **A 3D look:** the same rules, buttons and thumb, and the nest still a slice like a glass ant farm, but with depth, light and shadow, and outside one looks down at an angle. Only the drawing would be new, about a third of the code. **That, and climbing anywhere outside,** up stems and leaves on all sides, needs other rules for walking there. **Tunnels in every direction** would be another game: a nest as deep as it is wide has 480 times as much ground to compute, nobody would see all of it at once, and one thumb is not enough to dig in three directions. The proposal was the first, after a small test on a branch of its own (`spike/`). Whoever paints pictures for the game (`ART.md`) would need models instead.
 
 - Designation-based digging. Since v0.7 workers finish the tunnel that the player has begun (§4.4), which is part of it
 - Follower squad
