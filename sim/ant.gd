@@ -10,7 +10,7 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
@@ -227,6 +227,21 @@ var climbs_for := -1
 var seed_wanted := -1
 var climbs_to := -1
 var climbs_along := 0.0
+# Whether it climbs to go on gnawing at a stem instead (Cutting).
+var goes_cutting := false
+# While it slices through a leaf (Cutting): how far the thumb has gone round that the ant has not followed yet, in radians, above 0 for clockwise,
+# for how long there has been nothing of that, in seconds, how far round the ant has cut, in radians, and whether it goes from back along the leaf
+# to ahead, 1, or the other way round, -1. Where that is on the leaf, as a share of its length, and at which edge, or 0 if it cuts right across.
+var arc_due := 0.0
+var arc_way := 0.0  # and which way round that is: 1, -1, or 0 before it has begun
+var arc_rest := 0.0
+var is_slicing := false
+var sliced := 0.0
+var slice_way := 1.0
+var slice_at := 0.0
+var slice_side := 0
+# The piece of a plant that it has in its jaws, if that is what it carries.
+var snippet: Cutting.Snippet
 # The dead insect that it has hold of: its id, or -1, and at which place around its edge.
 var insect_id := -1
 var hold := 0

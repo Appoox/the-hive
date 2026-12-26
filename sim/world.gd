@@ -84,6 +84,7 @@ var _clay: Clay
 var _resin: Resin
 var _climbing: Climbing
 var _sharing: Sharing
+var _cutting: Cutting
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -157,8 +158,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._resin = Resin.from_dict(tuning.get("resin", {}))
 	world._climbing = Climbing.from_dict(tuning.get("climbing", {}))
 	world._sharing = Sharing.from_dict(tuning.get("foods", {}))
+	world._cutting = Cutting.from_dict(tuning.get("cutting", {}))
 	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null \
-			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null:
+			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -346,6 +348,7 @@ func tick(input: TickInput) -> void:
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
 	_climbing.update(self, tick_seconds, _rng)
+	_cutting.update(self, tick_seconds)
 	_snow.update(self, tick_seconds)
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
@@ -396,7 +399,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
-			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -463,6 +466,9 @@ func retune(tuning: Dictionary) -> bool:
 	if _sharing == null:
 		_sharing = Sharing.new()
 	_sharing.retune(tuning.get("foods", {}))
+	if _cutting == null:
+		_cutting = Cutting.new()
+	_cutting.retune(tuning.get("cutting", {}))
 	_take_trees(tuning)
 	_take_litter(tuning, surface.litter == null)
 	_take_plants(tuning)
@@ -611,6 +617,10 @@ func sharing() -> Sharing:
 	return _sharing
 
 
+func cutting() -> Cutting:
+	return _cutting
+
+
 # How much food all ants have in their crops together, in crumbs.
 func crumbs_in_crops() -> int:
 	var food := 0.0
@@ -712,6 +722,7 @@ func _apply_input(input: TickInput) -> void:
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
+	_cutting.go_round(ant, input.arc)
 	_handling.act(ant, input.act, self)
 	if input.go_on:
 		go_on_as(_handling.other_to_go_on_as(ant, self))

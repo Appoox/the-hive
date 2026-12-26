@@ -33,6 +33,8 @@ var radius: float
 var left := 0.0
 var lasts := 0.0
 var full := 0.0
+# Whether it is the stem of a plant that has been cut (Cutting), and still green.
+var is_green := false
 
 
 func _init(obstacle_kind: Kind, line_from: Vector2, line_to: Vector2, half_width: float) -> void:

@@ -47,6 +47,8 @@ const PULLED_DOWN := 0.75
 const LOOKS_EVERY := 1.0
 const PATIENCE := 60.0
 const HALF_THICK := 0.02
+# While it turns around its hind legs the middle of its body is so far ahead of them, in tiles.
+const STANDS_AHEAD := 0.16
 const NOBODY := -1
 
 # How fast an ant is on a plant, against how fast it is on the ground, and how long the thumb has to push it against a leaf until it goes
@@ -117,11 +119,17 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		ant.keeps_to_it = maxf(ant.keeps_to_it - dt, 0.0)
 		var speed := world.movement().full_speed(ant) * pace
 		if ant.is_steered:
+			if ant.strokes_due > 0:
+				world.cutting().gnaw(ant, limbs, plant, ant.strokes_due, world)
+				ant.strokes_due = 0
+				if ant.plant_id == NOBODY or ant.fall_speed > 0.0:
+					continue
+				limbs = limbs_of(plant, world)
 			_crawl(ant, limbs, plant, _drag(ant), speed, dt, world)
 		else:
 			_fetch(ant, limbs, plant, speed, dt, world, rng)
 		if ant.plant_id != NOBODY and ant.fall_speed <= 0.0:
-			_settle(ant, limbs, plant)
+			_settle(ant, limbs_of(plant, world), plant)
 	for id: int in _limbs.keys():
 		if not world.surface.ants.any(func(ant: Ant) -> bool: return ant.plant_id == id):
 			_limbs.erase(id)
@@ -132,7 +140,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 func limbs_of(plant: Plant, world: World) -> Limbs:
 	var year := world.seasons().year if world.seasons().is_on else 1.5
 	var now := [plant.grown >= Plant.BLOOMS_FROM, roundi(year * 40.0), plant.full, plant.seeds, plant.has_carried, roundi(plant.leaves * 24.0), roundi(plant.withered * 12.0),
-		plant.is_dying, world.surface.plants.widest]
+		plant.is_dying, world.surface.plants.widest, plant.cuts]
 	if not _limbs.has(plant.id) or _limbs_for[plant.id] != now:
 		_limbs[plant.id] = Limbs.of(plant, year, world.surface.plants.widest / 2.0)
 		_limbs_for[plant.id] = now
@@ -142,6 +150,11 @@ func limbs_of(plant: Plant, world: World) -> Limbs:
 # Where a way in space goes in the picture that one sees of a plant: x to the right, y down.
 static func seen(way: Vector3) -> Vector2:
 	return Vector2(way.x, way.y * sin(LOOKS_DOWN) - way.z * cos(LOOKS_DOWN))
+
+
+# How much nearer to whoever looks on from the side something is that is so far away in this direction, in tiles.
+static func nearer(way: Vector3) -> float:
+	return way.y * cos(LOOKS_DOWN) + way.z * sin(LOOKS_DOWN)
 
 
 # Whether an ant that is up on a plant is over its leaves as seen from above: on top of one, or on a blossom, and not on the stem or below.
@@ -235,6 +248,7 @@ func fall(ant: Ant, world: World) -> void:
 	ant.bearing = level.angle()
 	ant.wanted_bearing = ant.bearing
 	ant.limb = NOBODY
+	ant.is_slicing = false
 	ant.goes_round_for = 0.0
 	ant.lets_go_for = 0.0
 	ant.fall_speed = world.movement().gravity * Movement.START_OF_FALL
@@ -253,6 +267,9 @@ func _fall_on(ant: Ant, world: World, dt: float) -> void:
 
 func _leave(ant: Ant) -> void:
 	ant.plant_id = NOBODY
+	ant.goes_cutting = false
+	ant.is_slicing = false
+	ant.arc_due = 0.0
 	ant.drag_on = Vector2.ZERO
 	ant.goes_round_for = 0.0
 	ant.lets_go_for = 0.0
@@ -262,11 +279,15 @@ func _leave(ant: Ant) -> void:
 # Works out where in space it is now, and above which place on the ground.
 func _settle(ant: Ant, limbs: Limbs, plant: Plant) -> void:
 	var limb := limbs.find(ant.limb)
+	if limb == null:
+		return  # It has just been cut off, and the ant falls on the next tick.
 	var out := out_of(limb, ant.limb_at) * ant.limb_side
 	var thick := limb.half_width * plant.grown if not limb.is_flat() else HALF_THICK
 	ant.perch = limb.point_at(ant.limb_at) * plant.grown + out * thick
 	ant.perch_up = out
 	ant.perch_ahead = limb.way_at(ant.limb_at) * ant.limb_way
+	if ant.is_slicing:
+		_turn_around_hind_legs(ant, limb, plant, out)
 	ant.position = plant.place + Vector2(ant.perch.x, ant.perch.y)
 	# From above it is seen to go that way, or if it goes straight up to face the stem.
 	var level := Vector2(ant.perch_ahead.x, ant.perch_ahead.y)
@@ -274,10 +295,23 @@ func _settle(ant: Ant, limbs: Limbs, plant: Plant) -> void:
 	ant.wanted_bearing = ant.bearing
 
 
+# While it slices through a leaf (Cutting) its hind feet stand at the edge, or in the middle if it cuts right across, and it turns around them:
+# from back along the leaf by way of its middle to ahead along it.
+func _turn_around_hind_legs(ant: Ant, limb: Limbs.Limb, plant: Plant, out: Vector3) -> void:
+	var way := limb.way_at(ant.slice_at)
+	var inward := -Cutting.across(limb, ant.slice_at) * (ant.slice_side if ant.slice_side != 0 else 1)
+	var round := ant.sliced / Cutting.HALF_ROUND * PI
+	ant.perch_ahead = (-way * cos(round) * ant.slice_way + inward * sin(round)).normalized()
+	var edge := limb.point_at(ant.slice_at) - inward * Cutting.width_at(limb, plant.species, ant.slice_at) * absf(ant.slice_side)
+	ant.perch = edge * plant.grown + out * HALF_THICK + ant.perch_ahead * STANDS_AHEAD
+
+
 # --- Along the limbs ---------------------------------------------------------------------------------
 
 # One tick of the player's ant on a plant.
 func _crawl(ant: Ant, limbs: Limbs, plant: Plant, drag: Vector2, speed: float, dt: float, world: World) -> void:
+	if world.cutting().slices(ant, limbs, plant, dt, world) or ant.fall_speed > 0.0:
+		return
 	var strength := minf(drag.length(), 1.0)
 	if strength < 0.05:
 		ant.goes_round_for = 0.0
@@ -437,11 +471,11 @@ func seed_near(ant: Ant, world: World) -> int:
 # The ant takes this one off the plant into its jaws. Returns what it is of.
 func pick(ant: Ant, number: int, world: World) -> int:
 	var plant := world.surface.plants.find(ant.plant_id)
-	_take_off(plant, number)
+	take_off(plant, number)
 	return plant.crumb()
 
 
-static func _take_off(plant: Plant, number: int) -> void:
+static func take_off(plant: Plant, number: int) -> void:
 	plant.picked.append(number)
 	plant.seeds -= 1
 
@@ -467,18 +501,28 @@ func _send(world: World) -> void:
 				return
 
 
+# This one goes up to where somebody has begun to gnaw at a stem, and goes on there (Cutting).
+func send_to_notch(ant: Ant, plant: Plant) -> void:
+	ant.state = Ant.State.CLIMBING
+	ant.climbs_for = plant.id
+	ant.goes_cutting = true
+	ant.work_left = PATIENCE
+	ant.seed_wanted = -1
+
+
 # On the ground: up to the plant that it wants to climb.
 func _walk_there(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
 	var plant := surface.plants.find(ant.climbs_for)
 	ant.work_left -= dt
-	if plant == null or ant.work_left <= 0.0 or ant.carried != Ant.Carried.NOTHING or not is_ripe(plant, world):
+	if plant == null or ant.work_left <= 0.0 or ant.carried != Ant.Carried.NOTHING or not (is_ripe(plant, world) if not ant.goes_cutting else Cutting.notch_to_go_on_with(plant) >= 0):
 		ant.state = Ant.State.RETURNING if ant.has_food() or ant.work_left <= 0.0 else Ant.State.FORAGING
+		ant.goes_cutting = false
 		return
 	var off := plant.place - ant.position
 	if off.length() <= maxf(plant.stem() + Plants.HALF_ANT + BESIDE_STEM, GETS_ON_WITHIN):
 		get_on(ant, plant, world)
-		if ant.plant_id != NOBODY:
+		if ant.plant_id != NOBODY and not ant.goes_cutting:
 			_choose_seed(ant, limbs_of(plant, world), plant, rng)
 		return
 	ant.wanted_bearing = off.angle()
@@ -512,6 +556,15 @@ func _choose_seed(ant: Ant, limbs: Limbs, plant: Plant, rng: Rng) -> void:
 # One tick of a worker on a plant: up to its seed, and down again.
 func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world: World, rng: Rng) -> void:
 	ant.work_left -= dt
+	var at := Cutting.notch_to_go_on_with(plant) if ant.goes_cutting and ant.work_left > 0.0 else NOBODY
+	if at != NOBODY and limbs.find(at) != null:
+		# Up to right below the notch, so that this is before its jaws.
+		if _goes_toward(ant, limbs, plant, at, maxf(plant.notches[at].x - Cutting.JAWS_AHEAD / (limbs.find(at).length() * plant.grown), 0.0), speed * dt):
+			ant.limb_way = 1
+			ant.work_left = maxf(ant.work_left, PATIENCE / 2.0)
+			world.cutting().gnaw(ant, limbs, plant, world.cutting().helper_strokes * dt, world)
+		return
+	ant.goes_cutting = false
 	var is_going_down := ant.carried != Ant.Carried.NOTHING or ant.seed_wanted < 0 or ant.work_left <= 0.0 or limbs.find(ant.climbs_to) == null
 	if is_going_down:
 		if _goes_toward(ant, limbs, plant, -1, 0.0, speed * dt):
@@ -526,7 +579,7 @@ func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world
 	if rng.next_float() < lets_fall:
 		_let_some_fall(ant.seed_wanted, limbs, plant, world, rng)
 	if ant.seed_wanted in plant.hanging():
-		_take_off(plant, ant.seed_wanted)
+		take_off(plant, ant.seed_wanted)
 		ant.carried = Ant.Carried.FOOD
 		ant.load_kind = plant.crumb() as Crumb.Kind
 		ant.is_scouting = false
@@ -572,7 +625,7 @@ func _let_some_fall(number: int, limbs: Limbs, plant: Plant, world: World, rng: 
 			continue
 		if limbs.fruits.is_empty() or limbs.fruits[i].distance_to(limbs.fruits[number]) * plant.grown <= fruit_reach * 1.5:
 			var place := limbs.fruits[i] if not limbs.fruits.is_empty() else Vector3(rng.float_between(-0.6, 0.6), rng.float_between(-0.6, 0.6), 1.0)
-			_take_off(plant, i)
+			take_off(plant, i)
 			let_fall(plant.place + Vector2(place.x, place.y) * plant.grown, place.z * plant.grown, plant.crumb() as Crumb.Kind, world)
 			fallen += 1
 

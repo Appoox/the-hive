@@ -23,6 +23,8 @@ var aim := Vector2.ZERO
 # STEADILY, a tick's work on every tick. No thumb does that any more, but it is how to tell
 # in a test how much work has gone into a dig.
 var strokes := STEADILY
+# How far the thumb's way has turned since the last tick while it draws an arc on a leaf (Cutting), in radians: above 0 is clockwise on the screen.
+var arc := 0.0
 # Whether the button for taking up and putting down is held (Handling), and whether the one
 # for alarm has been tapped since the last tick (Alarm).
 var act := false

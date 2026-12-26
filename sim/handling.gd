@@ -44,6 +44,8 @@ enum Deed {
 	PUT_DOWN_RESIN,
 	STICK_RESIN,     # To the wall beside a store, where it keeps what is fresh good for longer.
 	GIVE_SIP,        # Something sweet from its crop: to the queen, to larvae or to an ant beside it (Sharing).
+	TAKE_SNIPPET,    # A piece of a leaf that has been cut off (Cutting).
+	PUT_DOWN_SNIPPET,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -123,6 +125,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_PEBBLE
 	if ant.carried == Ant.Carried.RESIN:
 		return Deed.STICK_RESIN if is_in_nest and ant.position.distance_to(world.nest.store_near(ant.position).place) <= granary_reach else Deed.PUT_DOWN_RESIN
+	if ant.carried == Ant.Carried.SNIPPET:
+		return Deed.PUT_DOWN_SNIPPET
 	if ant.plant_id >= 0:
 		# Up on a plant there is nothing but what hangs there. Whatever it has in its jaws it may let fall from up there.
 		return Deed.TAKE_FOOD if world.climbing().seed_near(ant, world) >= 0 else Deed.NONE
@@ -146,6 +150,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.DRINK
 		if world.waste().piece_near(world.surface, ant.position, take_reach) != null and world.seasons().snow < 0.5:
 			return Deed.TAKE_WASTE
+		if world.cutting().piece_near(world.surface, ant.position) != null and world.seasons().snow < 0.5:
+			return Deed.TAKE_SNIPPET
 		if world.resin().is_in_reach(world.surface, ant.position):
 			return Deed.TAKE_RESIN
 		if world.paving().has_one_at(ant.position, world.surface, take_reach) and world.seasons().snow < 0.5:
@@ -219,6 +225,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.is_scouting = false
 		Deed.GIVE_SIP:
 			world.sharing().give_by_hand(ant, world)
+		Deed.TAKE_SNIPPET:
+			world.cutting().take(ant, world.surface)
+		Deed.PUT_DOWN_SNIPPET:
+			world.cutting().let_go(ant, world)
 		Deed.DRINK:
 			world.foods().drink(ant, world.surface.drop_near(ant.position, food_reach), world.colony)
 		Deed.TAKE_HOLD:

@@ -50,6 +50,12 @@ enum Type {
 	SNOW_DUG,
 	WORM_BROKE_GROUND,
 	SEED_FELL,  # It lies there now. From how high up is in subject_id, in hundredths of a tile.
+	LEAF_SLICED,    # An ant has got a little further through a leaf.
+	LEAF_CUT,       # It is through.
+	STEM_GNAWED,    # An ant has bitten into a stem.
+	STEM_BROKE,     # And that has given way, and begins to fall. The id of the plant is in subject_id.
+	STEM_LIES,      # It has hit the ground, with its tip here. The same.
+	SNIPPET_FELL,   # A piece of a leaf lies there now. From how high up, as for a seed.
 }
 
 var type: Type

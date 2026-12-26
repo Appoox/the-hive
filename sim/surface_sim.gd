@@ -65,6 +65,8 @@ class FoodSource:
 	var is_buried := false
 	# Whether these are the seeds of a plant, that winter has covered (Plants). Then nothing else grows in their place.
 	var is_plants := false
+	# Whether this drop is the sap of a plant that has been cut (Cutting). Then there is no other one when it is empty.
+	var is_sap := false
 
 	static func under(place: Vector2, of: Crumb.Kind, count: int) -> FoodSource:
 		var source := FoodSource.new()
@@ -83,6 +85,9 @@ var earth: EarthField
 var sources: Array[FoodSource] = []
 # Where there is something sweet to drink, and the dead insects that lie about (Foods).
 var drops: Array[FoodSource] = []
+# Pieces of plants that have been cut off and lie about (Cutting), the oldest first, and how often that has changed.
+var snippets: Array[Cutting.Snippet] = []
+var snippet_changes := 0
 var insects: Array[Insect] = []
 # Whether the workers look for meat now, and with how much in its crop an ant still wants to drink.
 # Foods says so. What they have no use for does not draw them.
@@ -474,6 +479,14 @@ func let_twig_fall(rng: Rng) -> void:
 	if twigs >= int(_twigs["twig_count"]):
 		return
 	_lay_twig(rng)
+	_note_all_tiles()
+
+
+# The stem of a plant that has fallen lies there from here to there, so thick from the middle to the side.
+func lay_stem(from: Vector2, to: Vector2, half_width: float, is_wood: bool) -> void:
+	var stem := Obstacle.new(Obstacle.Kind.TWIG, from, to, half_width)
+	stem.is_green = not is_wood
+	obstacles.append(stem)
 	_note_all_tiles()
 
 

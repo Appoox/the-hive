@@ -48,6 +48,9 @@ const IN_THE_WAY := 0.2
 # autumn, so many seconds apart.
 const THINS_FROM := 0.25
 const THIN_STEPS := 5
+# The green stem of a plant lasts so much of what a twig does, and dries in so many steps.
+const GREEN_LASTS := 0.5
+const DRY_STEPS := 8.0
 const TWIGS_FALL_EVERY := 90.0
 # How thickly leaves fall under an oak and under a pine, as shares of the usual.
 const UNDER_OAK := 1.5
@@ -335,7 +338,13 @@ func _let_twigs_rot(world: World, dt: float, rng: Rng, falls: float) -> void:
 			# How old it is already nobody knows. It is the same every time on the same ground.
 			obstacle.left = twigs_last * season * (0.15 + 1.35 * fposmod(obstacle.from.x * 0.731 + obstacle.from.y * 0.377, 1.0))
 			obstacle.lasts = twigs_last * season
+			if obstacle.is_green:
+				# The stem of a plant that somebody has cut (Cutting) is soft, and rots sooner.
+				obstacle.lasts *= GREEN_LASTS
+				obstacle.left = obstacle.lasts
 			obstacle.full = obstacle.radius
+		if obstacle.is_green and ceilf(obstacle.left / obstacle.lasts * DRY_STEPS) != ceilf((obstacle.left - dt) / obstacle.lasts * DRY_STEPS):
+			surface.obstacle_changes += 1  # It gets a little browner.
 		obstacle.left -= dt
 		var thin := ceilf(clampf(obstacle.left / (obstacle.lasts * THINS_FROM), 0.0, 1.0) * THIN_STEPS) / THIN_STEPS
 		var radius := obstacle.full * lerpf(0.35, 1.0, thin)

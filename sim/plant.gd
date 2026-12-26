@@ -60,6 +60,21 @@ var withered := 0.0
 var is_dying := false
 # How many winters it has lived through.
 var winters := 0
+# What somebody has cut off it (Cutting). Of each limb that has been cut through, by its id (Limbs): how much of it is left, as a share of its
+# length. Of each leaf that half-moons have been cut out of: how far along it the middle of each is, on which side, -1 or 1, and how large it is,
+# as shares of its length. And of each stem that somebody has begun to gnaw at: how far along it, how deep, from 0 to 1, and on which side.
+var cut := {}
+var bites := {}
+var notches := {}
+# In how many seconds each leaf that has been cut comes again, or how it does by now (Cutting.LENGTHENS, NEW_ONE).
+var regrows := {}
+# Which limbs have tipped over at a notch, with all that grows out of them beyond that: how far along each of them that is (x), to which side as
+# seen from above (y and z), and how far, in radians (w).
+var tipped := {}
+# How much strength there is left in its root, from 0 to 1. Whatever is cut off uses it up.
+var root := 1.0
+# Goes up whenever any of that changes.
+var cuts := 0
 # How much of the next seed has come off already, from 0 to 1.
 var falls_due := 0.0
 
@@ -86,6 +101,16 @@ func is_flower() -> bool:
 
 func lives_on() -> bool:
 	return LIVES_ON[species]
+
+
+# Whether the one stem that it had has been cut (Cutting).
+func is_felled() -> bool:
+	return cut.has(0) and species == Species.SUNFLOWER
+
+
+# Whether its stems are of wood.
+func is_woody() -> bool:
+	return species == Species.HAZEL or species == Species.BLUEBERRY or species == Species.RASPBERRY
 
 
 # Something about it that is its own, from 0 to 1, and always the same: `which` tells one such thing from another.

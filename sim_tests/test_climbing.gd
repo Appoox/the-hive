@@ -97,7 +97,7 @@ func test_they_are_always_the_same_and_a_seed_that_is_picked_is_gone():
 	plant.full = 6
 	plant.seeds = 6
 	assert_eq(Limbs.of(plant, 1.9, 2.0).fruits, Limbs.of(plant, 1.9, 2.0).fruits)
-	Climbing._take_off(plant, 2)
+	Climbing.take_off(plant, 2)
 	assert_eq(plant.seeds, 5)
 	assert_eq(Array(plant.hanging()), [0, 1, 3, 4, 5])
 	plant.seeds -= 1

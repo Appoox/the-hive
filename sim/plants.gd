@@ -242,26 +242,26 @@ func reach(plant: Plant) -> float:
 # --- One tick --------------------------------------------------------------------------------------
 
 func update(world: World, dt: float, rng: Rng) -> void:
-	var is_growing := _is_growing(world)
-	if is_growing and not _was_growing:
+	var is_time := is_growing(world)
+	if is_time and not _was_growing:
 		_wake(world, rng)
-	_was_growing = is_growing
+	_was_growing = is_time
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY
-		_look_at_ground(world, is_growing)
+		_look_at_ground(world, is_time)
 	_turns_due += all.size() * dt / LOOKS_EVERY
 	while _turns_due >= 1.0 and not all.is_empty():
 		_turns_due -= 1.0
 		_turn = _turn % all.size()
 		var plant := all[_turn]
-		_live(plant, world, is_growing, rng)
+		_live(plant, world, is_time, rng)
 		if plant in all:
 			_turn += 1
 
 
 # In spring and in summer. Without seasons always.
-func _is_growing(world: World) -> bool:
+func is_growing(world: World) -> bool:
 	return not world.seasons().is_on or world.seasons().share(Seasons.Season.SPRING) + world.seasons().share(Seasons.Season.SUMMER) > 0.5
 
 
@@ -289,13 +289,14 @@ func _live(plant: Plant, world: World, is_growing: bool, rng: Rng) -> void:
 	elif is_cold:
 		# It stands there dry until the snow is gone.
 		plant.withered = minf(plant.withered + LOOKS_EVERY / WITHERS, 1.0)
-	_carry(plant, seasons, rng)
+	_carry(plant, world, rng)
 	if plant.seeds > 0 and (is_cold or not seasons.is_on or (seasons.year >= Plant.RIPENS[plant.species].y and seasons.year < 3.0)):
 		_let_fall(plant, world, is_cold, rng)
 
 
 # When it is time it has got its seeds, more of them the larger it is and the richer its ground. Without seasons when it is full-grown.
-func _carry(plant: Plant, seasons: Seasons, rng: Rng) -> void:
+func _carry(plant: Plant, world: World, rng: Rng) -> void:
+	var seasons := world.seasons()
 	if plant.has_carried or plant.is_flower() or plant.grown < Plant.BLOOMS_FROM:
 		return
 	if (seasons.year < Plant.RIPENS[plant.species].x or seasons.year >= 3.0) if seasons.is_on else plant.grown < 1.0:
@@ -304,6 +305,8 @@ func _carry(plant: Plant, seasons: Seasons, rng: Rng) -> void:
 	plant.picked.clear()
 	plant.full = roundi(carries * Plant.SEEDS[plant.species] * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ))
 	plant.seeds = plant.full
+	if not plant.cut.is_empty():
+		world.cutting().leave_out_seeds(plant, world)
 
 
 # Then its seeds fall, one by one, and the last of them when winter comes at the latest.
@@ -337,7 +340,7 @@ func light_of(plant: Plant) -> float:
 	var own := reach(plant)
 	var light := 1.0
 	for other: Plant in near(plant.place, own + widest / 2.0 * Plant.STATURE.y):
-		if other == plant or other.leaves < SHADES_FROM or other.withered > 0.5:
+		if other == plant or other.leaves < SHADES_FROM or other.withered > 0.5 or other.is_felled():
 			continue
 		var its := reach(other)
 		var overlap := own + its - plant.place.distance_to(other.place)
@@ -428,6 +431,8 @@ func _wake(world: World, rng: Rng) -> void:
 			plant.winters += 1
 			plant.has_carried = false
 			plant.is_dying = plant.is_dying or (plant.is_flower() and plant.winters >= FLOWERS_LAST)
+			if plant.cuts > 0:
+				world.cutting().wake(plant)
 		elif plant.withered > 0.5:
 			_remove(plant)
 			if surface.litter != null and Plant.STEMS[plant.species] > 0.0:

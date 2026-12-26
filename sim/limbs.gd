@@ -17,6 +17,19 @@ const SEEDS_FROM := 200
 # How high nuts and berries hang in a bush, as a share of how high its leaves are there.
 const NUTS_AT := 0.93
 const BERRIES_AT := 0.98
+# How wide a leaf of each species is from its middle to its edge, as a share of how long it is.
+const LEAF_HALF: Array[float] = [0.03, 0.34, 0.38, 0.25, 0.03, 0.36, 0.34, 0.4, 0.14, 0.42, 0.14, 0.2]
+# How far the edge of a leaf of each species is from its middle line, a tenth of its length after the other, as a share of that. This is measured
+# in the pictures that they have (PlantPictures): whoever paints new ones with another shape changes this too.
+const LEAF_EDGES: Array[Array] = [
+	[0.03, 0.035, 0.04, 0.045, 0.045, 0.04, 0.035, 0.03, 0.02, 0.01, 0.0], [0.02, 0.21, 0.33, 0.345, 0.335, 0.29, 0.23, 0.17, 0.1, 0.05, 0.0],
+	[0.015, 0.015, 0.195, 0.305, 0.36, 0.37, 0.37, 0.32, 0.235, 0.14, 0.0], [0.015, 0.015, 0.115, 0.175, 0.21, 0.22, 0.21, 0.18, 0.13, 0.07, 0.0],
+	[0.03, 0.035, 0.04, 0.045, 0.045, 0.04, 0.035, 0.03, 0.02, 0.01, 0.0], [0.015, 0.015, 0.015, 0.265, 0.395, 0.425, 0.335, 0.18, 0.185, 0.11, 0.0],
+	[0.01, 0.01, 0.125, 0.245, 0.17, 0.265, 0.3, 0.14, 0.13, 0.075, 0.0], [0.015, 0.015, 0.18, 0.3, 0.375, 0.39, 0.38, 0.325, 0.26, 0.14, 0.0],
+	[0.015, 0.035, 0.03, 0.05, 0.04, 0.06, 0.04, 0.075, 0.15, 0.08, 0.0], [0.015, 0.015, 0.335, 0.41, 0.43, 0.37, 0.18, 0.2, 0.2, 0.15, 0.0],
+	[0.02, 0.02, 0.02, 0.02, 0.04, 0.115, 0.165, 0.16, 0.14, 0.085, 0.0], [0.01, 0.01, 0.07, 0.08, 0.093, 0.1, 0.105, 0.113, 0.11, 0.045, 0.0]]
+# When less than this is left of a limb that has been cut there is nothing left of it, as a share.
+const STUB_FROM := 0.04
 # A blossom is a disc. One gets across it on a line that goes from one side to the other, this far, as a share of its half width.
 const ACROSS_HEAD := 0.85
 # Leaves that grow out of a twig further away than this have a stalk of their own up to there, in tiles.
@@ -41,6 +54,11 @@ class Limb:
 	var joins_at := 0.0
 	# An ear without any grains left.
 	var is_empty := false
+	# How much of it is there, as a share of its length: less than 1 if somebody has cut through it (Cutting). Then these are the points that it
+	# had before. Or it is a new one that is still small.
+	var left := 1.0
+	var whole := PackedVector3Array()
+	var is_new := false
 
 	func length() -> float:
 		var sum := 0.0
@@ -67,6 +85,10 @@ class Limb:
 			left -= piece
 		return Vector3(0.0, 0.0, 1.0)
 
+	# Where the leaf itself begins, after its stalk, as a share of its length.
+	func blade_from() -> float:
+		return 1.0 - points[-2].distance_to(points[-1]) / length() if points.size() > 2 else 0.0
+
 	# Flat ones have an upper and a lower side, and one gets round them at the tip.
 	func is_flat() -> bool:
 		return part == Limbs.Part.LEAF or part == Limbs.Part.HEAD or part == Limbs.Part.EAR
@@ -81,6 +103,10 @@ var tall := 0.0
 var turn := 0.0
 var long := 1.0
 
+# Whether to leave out that it leans over at a notch, and also what has been cut off it (Cutting).
+var is_upright := false
+var is_uncut := false
+
 var _plant: Plant
 var _year := 0.0
 var _by_id: Dictionary[int, Limb] = {}
@@ -90,6 +116,23 @@ var _by_id: Dictionary[int, Limb] = {}
 static func of(plant: Plant, year: float, half_width: float) -> Limbs:
 	var limbs := Limbs.new()
 	limbs.build(plant, year, half_width)
+	return limbs
+
+
+# What it would be like if it stood upright, and if nobody had cut anything off it either.
+static func straight(plant: Plant, world: World) -> Limbs:
+	return _without(plant, world, false)
+
+
+static func uncut(plant: Plant, world: World) -> Limbs:
+	return _without(plant, world, true)
+
+
+static func _without(plant: Plant, world: World, any_cut: bool) -> Limbs:
+	var limbs := Limbs.new()
+	limbs.is_upright = true
+	limbs.is_uncut = any_cut
+	limbs.build(plant, world.seasons().year if world.seasons().is_on else 1.5, world.surface.plants.widest / 2.0)
 	return limbs
 
 
@@ -141,6 +184,10 @@ func build(plant: Plant, year: float, half_width: float) -> void:
 			_add_rosette(12, 0.95, 0.35)
 			_add_blossoms(4, 0.36, 0.62)
 			_add_pods()
+	if not plant.cut.is_empty() and not is_uncut:
+		_take_off_what_is_cut()
+	if not plant.tipped.is_empty() and not is_upright:
+		_lean_over()
 
 
 # The one with this id, or null if it is not there now.
@@ -154,6 +201,127 @@ func of_part(part: Part) -> Array[Limb]:
 
 static func id_of(part: Part, number: int) -> int:
 	return part * 1000 + number
+
+
+# How far the edge of a leaf is from its middle line, so far along it, both as shares of its length.
+static func edge_of_leaf(species: Plant.Species, along: float) -> float:
+	var tenth := clampf(along, 0.0, 1.0) * 10.0
+	var row := LEAF_EDGES[species]
+	return lerpf(row[floori(tenth)], row[ceili(tenth)], fposmod(tenth, 1.0))
+
+
+# This limb and all that grows out of it, directly or not, beyond so much of its length.
+func beyond(id: int, share: float) -> Array[Limb]:
+	var found: Array[Limb] = [find(id)]
+	for limb in all:
+		var up := limb
+		while up != null and up.parent != -1:
+			if up.parent == id:
+				if up.at >= share:
+					found.append(limb)
+				break
+			up = find(up.parent)
+	return found
+
+
+# Whether any of them is so near to this place, in tiles.
+func is_near(place: Vector3, within: float) -> bool:
+	for limb in all:
+		for i in range(5):
+			if limb.point_at(i / 4.0).distance_to(place) <= within:
+				return true
+	return false
+
+
+# On which limb each seed hangs, by its id: the nearest.
+func carriers() -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	for fruit in fruits:
+		var nearest := INF
+		var of := -1
+		for limb in all:
+			for i in range(5):
+				var off := limb.point_at(i / 4.0).distance_to(fruit)
+				if off < nearest:
+					nearest = off
+					of = limb.id
+		ids.append(of)
+	return ids
+
+
+# Of a limb that has been cut through only the lower part is there, and nothing that grew out of the rest.
+func _take_off_what_is_cut() -> void:
+	for id: int in _plant.cut:
+		var limb := find(id)
+		if limb == null:
+			continue
+		var share: float = _plant.cut[id]
+		var gone := beyond(id, share)
+		for one in gone:
+			if one != limb:
+				all.erase(one)
+				_by_id.erase(one.id)
+		if share <= STUB_FROM:
+			all.erase(limb)
+			_by_id.erase(id)
+			continue
+		var points := PackedVector3Array([limb.points[0]])
+		var left := share * limb.length()
+		for i in range(1, limb.points.size()):
+			var piece := limb.points[i - 1].distance_to(limb.points[i])
+			points.append(limb.points[i - 1].lerp(limb.points[i], minf(left / maxf(piece, 1e-6), 1.0)))
+			left -= piece
+			if left <= 0.0:
+				break
+		limb.whole = limb.points
+		limb.points = points
+		limb.left = share
+		limb.is_new = _plant.regrows.get(id, 0.0) == Cutting.NEW_ONE
+		for one in all:
+			if one.parent == id:
+				one.at = minf(one.at / share, 1.0)
+
+
+# Whatever is beyond a notch leans over at that, or is falling (Cutting).
+func _lean_over() -> void:
+	for id: int in _plant.tipped:
+		var limb := find(id)
+		var tipped: Vector4 = _plant.tipped[id]
+		if limb == null or tipped.w <= 0.0:
+			continue
+		var hinge := limb.point_at(tipped.x)
+		var to := Vector2(tipped.y, tipped.z)
+		var gone := beyond(id, tipped.x)
+		var ids := PackedInt32Array()
+		for one in gone:
+			ids.append(one.id)
+		var on := carriers() if not fruits.is_empty() else PackedInt32Array()
+		for i in range(fruits.size()):
+			if on[i] in ids and (on[i] != id or fruits[i].z > hinge.z):
+				fruits[i] = tip_over(fruits[i], hinge, to, tipped.w)
+		var bent := PackedVector3Array()
+		var done := 0.0
+		for i in range(limb.points.size()):
+			if i > 0:
+				var piece := limb.points[i - 1].distance_to(limb.points[i])
+				if done < tipped.x * limb.length() and done + piece >= tipped.x * limb.length():
+					bent.append(hinge)
+				done += piece
+			bent.append(tip_over(limb.points[i], hinge, to, tipped.w) if done > tipped.x * limb.length() else limb.points[i])
+		for one in gone:
+			if one != limb:
+				for i in range(one.points.size()):
+					one.points[i] = tip_over(one.points[i], hinge, to, tipped.w)
+		limb.points = bent
+
+
+# Where a place gets to if everything around this hinge has tipped over to that side by so much, in radians. Toward the end it slides off the stub,
+# and nothing gets into the ground. The shader of the plants has the same (plant.gdshader).
+static func tip_over(place: Vector3, hinge: Vector3, to: Vector2, angle: float) -> Vector3:
+	var ahead := Vector2(place.x - hinge.x, place.y - hinge.y).dot(to)
+	var up := place.z - hinge.z
+	var by := to * (ahead * cos(angle) + up * sin(angle) - ahead)
+	return Vector3(place.x + by.x, place.y + by.y, maxf(hinge.z * (1.0 - smoothstep(PI / 3.0, PI / 2.0, angle)) + up * cos(angle) - ahead * sin(angle), 0.02))
 
 
 # --- What several of them have in common ------------------------------------------------------------
@@ -201,7 +369,7 @@ func _add_leaf(part: Part, number: int, from: Vector2, way: float, length: float
 	var root := parent.point_at(at) if parent != null else Vector3.ZERO
 	if root.distance_to(points[0]) > HAS_STALK_FROM:
 		points.push_front(root)
-	return _add(part, number, points, length * 0.3, parent, at)
+	return _add(part, number, points, length * LEAF_HALF[_plant.species], parent, at)
 
 
 # A blossom, or whatever is as flat and lies as high, on the tip of its stalk.

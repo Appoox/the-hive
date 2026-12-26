@@ -201,10 +201,10 @@ func _let_spoil(world: World, dt: float) -> void:
 
 
 func _bring_new_ones(surface: SurfaceSim, dt: float, rng: Rng, year: float) -> void:
-	while surface.drops.size() < drop_count:
+	while surface.drops.filter(func(drop: SurfaceSim.FoodSource) -> bool: return not drop.is_sap).size() < drop_count:
 		_new_drop(surface, rng)
 	for drop in surface.drops:
-		if drop.crumbs == 0:
+		if drop.crumbs == 0 and not drop.is_sap:
 			_drop_due += dt
 			if _drop_due >= drop_interval:
 				_drop_due = 0.0
