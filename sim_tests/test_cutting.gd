@@ -200,6 +200,16 @@ func test_the_piece_can_be_let_fall_and_taken_up_again():
 	assert_true(surface.snippets.is_empty())
 
 
+func test_whoever_the_player_leaves_lets_go_of_the_piece():
+	_up_on(Plant.Species.SUNFLOWER, Limbs.Part.LEAF, 5, 0.5)
+	_arc(150.0)
+	assert_eq(ant.carried, Ant.Carried.SNIPPET)
+	for i in range(30):
+		world.tick(TickInput.away())
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+	assert_eq(surface.snippets.size(), 1)
+
+
 func test_a_leaf_comes_again():
 	var plant := _up_on(Plant.Species.GRASS, Limbs.Part.LEAF, 4, 0.4)
 	_arc(150.0)
