@@ -397,7 +397,10 @@ const SLIDERS := {
 			["frost", "draught_takes", 1.0, 30.0, 0.5, " s/tile"],
 			["frost", "draught_loses", 0.0, 0.1, 0.002, "/tile"],
 			["frost", "ant_warms", 0.0, 0.1, 0.002, ""],
+		],
+		"thaw": [
 			["frost", "thaws_in", 5.0, 240.0, 5.0, " s"],
+			["frost", "gone_in", 5.0, 300.0, 5.0, " s"],
 		],
 		"stiff": [
 			["frost", "larva_dies_in", 10.0, 300.0, 5.0, " s"],

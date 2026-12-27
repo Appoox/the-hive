@@ -221,12 +221,13 @@
     "winter_speed": 0.75
   },
   "frost": {
-    "_comment": "Winter in the nest (DESIGN.md §10.6). The frost gets creeps_down tiles deeper into the ground every minute. Cold air comes in much faster through every shaft that is open: it takes draught_takes seconds for each tile of its way, and is draught_loses warmer after each, on a scale from 0 to 1 on which it is frozen from 0.5 on. Each ant makes the place around it ant_warms warmer. When it is cut off, a chamber is warm again after thaws_in seconds, more or less. A larva dies after larva_dies_in seconds in the frost, and ants get stiff there, down to stiff_speed times their speed. When it has been frozen inside for closes_after seconds workers begin to close the shafts that the player has left open. Each takes closes_in seconds.",
+    "_comment": "Winter in the nest (DESIGN.md §10.6). The frost gets creeps_down tiles deeper into the ground every minute. Cold air comes in much faster through every shaft that is open: it takes draught_takes seconds for each tile of its way, and is draught_loses warmer after each, on a scale from 0 to 1 on which it is frozen from 0.5 on. Each ant makes the place around it ant_warms warmer. When it is cut off, a chamber is warm again after thaws_in seconds, more or less. In spring there is no frost left in the ground after gone_in seconds, however deep it was. A larva dies after larva_dies_in seconds in the frost, and ants get stiff there, down to stiff_speed times their speed. When it has been frozen inside for closes_after seconds workers begin to close the shafts that the player has left open. Each takes closes_in seconds.",
     "creeps_down": 1.5,
     "draught_takes": 3.0,
     "draught_loses": 0.006,
     "ant_warms": 0.004,
-    "thaws_in": 45.0,
+    "thaws_in": 20.0,
+    "gone_in": 30.0,
     "larva_dies_in": 60.0,
     "stiff_speed": 0.2,
     "closes_after": 60.0,

@@ -20,7 +20,7 @@ func before_each():
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["weather"]["first_rain"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
-	tuning["frost"].merge({"creeps_down": 1.5, "draught_takes": 4.0, "draught_loses": 0.01, "ant_warms": 0.0, "thaws_in": 20.0, "larva_dies_in": 60.0,
+	tuning["frost"].merge({"creeps_down": 1.5, "draught_takes": 4.0, "draught_loses": 0.01, "ant_warms": 0.0, "thaws_in": 20.0, "gone_in": 30.0, "larva_dies_in": 60.0,
 		"stiff_speed": 0.2, "closes_after": 1e9, "closes_in": 10.0}, true)
 	tuning["snow"].merge({"lasts_out": 60.0, "sun_helps": 1.5, "dark_share": 0.5, "dies_after": 100.0, "wakes_in": 6.0, "burden_speed": 0.75, "covers_in": 40.0,
 		"smells_from": 2.0, "strokes": 3}, true)
@@ -79,6 +79,30 @@ func test_frost_creeps_down_from_the_top_and_deep_chambers_stay_warm():
 	assert_true(frost.is_frozen(Vector2(3.5, 0.5)), "the ground at the top is hard")
 	assert_eq(frost.at(Vector2(3.5, 8.5)), 0.0)
 	assert_eq(frost.at(nest.nursery), 0.0)
+
+
+# Until v0.11 four of the ten minutes of spring were over before the last chamber was warm: "hive still frozen though winter has passed".
+func test_in_spring_the_frost_is_gone_soon_however_deep_it_was():
+	_winter()
+	world.frost().front = 15.0
+	world.frost().deepest = 15.0
+	_tick(60.0)
+	assert_true(world.frost().is_frozen(nest.nursery))
+	world.daytime.days = 4
+	world.daytime.hour = 0.0
+	_tick(1.0)
+	assert_eq(world.seasons().current(), Seasons.Season.SPRING)
+	var after := 1.0
+	while after < 300.0 and nest.ants.any(func(ant: Ant) -> bool: return world.frost().is_frozen(ant.position)):
+		_tick(1.0)
+		after += 1.0
+	assert_lt(after, 60.0, "nobody sits in the frost any more after %d seconds" % after)
+	_tick(60.0)
+	for index in range(world.frost().felt.size()):
+		if world.frost().felt[index] >= Frost.FROZEN:
+			fail_test("It is still frozen in tile %d" % index)
+			return
+	assert_eq(world.frost().front, 0.0)
 
 
 func test_cold_air_comes_in_fast_by_an_open_shaft():

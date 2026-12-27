@@ -11,7 +11,7 @@ extends RefCounted
 const NOT_KEPT: Array[String] = ["_air_tiles", "_air_from", "_air_by", "_air_is_for"]
 # The keys this class reads from the "frost" section of data/tuning.json: those that must be above 0, and
 # those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["draught_takes", "thaws_in", "larva_dies_in", "stiff_speed", "closes_in"]
+const ABOVE_ZERO: Array[String] = ["draught_takes", "thaws_in", "gone_in", "larva_dies_in", "stiff_speed", "closes_in"]
 const ZERO_OR_MORE: Array[String] = ["creeps_down", "draught_loses", "ant_warms", "closes_after"]
 # It is worked out anew once in so many seconds.
 const LOOKS_EVERY := 1.0
@@ -19,10 +19,10 @@ const LOOKS_EVERY := 1.0
 # too cold for the brood to stay, a little earlier.
 const FROZEN := 0.5
 const TOO_COLD := 0.4
-# In the ground, the way from where it is as cold as outside to where nothing is to be felt of it, in tiles. And how much
-# faster than it came the frost goes away from there in spring.
+# In the ground, the way from where it is as cold as outside to where nothing is to be felt of it, in tiles. And below which share of the cold of winter
+# outside it goes away again: that is when the sign at the top changes to spring.
 const SOFT := 2.0
-const THAWS_FASTER := 3.0
+const THAWS_BELOW := 0.55
 # An ant warms every place that is no further from it than this, in tiles, and all of them together by no more than that.
 const WARMS := 2.0
 const MOST_WARMTH := 0.5
@@ -42,8 +42,9 @@ var cold := PackedFloat32Array()
 var felt := PackedFloat32Array()
 var is_any := false
 var changes := 0
-# How deep the frost has got in the ground, in tiles.
+# How deep the frost has got in the ground, in tiles, and how deep it was at most in this winter.
 var front := 0.0
+var deepest := 0.0
 # In how many tiles inside the nest it is frozen because of each entrance, by its ID. And whether the air from there gets
 # to the brood, the queen or a store, 1 or 0.
 var let_in := PackedInt32Array()
@@ -57,6 +58,8 @@ var draught_loses := 0.0
 # How much one ant warms the place around it. How long it takes until a chamber is warm again, in seconds.
 var ant_warms := 0.0
 var thaws_in := 1.0
+# How long it takes in spring until there is no frost left in the ground, in seconds, however deep it is.
+var gone_in := 1.0
 # How long a larva lives in the frost, in seconds, and how fast an ant is that is quite stiff, as a share.
 var larva_dies_in := 1.0
 var stiff_speed := 1.0
@@ -101,10 +104,13 @@ func update(world: World, dt: float) -> void:
 	if not is_on:
 		return
 	var outside := world.seasons().cold()
-	if outside > 0.0:
+	if outside >= THAWS_BELOW or (outside > 0.0 and world.seasons().current() != Seasons.Season.SPRING):
 		front += creeps_down / 60.0 * dt * outside
+		deepest = front
 	else:
-		front = maxf(front - creeps_down / 60.0 * dt * THAWS_FASTER, 0.0)
+		# Until v0.11 it went as slowly as it had come, and four of the ten minutes of spring were over before the last chamber was warm.
+		outside = 0.0
+		front = maxf(front - maxf(deepest, front) / gone_in * dt, 0.0)
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
