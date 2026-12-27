@@ -543,6 +543,26 @@ const SLIDERS := {
 			["resin", "wanted", 0, 4, 1, ""],
 		],
 	},
+	"flight": {
+		"hill": [
+			["flight", "after_rain", 10.0, 900.0, 10.0, " s"],
+			["flight", "waits_for", 10.0, 600.0, 10.0, " s"],
+			["flight", "males", 0, 20, 1, ""],
+			["flight", "mates_in", 0.5, 20.0, 0.5, " s"],
+		],
+		"wings": [
+			["flight", "flies_at", 4.0, 25.0, 0.5, " tiles/s"],
+			["flight", "flight_turns", 0.5, 8.0, 0.1, " rad/s"],
+			["flight", "flies_for", 10.0, 300.0, 5.0, " s"],
+		],
+		"bird": [
+			["flight", "bird_every", 0.0, 60.0, 1.0, " s"],
+			["flight", "bird_speed", 5.0, 30.0, 0.5, " tiles/s"],
+			["flight", "bird_turns", 0.0, 6.0, 0.1, " rad/s"],
+			["flight", "bird_stoops", 0.0, 30.0, 1.0, " tiles"],
+			["flight", "bird_catches", 0.0, 3.0, 0.1, " tiles"],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with

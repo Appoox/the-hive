@@ -396,6 +396,8 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			continue  # Those are up to Brood and Defence, or are eating.
 		if ant.plant_id >= 0:
 			continue  # It is up on a plant (Climbing).
+		if ant.altitude > 0.0:
+			continue  # She is in the air (Swarming).
 		var before := ant.position
 		if litter != null and litter.is_dragging(ant) and not ant.is_steered:
 			litter.drag(ant, self, movement, dt)

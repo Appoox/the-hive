@@ -62,6 +62,11 @@ enum Type {
 	LADYBIRD_FLED,  # An ant has bitten a ladybird, and it flies off.
 	HUNTER_THROWN,  # An ant has thrown the larva of one off a plant.
 	ROOF_LAID,      # An ant has laid a piece of the roof around an entrance.
+	QUEEN_MATED,    # A young queen has mated on the hill, and can fly now.
+	QUEEN_TOOK_OFF,
+	QUEEN_LANDED,
+	BIRD_CAME,      # A bird has seen her. It begins here.
+	QUEEN_CAUGHT,   # And it has got her.
 }
 
 var type: Type

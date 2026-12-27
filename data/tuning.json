@@ -386,6 +386,21 @@
     "queens": 2,
     "founding_time": 90.0
   },
+  "flight": {
+    "_comment": "How a young queen flies off (DESIGN.md §8.7). She comes out of the nest when a rain has stopped no more than after_rain seconds ago. On the hill as many winged males as `males` says have gathered, and she mates there: that takes mates_in seconds. Your button for going on as her is there for waits_for seconds, and then she flies by herself. By your thumb she flies flies_at tiles a second, turns flight_turns radians a second at most, and has to land after flies_for seconds. A BIRD comes for her bird_every seconds after she has taken off, more or less, and again as long after it has gone. Its shadow glides over the land at bird_speed tiles a second and turns bird_turns radians a second at most. From bird_stoops tiles away it stoops, straight to where she will be if she does not turn. If it gets as close to her as bird_catches tiles she is dead.",
+    "after_rain": 150.0,
+    "waits_for": 120.0,
+    "males": 6,
+    "mates_in": 4.0,
+    "flies_at": 11.0,
+    "flight_turns": 2.6,
+    "flies_for": 60.0,
+    "bird_every": 11.0,
+    "bird_speed": 14.0,
+    "bird_turns": 2.5,
+    "bird_stoops": 22.0,
+    "bird_catches": 0.8
+  },
   "daughter_start": {
     "_comment": "The nest that a young queen has founded, by the time one can go there (DESIGN.md §8.7). It has a single chamber, like small_start, and then these values take the place of those in the sections of the same name. With three ants, as in small_start, the first worm killed the queen in all of four colonies that nobody looked after. With these they lived, but hardly grew.",
     "colony": {

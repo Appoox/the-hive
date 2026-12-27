@@ -42,6 +42,8 @@ var loose_meat := PackedVector2Array()
 var remains: Array[Remains] = []
 # Ants that are stiff from the cold (Snow). They are not among `ants`, because they do nothing.
 var stiff: Array[Ant] = []
+# Ants of other colonies: males that have come for a young queen (Swarming), and workers that hunt one (Founding). Their ids are below -1.
+var strangers: Array[Ant] = []
 # Husks and the like that nobody has any use for (Waste).
 var waste: Array[Waste.Piece] = []
 # Where small stones lie about that ants can lay on a hill (Paving). Goes up whenever one has come or gone.

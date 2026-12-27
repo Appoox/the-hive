@@ -320,6 +320,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.foods().get(name))
 	for name in ["rain_every", "rain_lasts", "clouds_before", "scent_in_rain", "outings_in_rain", "softens", "soaks_down", "dries_in", "runs_in", "wall", "seeps", "drowns_in", "rots", "washes_off", "overgrown_in", "puddles", "in_puddle", "falls_in"]:
 		users[name] = func(): return float(_driver.world.weather().get(name))
+	for name in Swarming.ABOVE_ZERO + Swarming.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.swarming().get(name))
 	for name in Frost.ABOVE_ZERO + Frost.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.frost().get(name))
 	for name in Waste.ABOVE_ZERO + Waste.ZERO_OR_MORE:

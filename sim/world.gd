@@ -26,6 +26,8 @@ const LAYS_DOWN_FOR := 0.4
 # A new entrance that is no further than this from where a worm has opened the ground is the worm's, in tiles.
 const HOLE_IS_THERE := 1.5
 const FIRST_AGES := Vector2(0.05, 0.25)
+# Ants of other colonies have ids from here on down. -1 is nobody.
+const FIRST_STRANGER := -2
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -55,6 +57,8 @@ var queens_from := 0
 var queens_wanted := 0
 var flown := 0
 var kin_side := 1
+# How many have died on their flight, or before they had a nest.
+var queens_lost := 0
 # What will be told about it when it is over.
 var chronicle := Chronicle.new()
 # What is in this game. That stays as it is until the end.
@@ -96,6 +100,7 @@ var _closing: Closing
 var _rng: Rng
 var _events: Array[SimEvent] = []
 var _next_ant_id := 0
+var _next_stranger_id := FIRST_STRANGER
 
 
 # Builds a world from the parsed nest map and the whole parsed tuning.json.
@@ -144,7 +149,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 		return null
 	world._brood = Brood.new()
 	world._nursing = Nursing.new()
-	world._swarming = Swarming.new()
+	world._swarming = Swarming.from_dict(tuning.get("flight", {}))
 	world._alarm = Alarm.from_dict(pheromone_tuning)
 	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
 	if world._raids != null:
@@ -152,7 +157,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
 	world._messenger = Messenger.from_dict(tuning.get("combat", {})) if world._defence != null else null
 	world._closing = Closing.from_dict(tuning["nestwork"])
-	if world._alarm == null or world._messenger == null or world._closing == null:
+	if world._alarm == null or world._messenger == null or world._closing == null or world._swarming == null:
 		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
@@ -343,7 +348,7 @@ func tick(input: TickInput) -> void:
 	_brood.update(self, tick_seconds)
 	_wintering.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
-	_swarming.update(self, tick_seconds)
+	_swarming.update(self, tick_seconds, _rng)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
 	_sharing.update(self, tick_seconds)
@@ -418,7 +423,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
 			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -443,6 +448,7 @@ func retune(tuning: Dictionary) -> bool:
 	_messenger.retune(tuning["combat"])
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
+	_swarming.retune(tuning.get("flight", {}))
 	_eating.retune(tuning.get("eating", {}))
 	var had_foods := _foods.is_on
 	_foods.retune(tuning.get("foods", {}))
@@ -707,6 +713,10 @@ func nursing() -> Nursing:
 	return _nursing
 
 
+func swarming() -> Swarming:
+	return _swarming
+
+
 func messenger() -> Messenger:
 	return _messenger
 
@@ -768,6 +778,9 @@ func _apply_input(input: TickInput) -> void:
 	if input.go_on:
 		go_on_as(_handling.other_to_go_on_as(ant, self))
 		return  # Whatever else the thumb says is for the next one, from the next tick on.
+	if input.fly and _swarming.offered(self) != null:
+		go_on_as(_swarming.offered(self))
+		return
 	if input.alarm:
 		_alarm.raise(ant, self)
 
@@ -1036,6 +1049,18 @@ func welcome(ant: Ant, place: Vector2, larva: Colony.Larva) -> void:
 	if larva != null:
 		colony.adopt(larva)
 		larva.carrier_id = ant.id
+
+
+# A bird has caught the young queen, or strangers have killed her. Nothing is left of her.
+func lose_young_queen(queen: Ant) -> void:
+	queens_lost += 1
+	_die(queen, true)
+
+
+# The id of the next ant that is none of this colony.
+func take_stranger_id() -> int:
+	_next_stranger_id -= 1
+	return _next_stranger_id + 1
 
 
 # The player goes on here as whoever is nearest to the entrance.

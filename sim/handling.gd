@@ -55,6 +55,8 @@ enum Deed {
 	PUT_DOWN_NEEDLES,
 	LAY_ROOF,        # Needles, a leaf or a piece of one, onto the hill around an entrance (Roof).
 	FOUND_NURSERY,   # Laying a larva down in another chamber that has room for the brood. From then on all of it lies there.
+	TAKE_OFF,        # For a young queen on her wings (Swarming).
+	LAND,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -99,6 +101,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
 	if ant.insect_id >= 0:
 		return Deed.LET_GO
+	if ant.caste == Ant.Caste.WINGED:
+		return world.swarming().deed_for(ant)
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.aphids().larva_near(ant, world) != null:
@@ -242,6 +246,10 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 func _do(deed: Deed, ant: Ant, world: World) -> void:
 	var scene := world.scenes[ant.scene_id]
 	match deed:
+		Deed.TAKE_OFF:
+			world.swarming().take_off(ant, world)
+		Deed.LAND:
+			world.swarming().land(ant)
 		Deed.TAKE_LARVA:
 			var larva := world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach)
 			world.brood().take(ant, larva)

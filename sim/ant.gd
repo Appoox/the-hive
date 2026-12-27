@@ -12,8 +12,9 @@ extends RefCounted
 # the workers that carry them.
 enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS, NEEDLES }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
-# WINGED is a young queen before she has flown off (Swarming).
-enum Caste { WORKER, SOLDIER, WINGED }
+# WINGED is a young queen before she has flown off (Swarming), and until she has a nest of her own (Founding). A MALE has come from
+# another nest to mate with her, and is none of this colony.
+enum Caste { WORKER, SOLDIER, WINGED, MALE }
 # What it is doing (DESIGN.md §7.3). An ant in one of the last seventeen does not go about its
 # own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing, Aphids and Roof say what
 # it does.
@@ -315,6 +316,13 @@ var age := 0.0
 var life := 0.0
 # How long a young queen has been in the air, in seconds.
 var flight := 0.0
+# How high up she is, in tiles, and a male too: 0 on the ground. How fast she flies, in tiles a second, how much strength her wings still have, from 1 to 0,
+# whether she is on her way down, and how far she has got with mating, from 0 to 1 (Swarming).
+var altitude := 0.0
+var air_speed := 0.0
+var wing_strength := 1.0
+var is_landing := false
+var mated := 0.0
 
 
 func _init(ant_id: int) -> void:

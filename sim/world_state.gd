@@ -91,6 +91,7 @@ static func _classes() -> Dictionary:
 		"Thieves": [Thieves, []],
 		"Thief": [Thieves.Thief, []],
 		"Swarming": [Swarming, []],
+		"Bird": [Swarming.Bird, []],
 		"Eating": [Eating, []],
 		"Foods": [Foods, []],
 		"Insect": [Insect, [0, Insect.Kind.BEETLE, Vector2.ZERO, 1, 0.0]],

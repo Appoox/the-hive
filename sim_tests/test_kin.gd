@@ -22,11 +22,13 @@ func before_each():
 	tuning["day"]["night_share"] = 0.0
 	tuning["kin"]["queens_from"] = 5
 	tuning["kin"]["founding_time"] = 5.0
+	tuning["flight"].merge({"after_rain": 1e9, "waits_for": 2.0, "mates_in": 1.0}, true)
 	_build()
 
 
 func _build() -> void:
 	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+	world.swarming().since_rain = 0.0  # They come out after a rain.
 	kin = Kin.of(world, tuning)
 
 

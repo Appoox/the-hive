@@ -31,6 +31,8 @@ var act := false
 var alarm := false
 # Whether the button for going on as another ant has been tapped since the last tick.
 var go_on := false
+# Whether the button with the wings has been tapped since the last tick: the player goes on as the young queen (Swarming).
+var fly := false
 # Sends the next worm at once, for trying things out (tools/colony_overlay.gd).
 var send_worm := false
 # The same for rain, and for the next season.
