@@ -80,7 +80,9 @@ list, say so instead of building it.
 25. **No text anywhere.** Numbers only. The game's name on the splash screen is the
     one exception, decided on 25 December 2026. Since 27 December 2026 there is
     another: a word below each sign on the page where one chooses what is in a game
-    (`DESIGN.md` §15.9), so that a friend knows what it is.
+    (`DESIGN.md` §15.9), so that a friend knows what it is. And a third was decided on
+    the same day, after playing: a small book in the pause, with one or two short
+    sentences on each page (`DESIGN.md` §15.10).
 26. **No minimap.**
 27. **No messenger ants.** Entrance glow is the only off-screen signal.
     Decided on 25 December 2026: an ant comes to fetch you when there is alarm at home

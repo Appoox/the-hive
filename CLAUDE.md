@@ -276,6 +276,16 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [ ] Item 3 — play it
 - [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10)
 
+**After playing 0.10.13** (`DESIGN.md` §15.10, a table of all fourteen points), before the rivals:
+
+- [x] Item 5 — faults: roofs and stones that were gone at the entrance, trails that stayed for a quarter of an hour (`sim/pheromone_field.gd`), frost that stayed far into spring (`sim/frost.gd`)
+- [x] Item 6 — workers that dig nearly as fast as you, and tunnels of yours that are as level as theirs (`sim/movement.gd`, `DESIGN.md` §4.2)
+- [x] Item 7 — eggs, larvae and pupae painted anew (`game/brood_pictures.gd`, `DESIGN.md` §11.3)
+- [ ] Item 8 — a small book in the pause, and a hand for each new thing
+- [ ] Item 9 — chambers as in nature: seeds near the top, the brood deep down, like comes to like, and a queen who follows the brood
+- [ ] Item 10 — rain that ants run from, and water that they swim in, with the brood on a raft
+- [ ] Item 11 — winter, still to be asked about
+
 After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
