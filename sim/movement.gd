@@ -420,7 +420,7 @@ func walk(ant: Ant, share: float, dt: float, ground: SurfaceSim = null) -> void:
 	var way := Vector2.from_angle(ant.bearing)
 	var rise := ground.rise(ant.position, way) if ground != null else 0.0
 	ant.is_climbing = rise != 0.0
-	var distance := full_speed(ant) * share * dt * (climbing_speed(rise) if rise != 0.0 else 1.0) * (ground.pace_at(ant.position) if ground != null else 1.0)
+	var distance := full_speed(ant) * share * dt * (climbing_speed(rise) if rise != 0.0 else 1.0) * (ground.pace_at(ant.position) if ground != null else 1.0) * ant.rushes
 	ant.position += way * distance
 	ant.stride_left -= distance
 

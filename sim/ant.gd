@@ -311,6 +311,11 @@ var shares_with := -1
 var is_giving := false
 # How fast it is, as a share of what it can do: less than 1 when it is faint with hunger.
 var vigour := 1.0
+# How fast it walks outside because of rain, as a share: faster if it runs home, and slower if it is the player's and wet. How wet that is, from 0 to 1. And whether
+# it was the rain that sent it home, so that it goes out again afterward (Shower).
+var rushes := 1.0
+var wet := 0.0
+var fled_rain := false
 # Whether it is the queen that it is going to feed (Nursing).
 var serves_queen := false
 # How old it is, and how old it gets if nothing happens to it, both in seconds. 0 if it does not

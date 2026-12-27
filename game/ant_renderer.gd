@@ -52,6 +52,12 @@ const FRESH_EARTH_SHADE := 0.45
 # What it has in its jaws, in body lengths: how large a crumb or a lump of spoil is, half
 # across. A larva is as large as where it lies (BroodPictures).
 const CRUMB_RADIUS := 0.13
+# WET. Rain leaves drops on the player's ant (Shower): where each sits, in body lengths from its middle to its head and to its right, and how large it gets. They
+# come one after the other as it gets wetter. Colours of a drop, of its edge, and of the light in it.
+const WET_AT: Array[Vector3] = [Vector3(-0.31, 0.05, 0.06), Vector3(0.06, -0.03, 0.045), Vector3(-0.2, -0.06, 0.042), Vector3(0.31, 0.04, 0.036), Vector3(-0.41, -0.03, 0.038)]
+const WET := Color(0.62, 0.8, 0.94, 0.62)
+const WET_EDGE := Color(0.16, 0.26, 0.36, 0.75)
+const WET_LIGHT := Color(1.0, 1.0, 1.0, 0.92)
 # A larva does not hold its head up while it is carried: so much less, in radians.
 const CARRIED_BENT := -0.4
 # The player's ant is marked in a colour that nothing else has (DESIGN.md §7.4): an
@@ -302,6 +308,7 @@ class DrawnAnt:
 	var is_sprout := false  # Whether what it has for the larvae is a seed that has sprouted.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
+	var wet := 0.0  # From rain, from 0 to 1.
 	var brood: BroodPictures.Look = null  # Of the larva that it carries, or the egg or the pupa.
 	var is_marked: bool  # the player's
 	# Whether it rakes back earth now, how far round its front feet are, and whether it faces
@@ -390,6 +397,7 @@ func _process(delta: float) -> void:
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
 			drawn.brood = BroodPictures.Look.of(ant.larva, driver.world.colony)
+		drawn.wet = ant.wet if drawn.is_marked else 0.0
 		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
 		drawn.number = ant.id
 		drawn.stick_length = ant.stick_length
@@ -624,6 +632,8 @@ func _draw_all() -> void:
 		_draw_ant(drawn, length_px, drawn.tint)
 		if drawn.full > SHOWS_FROM:
 			_draw_crop(drawn, length_px)
+		if drawn.wet > 0.0:
+			_draw_wet(drawn, length_px)
 		if drawn.is_raking:
 			_draw_raked_earth(drawn, length_px)
 		if drawn.carried != Ant.Carried.NOTHING:
@@ -735,6 +745,19 @@ func _draw_ant(drawn: DrawnAnt, length_px: float, tint: Color, edge_px := 0.0) -
 			points.append(footing.seen(point))
 		draw_polyline(points, tint, _shape.leg_width(edge_px) * footing.larger(), true)
 	draw_mesh(_shape.mesh(AntShape.without_legs(drawn.look), edge_px), null, footing.of_body(length_px), tint)
+
+
+# Drops of rain on its back.
+func _draw_wet(drawn: DrawnAnt, length_px: float) -> void:
+	var on := drawn.footing.of_body(length_px) if drawn.footing != null and not drawn.footing.is_level() else Transform2D.IDENTITY
+	for i in range(WET_AT.size()):
+		var large := WET_AT[i].z * length_px * smoothstep(0.0, 1.0, drawn.wet * WET_AT.size() - i)
+		if large < 0.4:
+			continue
+		var at := on * (Vector2(WET_AT[i].x, WET_AT[i].y) * length_px)
+		draw_circle(at, large, WET_EDGE, true, -1.0, true)
+		draw_circle(at, large * 0.84, WET, true, -1.0, true)
+		draw_circle(at + Vector2(-0.28, -0.32) * large, large * 0.3, WET_LIGHT, true, -1.0, true)
 
 
 # The shadow of an ant on the surface. It begins at its feet, and is the further off the higher that

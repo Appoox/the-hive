@@ -158,6 +158,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | In the game | The real one | Our change |
 |---|---|---|
+| Ants run home when it begins to rain, and some let go of what they carry | Leaf-cutting ant *Atta cephalotes*: [ran home up to 30 percent faster when drops fell on the plants beside its trail](https://www.sciencenews.org/article/leaf-cutter-ants-pick-pace-when-they-sense-rain), and wet ants, or ones with wet loads, often dropped them | |
 | Few go out in the rain | Leaf-cutting ant *Atta cephalotes*: [stops, among other things because wet loads are heavy](https://link.springer.com/article/10.1007/s00040-018-0605-z) | |
 | A wall of earth keeps the water out | Five kinds of ant on a flood plain in South America: [build one after heavy rain](https://pmc.ncbi.nlm.nih.gov/articles/PMC3059759), and it works | Ours build it by accident, from what they dig, and mend it after a flood |
 | Wet soil is easier to dig | Leaf-cutting ant *Atta vollenweideri*: [digs faster the moister the clay is](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3991694/) | |

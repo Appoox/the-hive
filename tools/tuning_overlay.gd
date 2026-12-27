@@ -341,6 +341,13 @@ const SLIDERS := {
 			["weather", "scent_in_rain", 1.0, 120.0, 1.0, " s"],
 			["weather", "outings_in_rain", 0.0, 1.0, 0.05, "x"],
 		],
+		"wet ants": [
+			["shower", "hurries", 1.0, 2.0, 0.03, "x"],
+			["shower", "drops_load", 0.0, 1.0, 0.05, ""],
+			["shower", "wet_in", 1.0, 60.0, 1.0, " s"],
+			["shower", "wet_pace", 0.2, 1.0, 0.05, "x"],
+			["shower", "dry_in", 1.0, 60.0, 1.0, " s"],
+		],
 		"mud": [
 			["weather", "softens", 0.1, 1.0, 0.05, "x"],
 			["weather", "soaks_down", 0.0, 60.0, 1.0, " tiles"],

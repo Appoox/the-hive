@@ -188,7 +188,7 @@
     "rain_lasts": 45.0,
     "clouds_before": 25.0,
     "scent_in_rain": 12.0,
-    "outings_in_rain": 0.3,
+    "outings_in_rain": 0.1,
     "softens": 0.5,
     "soaks_down": 12.0,
     "dries_in": 120.0,
@@ -205,6 +205,15 @@
     "in_puddle": 0.4,
     "falls_in": 2.5
   },
+  "shower": {
+    "_comment": "What rain does to the ants outside (DESIGN.md §10.5). Whoever is not steered runs home, hurries times as fast as usual, and a share drops_load of those that carry food lets go of it when it begins. The player's ant is soaked after wet_in seconds of hard rain, and walks wet_pace times as fast then. Under leaves or in the nest it is dry again after dry_in seconds.",
+    "hurries": 1.33,
+    "drops_load": 0.25,
+    "wet_in": 8.0,
+    "wet_pace": 0.6,
+    "dry_in": 10.0
+  },
+
   "seasons": {
     "_comment": "The year (DESIGN.md §10.6). A season lasts `days` days with their nights and changes at sunrise, and a new colony begins in season number begins_in: 0 is spring, 1 summer, 2 autumn, 3 winter. It rains spring_rain, summer_rain and autumn_rain times as often as the weather section says, and in winter it snows winter_snow times as often. In spring food grows back spring_growth times as fast, because nothing is left after the winter, and in autumn autumn_growth times. In summer insects and drops come summer_insects times as fast. In winter nothing grows, nobody goes out, no worm and no thieves come, and the queen does not lay. Ants get hungry winter_hunger times as fast then, but outside in the snow cold_drains times as fast, and there they walk winter_speed times as fast.",
     "days": 1.0,

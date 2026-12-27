@@ -286,7 +286,9 @@ func _joins(ant: Ant, nest: NestSim, rng: Rng) -> bool:
 func settle(ant: Ant, rng: Rng) -> void:
 	ant.state = Ant.State.IDLE
 	ant.stride_left = stride
-	ant.discouraged_left = discouraged_time * rng.float_between(0.5, 1.5)
+	# Rain says nothing about whether there is any food.
+	ant.discouraged_left = discouraged_time * rng.float_between(0.5, 1.5) if not ant.fled_rain else 0.0
+	ant.fled_rain = false
 
 
 # Sends an idle ant out along a trail. If there are several entrances it goes by how
