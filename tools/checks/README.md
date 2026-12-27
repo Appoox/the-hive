@@ -16,6 +16,10 @@ ones can only be compared if they come from here too. When a change to the game 
 of the scripts, mend it along with the change. A touch check that breaks off in the middle has
 "0 failed" as well, so `touch.sh` says "BROKEN" then, and shows the script error.
 
+Drawing takes nine tenths of the time without a graphics card. So `touch.sh` draws nothing
+unless pictures are asked for (`out=<dir>`), or a check looks at them itself. All the checks by
+touch together take three to four minutes that way, three side by side.
+
 ## Setting up
 
 Run these in a folder outside the repository:

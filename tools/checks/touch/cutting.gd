@@ -5,8 +5,10 @@ func ok(yes: bool, what: String, seen = "") -> void:
 	checks += 1; failed += 0 if yes else 1
 	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
 func frames(n: int) -> void: for i in range(n): await process_frame
+# Nothing is drawn but for a picture. That takes a third of the time.
 func shot(name: String) -> void:
-	if out != "": await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	if out == "": return
+	RenderingServer.render_loop_enabled = true; await frames(3); root.get_texture().get_image().save_png("%s/%s.png" % [out, name]); RenderingServer.render_loop_enabled = false
 func k() -> float: return root.get_visible_rect().size.y / root.size.y
 func finger(index: int, pressed: bool, at: Vector2) -> void: var e := InputEventScreenTouch.new(); e.index = index; e.pressed = pressed; e.position = at / k(); Input.parse_input_event(e)
 func slide(at: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = 0; e.position = at / k(); Input.parse_input_event(e)
@@ -39,11 +41,11 @@ func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame
-	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10); RenderingServer.render_loop_enabled = false
 	# The hands only come in a game that began with the start picture.
 	if FileAccess.file_exists(Hands.MEMORY_PATH): DirAccess.remove_absolute(Hands.MEMORY_PATH)
 	var hands := Hands.new(); hands.driver = view._driver; hands.tile_render_size = view._tile_size; hands.deed_button = view._deed_button; hands.alarm_button = view._alarm_button; hands.caste_button = view._caste_button; view._hands = hands; view._thumb_buttons.get_parent().add_child(hands)
-	world = view._driver.world; world.raids().next_in = 1e9; world.weather().next_in = 1e9; world.climbing().fetchers = 0.0; world.cutting().helpers = 0.0; var s := world.surface; var p := s.plants; s.obstacles.clear(); s._note_all_tiles(); p.all.clear(); p.changes += 1; s.insects.clear()
+	world = view._driver.world; world.raids().next_in = 1e9; world.weather().next_in = 1e9; world.climbing().fetchers = 0.0; world.cutting().helpers = 0.0; world.nectar().is_on = false; world.aphids().is_on = false; var s := world.surface; var p := s.plants; s.obstacles.clear(); s._note_all_tiles(); p.all.clear(); p.changes += 1; s.insects.clear()
 	for source in s.sources: source.crumbs = 0
 	var ant: Ant = view._driver.possessed_ant(); var home: Vector2 = s.entrances[0].place; world.daytime.days = 1; world.daytime.hour = 0.3; await frames(5)
 	var plant := p.add(Plant.Species.SUNFLOWER, home + Vector2(9.0, 5.0)); plant.grown = 1.0; plant.leaves = 1.0

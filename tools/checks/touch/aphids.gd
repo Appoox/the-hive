@@ -5,8 +5,10 @@ func ok(yes: bool, what: String, seen = "") -> void:
 	checks += 1; failed += 0 if yes else 1
 	print("%s  %s%s" % ["ok  " if yes else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
 func frames(n: int) -> void: for i in range(n): await process_frame
+# Nothing is drawn but for a picture. That takes a third of the time.
 func shot(name: String) -> void:
-	if out != "": await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	if out == "": return
+	RenderingServer.render_loop_enabled = true; await frames(3); root.get_texture().get_image().save_png("%s/%s.png" % [out, name]); RenderingServer.render_loop_enabled = false
 func k() -> float: return root.get_visible_rect().size.y / root.size.y
 func finger(index: int, pressed: bool, at: Vector2) -> void: var e := InputEventScreenTouch.new(); e.index = index; e.pressed = pressed; e.position = at; Input.parse_input_event(e)
 func on_button() -> Vector2: return view._deed_button.get_global_rect().get_center() / k()
@@ -23,7 +25,7 @@ func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame
-	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10)
+	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10); RenderingServer.render_loop_enabled = false
 	world = view._driver.world; world.raids().next_in = 1e9; world.weather().next_in = 1e9; world.thieves().next_in = 1e9; world.climbing().fetchers = 0.0; world.climbing().is_on = true; var s := world.surface; var p := s.plants; var aphids := world.aphids()
 	aphids.wild = 0.0; aphids.hunters_every = 0.0; aphids.guards = 0.0; aphids.eaten = 0.0; world.nectar().is_on = false; s.obstacles.clear(); s._note_all_tiles(); s.litter.lying.clear()
 	for source in s.sources: source.crumbs = 0
