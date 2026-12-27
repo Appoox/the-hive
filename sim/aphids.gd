@@ -853,7 +853,7 @@ func _send_to(heap: Heap, to_fetch: bool, world: World) -> void:
 	var nest := world.nest
 	if world.defence().is_unsafe(world) or (to_fetch and nest.is_winter):
 		return
-	if to_fetch and world.living_ants().filter(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.APHID and not ant.is_steered).size() >= CARRY_OUT:
+	if to_fetch and world.living_ants().filter(func(one: Ant) -> bool: return one.carried == Ant.Carried.APHID and not one.is_steered).size() >= CARRY_OUT:
 		return
 	var ant: Ant = SpatialIndex.nearest_of(nest.ants, heap.place, INF, func(one: Ant) -> bool:
 		return not one.is_steered and one.state == Ant.State.IDLE and one.caste == Ant.Caste.WORKER and one.carried == Ant.Carried.NOTHING and one.busy_left <= 0.0 and one.is_on_surface() \

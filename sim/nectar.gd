@@ -65,9 +65,9 @@ func update(world: World, dt: float) -> void:
 			plant.nectar.resize(places)
 			for i in range(places):
 				plant.nectar[i] = plant.own(40 + i)
-		var has_some := year >= FROM and year < TO and plant.grown >= GROWN and plant.withered < 0.3 and not plant.is_dying
+		var is_time := year >= FROM and year < TO and plant.grown >= GROWN and plant.withered < 0.3 and not plant.is_dying
 		for i in range(places):
-			plant.nectar[i] = move_toward(plant.nectar[i], 1.0 if has_some else 0.0, LOOKS_EVERY / (back_in if has_some else DRIES_IN))
+			plant.nectar[i] = move_toward(plant.nectar[i], 1.0 if is_time else 0.0, LOOKS_EVERY / (back_in if is_time else DRIES_IN))
 
 
 # Whether any drop on this plant is there to drink.
