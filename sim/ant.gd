@@ -10,12 +10,12 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last fifteen does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing and Sharing say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last sixteen does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing and Aphids say what it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -38,6 +38,7 @@ enum State {
 	BRINGING_RESIN,  # On its way to a drop of resin, or to the store with it.
 	CLIMBING,        # On its way to a plant with ripe seeds, or up on it.
 	COMING_TO_DRINK,  # On its way to one that has brought something sweet home.
+	HERDING,          # Bringing aphids' eggs home, or young aphids out, or licking the eggs.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -227,9 +228,14 @@ var climbs_for := -1
 var seed_wanted := -1
 var climbs_to := -1
 var climbs_along := 0.0
-# Whether it climbs to go on gnawing at a stem instead (Cutting), or for something sweet (Nectar).
-var goes_cutting := false
-var goes_drinking := false
+# What it climbs for, and at a herd of aphids what it does there (Aphids).
+var errand := Climbing.Errand.SEED
+var shift := Aphids.Shift.DRINKS
+# How many of their eggs it carries, whether the meat in its jaws is a whole aphid, and for how long more it wipes its mouth because it has bitten a
+# ladybird, in seconds.
+var load_eggs := 0
+var is_load_aphid := false
+var wipes_left := 0.0
 # While it slices through a leaf (Cutting): how far the thumb has gone round that the ant has not followed yet, in radians, above 0 for clockwise,
 # for how long there has been nothing of that, in seconds, how far round the ant has cut, in radians, and whether it goes from back along the leaf
 # to ahead, 1, or the other way round, -1. Where that is on the leaf, as a share of its length, and at which edge, or 0 if it cuts right across.

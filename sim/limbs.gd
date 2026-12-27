@@ -256,6 +256,25 @@ func beyond(id: int, share: float) -> Array[Limb]:
 	return found
 
 
+# Where somebody is who has climbed so far from the ground on the way to a place on this limb, in tiles of a plant that is as large as it gets: on which
+# limb, by its id (x), how far along it (y), and whether that is the place where it wants to go (z), 1 or 0.
+func way_up(to: int, along: float, climbed: float) -> Vector3:
+	var chain: Array[Limb] = []
+	var one := find(to)
+	while one != null:
+		chain.push_front(one)
+		one = find(one.parent) if one.parent != -1 else null
+	for i in range(chain.size()):
+		var limb := chain[i]
+		var from := limb.joins_at if limb.parent != -1 else 0.0
+		var goal := along if i == chain.size() - 1 else chain[i + 1].at
+		var way := absf(goal - from) * limb.length()
+		if climbed < way:
+			return Vector3(limb.id, lerpf(from, goal, climbed / way), 0.0)
+		climbed -= way
+	return Vector3(to, along, 1.0)
+
+
 # Whether any of them is so near to this place, in tiles.
 func is_near(place: Vector3, within: float) -> bool:
 	for limb in all:
@@ -433,9 +452,9 @@ func _add_sunflower() -> void:
 		var up := (i + 0.6) / count
 		var length := wide * lerpf(0.98, 0.66, up) * lerpf(0.88, 1.0, own(i, 3))
 		# Dry leaves hang down.
-		var tip := up * tall * lerpf(1.0, 0.35, _plant.withered) - 0.1
+		var tip := up * tall * lerpf(1.0, 0.35, _plant.limpness()) - 0.1
 		var high := Vector2(up * tall * 0.86, maxf(tip, 0.1))
-		_add_leaf(Part.LEAF, i, Vector2.from_angle(turn + i * GOLDEN_ANGLE) * 0.06, turn + i * GOLDEN_ANGLE, length * lerpf(1.0, 0.72, _plant.withered), high, stem, high.x / tall)
+		_add_leaf(Part.LEAF, i, Vector2.from_angle(turn + i * GOLDEN_ANGLE) * 0.06, turn + i * GOLDEN_ANGLE, length * lerpf(1.0, 0.72, _plant.limpness()), high, stem, high.x / tall)
 	var from := Plant.BLOOMS[Plant.Species.SUNFLOWER]
 	if _plant.grown < Plant.BLOOMS_FROM or _year < from.x * 0.8:
 		return

@@ -458,6 +458,19 @@ const SLIDERS := {
 			["climbing", "sees_seeds_from", 0.5, 10.0, 0.5, " tiles"],
 			["climbing", "lets_fall", 0.0, 1.0, 0.05, ""],
 		],
+		"aphids": [
+			["aphids", "wild", 0, 12, 1, ""],
+			["aphids", "doubles_in", 20.0, 900.0, 10.0, " s"],
+			["aphids", "drop_in", 5.0, 600.0, 5.0, " s"],
+			["aphids", "guards", 0, 6, 1, ""],
+			["aphids", "eaten", 0.0, 1.0, 0.05, ""],
+		],
+		"aphids' harm": [
+			["aphids", "bears", 2, 60, 1, ""],
+			["aphids", "withers_in", 30.0, 1200.0, 30.0, " s"],
+			["aphids", "costs_seeds", 0.0, 1.0, 0.02, ""],
+			["aphids", "hunters_every", 0.0, 600.0, 15.0, " s"],
+		],
 		"cutting": [
 			["cutting", "arc_speed", 40.0, 600.0, 10.0, " °/s"],
 			["cutting", "half_moon", 0.1, 1.0, 0.05, " tiles"],

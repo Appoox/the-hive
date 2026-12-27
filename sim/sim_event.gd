@@ -57,6 +57,10 @@ enum Type {
 	STEM_LIES,      # It has hit the ground, with its tip here. The same.
 	SNIPPET_FELL,   # A piece of a leaf lies there now. From how high up, as for a seed.
 	WORM_CRUSHED,   # The stem of a plant has come down on the worm, here.
+	APHID_TAPPED,   # An ant drinks the drop of an aphid.
+	APHID_SETTLED,  # An ant has set one down on a plant.
+	LADYBIRD_FLED,  # An ant has bitten a ladybird, and it flies off.
+	HUNTER_THROWN,  # An ant has thrown the larva of one off a plant.
 }
 
 var type: Type

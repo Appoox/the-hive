@@ -704,10 +704,10 @@ func _call_helpers(world: World) -> void:
 	for plant in surface.plants.all:
 		if notch_to_go_on_with(plant) < 0:
 			continue
-		var there := surface.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.CLIMBING and ant.goes_cutting and ant.climbs_for == plant.id).size()
+		var there := surface.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.CLIMBING and ant.errand == Climbing.Errand.NOTCH and ant.climbs_for == plant.id).size()
 		if there >= roundi(helpers):
 			continue
 		var worker := SpatialIndex.nearest_of(surface.ants, plant.place, HELPS_FROM, func(ant: Ant) -> bool: return not ant.is_steered and ant.caste == Ant.Caste.WORKER \
 			and ant.state == Ant.State.FORAGING and ant.carried == Ant.Carried.NOTHING and ant.busy_left <= 0.0)
 		if worker != null:
-			world.climbing().send_to_notch(worker, plant)
+			world.climbing().send(worker, plant, Climbing.Errand.NOTCH)

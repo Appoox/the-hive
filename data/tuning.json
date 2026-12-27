@@ -290,6 +290,18 @@
     "_comment": "Drops of nectar on the leaves and stems of some plants (DESIGN.md §10.12), in spring and summer. Each fills an ant's crop once, and is there again back_in seconds later. Without this section there are none.",
     "back_in": 180.0
   },
+  "aphids": {
+    "_comment": "Aphids on the stems of plants (DESIGN.md §10.13). As long as there are fewer than `wild` herds some come by themselves in spring and summer, far from the nest. There are twice as many in a herd after doubles_in seconds, and each has a sweet drop ready every drop_in seconds: four fill an ant's crop. `guards` workers stay at a large herd and keep ladybirds off, one of which comes by every hunters_every seconds, or its larva. If the larvae of the colony lack meat a worker takes one home to eat with the chance `eaten` when she comes to drink. A large plant bears `bears` of them, and a small one fewer. With twelve of them it loses the share costs_seeds of its seeds, and with more than it bears it withers in withers_in seconds. Without this section there are none.",
+    "wild": 3,
+    "doubles_in": 120.0,
+    "drop_in": 90.0,
+    "guards": 2,
+    "eaten": 0.35,
+    "bears": 20,
+    "withers_in": 240.0,
+    "costs_seeds": 0.42,
+    "hunters_every": 75.0
+  },
   "cutting": {
     "_comment": "Cutting plants (DESIGN.md §10.11). On a leaf the thumb draws an arc, and the ant slices round with it, at arc_speed degrees a second at the most, until a half-moon comes off that is up to half_moon tiles from its middle to its edge. At a stem it gnaws by strokes: a sunflower's takes stem_strokes, thinner ones fewer, and wood more. A leaf comes again leaves_back_in seconds after it has been cut, and what lies about wilts in wilts_in seconds. Each cut takes root_costs times the share of the plant that is gone out of its root, which gets root_recovers back every spring; without any it dies. Where somebody has begun to gnaw `helpers` workers go on, at helper_strokes strokes a second each. Out of the stem of a sunflower `sap` ants can drink. If it falls on the worm that costs the worm `crushes` of its health and holds it down for pins_for seconds; thinner stems do less. Without this section nobody cuts anything.",
     "arc_speed": 100.0,

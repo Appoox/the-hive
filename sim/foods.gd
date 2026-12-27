@@ -276,6 +276,17 @@ func drink(ant: Ant, drop: SurfaceSim.FoodSource, colony: Colony) -> void:
 	fill_up(ant, colony)
 
 
+# How much something sweet fills a crop.
+func full_crop(colony: Colony) -> float:
+	return drink_crumbs * colony.food_per_crumb()
+
+
+# She takes only this share of that, from an aphid.
+func sip(ant: Ant, colony: Colony, share: float) -> void:
+	ant.crop = maxf(ant.crop, minf(ant.crop + full_crop(colony) * share, full_crop(colony)))
+	ant.has_drunk = true
+
+
 func fill_up(ant: Ant, colony: Colony) -> void:
 	ant.crop = maxf(ant.crop, drink_crumbs * colony.food_per_crumb())
 	ant.has_drunk = true

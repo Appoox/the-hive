@@ -58,6 +58,8 @@ var picked := PackedInt32Array()
 var leaves := 1.0
 var withered := 0.0
 var is_dying := false
+# How much too many aphids have taken out of it, from 0 to 1 (Aphids). At 1 it dies.
+var sucked := 0.0
 # How many winters it has lived through.
 var winters := 0
 # What somebody has cut off it (Cutting). Of each limb that has been cut through, by its id (Limbs): how much of it is left, as a share of its
@@ -128,6 +130,11 @@ func stature() -> float:
 
 func height() -> float:
 	return HEIGHTS[species] * grown * stature()
+
+
+# How limp it is, from 0 to 1: dry, or because aphids have drunk too much of it.
+func limpness() -> float:
+	return maxf(withered, sucked * 0.6)
 
 
 # How thick its stem is, from the middle to the side, in tiles, as far as anybody has to walk around it.

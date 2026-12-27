@@ -9,6 +9,10 @@
 class_name Climbing
 extends RefCounted
 
+# What a worker climbs a plant for: a ripe seed, a stem that somebody has begun to gnaw at (Cutting), a drop of nectar (Nectar), aphids (Aphids), or to
+# set down one of those that it has in its jaws.
+enum Errand { SEED, NOTCH, NECTAR, HERD, SETTLE }
+
 # What WorldState leaves out: what plants look like is worked out again as somebody climbs one.
 const NOT_KEPT: Array[String] = ["_limbs", "_limbs_for"]
 # The keys this class reads from the "climbing" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
@@ -131,7 +135,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		if ant.plant_id != NOBODY and ant.fall_speed <= 0.0:
 			_settle(ant, limbs_of(plant, world), plant)
 	for id: int in _limbs.keys():
-		if not world.surface.ants.any(func(ant: Ant) -> bool: return ant.plant_id == id):
+		if not world.surface.ants.any(func(ant: Ant) -> bool: return ant.plant_id == id) and not world.surface.hunters.any(func(one: Aphids.Hunter) -> bool: return one.plant_id == id and not one.is_off):
 			_limbs.erase(id)
 			_limbs_for.erase(id)
 
@@ -267,8 +271,7 @@ func _fall_on(ant: Ant, world: World, dt: float) -> void:
 
 func _leave(ant: Ant) -> void:
 	ant.plant_id = NOBODY
-	ant.goes_cutting = false
-	ant.goes_drinking = false
+	ant.errand = Errand.SEED
 	ant.is_slicing = false
 	ant.arc_due = 0.0
 	ant.drag_on = Vector2.ZERO
@@ -488,7 +491,8 @@ func _send(world: World) -> void:
 	var surface := world.surface
 	if fetchers < 1.0 or surface.is_winter or world.weather().pours() > 0.0:
 		return
-	if surface.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.CLIMBING).size() >= roundi(fetchers):
+	# Those who look after aphids stay up there for long, and are not counted.
+	if surface.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.CLIMBING and ant.errand < Errand.HERD).size() >= roundi(fetchers):
 		return
 	for ant in surface.ants:
 		if ant.is_steered or ant.state != Ant.State.FORAGING or ant.carried != Ant.Carried.NOTHING or ant.caste != Ant.Caste.WORKER:
@@ -496,20 +500,20 @@ func _send(world: World) -> void:
 		for plant: Plant in surface.plants.near(ant.position, sees_seeds_from):
 			# If there are ripe seeds as well some go for those and some for the nectar.
 			var is_sweet := world.nectar().has_some(plant) and carries(plant) and world.foods().is_thirsty(ant, world.colony) and (ant.id % 2 == 0 or not is_ripe(plant, world))
-			if (is_sweet or is_ripe(plant, world)) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING):
+			if (is_sweet or is_ripe(plant, world)) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING and other.errand < Errand.HERD):
 				ant.state = Ant.State.CLIMBING
 				ant.climbs_for = plant.id
-				ant.goes_drinking = is_sweet
+				ant.errand = Errand.NECTAR if is_sweet else Errand.SEED
 				ant.work_left = PATIENCE
 				ant.seed_wanted = -1
 				return
 
 
-# This one goes up to where somebody has begun to gnaw at a stem, and goes on there (Cutting).
-func send_to_notch(ant: Ant, plant: Plant) -> void:
+# This one goes up this plant for something else than a seed.
+func send(ant: Ant, plant: Plant, errand: Errand) -> void:
 	ant.state = Ant.State.CLIMBING
 	ant.climbs_for = plant.id
-	ant.goes_cutting = true
+	ant.errand = errand
 	ant.work_left = PATIENCE
 	ant.seed_wanted = -1
 
@@ -519,17 +523,16 @@ func _walk_there(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
 	var plant := surface.plants.find(ant.climbs_for)
 	ant.work_left -= dt
-	if plant == null or ant.work_left <= 0.0 or ant.carried != Ant.Carried.NOTHING or not _is_worth_it(ant, plant, world):
+	if plant == null or ant.work_left <= 0.0 or (ant.carried != Ant.Carried.NOTHING and ant.errand != Errand.SETTLE) or not _is_worth_it(ant, plant, world):
 		ant.state = Ant.State.RETURNING if ant.has_food() or ant.work_left <= 0.0 else Ant.State.FORAGING
-		ant.goes_cutting = false
-		ant.goes_drinking = false
+		ant.errand = Errand.SEED
 		return
 	var off := plant.place - ant.position
 	if off.length() <= maxf(plant.stem() + Plants.HALF_ANT + BESIDE_STEM, GETS_ON_WITHIN):
 		get_on(ant, plant, world)
-		if ant.plant_id != NOBODY and ant.goes_drinking:
+		if ant.plant_id != NOBODY and ant.errand == Errand.NECTAR:
 			_choose_drop(ant, limbs_of(plant, world), plant)
-		elif ant.plant_id != NOBODY and not ant.goes_cutting:
+		elif ant.plant_id != NOBODY and ant.errand == Errand.SEED:
 			_choose_seed(ant, limbs_of(plant, world), plant, rng)
 		return
 	ant.wanted_bearing = off.angle()
@@ -539,9 +542,14 @@ func _walk_there(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 
 # Whether what it climbs for is still there.
 func _is_worth_it(ant: Ant, plant: Plant, world: World) -> bool:
-	if ant.goes_cutting:
-		return Cutting.notch_to_go_on_with(plant) >= 0
-	return world.nectar().has_some(plant) if ant.goes_drinking else is_ripe(plant, world)
+	match ant.errand:
+		Errand.NOTCH:
+			return Cutting.notch_to_go_on_with(plant) >= 0
+		Errand.NECTAR:
+			return world.nectar().has_some(plant)
+		Errand.HERD, Errand.SETTLE:
+			return world.aphids().is_worth_it(ant, plant, world)
+	return is_ripe(plant, world)
 
 
 # The drop of nectar that is lowest down.
@@ -581,29 +589,37 @@ func _choose_seed(ant: Ant, limbs: Limbs, plant: Plant, rng: Rng) -> void:
 # One tick of a worker on a plant: up to its seed, and down again.
 func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world: World, rng: Rng) -> void:
 	ant.work_left -= dt
-	var at := Cutting.notch_to_go_on_with(plant) if ant.goes_cutting and ant.work_left > 0.0 else NOBODY
+	if ant.errand >= Errand.HERD:
+		if world.aphids().goes_on(ant, limbs, plant, speed, dt, world, rng):
+			return
+		ant.errand = Errand.SEED
+		ant.seed_wanted = -1  # Down again.
+	var at := Cutting.notch_to_go_on_with(plant) if ant.errand == Errand.NOTCH and ant.work_left > 0.0 else NOBODY
 	if at != NOBODY and limbs.find(at) != null:
 		# Up to right below the notch, so that this is before its jaws.
-		if _goes_toward(ant, limbs, plant, at, maxf(plant.notches[at].x - Cutting.JAWS_AHEAD / (limbs.find(at).length() * plant.grown), 0.0), speed * dt):
+		if goes_toward(ant, limbs, plant, at, maxf(plant.notches[at].x - Cutting.JAWS_AHEAD / (limbs.find(at).length() * plant.grown), 0.0), speed * dt):
 			ant.limb_way = 1
 			ant.work_left = maxf(ant.work_left, PATIENCE / 2.0)
 			world.cutting().gnaw(ant, limbs, plant, world.cutting().helper_strokes * dt, world)
 		return
-	ant.goes_cutting = false
+	if ant.errand == Errand.NOTCH:
+		ant.errand = Errand.SEED
 	var is_going_down := ant.carried != Ant.Carried.NOTHING or ant.seed_wanted < 0 or ant.work_left <= 0.0 or limbs.find(ant.climbs_to) == null
 	if is_going_down:
-		if _goes_toward(ant, limbs, plant, -1, 0.0, speed * dt):
+		if ant.busy_left > 0.0:
+			return
+		if goes_toward(ant, limbs, plant, -1, 0.0, speed * dt):
 			_get_off(ant, plant, Vector2.from_angle(rng.float_between(-PI, PI)), world)
 			world.foraging().take_over(ant)  # Home with what it has, or on with the search.
 		return
 	if ant.busy_left > 0.0:
 		return  # It drinks.
-	if not _goes_toward(ant, limbs, plant, ant.climbs_to, ant.climbs_along, speed * dt):
+	if not goes_toward(ant, limbs, plant, ant.climbs_to, ant.climbs_along, speed * dt):
 		return
-	if ant.goes_drinking:
+	if ant.errand == Errand.NECTAR:
 		if ant.seed_wanted < plant.nectar.size() and plant.nectar[ant.seed_wanted] >= 1.0:
 			world.nectar().drink(ant, ant.seed_wanted, world)
-		ant.goes_drinking = false
+		ant.errand = Errand.SEED
 		ant.seed_wanted = -1
 		return
 	if not ant.seed_wanted in plant.hanging():
@@ -621,7 +637,7 @@ func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world
 
 # Moves an ant toward a place on another limb, or down to the ground if that is -1. Returns whether it is there. Every limb leads down to the
 # one that it grows out of, so it goes down until it is on the way there, and then up.
-func _goes_toward(ant: Ant, limbs: Limbs, plant: Plant, to: int, along: float, distance: float) -> bool:
+func goes_toward(ant: Ant, limbs: Limbs, plant: Plant, to: int, along: float, distance: float) -> bool:
 	var chain: Array[Limbs.Limb] = []
 	var one := limbs.find(to) if to != -1 else null
 	while one != null:

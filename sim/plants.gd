@@ -66,6 +66,8 @@ const RUNS := Vector2(0.9, 1.6)
 const HALF_OF_INSECTS := 8.0
 const BESIDE_FLOWER := Vector2(0.6, 2.4)
 const TRIES := 60
+# A plant has got over what aphids have taken out of it after so many seconds.
+const SUCKED_FOR := 300.0
 # How large a square is of the grid that knows who stands near whom, in tiles.
 const SQUARE := 3.0
 # What is left of the food that comes from nowhere, once so many plants of a kind carry seeds: half of it.
@@ -283,6 +285,7 @@ func _live(plant: Plant, world: World, is_time: bool, rng: Rng) -> void:
 		plant.dark_for = plant.dark_for + LOOKS_EVERY if plant.light < dies_below else maxf(plant.dark_for - LOOKS_EVERY, 0.0)
 		if plant.dark_for >= withers_in or _is_undermined(plant, world.surface):
 			plant.is_dying = true
+	plant.sucked = maxf(plant.sucked - LOOKS_EVERY / SUCKED_FOR, 0.0)
 	var is_cold := seasons.is_on and seasons.share(Seasons.Season.WINTER) > 0.4
 	if plant.lives_on():
 		plant.leaves = move_toward(plant.leaves, 0.0 if is_cold else 1.0, LOOKS_EVERY / LEAVES_IN)
@@ -303,7 +306,8 @@ func _carry(plant: Plant, world: World, rng: Rng) -> void:
 		return
 	plant.has_carried = true
 	plant.picked.clear()
-	plant.full = roundi(carries * Plant.SEEDS[plant.species] * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ))
+	plant.full = roundi(carries * Plant.SEEDS[plant.species] * lerpf(1.0, rich_ground, plant.rich) * plant.grown * rng.float_between(1.0 - seeds_differ, 1.0 + seeds_differ) \
+		* world.aphids().seeds_left(plant, world.surface))
 	plant.seeds = plant.full
 	if not plant.cut.is_empty():
 		world.cutting().leave_out_seeds(plant, world)

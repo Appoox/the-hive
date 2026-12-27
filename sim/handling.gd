@@ -46,6 +46,11 @@ enum Deed {
 	GIVE_SIP,        # Something sweet from its crop: to the queen, to larvae or to an ant beside it (Sharing).
 	TAKE_SNIPPET,    # A piece of a leaf that has been cut off (Cutting).
 	PUT_DOWN_SNIPPET,
+	TAKE_APHID,      # To set it down on another plant (Aphids), or in the nest as food.
+	PUT_DOWN_APHID,
+	THROW_OFF,       # The larva of a ladybird, off the plant.
+	TAKE_APHID_EGGS,
+	PUT_DOWN_APHID_EGGS,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -92,6 +97,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.LET_GO
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
+		if world.aphids().larva_near(ant, world) != null:
+			return Deed.THROW_OFF
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
 		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else Deed.NONE
@@ -127,11 +134,19 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.STICK_RESIN if is_in_nest and ant.position.distance_to(world.nest.store_near(ant.position).place) <= granary_reach else Deed.PUT_DOWN_RESIN
 	if ant.carried == Ant.Carried.SNIPPET:
 		return Deed.PUT_DOWN_SNIPPET
+	if ant.carried == Ant.Carried.APHID:
+		return Deed.PUT_DOWN_APHID
+	if ant.carried == Ant.Carried.APHID_EGGS:
+		return Deed.PUT_DOWN_APHID_EGGS
 	if ant.plant_id >= 0:
 		# Up on a plant there is nothing but what hangs there. Whatever it has in its jaws it may let fall from up there.
+		if world.aphids().larva_near(ant, world) != null:
+			return Deed.THROW_OFF
 		if world.climbing().seed_near(ant, world) >= 0:
 			return Deed.TAKE_FOOD
-		return Deed.DRINK if world.nectar().near(ant, world) >= 0 and world.foods().is_thirsty(ant, world.colony) else Deed.NONE
+		if world.nectar().near(ant, world) >= 0 and world.foods().is_thirsty(ant, world.colony):
+			return Deed.DRINK
+		return _at_herd(ant, world)
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
 	if world.sharing().taker_for(ant, world) != Sharing.Taker.NOBODY:
@@ -154,6 +169,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.TAKE_WASTE
 		if world.cutting().piece_near(world.surface, ant.position) != null and world.seasons().snow < 0.5:
 			return Deed.TAKE_SNIPPET
+		if Aphids.stray_near(ant.position, world.surface, take_reach) != null:
+			return Deed.TAKE_APHID
 		if world.resin().is_in_reach(world.surface, ant.position):
 			return Deed.TAKE_RESIN
 		if world.paving().has_one_at(ant.position, world.surface, take_reach) and world.seasons().snow < 0.5:
@@ -173,6 +190,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_RESIN
 	if world.paving().has_one_at(ant.position, world.nest, take_reach):
 		return Deed.TAKE_PEBBLE
+	var heap := Aphids.heap_near(world.nest, ant.position, granary_reach)
+	if heap != null:
+		return Deed.TAKE_APHID if heap.young > 0 else Deed.TAKE_APHID_EGGS
 	var is_at_dirt := world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach)
 	# While there is danger, closing the tunnel is what matters.
 	if is_at_dirt and not world.nest.is_alarmed and not world.raids().is_about():
@@ -231,8 +251,27 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.cutting().take(ant, world.surface)
 		Deed.PUT_DOWN_SNIPPET:
 			world.cutting().let_go(ant, world)
+		Deed.DRINK when ant.plant_id >= 0 and world.nectar().near(ant, world) < 0:
+			world.aphids().tap(ant, world.aphids().near(ant, world), world)
 		Deed.DRINK when ant.plant_id >= 0:
 			world.nectar().drink(ant, world.nectar().near(ant, world), world)
+		Deed.TAKE_APHID when ant.plant_id >= 0:
+			world.aphids().take(ant, world.aphids().near(ant, world))
+		Deed.TAKE_APHID when scene == world.nest:
+			world.aphids().take_young(ant, Aphids.heap_near(world.nest, ant.position, granary_reach))
+		Deed.TAKE_APHID:
+			world.surface.strays.erase(Aphids.stray_near(ant.position, world.surface, take_reach))
+			ant.carried = Ant.Carried.APHID
+		Deed.PUT_DOWN_APHID when scene == world.surface:
+			world.aphids().settle(ant, world)
+		Deed.PUT_DOWN_APHID, Deed.PUT_DOWN_APHID_EGGS:
+			world.aphids().let_go(ant, world)
+		Deed.THROW_OFF:
+			world.aphids().throw_off(world.aphids().larva_near(ant, world), ant, world)
+		Deed.TAKE_APHID_EGGS when ant.plant_id >= 0:
+			world.aphids().take_eggs(ant, world.aphids().near(ant, world))
+		Deed.TAKE_APHID_EGGS:
+			world.aphids().take_from_heap(ant, Aphids.heap_near(world.nest, ant.position, granary_reach))
 		Deed.DRINK:
 			world.foods().drink(ant, world.surface.drop_near(ant.position, food_reach), world.colony)
 		Deed.TAKE_HOLD:
@@ -410,6 +449,19 @@ func _can_found_store(ant: Ant, nest: NestSim) -> bool:
 		return false
 	var ends := nest.floor_ends(ant.position)
 	return ends.y - ends.x >= STORE_FLOOR
+
+
+# What the button does at a herd of aphids: the ant drinks until its crop is full, or until none has a drop left. Then it takes up some of their
+# eggs, if there are any, or one of them.
+func _at_herd(ant: Ant, world: World) -> Deed:
+	var herd := world.aphids().near(ant, world)
+	if herd == null:
+		return Deed.NONE
+	if world.aphids().has_drop_for(ant, herd, world):
+		return Deed.DRINK
+	if herd.eggs > 0:
+		return Deed.TAKE_APHID_EGGS
+	return Deed.TAKE_APHID if herd.count >= 1.0 else Deed.NONE
 
 
 # What the crumb is of that the ant would take up here, for the button's sign.

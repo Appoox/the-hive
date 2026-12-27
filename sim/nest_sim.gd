@@ -219,6 +219,8 @@ var _top_cells_opened := 0
 var _errands: Array[Errand] = []
 # Where it is written down what has been dug, for the end. Null if nobody lives here.
 var chronicle: Chronicle
+# Where aphids' eggs lie that ants have brought in (Aphids).
+var egg_heaps: Array[Aphids.Heap] = []
 
 
 func _init(nest_terrain: Terrain) -> void:

@@ -17,7 +17,7 @@
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles` or `wounds` any more: that would draw over them. How to
+# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles`, `wounds` or `aphids` any more: that would draw over them. How to
 # replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
@@ -92,6 +92,8 @@ func _draw_all() -> void:
 		await _draw_square("pebbles.png", "pebble_pictures", 512)
 	if "wounds" in wanted:
 		await _draw_square("wounds.png", "wound_pictures", 512)
+	if "aphids" in wanted:
+		await _draw_square("aphids.png", "aphid_pictures", 1024)
 	if "guides" in wanted:
 		await _draw_guides()
 	if not wanted.is_empty():
@@ -139,7 +141,7 @@ func _draw_plants() -> void:
 	viewport.queue_free()
 
 
-# --- Small stones, and wounds in the bark -----------------------------------------------------------
+# --- Small stones, wounds in the bark, and aphids -----------------------------------------------------
 
 # A square picture of this name, as large as this, that one shader draws all of. Its size is not taken from the class that uses it, because
 # that needs the picture to be there already.

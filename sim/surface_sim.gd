@@ -137,6 +137,10 @@ var _twigs := {}
 # Where the bark of the pine is hurt, and resin comes out (Resin), and how many such wounds there have been so far.
 var wounds: Array[Resin.Wound] = []
 var wounds_opened := 0
+# The aphids on its plants, those who have come to eat them, and those that crawl over the ground to a plant (Aphids).
+var herds: Array[Aphids.Herd] = []
+var hunters: Array[Aphids.Hunter] = []
+var strays: Array[Aphids.Stray] = []
 # The trees at the edge of the map, or none, and what the "trees" section of data/tuning.json says about them: how far from the bark their
 # leaves reach, in tiles, how much of what may come from a tree lies under one, as a share, and how much of the light they take there.
 var trunks: Array[Trunk] = []
@@ -327,6 +331,12 @@ func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 		if drop.crumbs > 0 and food_smell_at(drop.position, place) > strongest:
 			strongest = food_smell_at(drop.position, place)
 			found = drop.position
+	for herd in herds if ant == null or ant.crop < thirsty_below else []:
+		# Aphids' drops smell as well, if there are enough of them.
+		var plant := plants.find(herd.plant_id) if herd.ready >= Aphids.DROPS_TO_FILL and plants != null else null
+		if plant != null and food_smell_at(plant.place, place) > strongest:
+			strongest = food_smell_at(plant.place, place)
+			found = plant.place
 	for insect in insects if ant == null or is_meat_wanted else []:
 		if insect.pieces > 0 and insect_smell_at(insect, place) > strongest:
 			strongest = insect_smell_at(insect, place)
