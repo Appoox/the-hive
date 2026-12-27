@@ -314,7 +314,7 @@ func test_whoever_is_further_up_comes_down_with_it():
 	other.perch = Vector3(0.5, 0.0, 2.5)
 	other.work_left = 60.0
 	other.seed_wanted = -1
-	plant.notches[0] = Vector3(0.1, 0.97, 1.0)
+	plant.notches[0] = Vector4(0.1, 0.97, 1.0, 0.0)
 	_strokes(1)
 	assert_true(other.fall_speed > 0.0 or other.plant_id == -1)
 
@@ -324,7 +324,7 @@ func test_it_takes_a_moment_to_fall_and_comes_down_on_the_side_of_the_notch():
 		_build()
 		var plant := _up_on(Plant.Species.SUNFLOWER, Limbs.Part.STEM, 0, 0.1)
 		ant.limb_side = side
-		plant.notches[0] = Vector3(0.1, 0.97, side)
+		plant.notches[0] = Vector4(0.1, 0.97, side, 0.0)
 		_strokes(1)
 		assert_true(cutting.is_falling(plant, 0))
 		var ticks := 0
@@ -342,7 +342,7 @@ func test_it_takes_a_moment_to_fall_and_comes_down_on_the_side_of_the_notch():
 func test_what_leans_over_takes_everybody_on_it_along():
 	var plant := _up_on(Plant.Species.SUNFLOWER, Limbs.Part.LEAF, 6, 0.5)
 	var before := ant.perch
-	plant.notches[0] = Vector3(0.1, 0.9, 1.0)
+	plant.notches[0] = Vector4(0.1, 0.9, 1.0, 0.0)
 	cutting._bend(plant, _limbs(plant).find(0), plant.notches[0])
 	world.tick(TickInput.new())
 	assert_gt(ant.perch.x, before.x + 0.3)
@@ -350,6 +350,60 @@ func test_what_leans_over_takes_everybody_on_it_along():
 	var stem := _limbs(plant).find(0)
 	assert_eq(stem.points.size(), 3, "it has a kink")
 	assert_almost_eq(stem.length(), Limbs.straight(plant, world).find(0).length(), 0.05)
+
+
+func test_workers_leave_the_last_bites_to_you_and_then_the_wind_comes():
+	tuning["cutting"]["helpers"] = 1
+	tuning["cutting"]["helper_strokes"] = 8.0
+	tuning["cutting"]["stands_for"] = 20.0
+	_build()
+	var plant := _up_on(Plant.Species.SUNFLOWER, Limbs.Part.STEM, 0, 0.1)
+	_strokes(9)
+	ant.plant_id = -1
+	ant.position = plant.place + Vector2(-20.0, 0.0)
+	_worker_near(plant)
+	for i in range(20 * 20):
+		world.tick(TickInput.away())
+	assert_almost_eq(plant.notches[0].y, Cutting.NEARLY, 0.01, "it leans over and waits")
+	assert_true(plant.cut.is_empty())
+	for i in range(25 * 20):
+		world.tick(TickInput.away())
+	assert_true(plant.cut.has(0), "and then it falls by itself")
+
+
+func test_a_stem_that_falls_on_the_worm_hurts_it_and_holds_it_down():
+	for beside: float in [0.0, 6.0]:
+		_build()
+		var plant := _up_on(Plant.Species.SUNFLOWER, Limbs.Part.STEM, 0, 0.1)
+		world.raids().send(world, world._rng)
+		var worm := world.raids().worm
+		var health := worm.health
+		worm.head.position = plant.place + Vector2(2.0, 1.5 + beside)
+		worm.path = PackedVector2Array([plant.place + Vector2(2.0, 5.5 + beside), plant.place + Vector2(2.0, 1.5 + beside)])
+		worm.path_scenes = PackedByteArray([1, 1])
+		worm.path[1].y = plant.place.y - 1.5 + beside
+		worm.head.position = worm.path[1]
+		worm.state = Worm.State.SEARCHING
+		plant.notches[0] = Vector4(0.1, 0.99, 1.0, 0.0)
+		plant.tipped[0] = Vector4(0.1, 1.0, 0.0, 1.5)
+		world.raids().worm.pinned_for = 0.0
+		_strokes(1)
+		for i in range(12):
+			world.tick(TickInput.new())
+		if beside > 0.0:
+			assert_eq(worm.health, health, "it lies beside it")
+			continue
+		assert_almost_eq(worm.health, health - 30.0 * plant.stature(), 8.0)
+		assert_gt(worm.pinned_for, 5.0)
+		assert_eq(worm.pinned_by, surface.obstacles[0])
+		var there := worm.head.position
+		for i in range(60):
+			world.tick(TickInput.new())
+		assert_eq(worm.head.position, there, "it cannot get away")
+		for i in range(20 * 8):
+			world.tick(TickInput.new())
+		assert_eq(worm.pinned_for <= 0.0 and worm.pinned_by == null, true)
+		assert_ne(worm.head.position, there, "but not for ever")
 
 
 func test_a_slight_notch_closes_again_and_a_deep_one_does_not():
@@ -390,7 +444,7 @@ func test_a_bush_grows_again_in_spring_but_the_third_time_it_dies():
 		assert_false(plant.is_dying, "before the %d. time" % (time + 1))
 		var limbs := _limbs(plant)
 		for limb in limbs.all.filter(func(one: Limbs.Limb) -> bool: return one.parent == -1):
-			plant.notches[limb.id] = Vector3(0.05, 1.0, 1.0)
+			plant.notches[limb.id] = Vector4(0.05, 1.0, 1.0, 0.0)
 			cutting._bend(plant, limb, plant.notches[limb.id])
 			cutting._break_off(plant, limb, world)
 		for i in range(50):
@@ -441,6 +495,20 @@ func test_a_worker_goes_on_where_you_have_begun():
 	_strokes(9)
 	ant.plant_id = -1
 	ant.position = plant.place + Vector2(-20.0, 0.0)
+	var one := _worker_near(plant)
+	var least := INF
+	for i in range(25 * 20):
+		world.tick(TickInput.away())
+		if one.plant_id == plant.id and plant.notches[0].y > 0.4:
+			least = minf(least, absf(one.perch.z + Cutting.JAWS_AHEAD - plant.notches[0].x * plant.height()))
+	assert_almost_eq(plant.notches[0].y, Cutting.NEARLY, 0.01)
+	assert_lt(least, 0.1, "it has its jaws in the notch")
+	assert_eq(one.plant_id, -1)
+	assert_ne(one.state, Ant.State.CLIMBING)
+
+
+# A worker that is looking for food close to this plant.
+func _worker_near(plant: Plant) -> Ant:
 	var one: Ant = world.nest.ants.filter(func(other: Ant) -> bool: return other.caste == Ant.Caste.WORKER)[0]
 	one.state = Ant.State.FORAGING
 	one.is_scouting = true
@@ -448,15 +516,7 @@ func test_a_worker_goes_on_where_you_have_begun():
 	one.search_left = 300.0
 	world.go_out(one)
 	one.position = plant.place + Vector2(2.5, 0.5)
-	for i in range(25 * 20):
-		world.tick(TickInput.away())
-		if plant.cut.has(0):
-			break
-	assert_true(plant.cut.has(0), "it is through")
-	for i in range(100):
-		world.tick(TickInput.away())
-	assert_eq(one.plant_id, -1)
-	assert_ne(one.state, Ant.State.CLIMBING)
+	return one
 
 
 # --- Everything else -----------------------------------------------------------------------------------------------------

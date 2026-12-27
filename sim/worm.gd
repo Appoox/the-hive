@@ -73,6 +73,9 @@ var is_on_trail := false
 var is_fighting := false
 var biters := 0
 var holds_against := 1
+# The stem of a plant that has come down on it (Cutting) holds it for so many more seconds.
+var pinned_for := 0.0
+var pinned_by: Obstacle
 # How much of it has gone into the ground, in tiles, and how long it has been dead. What is left
 # of it then, and for how long that has been fading away, in seconds.
 var sunk := 0.0

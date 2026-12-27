@@ -56,6 +56,7 @@ enum Type {
 	STEM_BROKE,     # And that has given way, and begins to fall. The id of the plant is in subject_id.
 	STEM_LIES,      # It has hit the ground, with its tip here. The same.
 	SNIPPET_FELL,   # A piece of a leaf lies there now. From how high up, as for a seed.
+	WORM_CRUSHED,   # The stem of a plant has come down on the worm, here.
 }
 
 var type: Type

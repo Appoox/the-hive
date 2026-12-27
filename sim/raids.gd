@@ -53,6 +53,8 @@ const EDGE := 0.6
 const FADES_FOR := 3.0
 # At so many places along its body ants get at it then.
 const PARTS := 9
+# At so many places along its body it is looked whether a stem lies on it: so close together that none fits in between.
+const LIES_UNDER := 28
 # HUNGER. A worm that has eaten less than this, in larvae, comes back. It never starves down there, but
 # has at least so many seconds left when it is up again, and one that has starved has less on it, by
 # so much, as a share.
@@ -315,6 +317,13 @@ func _go_on(world: World, dt: float, rng: Rng) -> void:
 		return
 	worm.bite_rest = maxf(worm.bite_rest - dt, 0.0)
 	_snap(world)
+	if worm.pinned_for > 0.0:
+		# Under the stem of a plant it can snap at whoever comes close, and that is all.
+		worm.pinned_for -= dt
+		if worm.pinned_for <= 0.0:
+			worm.pinned_by = null
+		_show_way(world)
+		return
 	# Soldiers that hang on to it hold it back, and enough of them hold it fast. If there are
 	# too few it goes on to where it was going, only more slowly, and eats what it finds there.
 	if worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING:
@@ -346,6 +355,22 @@ func _go_on(world: World, dt: float, rng: Rng) -> void:
 	if worm.state != Worm.State.SINKING:
 		worm.drag_body()
 	_show_way(world)
+
+
+# The stem of a plant has come down here (Cutting). If the worm lies under it, that costs it so much health and holds it down for so long, in
+# seconds. Returns whether it does.
+func crush(stem: Obstacle, harm: float, holds: float, world: World) -> bool:
+	if worm == null or not worm.is_alive() or worm.is_in_ground() or harm + holds <= 0.0:
+		return false
+	for part in worm.body(SceneSim.SceneId.SURFACE, LIES_UNDER):
+		var place := Vector2(part.x, part.y)
+		if stem.distance_to(place) <= worm.radius:
+			worm.health -= harm
+			worm.pinned_for = maxf(worm.pinned_for, holds)
+			worm.pinned_by = stem
+			world.report(SimEvent.Type.WORM_CRUSHED, SceneSim.SceneId.SURFACE, place, worm.id)
+			return true
+	return false
 
 
 # --- Out on the surface -------------------------------------------------------------------

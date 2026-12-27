@@ -287,8 +287,8 @@
     "lets_fall": 0.5
   },
   "cutting": {
-    "_comment": "Cutting plants (DESIGN.md §10.11). On a leaf the thumb draws an arc, and the ant slices round with it, at arc_speed degrees a second at the most, until a half-moon comes off that is up to half_moon tiles from its middle to its edge. At a stem it gnaws by strokes: a sunflower's takes stem_strokes, thinner ones fewer, and wood more. A leaf comes again leaves_back_in seconds after it has been cut, and what lies about wilts in wilts_in seconds. Each cut takes root_costs times the share of the plant that is gone out of its root, which gets root_recovers back every spring; without any it dies. Where somebody has begun to gnaw `helpers` workers go on, at helper_strokes strokes a second each. Out of the stem of a sunflower `sap` ants can drink. Without this section nobody cuts anything.",
-    "arc_speed": 200.0,
+    "_comment": "Cutting plants (DESIGN.md §10.11). On a leaf the thumb draws an arc, and the ant slices round with it, at arc_speed degrees a second at the most, until a half-moon comes off that is up to half_moon tiles from its middle to its edge. At a stem it gnaws by strokes: a sunflower's takes stem_strokes, thinner ones fewer, and wood more. A leaf comes again leaves_back_in seconds after it has been cut, and what lies about wilts in wilts_in seconds. Each cut takes root_costs times the share of the plant that is gone out of its root, which gets root_recovers back every spring; without any it dies. Where somebody has begun to gnaw `helpers` workers go on, at helper_strokes strokes a second each. They leave the last bites to the player, and if nobody comes the wind throws the plant over after stands_for seconds. Out of the stem of a sunflower `sap` ants can drink. If it falls on the worm that costs the worm `crushes` of its health and holds it down for pins_for seconds; thinner stems do less. Without this section nobody cuts anything.",
+    "arc_speed": 100.0,
     "half_moon": 0.4,
     "stem_strokes": 30.0,
     "leaves_back_in": 240.0,
@@ -297,7 +297,10 @@
     "root_recovers": 0.12,
     "helpers": 2,
     "helper_strokes": 1.5,
-    "sap": 3.0
+    "sap": 3.0,
+    "stands_for": 90.0,
+    "crushes": 30.0,
+    "pins_for": 8.0
   },
   "trees": {
     "_comment": "The oak and the pine at opposite edges of the surface (DESIGN.md §10.9). Their bark sticks out sticks_out tiles onto the map, and their leaves reach crown tiles further. Mushrooms and twigs that come from nowhere lie under a tree this often: falls_near, as a share. At the bark they take shade of the light, as a share, which makes plants grow more slowly there. Leaves fall leaves_far times as thickly far from the oak as they would without trees. Without this section there are no trees.",

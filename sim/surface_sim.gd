@@ -483,11 +483,12 @@ func let_twig_fall(rng: Rng) -> void:
 
 
 # The stem of a plant that has fallen lies there from here to there, so thick from the middle to the side.
-func lay_stem(from: Vector2, to: Vector2, half_width: float, is_wood: bool) -> void:
+func lay_stem(from: Vector2, to: Vector2, half_width: float, is_wood: bool) -> Obstacle:
 	var stem := Obstacle.new(Obstacle.Kind.TWIG, from, to, half_width)
 	stem.is_green = not is_wood
 	obstacles.append(stem)
 	_note_all_tiles()
+	return stem
 
 
 func _note_all_tiles() -> void:

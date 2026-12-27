@@ -62,7 +62,8 @@ var is_dying := false
 var winters := 0
 # What somebody has cut off it (Cutting). Of each limb that has been cut through, by its id (Limbs): how much of it is left, as a share of its
 # length. Of each leaf that half-moons have been cut out of: how far along it the middle of each is, on which side, -1 or 1, and how large it is,
-# as shares of its length. And of each stem that somebody has begun to gnaw at: how far along it, how deep, from 0 to 1, and on which side.
+# as shares of its length. And of each stem that somebody has begun to gnaw at: how far along it (x), how deep, from 0 to 1 (y), on which side (z),
+# and for how long it has been standing there, nearly through, in seconds (w).
 var cut := {}
 var bites := {}
 var notches := {}
