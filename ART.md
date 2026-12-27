@@ -140,6 +140,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | What is behind every button | `game/input/touch_control.gd` | `FILL_COLOUR` and others, in the file |
 | The hands that show strokes | `game/hud/hands.gd` | In the file |
 | The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |
+| The twelve signs on the page where one chooses what is in the game | `game/start/choice_sign.gd`. The sunflower, the aphids and the leaves are from `plants.png`, `aphids.png` and `thatch.png` | In the file. The words are there too, in `WORDS` |
 
 ### Putting a picture in the place of code
 

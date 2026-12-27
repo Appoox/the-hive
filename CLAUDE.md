@@ -262,7 +262,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 13 — cutting plants as real ants do: an arc of the thumb takes a half-moon out of a leaf, strokes gnaw through a stem until the plant falls over, with a buzz and sweet sap (`sim/cutting.gd`, `game/cut_shapes.gd`, `game/buzz.gd`, `DESIGN.md` §10.11)
 - [x] Item 14 — nectar on leaves and stems (`sim/nectar.gd`, `DESIGN.md` §10.12), and aphids: herds that workers tap for sweet drops and guard, ladybirds and larvae that eat them, one that you carry to another plant, eggs that are kept in the nest over the winter, and plants that suffer from them (`sim/aphids.gd`, `game/surface_view/herd_shape.gd`, §10.13)
 - [x] Item 15 — a roof for the hill, of needles, fallen leaves and what is cut, which workers lay: it keeps rain and cold out, is covered at night, and warms the larvae right below, so that it can pay off to move the brood up there (`sim/roof.gd`, `game/surface_view/roof_renderer.gd`, `DESIGN.md` §4.10). With it, worms whose strength is up to chance (`sim/raids.gd`, §9)
-- [ ] Item 16 — a third way to begin, where you choose what is in the game
+- [x] Item 16 — a third way to begin, where you choose what is in the game, on a page of twelve signs (`sim/choice.gd`, `game/start/choice_page.gd`, `DESIGN.md` §15.9)
 - [ ] Item 17 — play it
 
 After that comes v0.11, the new look: pictures of models made in Blender (`DESIGN.md` §15.10), then v0.12, a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
