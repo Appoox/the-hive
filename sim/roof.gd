@@ -21,6 +21,8 @@ const ZERO_OR_MORE: Array[String] = ["builders", "sheds", "insulates", "warms", 
 const RINGS := 3
 const AROUND := 14
 const PIECES := RINGS * AROUND
+# For every worker that is at it so many others have to be idle at home, so that somebody is left for whatever comes.
+const KEEPS_IDLE := 2
 # How much of a hill is roofed, as a share of the way from the hole to its foot, and how far at least, in tiles.
 const COVERS_HILL := 0.62
 const LEAST_REACH := 1.0
@@ -295,12 +297,13 @@ func _send(world: World) -> bool:
 	var nest := world.nest
 	if nest.is_winter or nest.is_alarmed or world.raids().is_about() or nest.outings < 0.5:
 		return false
-	if world.living_ants().filter(func(ant: Ant) -> bool: return ant.state == Ant.State.ROOFING and ant.roof_job == Job.BRINGS).size() >= roundi(builders):
+	var at_it := world.living_ants().filter(func(ant: Ant) -> bool: return ant.state == Ant.State.ROOFING and ant.roof_job == Job.BRINGS).size()
+	if at_it >= roundi(builders):
 		return false
 	for entrance in world.surface.entrances:
 		if entrance.is_fallen_in or entrance.is_worms or next_missing(entrance) < 0:
 			continue
-		var ant := _idle_worker_for(entrance, nest)
+		var ant := _spare_worker_for(entrance, nest, KEEPS_IDLE * (at_it + 1))
 		if ant == null or not _choose(ant, entrance, world):
 			continue
 		ant.state = Ant.State.ROOFING
@@ -326,10 +329,32 @@ func _send_to_hole(entrance: Entrance, world: World) -> void:
 	ant.work_left = PATIENCE
 
 
+# For the hole whoever is nearest. That is done in no time.
 static func _idle_worker_for(entrance: Entrance, nest: NestSim) -> Ant:
-	var ant := SpatialIndex.nearest_of(nest.ants, Vector2(entrance.x, 0.0), INF, func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and not one.is_steered \
-		and one.state == Ant.State.IDLE and one.carried == Ant.Carried.NOTHING and one.is_on_surface() and one.busy_left <= 0.0 and one.chill < 0.5 and one.hunger() < nest.hungry_from)
+	var ant := SpatialIndex.nearest_of(nest.ants, Vector2(entrance.x, 0.0), INF, _is_idle.bind(nest))
 	return ant if ant != null and nest.distance_to(entrance, ant) < INF else null
+
+
+# To bring pieces, one that would not have done anything else: as far as can be from all trails, and so many others are idle besides. Whoever idles where a
+# trail runs by goes out along that in a moment, and what it brings home counts for more than a roof.
+static func _spare_worker_for(entrance: Entrance, nest: NestSim, others: int) -> Ant:
+	var found: Ant = null
+	var idle := 0
+	var least := INF
+	for ant in nest.ants:
+		if not _is_idle(ant, nest):
+			continue
+		idle += 1
+		var scent := nest.forage_scent.at(ant.position)
+		if scent < least and nest.distance_to(entrance, ant) < INF:
+			least = scent
+			found = ant
+	return found if idle > others else null
+
+
+static func _is_idle(ant: Ant, nest: NestSim) -> bool:
+	return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and ant.is_on_surface() \
+		and ant.busy_left <= 0.0 and ant.chill < 0.5 and ant.hunger() < nest.hungry_from
 
 
 # What this worker brings next, and from where: whatever is nearest to the entrance. Returns whether there is anything.

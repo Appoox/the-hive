@@ -21,6 +21,8 @@ const OLD := 0.35
 const DARK := Color(0.55, 0.51, 0.47)
 const SHADOW_FALLS := Vector2(0.05, 0.07)
 const HIGHEST := 4.0
+# How much of it snow never covers, as a share.
+const STAYS_BARE := 0.62
 # Over the hole: so many pictures on a hole that is one tile wide to each side, and half of what one of them is wide, in tiles.
 const OVER_HOLE := 9.0
 const HALF_OVER_HOLE := 0.55
@@ -50,6 +52,7 @@ func _ready() -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("tile_px", tile_render_size)
+	material.set_shader_parameter("stays_bare", STAYS_BARE)
 
 
 # How the view has tipped (Tipping.relief), or how much snow lies.

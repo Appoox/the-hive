@@ -104,6 +104,18 @@ func test_a_worker_fetches_needles_and_lays_them():
 	assert_lte(world.living_ants().filter(func(one: Ant) -> bool: return one.state == Ant.State.ROOFING).size(), 1)
 
 
+func test_only_a_worker_to_spare_is_sent_and_the_one_furthest_from_any_trail():
+	var idle := nest.ants.filter(func(one: Ant) -> bool: return Roof._is_idle(one, nest))
+	assert_gt(idle.size(), 4)
+	nest.forage_scent.lay(nest.granary, 40.0)
+	for i in range(idle.size()):
+		world.movement().place(idle[i], nest.terrain, nest.floor_below(nest.nursery if i == 3 else nest.granary))
+	assert_same(Roof._spare_worker_for(nest.entrances[0], nest, 2), idle[3], "whoever is on a trail follows that sooner or later")
+	for i in range(idle.size() - 2):
+		idle[i].state = Ant.State.DIGGING
+	assert_null(Roof._spare_worker_for(nest.entrances[0], nest, 2), "two have to be left over")
+
+
 func test_leaves_that_lie_nearer_come_first():
 	roof.builders = 1.0
 	var place := entrance.place + Vector2(6.0, 2.0)
