@@ -247,10 +247,10 @@ func tear(place: Vector2, reach: float) -> void:
 
 # Grass spreads over whatever nobody has dropped anything on, by this share. `bare` are places that ants keep free of it, each as [x, y, how far around it],
 # in tiles: they bite off what comes up there.
-func grow(share: float, bare: Array[Vector3] = []) -> void:
+func grow(share: float, kept_bare: Array[Vector3] = []) -> void:
 	_make_room_for_grass()
 	var across := floori(width / float(CELLS_PER_TILE))
-	for place in bare:
+	for place in kept_bare:
 		var reach := ceili(place.z)
 		for y in range(floori(place.y) - reach, floori(place.y) + reach + 1):
 			for x in range(floori(place.x) - reach, floori(place.x) + reach + 1):

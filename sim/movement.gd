@@ -801,14 +801,14 @@ func _dig_gallery(ant: Ant, terrain: Terrain, seconds: float, side: float, floor
 
 # How deep down the floor is below an ant that digs into a wall, or INF if it is up on the wall and not at its foot.
 func _floor_at_foot(ant: Ant, terrain: Terrain) -> float:
-	var step := 0.5 / terrain.cells_per_tile
+	var deeper := 0.5 / terrain.cells_per_tile
 	var beside := ant.position + Vector2(ant.normal.x, 0.0) * FOOT_BESIDE + Vector2(0.0, minf(ant.normal.y, 0.0)) * FOOT_BESIDE
 	var down := 0.0
 	while down <= AT_FOOT:
 		if terrain.is_solid(terrain.cell_at(beside + Vector2(0.0, down))):
 			# At the top of the cell that it has come to.
 			return floorf((beside.y + down) * terrain.cells_per_tile) / terrain.cells_per_tile
-		down += step
+		down += deeper
 	return INF
 
 

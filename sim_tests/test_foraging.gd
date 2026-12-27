@@ -391,14 +391,14 @@ func test_an_ant_lays_a_trail_all_the_way_home_but_only_with_food():
 
 # "Food pheromone stays forever": a busy trail got stronger and stronger, without any limit.
 func test_a_trail_gets_no_stronger_than_it_can_be():
-	var foraging := Foraging.from_dict(TUNING, PHEROMONE_TUNING.merged({"ai_trail_strength": 1.0, "trail_full": 8.0}, true))
+	var limited := Foraging.from_dict(TUNING, PHEROMONE_TUNING.merged({"ai_trail_strength": 1.0, "trail_full": 8.0}, true))
 	var ant := Ant.new(1)
 	ant.carried = Ant.Carried.FOOD
 	var at := Vector2(10.5, 10.5)
-	foraging.lay_trail(ant, surface, at, 1.0)
+	limited.lay_trail(ant, surface, at, 1.0)
 	assert_almost_eq(surface.forage_scent.at(at), 1.0, 0.01, "the first lays all of it")
 	for i in range(100):
-		foraging.lay_trail(ant, surface, at, 1.0)
+		limited.lay_trail(ant, surface, at, 1.0)
 	assert_between(surface.forage_scent.at(at), 7.0, 8.01)
 
 
