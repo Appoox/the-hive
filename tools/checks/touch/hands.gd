@@ -51,5 +51,12 @@ func run() -> void:
 	world.come_in(ant); ant.is_steered = true; put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
 	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")
 	await tap(view._alarm_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.ALARM) and shows() != "ALARM", "raised")
+	var closed := world.nest.terrain.cells_closed; world.report(SimEvent.Type.TILE_COLLAPSED, 0, ant.position); await frames(4); ok(not view._hands.is_done(Hands.Lesson.CLOSE) and closed == world.nest.terrain.cells_closed, "a tunnel that others close teaches nothing")
+	world.report(SimEvent.Type.TILE_COLLAPSED, 0, ant.position, ant.id); await frames(4); ok(view._hands.is_done(Hands.Lesson.CLOSE), "but one that you close does")
+	world.raids().worm = null; view._driver.send_queen(); for i in range(400):
+		await process_frame
+		if shows() == "FLY": break
+	ok(shows() == "FLY", "a young queen waits: which button that is", shows()); await frames(60); await shot("hand_fly")
+	await tap(view._wings_button); await frames(6); ok(view._hands.is_done(Hands.Lesson.FLY) and world.find_ant(world.possessed_id).caste == Ant.Caste.WINGED, "pressed")
 	print("--- the next time"); await launch(); world.raids().next_in = 1e9; await frames(200); ok(shows() == "none", "nobody is shown again how to walk", shows())
 	print("%d checks, %d failed" % [checks, failed]); ColonyFile.erase(); DirAccess.remove_absolute(Hands.MEMORY_PATH); quit(failed)

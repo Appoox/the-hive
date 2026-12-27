@@ -202,8 +202,8 @@ func _take_sky_from(mother: World, daughter: World) -> void:
 func _go_over(input: TickInput) -> void:
 	var from := worlds[here]
 	var ant := from.find_ant(from.possessed_id)
-	if ant == null or not ant.is_steered or ant.scene_id != SceneSim.SceneId.SURFACE:
-		return
+	if ant == null or not ant.is_steered or ant.scene_id != SceneSim.SceneId.SURFACE or ant.is_wingless:
+		return  # A young queen without wings stays where she has thrown them off.
 	var way := side_from(here)
 	var gap := from.surface.size.x - ant.position.x if way > 0 else ant.position.x
 	if gap > AT_EDGE or (cos(ant.bearing) if ant.altitude > 0.0 else input.move.x) * way <= 0.2:

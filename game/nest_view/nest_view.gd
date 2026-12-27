@@ -1005,6 +1005,7 @@ func _build_hud() -> void:
 		_hands.deed_button = _deed_button
 		_hands.alarm_button = _alarm_button
 		_hands.caste_button = _caste_button
+		_hands.wings_button = _wings_button
 		hud.add_child(_hands)
 	_again_button = AgainButton.new()
 	_again_button.visible = false

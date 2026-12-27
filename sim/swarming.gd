@@ -102,7 +102,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		and (not is_on or not world.weather().is_on or since_rain <= after_rain)
 	var awaited: Ant = null  # the young queen that the males come for
 	for ant: Ant in world.nest.ants.duplicate():
-		if ant.caste != Ant.Caste.WINGED or ant.is_steered:
+		if ant.caste != Ant.Caste.WINGED or ant.is_steered or world.founding != null:
 			continue
 		if ant.state == Ant.State.IDLE and is_time and ant.age > WAITS:
 			ant.state = Ant.State.SWARMING
@@ -128,7 +128,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 				in_the_air = ant
 		elif ant.altitude > 0.0 and ant.flight <= 0.0:
 			_glide_down(ant, world, dt)  # The player has let go of her up there.
-		else:
+		elif world.founding == null and not ant.is_wingless:
 			ant.state = Ant.State.SWARMING
 			waits -= dt
 			if is_on and ant.flight <= 0.0 and (waits > 0.0 or ant.mated < 1.0):
@@ -163,7 +163,7 @@ func deed_for(ant: Ant, world: World) -> Handling.Deed:
 		return world.founding.deed_for(ant, world)
 	if ant.scene_id != SceneSim.SceneId.SURFACE:
 		return Handling.Deed.NONE
-	return Handling.Deed.TAKE_OFF if ant.mated >= 1.0 and ant.wing_strength > TOO_TIRED else Handling.Deed.NONE
+	return Handling.Deed.TAKE_OFF if ant.mated >= 1.0 and ant.wing_strength > TOO_TIRED and not ant.is_wingless else Handling.Deed.NONE
 
 
 func take_off(ant: Ant, world: World) -> void:

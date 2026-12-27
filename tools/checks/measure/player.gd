@@ -13,7 +13,7 @@ var alarm := 0   # whether it raises the alarm when it sees the worm, or red at 
 var is_running := false
 var run_home := 0  # for how many ticks more it runs to the brood, to tell everybody
 var who := {}; var deaths := {}
-var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
+var died_of := {}; var queen_fed := 0; var laid := 0; var queen_out := -1.0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
 var starving := 0; var starving_at := -1
@@ -50,6 +50,7 @@ func _init() -> void:
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77
 	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"])
 	world = World.from_dict(map, tuning)
+	var family := Kin.of(world, tuning)  # So that it raises a young queen, as in the game.
 	if founds != 0:
 		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
 		var kin := Kin.of(world, tuning)
@@ -60,7 +61,7 @@ func _init() -> void:
 		if kin.worlds.size() < 2: print("seed %d: she has died" % world.world_seed); quit(); return
 		world = kin.worlds[1]
 	var crowded := 0; var spent := {}
-	var line := "%s seed %d:" % ["player" if player else "alone ", world.world_seed]
+	var line := "%s seed %d%s:" % ["player" if player else "alone ", world.world_seed, "" if founds == 0 else (" founded by hand with %d eggs" % founds if founds > 0 else " founded alone")]
 	var mine := 0; var theirs := 0; var died := 0; var outside := 0.0; var idle := 0.0; var n := 0; var first := -1
 	var roofs := []; var roofing := 0; var by_min := []; var aphids := []; var tapped := 0; var chased := 0; var most_eggs := 0; var herding := 0
 	for tick in range(minutes * 1200):
@@ -79,6 +80,7 @@ func _init() -> void:
 		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
 			var a := world.find_ant(world.possessed_id)
 			print(tick / 20, "s scene ", a.scene_id, " at ", a.position, " carried ", a.carried, " input ", world.find_ant(world.possessed_id).move_intent, " state ", a.state, " way ", world.nest.entrances[out_by % world.nest.entrances.size()].way.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " in ", world.nest.way_in.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " drag_in ", a.drag_in)
+		if queen_out < 0.0 and tick % 20 == 0 and world.swarming().offered(world) != null: queen_out = tick / 1200.0
 		# What each worm costs: when it came and how strong it was, how many ants and soldiers there were, and how many when it was gone.
 		var worm := world.raids().worm
 		if worm != null and worm.id != raid_of:
@@ -133,6 +135,7 @@ func _init() -> void:
 	if world.roof().is_on: line += "  [roof every 5 min: %s, ants at it %.1f]" % [", ".join(roofs), roofing / (minutes * 30.0)]
 	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
+	if queen_out >= 0.0: line += "  [a young queen waits on the hill at minute %.0f]" % queen_out
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
 	quit()

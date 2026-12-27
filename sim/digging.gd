@@ -37,6 +37,10 @@ const CHAMBER_RADIUS := 0.8
 const LOWER_BY := 0.5
 # How far to one side the shaft may turn on its way down to the next chamber, in tiles.
 const SHAFT_WANDER := 0.9
+# In a nest that a young queen has founded the shaft goes on so far beyond the end of the first floor, and no stone may lie in its way for so much further
+# than the next chamber is deep, in tiles.
+const SHAFT_ASIDE := 0.3
+const FIRST_DOWN := 2.0
 # If the ground is not whole down there it is tried deeper: by this much at a time, in
 # tiles, and so many times.
 const DEEPER_BY := 1.5
@@ -174,13 +178,21 @@ static func layout_of(nest_map: Dictionary) -> Layout:
 	return layout
 
 
-# The plan of a nest with a single chamber that a young queen has dug by the player's strokes (Founding): the shaft goes down to the end of its floor that is
-# closer to the entrance, and the workers dig on by that.
-static func layout_around(entrance_x: float, ends: Vector2, floor_y: float) -> Layout:
+# The plan of a nest with a single chamber that a young queen has dug by the player's strokes (Founding). The shaft goes down to it, and later on from one end
+# of its floor: straight on it would go through the middle of the brood. That is the end closer to the entrance, unless a stone lies below that one.
+func layout_around(terrain: Terrain, entrance_x: float, ends: Vector2, floor_y: float) -> Layout:
 	var layout := Layout.new()
 	var side := 1 if ends.y - entrance_x > entrance_x - ends.x else -1
-	var foot := clampf(entrance_x, ends.x + SHAFT_RADIUS, maxf(ends.y - SHAFT_RADIUS, ends.x + SHAFT_RADIUS))
+	var foot := 0.0
+	for tried: int in [side, -side]:
+		foot = ends.x - SHAFT_ASIDE if tried > 0 else ends.y + SHAFT_ASIDE
+		var from := Vector2(foot, floor_y - CHAMBER_RADIUS)
+		if not _hits_rock(terrain, from, from + Vector2(0.0, chamber_spacing + FIRST_DOWN)):
+			side = tried
+			break
+	foot = ends.x - SHAFT_ASIDE if side > 0 else ends.y + SHAFT_ASIDE
 	layout.shaft.append(Vector2(entrance_x, -2.0))
+	layout.shaft.append(Vector2(entrance_x, floor_y - CHAMBER_RADIUS))
 	layout.shaft.append(Vector2(foot, floor_y - CHAMBER_RADIUS))
 	layout.chambers.append(Chamber.new(side, ends.y if side > 0 else ends.x, floor_y, foot))
 	return layout
@@ -280,11 +292,13 @@ func _plan(nest: NestSim, rng: Rng) -> Array[Bite]:
 	var bites := _finish_tunnel(nest, rng)
 	if not bites.is_empty():
 		return bites
-	# If it is only the brood that lacks room, its chamber is the one to widen.
+	# If it is only the brood that lacks room, its chamber is the one to widen. If a stone or another tunnel is in the way, it needs another
+	# chamber, further down (Brood._look_deeper): until v0.11 nobody dug anything then, and the queen stopped laying for good.
 	if nest.is_nursery_full and not nest.needs_room:
 		for chamber in nest.layout.chambers:
 			if absf(chamber.floor_y - nest.nursery.y) < CHAMBER_RADIUS and absf(chamber.middle().x - nest.nursery.x) < absf(chamber.far_end - chamber.from_x):
-				return _widen(nest, chamber)
+				bites = _widen(nest, chamber)
+				return bites if not bites.is_empty() else _dig_for_brood(nest, rng)
 	# Everything that could be done, and how likely each is.
 	var options: Array[Callable] = []
 	var weights: Array[float] = []
@@ -333,6 +347,16 @@ func _finish_tunnel(nest: NestSim, rng: Rng) -> Array[Bite]:
 				nest.layout.chambers.append(chamber)
 				return _gallery(begun.end.x, chamber)
 	return []
+
+
+# Another place for the brood, deep enough that it moves there: a chamber down there that can still be made wider, or else a new one.
+func _dig_for_brood(nest: NestSim, rng: Rng) -> Array[Bite]:
+	for chamber in nest.layout.chambers:
+		if chamber.floor_y > nest.nursery.y + Brood.DEEPER:
+			var bites := _widen(nest, chamber)
+			if not bites.is_empty():
+				return bites
+	return _deepen(nest, rng)
 
 
 # Takes a chamber further out from the shaft.

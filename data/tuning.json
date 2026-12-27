@@ -416,9 +416,9 @@
     "goes_without": 26.0,
     "first_pupae_take": 22.0,
     "settled_width": 10.5,
-    "settled_food": 12.0,
-    "settled_meat": 14.0,
-    "settled_brood": 4
+    "settled_food": 15.0,
+    "settled_meat": 18.0,
+    "settled_brood": 6
   },
   "daughter_start": {
     "_comment": "The nest that a young queen has founded, by the time one can go there (DESIGN.md §8.7). It has a single chamber, like small_start, and then these values take the place of those in the sections of the same name. With three ants, as in small_start, the first worm killed the queen in all of four colonies that nobody looked after. With these they lived, but hardly grew.",

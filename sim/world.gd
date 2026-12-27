@@ -332,17 +332,17 @@ func settle(grown: Colony.Larva) -> void:
 	var at := nest.floor_below(founder.position + founder.normal * 0.2) if founder.scene_id == nest.id else nest.floor_below(grown.place - Vector2(0.0, 0.2))
 	var ends := _widen_first_chamber(nest.floor_ends(at), at.y, how.settled_width)
 	scenes[founder.scene_id].ants.erase(founder)
+	surface.strangers.clear()  # They have long gone home.
 	colony.is_queen_dead = false
 	nest.queen.settle_at(Vector2(clampf(at.x, ends.x, ends.y), at.y), nest)
 	nest.queen.reserve = nest.queen.lasts * maxf(how.body_left / how.queen_body, Founding.STARTS_AT_LEAST)
 	nest.queen.eggs = mini(floori(how.body_left / Founding.MEALS_PER_EGG), Queen.MOST_EGGS)
-	# The store at the end that is further from her, and the brood in between.
-	var is_left := at.x - ends.x > ends.y - at.x
-	nest.granary = Vector2(ends.x + 0.7 if is_left else ends.y - 0.7, at.y - 0.4)
+	nest.layout = _digging.layout_around(nest.terrain, nest.entrances[0].x, ends, at.y)
+	# The store at the end that is further from the shaft, and the brood in between.
+	nest.granary = Vector2(ends.x + 0.7 if nest.layout.chambers[0].side < 0 else ends.y - 0.7, at.y - 0.4)
 	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
 	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
 	nest.larders.clear()
-	nest.layout = Digging.layout_around(nest.entrances[0].x, ends, at.y)
 	nest.build_ways(_movement)
 	chronicle.first_ground = nest.terrain.materials_snapshot()
 	_raids.comes = choice.has(Choice.Of.WORM)

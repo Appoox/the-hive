@@ -1,17 +1,17 @@
 # game/hud/hands.gd
 # Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
 # button for taking up and putting down, drag an insect home, close a tunnel, raise the alarm, go on
-# as a soldier, and cut plants: a leaf by an arc, and a stem by strokes. No words, and nothing that has to be tapped away. Each comes when there is a use for
+# as a soldier, cut plants: a leaf by an arc, and a stem by strokes, and as a young queen fly off and break the ground open. No words, and nothing that has to be tapped away. Each comes when there is a use for
 # it, and only until it has been done once on this device.
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK }
 # How the hand moves: along with a finger on the glass, straight or in an arc, a tap, or a finger that stays.
 enum Motion { SLIDE, TAP, HOLD, ARC }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
 # how to dig before they have played for so long, unless the nest is crowded.
@@ -55,6 +55,7 @@ var tile_render_size := 0.0
 var deed_button: DeedButton
 var alarm_button: AlarmButton
 var caste_button: CasteButton
+var wings_button: WingsButton
 
 # What has been done once, by the name of the lesson.
 var _done := {}
@@ -123,6 +124,8 @@ func _notice(delta: float) -> void:
 		_learn(Lesson.ALARM)
 	if ant != null and ant.caste == Ant.Caste.SOLDIER:
 		_learn(Lesson.SOLDIER)
+	if wings_button.is_held():
+		_learn(Lesson.FLY)
 	if ant != null and ant.insect_id >= 0 and driver.input.move != Vector2.ZERO:
 		_pulled_for += delta
 		if _pulled_for >= WALKED_FOR:
@@ -152,6 +155,8 @@ func _hear(events: Array[SimEvent]) -> void:
 				_learn(Lesson.GNAW)  # One stroke may have been an accident.
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_learn(Lesson.CLOSE)
+		elif event.type == SimEvent.Type.GROUND_BROKEN:
+			_learn(Lesson.BREAK)
 
 
 func _next_lesson() -> int:
@@ -187,7 +192,11 @@ func _is_useful(lesson: Lesson) -> bool:
 			return is_worm_about and (world.raids().is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
 				or (ant.scene_id == SceneSim.SceneId.SURFACE and world.raids().is_smelled_from(ant.position, world.surface)))
 		Lesson.CLOSE:
-			return is_worm_about and deed == Handling.Deed.CLOSE_TUNNEL and is_done(Lesson.ALARM)
+			return deed == Handling.Deed.CLOSE_TUNNEL and ((is_worm_about and is_done(Lesson.ALARM)) or world.founding != null)
+		Lesson.FLY:
+			return wings_button.visible
+		Lesson.BREAK:
+			return deed == Handling.Deed.BREAK_GROUND and not deed_button.is_held() and driver.input.move == Vector2.ZERO
 		Lesson.SOLDIER:
 			return caste_button.shows_soldier() and _played_for >= GOES_ON_AFTER and deed == Handling.Deed.NONE and not is_worm_about
 		Lesson.DIG:
@@ -235,7 +244,9 @@ func _draw() -> void:
 			from = alarm_button.global_position + alarm_button.size / 2.0
 		Lesson.SOLDIER:
 			from = caste_button.global_position + caste_button.size / 2.0
-		Lesson.CLOSE:
+		Lesson.FLY:
+			from = wings_button.global_position + wings_button.size / 2.0
+		Lesson.CLOSE, Lesson.BREAK:
 			motion = Motion.HOLD
 			from = deed_button.global_position + deed_button.size / 2.0
 		_:

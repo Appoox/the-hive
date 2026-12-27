@@ -375,6 +375,68 @@ func test_too_many_eggs_are_worse_than_enough():
 	assert_between(raised[1], 1, 5)
 
 
+func test_eggs_fall_when_the_floor_below_them_is_dug_away():
+	_shut_in(3)
+	var land := kin.world()
+	var egg := land.colony.larvae[0]
+	var before := egg.place
+	land.nest.terrain.hollow_out(before + Vector2(0.0, 0.5), 0.6)
+	_tick(0.2)
+	assert_gt(egg.place.y, before.y + 0.6)
+	assert_almost_eq(egg.place.y, land.nest.floor_below(before - Vector2(0.0, 0.3)).y, 0.05)
+
+
+# --- What else she could do ----------------------------------------------------------------------------
+
+func test_without_wings_she_neither_flies_nor_goes_back():
+	_landed()
+	var land := kin.world()
+	land.founding.shed_wings(queen, land)
+	queen.position = Vector2(1.0 if kin.side_from(1) < 0 else land.surface.size.x - 1.0, 30.0)
+	_tick(1.5, TickInput.new(Vector2(kin.side_from(1), 0.0)))
+	assert_eq(kin.here, 1)
+	assert_eq(land.deed(), Handling.Deed.NONE, "and there is no room for a nest at the edge")
+	assert_eq(land.swarming().deed_for(queen, mother), Handling.Deed.NONE)
+
+
+func test_out_of_her_hole_again_she_digs_no_second_one_and_others_come():
+	tuning["founding"]["hunters"] = 2
+	_build()
+	_landed()
+	var land := kin.world()
+	land.founding.shed_wings(queen, land)
+	land.founding.broken_at = queen.position
+	land.founding.broken = 0.99
+	_hold(0.1)
+	assert_eq(queen.scene_id, land.nest.id)
+	_tick(3.0)
+	assert_eq(land.surface.strangers.size(), 0, "nobody has seen her")
+	assert_lt(_until(func() -> bool: return queen.scene_id == land.surface.id, 5.0, TickInput.new(Vector2.UP)), INF)
+	assert_eq(land.deed(), Handling.Deed.NONE)
+	_tick(1.2)
+	assert_eq(land.surface.strangers.size(), 2)
+
+
+func test_if_the_player_only_looks_on_she_stays_where_she_is():
+	_landed()
+	var land := kin.world()
+	land.founding.shed_wings(queen, land)
+	_tick(land.swarming().waits_for * 0.0 + 8.0, TickInput.away())
+	assert_eq(queen.altitude, 0.0)
+	assert_eq(queen.flight, 0.0)
+	assert_true(queen in land.surface.ants)
+	land.break_ground(queen)
+	_tick(30.0, TickInput.away())
+	assert_true(queen in land.nest.ants, "and does not walk out again")
+
+
+func test_she_does_not_go_hungry_while_she_founds():
+	_shut_in(1)
+	queen.reserve = 1.0
+	_tick(3.0)
+	assert_eq(queen.reserve, queen.full_reserve)
+
+
 # --- All the rest -------------------------------------------------------------------------------------
 
 func test_without_the_player_it_goes_as_before():

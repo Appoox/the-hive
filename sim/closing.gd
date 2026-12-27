@@ -212,11 +212,12 @@ func press(ant: Ant, world: World, dt: float) -> bool:
 	_last = null
 	if plug == null or not _is_clear_of_worm(plug.middle, world) or ant.position.distance_to(plug.middle) < plug_radius:
 		return false
-	close(plug, world)
+	close(plug, world, ant.id)
 	return true
 
 
-func close(plug: Plug, world: World) -> void:
+# `closed_by` is the id of the ant that does it, if it is one.
+func close(plug: Plug, world: World, closed_by := -1) -> void:
 	var nest := world.nest
 	var filled: Array[Vector2i]
 	if plug.width <= tunnel_width_max:
@@ -237,7 +238,7 @@ func close(plug: Plug, world: World) -> void:
 	for i in range(nest.loose_crumbs.size()):
 		if nest.loose_crumbs[i].distance_to(plug.middle) < plug_radius:
 			nest.loose_crumbs[i] = plug.ends[0]
-	world.report(SimEvent.Type.TILE_COLLAPSED, nest.id, plug.middle)
+	world.report(SimEvent.Type.TILE_COLLAPSED, nest.id, plug.middle, closed_by)
 
 
 # The bite that opens a plug again, for a worker that digs there (Digging).

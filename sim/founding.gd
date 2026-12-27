@@ -115,7 +115,9 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	var queen := world.find_ant(queen_id)
 	if queen == null:
 		return
+	queen.reserve = queen.full_reserve  # She lives on her own body, and how much of that is left is counted in meals.
 	if queen.scene_id == world.nest.id:
+		on_ground_for = 0.0
 		_sweep(world)
 		_raise(queen, world, dt)
 	elif queen.altitude <= 0.0:
@@ -131,8 +133,8 @@ func is_shut_in(queen: Ant, world: World) -> bool:
 # What the button does for her on her own land.
 func deed_for(queen: Ant, world: World) -> Handling.Deed:
 	if queen.scene_id == world.surface.id:
-		if not has_room_for_nest(queen.position, world.surface):
-			return Handling.Deed.NONE
+		if is_open or not has_room_for_nest(queen.position, world.surface):
+			return Handling.Deed.NONE  # She has a nest already, or it is no good place for one.
 		return Handling.Deed.BREAK_GROUND if queen.is_wingless else Handling.Deed.SHED_WINGS
 	if not is_shut_in(queen, world):
 		return Handling.Deed.CLOSE_TUNNEL if plug_above(queen, world) != null else Handling.Deed.NONE
@@ -202,7 +204,7 @@ func close_shaft(queen: Ant, world: World, dt: float) -> void:
 	queen.closing_time = 0.0
 	var plug := plug_above(queen, world)
 	if plug != null:
-		world.closing().close(plug, world)
+		world.closing().close(plug, world, queen.id)
 
 
 # --- The strangers --------------------------------------------------------------------------------
@@ -211,8 +213,11 @@ func close_shaft(queen: Ant, world: World, dt: float) -> void:
 func _hunt(queen: Ant, world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
 	var is_outside := queen.scene_id == surface.id and queen.altitude <= 0.0
+	# If she comes out again later there will be others.
+	_have_come = _have_come and (is_outside or surface.strangers.any(func(one: Ant) -> bool: return one.caste != Ant.Caste.MALE))
 	if not _have_come and is_outside and on_ground_for >= hunters_after:
 		_have_come = true
+		looked_for = 0.0
 		seen_at = queen.position
 		var way := rng.float_between(-PI, PI)
 		for i in range(hunters):
@@ -342,6 +347,8 @@ func _raise(queen: Ant, world: World, dt: float) -> void:
 	var colony := world.colony
 	var grown: Colony.Larva = null
 	for larva: Colony.Larva in colony.larvae.duplicate():
+		# If she digs away the floor below it, it falls.
+		larva.place = world.nest.floor_below(larva.place - Vector2(0.0, 0.1))
 		if colony.grow_by_hand(larva, dt, first_eggs_take, first_meals * meal_keeps, meal_keeps, goes_without, first_pupae_take):
 			grown = larva if grown == null else grown
 	for larva in colony.take_starved():
