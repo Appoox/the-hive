@@ -331,6 +331,26 @@ func test_a_hole_in_the_floor_of_the_nursery_does_not_take_the_brood_down():
 		assert_almost_eq(larva.place.y, FLOOR_Y, 0.3)
 
 
+func test_they_get_a_larva_past_a_shaft_through_the_nursery():
+	# As wide as the shafts that ants dig, and it goes down a long way.
+	var nest := world.nest
+	for i in range(14):
+		nest.terrain.hollow_out(Vector2(16.0, 9.2 + 0.3 * i), 0.64)
+	assert_true(_wait_until(func() -> bool: return nest.nursery.x != 16.0))
+	var other_side := 16.0 - signf(nest.nursery.x - 16.0) * 1.6
+	# Whoever walks straight on takes a step into it, turns back to the way round, and does that again and again.
+	var here := nest.floor_below(Vector2(other_side, 8.8))
+	assert_false(world.brood()._is_floor_between(here, nest.floor_below(nest.nursery), nest))
+	assert_true(world.brood()._is_floor_between(here, here + Vector2(signf(other_side - 16.0) * 2.0, 0.0), nest))
+	assert_true(world.brood()._is_floor_between(nest.floor_below(nest.nursery), nest.floor_below(nest.nursery + Vector2(signf(16.0 - other_side) * 1.5, 0.0)), nest))
+	var larva := world.colony.larvae[0]
+	larva.bed = -1
+	larva.place = nest.floor_below(Vector2(other_side, 8.8))
+	assert_almost_eq(larva.place.y, FLOOR_Y, 0.3)
+	assert_true(_wait_until(func() -> bool: return larva.bed >= 0 and not larva.is_carried), "nobody stands there with it for ever")
+	assert_gt((larva.place.x - 16.0) * (nest.nursery.x - 16.0), 0.0, "it lies beside the others")
+
+
 func test_the_same_seed_and_the_same_touches_give_byte_identical_worlds():
 	var ends: Array[PackedByteArray] = []
 	for run in range(2):
