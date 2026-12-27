@@ -45,6 +45,9 @@ const CRUMB_RADIUS := 0.105
 # A crumb that somebody lets go of falls so much faster every second, in tiles a second.
 const FALLS := 26.0
 const EDGE_SHADE := 0.32
+# Aphids' eggs: one picture for so many of them, and where each of those lies, in tiles beside the middle of the heap and above the floor.
+const EGGS_IN_PICTURE := 3.0
+const HEAPED: Array[Vector2] = [Vector2(-0.12, 0.08), Vector2(0.12, 0.08), Vector2(0.0, 0.2), Vector2(-0.33, 0.07), Vector2(0.33, 0.07), Vector2(-0.21, 0.2), Vector2(0.22, 0.2), Vector2(0.02, 0.32)]
 # A larva that has just been fed has a piece of a crumb at its mouth, or a drop: so large, in tiles.
 # That comes there from the jaws of its nurse in so many seconds, and then it nibbles at it for so
 # long.
@@ -148,6 +151,7 @@ func _draw() -> void:
 			(crumb - _lift(CRUMB_RADIUS) - Vector2(0.0, _above(crumb))) * tile_render_size, CRUMB_RADIUS * tile_render_size)
 	for piece in scene_sim.loose_meat:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect((piece - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * 1.3 * tile_render_size), false, meat_colour)
+	_draw_aphids()
 	for larva in world.colony.larvae:
 		if larva.scene_id == scene_sim.id and not larva.is_carried:
 			var out := queen_renderer.birth_share(larva.id) if queen_renderer != null else 1.0
@@ -162,6 +166,24 @@ func _draw_seeds(find: Remains, soiled: float) -> void:
 		var place := find.position + Vector2.from_angle(i * 2.39996 + find.subject_id) * SEEDS_APART * sqrt(i)
 		FoodPictures.draw(self, find.kind, i + find.subject_id, place * tile_render_size, SEED_RADIUS * tile_render_size,
 			Color.WHITE.darkened(0.1 * (i % 3)).lerp(soil_colour, soiled))
+
+
+# Aphids' eggs that ants keep beside their larvae, and the young ones that have hatched there. And outside those that crawl over the ground (Aphids).
+func _draw_aphids() -> void:
+	if scene_sim is SurfaceSim:
+		var surface := scene_sim as SurfaceSim
+		for stray in surface.strays:
+			var plant := surface.plants.find(stray.plant_id) if surface.plants != null else null
+			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.ABOVE, stray.is_dark), stray.place * tile_render_size, AphidPictures.APHID * tile_render_size, plant.place - stray.place if plant != null else Vector2.RIGHT)
+		return
+	for heap: Aphids.Heap in (scene_sim as NestSim).egg_heaps:
+		for i in range(ceili(heap.eggs / EGGS_IN_PICTURE)):
+			var lies := HEAPED[mini(i, HEAPED.size() - 1)]
+			var place := heap.place + Vector2(lies.x, 0.0) - _lift(lies.y)
+			AphidPictures.draw(self, (AphidPictures.Cell.EGGS + i % 2) as AphidPictures.Cell, place * tile_render_size, AphidPictures.EGGS * tile_render_size, Vector2.from_angle(i * 1.9))
+		for i in range(heap.young):
+			var place := heap.place + Vector2((i - (heap.young - 1) / 2.0) * 0.17, 0.0) - _lift(AphidPictures.APHID * AphidPictures.FEET + 0.1 * (i % 2))
+			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, heap.is_dark), place * tile_render_size, AphidPictures.APHID * 0.8 * tile_render_size, Vector2.RIGHT if i % 2 == 0 else Vector2.LEFT, i % 2 == 1)
 
 
 # How much higher the middle of something this thick is drawn than where it lies. In the nest

@@ -19,12 +19,15 @@ const ONTO_LEAF := 0.42
 const LOOKS_ON_FOR := 0.9
 const CLOSER := 2.3
 const COMES_IN := 0.5
+# At a herd of aphids (Aphids) it comes closer too, by this share of that.
+const TO_HERD := 0.5
 
 # Whether the ant is up on a plant, and where the foot of that is, in tiles. And whether it is cutting a leaf, and how long ago it has.
 var is_up := true
 var foot := Vector2.ZERO
 var is_slicing := false
 var since_slice := INF
+var is_at_herd := false
 # How far the view has come closer, from 0 to 1.
 var _near := 0.0
 
@@ -61,7 +64,7 @@ func nest_shows() -> float:
 	return 0.0
 
 
-# How far the view has come closer to the leaf that the ant is cutting, from 0 to 1.
+# How far the view has come closer to the leaf that the ant is cutting, from 0 to 1, or to the aphids that it is at.
 func nearness_to_leaf() -> float:
 	return smoothstep(0.0, 1.0, _near)
 
@@ -85,5 +88,6 @@ func distance(tile: float, sky: Color) -> Dictionary:
 func go_on(delta: float) -> void:
 	super(delta)
 	since_slice = 0.0 if is_slicing else since_slice + delta
-	_near = move_toward(_near, 1.0 if is_up and since_slice < LOOKS_ON_FOR else 0.0, delta / COMES_IN)
+	var goes := (1.0 if since_slice < LOOKS_ON_FOR else (TO_HERD if is_at_herd else 0.0)) if is_up else 0.0
+	_near = move_toward(_near, goes, delta / COMES_IN)
 	line_y = move_toward(line_y, foot.y, GOES_OVER * delta)

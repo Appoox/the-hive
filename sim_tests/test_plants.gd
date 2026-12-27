@@ -23,6 +23,7 @@ func before_each():
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["plants"].merge({"wild": 0, "wild_flowers": 0, "young_ones": 0.0, "draws_insects": 0.0, "violet_fills": 0.5, "roots_in": 10.0, "grows_in": 100.0, "widest": 4.0, "carries": 12.0, "seeds_differ": 0.0, "rich_ground": 2.0,
 		"enriches": 0.1, "survives_winter": 1.0, "dies_below": 0.35, "withers_in": 20.0, "loses": 0.0}, true)
+	tuning.erase("aphids")  # They cost plants some of their seeds.
 	_build()
 
 

@@ -4,8 +4,8 @@
 //
 // UV runs over all of it: four cells beside each other and four below each other. All of them look to the right, and whatever is seen from the
 // side stands on the lower edge of what is drawn, a tenth of the cell above that of the cell. Lit from the upper left, as everything in the game.
-// Row 0: an aphid from the side, twice, and from above, twice. Row 1: a ladybird from the side, from above and with its wings open. Row 2: the
-// larva of a ladybird from the side and from above, and aphids' eggs, twice.
+// Row 0: a green aphid from the side, then with its hind part up, and both from above. Row 1: a ladybird from the side, from above and with its wings
+// open. Row 2: the larva of a ladybird from the side and from above, and aphids' eggs, twice. Row 3: the same as row 0 with a black aphid.
 shader_type canvas_item;
 
 const float ACROSS = 4.0;
@@ -14,9 +14,16 @@ const float PIXEL = 0.008;
 // Where whatever stands has its feet.
 const float FLOOR = 0.8;
 
-const vec3 GREEN = vec3(0.6, 0.77, 0.3);
-const vec3 PALE = vec3(0.8, 0.9, 0.52);
-const vec3 LEG = vec3(0.38, 0.46, 0.18);
+const vec3 GREEN = vec3(0.8, 0.9, 0.38);
+const vec3 PALE = vec3(0.95, 0.98, 0.66);
+const vec3 LEG = vec3(0.4, 0.45, 0.14);
+// Black ones have pale legs with dark feet, as the black bean aphid does.
+const vec3 DARK = vec3(0.17, 0.16, 0.2);
+const vec3 DARK_BELOW = vec3(0.25, 0.23, 0.26);
+const vec3 DARK_LEG = vec3(0.74, 0.7, 0.55);
+// One sees where a body ends by a dark line around it.
+const vec3 OUTLINE = vec3(0.14, 0.17, 0.04);
+const float EDGE = 0.035;
 const vec3 RED = vec3(0.84, 0.13, 0.06);
 const vec3 BLACK = vec3(0.055, 0.05, 0.06);
 const vec3 WHITE = vec3(0.95, 0.94, 0.88);
@@ -64,51 +71,58 @@ vec4 leg(vec2 p, vec2 hip, vec2 knee, vec2 foot, float wide, vec3 colour) {
 	return over(line(p, hip, knee, wide, colour), line(p, knee, foot, wide * 0.8, colour));
 }
 
-vec4 aphid_side(vec2 p, float lifts) {
+// The same with a dark line around it.
+vec4 edged(vec2 p, vec2 middle, vec2 radii, float turn, vec3 colour, float gloss) {
+	vec4 around = ball(p, middle, radii + EDGE, turn, OUTLINE, 0.0);
+	around.rgb = OUTLINE;
+	return over(around, ball(p, middle, radii, turn, colour, gloss));
+}
+
+vec4 aphid_side(vec2 p, float lifts, vec3 skin, vec3 pale, vec3 legs) {
 	vec4 c = vec4(0.0);
 	for (int i = 0; i < 3; i++) {
 		float x = 0.42 - float(i) * 0.3;
-		c = over(c, leg(p, vec2(x, 0.35), vec2(x + 0.12 - float(i) * 0.16, 0.36), vec2(x + 0.2 - float(i) * 0.26, FLOOR), 0.024, LEG * 0.75));
+		c = over(c, leg(p, vec2(x, 0.35), vec2(x + 0.12 - float(i) * 0.16, 0.36), vec2(x + 0.2 - float(i) * 0.26, FLOOR), 0.034, legs * 0.75));
 	}
 	vec2 rear = vec2(-0.12, 0.13 - 0.12 * lifts);
 	// Two little pipes on its back, and a short tail.
-	c = over(c, line(p, rear + vec2(-0.3, -0.24), rear + vec2(-0.52, -0.52), 0.036, LEG * 0.8));
-	c = over(c, line(p, rear + vec2(-0.46, 0.08), rear + vec2(-0.7, 0.04), 0.05, LEG));
-	vec4 body = ball(p, rear, vec2(0.56, 0.38), -0.1 - 0.22 * lifts, mix(GREEN, PALE, smoothstep(0.1, 0.5, p.y)), 0.35);
+	c = over(c, line(p, rear + vec2(-0.3, -0.24), rear + vec2(-0.52, -0.52), 0.036, legs * 0.8));
+	c = over(c, line(p, rear + vec2(-0.46, 0.08), rear + vec2(-0.7, 0.04), 0.05, legs));
+	vec4 body = edged(p, rear, vec2(0.56, 0.38), -0.1 - 0.22 * lifts, mix(skin, pale, smoothstep(0.1, 0.5, p.y)), 0.35);
 	// Faint rings.
 	body.rgb *= 0.94 + 0.06 * smoothstep(-0.4, 0.4, sin((p.x + p.y * 0.1) * 34.0));
 	c = over(c, body);
-	c = over(c, ball(p, vec2(0.38, 0.2), vec2(0.27, 0.25), 0.1, GREEN * 1.02, 0.25));
-	c = over(c, ball(p, vec2(0.6, 0.27), vec2(0.15, 0.145), 0.3, GREEN * 0.95, 0.25));
+	c = over(c, edged(p, vec2(0.38, 0.2), vec2(0.27, 0.25), 0.1, skin * 1.02, 0.25));
+	c = over(c, edged(p, vec2(0.6, 0.27), vec2(0.15, 0.145), 0.3, skin * 0.95, 0.25));
 	c = over(c, ball(p, vec2(0.655, 0.225), vec2(0.045, 0.045), 0.0, vec3(0.3, 0.04, 0.03), 0.5));
 	// Its beak is in the plant.
-	c = over(c, line(p, vec2(0.62, 0.38), vec2(0.5, FLOOR), 0.026, LEG * 0.7));
-	c = over(c, leg(p, vec2(0.66, 0.16), vec2(0.62, -0.18), vec2(0.05, -0.52), 0.02, LEG));
+	c = over(c, line(p, vec2(0.62, 0.38), vec2(0.5, FLOOR), 0.032, legs * 0.7));
+	c = over(c, leg(p, vec2(0.66, 0.16), vec2(0.62, -0.18), vec2(0.05, -0.52), 0.028, legs));
 	for (int i = 0; i < 3; i++) {
 		float x = 0.4 - float(i) * 0.3;
-		c = over(c, leg(p, vec2(x, 0.34), vec2(x + 0.2 - float(i) * 0.24, 0.42), vec2(x + 0.3 - float(i) * 0.36, FLOOR), 0.027, LEG));
+		c = over(c, leg(p, vec2(x, 0.34), vec2(x + 0.2 - float(i) * 0.24, 0.42), vec2(x + 0.3 - float(i) * 0.36, FLOOR), 0.038, legs));
 	}
 	return c;
 }
 
-vec4 aphid_above(vec2 p, float own) {
+vec4 aphid_above(vec2 p, float own, vec3 skin, vec3 legs) {
 	vec4 c = vec4(0.0);
 	for (int side = -1; side <= 1; side += 2) {
 		float s = float(side);
 		for (int i = 0; i < 3; i++) {
 			float x = 0.42 - float(i) * 0.24;
 			float back = 0.22 - float(i) * 0.3 + own * 0.05 * s;
-			c = over(c, leg(p, vec2(x, 0.14 * s), vec2(x + back * 0.5, 0.42 * s), vec2(x + back, 0.68 * s), 0.024, LEG));
+			c = over(c, leg(p, vec2(x, 0.14 * s), vec2(x + back * 0.5, 0.42 * s), vec2(x + back, 0.68 * s), 0.034, legs));
 		}
-		c = over(c, leg(p, vec2(0.66, 0.08 * s), vec2(0.62, 0.32 * s), vec2(0.0, (0.5 + 0.06 * own) * s), 0.02, LEG));
-		c = over(c, line(p, vec2(-0.42, 0.2 * s), vec2(-0.68, 0.3 * s), 0.034, LEG * 0.8));
+		c = over(c, leg(p, vec2(0.66, 0.08 * s), vec2(0.62, 0.32 * s), vec2(0.0, (0.5 + 0.06 * own) * s), 0.028, legs));
+		c = over(c, line(p, vec2(-0.42, 0.2 * s), vec2(-0.68, 0.3 * s), 0.034, legs * 0.8));
 	}
-	c = over(c, line(p, vec2(-0.55, 0.0), vec2(-0.78, 0.0), 0.05, LEG));
-	vec4 body = ball(p, vec2(-0.14, 0.0), vec2(0.54, 0.38), 0.0, GREEN, 0.4);
+	c = over(c, line(p, vec2(-0.55, 0.0), vec2(-0.78, 0.0), 0.05, legs));
+	vec4 body = edged(p, vec2(-0.14, 0.0), vec2(0.54, 0.38), 0.0, skin, 0.4);
 	body.rgb *= 0.94 + 0.06 * smoothstep(-0.4, 0.4, sin(p.x * 34.0));
 	c = over(c, body);
-	c = over(c, ball(p, vec2(0.36, 0.0), vec2(0.26, 0.25), 0.0, GREEN * 1.02, 0.25));
-	c = over(c, ball(p, vec2(0.6, 0.0), vec2(0.14, 0.17), 0.0, GREEN * 0.95, 0.25));
+	c = over(c, edged(p, vec2(0.36, 0.0), vec2(0.26, 0.25), 0.0, skin * 1.02, 0.25));
+	c = over(c, edged(p, vec2(0.6, 0.0), vec2(0.14, 0.17), 0.0, skin * 0.95, 0.25));
 	c = over(c, ball(p, vec2(0.63, 0.14), vec2(0.04, 0.04), 0.0, vec3(0.3, 0.04, 0.03), 0.4));
 	return over(c, ball(p, vec2(0.63, -0.14), vec2(0.04, 0.04), 0.0, vec3(0.3, 0.04, 0.03), 0.4));
 }
@@ -261,14 +275,17 @@ void fragment() {
 	vec2 p = fract(UV * ACROSS) * 2.0 - 1.0;
 	vec4 seen = vec4(0.0);
 	int which = int(cell.x + cell.y * ACROSS);
-	if (which == 0) {
-		seen = aphid_side(p, 0.0);
-	} else if (which == 1) {
-		seen = aphid_side(p, 1.0);
-	} else if (which == 2) {
-		seen = aphid_above(p, 0.0);
-	} else if (which == 3) {
-		seen = aphid_above(p, 1.0);
+	bool is_dark = which >= 12;
+	vec3 skin = is_dark ? DARK : GREEN;
+	vec3 legs = is_dark ? DARK_LEG : LEG;
+	if (which == 0 || which == 12) {
+		seen = aphid_side(p, 0.0, skin, is_dark ? DARK_BELOW : PALE, legs);
+	} else if (which == 1 || which == 13) {
+		seen = aphid_side(p, 1.0, skin, is_dark ? DARK_BELOW : PALE, legs);
+	} else if (which == 2 || which == 14) {
+		seen = aphid_above(p, 0.0, skin, legs);
+	} else if (which == 3 || which == 15) {
+		seen = aphid_above(p, 1.0, skin, legs);
 	} else if (which == 4) {
 		seen = ladybird_side(p);
 	} else if (which == 5) {

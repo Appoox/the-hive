@@ -143,7 +143,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 # The limbs of a plant as it is now.
 func limbs_of(plant: Plant, world: World) -> Limbs:
 	var year := world.seasons().year if world.seasons().is_on else 1.5
-	var now := [plant.grown >= Plant.BLOOMS_FROM, roundi(year * 40.0), plant.full, plant.seeds, plant.has_carried, roundi(plant.leaves * 24.0), roundi(plant.withered * 12.0),
+	var now := [plant.grown >= Plant.BLOOMS_FROM, roundi(year * 40.0), plant.full, plant.seeds, plant.has_carried, roundi(plant.leaves * 24.0), roundi(plant.limpness() * 12.0),
 		plant.is_dying, world.surface.plants.widest, plant.cuts]
 	if not _limbs.has(plant.id) or _limbs_for[plant.id] != now:
 		_limbs[plant.id] = Limbs.of(plant, year, world.surface.plants.widest / 2.0)

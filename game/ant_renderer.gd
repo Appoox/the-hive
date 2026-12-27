@@ -146,6 +146,11 @@ const SIPS := 1.6
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
 const NODS := 0.07
+# One that has bitten a ladybird wipes its mouth on whatever it stands on: it puts its head down by so much and swings it to either side, both in radians, so
+# fast.
+const WIPES := 0.13
+const WIPES_ASIDE := 0.2
+const WIPES_FAST := 13.0
 # MOUTH TO MOUTH. Two ants that share food step up to each other until their middles are so far
 # apart, in body lengths, by at most so many tiles each, and back again at the end: each in this
 # share of the time. Then there is a drop between their mouths, of this size, in body lengths, that
@@ -302,6 +307,11 @@ class DrawnAnt:
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
 	var flight := 0.0
+	# Whether the meat in its jaws is a whole aphid, and whether that is a black one.
+	var is_aphid := false
+	var is_dark := false
+	# How far it swings to its side, in radians.
+	var sways := 0.0
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -362,6 +372,8 @@ func _process(delta: float) -> void:
 		drawn.piece = ant.piece
 		drawn.snippet = ant.snippet
 		drawn.is_sprout = ant.is_load_sprouted
+		drawn.is_aphid = ant.is_load_aphid
+		drawn.is_dark = ant.is_load_dark
 		drawn.footing = footing
 		drawn.is_raking = gait.is_working() and not ant.is_biting
 		drawn.raked = gait.raked
@@ -380,6 +392,10 @@ func _process(delta: float) -> void:
 		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
 		if ant.drinks_left > 0.0:
 			drawn.bow += NODS * absf(sin(ant.drinks_left * SIPS * PI)) * drawn.side
+		if ant.wipes_left > 0.0:
+			var share := minf(ant.wipes_left * 3.0, 1.0)
+			drawn.bow += WIPES * share * drawn.side
+			drawn.sways = WIPES_ASIDE * share * sin(ant.wipes_left * WIPES_FAST)
 		if ant.meal_left > 0.0:
 			drawn.meal = ant.meal_left / driver.world.eating().meal_time
 			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
@@ -609,7 +625,8 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 		var turned := Tipping.turned_in(drawn.pose, drawn.yaw, drawn.footing)
 		var at := tipping.in_space(scene_sim.id, drawn.pose.position, drawn.footing.height if drawn.footing != null else 0.0)
 		if drawn.pose.is_up:
-			turned = drawn.perched.basis
+			# Up there it nods and swings its head as well.
+			turned = drawn.perched.basis * Basis(Vector3.UP, drawn.sways) * Basis(Vector3.BACK, -absf(drawn.bow))
 			at = drawn.perched.origin
 		if drawn.is_marked:
 			var come := tipping.come_over(turned, at)
@@ -920,6 +937,9 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.PEBBLE:
 		PebblePictures.draw(self, drawn.number, centre, PEBBLE_RADIUS / body_length * length_px)
 		return
+	if drawn.carried == Ant.Carried.APHID or drawn.carried == Ant.Carried.APHID_EGGS or (drawn.carried == Ant.Carried.MEAT and drawn.is_aphid):
+		_draw_aphid(drawn, centre, length_px)
+		return
 	if drawn.carried == Ant.Carried.MEAT and drawn.is_sprout:
 		var sprout := Waste.Piece.new(Waste.Of.SPROUT, Vector2.ZERO, drawn.kind)
 		WasteRenderer.draw_piece(self, sprout, centre, 0.0, CRUMB_RADIUS * length_px, 0.0, false, _placed)
@@ -949,6 +969,16 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# An aphid, held by its back, so that it looks the way that the ant goes. Or a few of their eggs.
+func _draw_aphid(drawn: DrawnAnt, centre: Vector2, length_px: float) -> void:
+	var is_eggs := drawn.carried == Ant.Carried.APHID_EGGS
+	var half := (AphidPictures.EGGS if is_eggs else AphidPictures.APHID) / body_length * length_px * drawn.load_share
+	var ahead := Vector2(signf(centre.x), 0.0) if centre.x != 0.0 else Vector2.RIGHT
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE and drawn.seen == null
+	var cell := AphidPictures.Cell.EGGS if is_eggs else (AphidPictures.Cell.ABOVE if is_from_above else AphidPictures.Cell.SIDE)
+	AphidPictures.draw(self, AphidPictures.in_colour(cell, drawn.is_dark), centre + ahead * half * 0.5, half, ahead, ahead.x < 0.0, AphidPictures.DEAD if drawn.carried == Ant.Carried.MEAT else Color.WHITE)
 
 
 # A piece of a leaf, held up over it as leaf-cutting ants do.

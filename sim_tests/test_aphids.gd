@@ -62,7 +62,7 @@ func _plant(species: Plant.Species, off := Vector2(12.0, 8.0)) -> Plant:
 
 
 func _herd(plant: Plant, count: float) -> Aphids.Herd:
-	aphids._join(plant, count, world)
+	aphids._join(plant, count, false, world)
 	return Aphids.herd_on(plant.id, surface)
 
 

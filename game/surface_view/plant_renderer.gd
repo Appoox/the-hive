@@ -87,6 +87,8 @@ var _between := Vector2(-1e9, 1e9)
 var _seconds := 0.0
 var _clear := 0.0
 var _next := 0
+# The plants with aphids, by their ids.
+var _with_bugs: Dictionary[int, bool] = {}
 
 
 # How a plant leans over at a notch.
@@ -113,6 +115,9 @@ class Drawn:
 	var shape := PlantShape.new()
 	var fruit := Node2D.new()
 	var sweet := Node2D.new()  # Its drops of nectar.
+	# The aphids on it, and who has come to eat them, or null.
+	var bugs := Node2D.new()
+	var herd: HerdShape
 	var below := Node2D.new()
 	# What it is drawn as, so that one can tell whether anything has changed, and how large it was for that.
 	var look := []
@@ -351,6 +356,9 @@ func _on_ticked() -> void:
 		var drawn: Drawn = _drawn.get(id)
 		leans.was = leans.is_now
 		leans.is_now = drawn.plant.tipped.get(drawn.shape.hinged, Vector4.ZERO).w if drawn != null else 0.0
+	for id: int in _with_bugs:
+		if _drawn.has(id) and _drawn[id].herd != null:
+			_drawn[id].herd.ticked(_hunters_on(id))
 
 
 # Gives a plant materials of its own while it has a notch, and takes them away again.
@@ -363,6 +371,7 @@ func _dress(drawn: Drawn) -> void:
 		drawn.material = _leaves
 		drawn.fruit.material = _fruit
 		drawn.sweet.material = _fruit
+		drawn.bugs.material = _fruit
 		drawn.below.material = _shade
 		drawn.before.material = _before
 		return
@@ -377,6 +386,7 @@ func _dress(drawn: Drawn) -> void:
 	drawn.material = leans.leaves
 	drawn.fruit.material = leans.fruit
 	drawn.sweet.material = leans.fruit
+	drawn.bugs.material = leans.fruit
 	drawn.below.material = leans.shade
 	drawn.before.material = leans.before
 
@@ -403,6 +413,7 @@ func _process(delta: float) -> void:
 		_was_leaning = is_leaned
 		_put_in_order(plants)
 	var may_turn := TURN_AT_ONCE
+	_look_for_bugs()
 	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(BEYOND * tile_render_size)
 	var year := driver.world.seasons().year if driver.world.seasons().is_on else 1.5
 	for i in range(plants.all.size()):
@@ -418,6 +429,9 @@ func _process(delta: float) -> void:
 			_look_at(drawn, year, plants)
 		if not drawn.visible:
 			continue
+		if drawn.herd != null:
+			drawn.herd.go_on(delta * minf(driver.speed, 1.0))
+			drawn.bugs.queue_redraw()
 		var climber := _climber_on(plant) if leaning != null else null
 		if climber != null:
 			_lean_for(drawn, climber)
@@ -438,6 +452,55 @@ func _process(delta: float) -> void:
 			# The shader goes by where a plant stands (plant.gdshader).
 			slit.transform = _drawn[slicer.plant_id].transform
 		slit.queue_redraw()
+
+
+# On which plants there are aphids now, or somebody who eats them.
+func _look_for_bugs() -> void:
+	if scene_sim.herds.is_empty() and scene_sim.hunters.is_empty() and _with_bugs.is_empty():
+		return
+	var there: Dictionary[int, bool] = {}
+	for herd in scene_sim.herds:
+		there[herd.plant_id] = true
+	for hunter in scene_sim.hunters:
+		there[hunter.plant_id] = true
+	for id: int in _with_bugs:
+		if not there.has(id) and _drawn.has(id):
+			_drawn[id].herd = null
+			_drawn[id].bugs.queue_redraw()
+	for id: int in there:
+		if _drawn.has(id) and _drawn[id].herd == null:
+			_drawn[id].herd = HerdShape.new()
+			_drawn[id].herd.ticked(_hunters_on(id))
+	_with_bugs = there
+
+
+func _hunters_on(plant_id: int) -> Array[Aphids.Hunter]:
+	return scene_sim.hunters.filter(func(hunter: Aphids.Hunter) -> bool: return hunter.plant_id == plant_id)
+
+
+func _draw_bugs(drawn: Drawn) -> void:
+	if drawn.herd == null:
+		return
+	var herd := Aphids.herd_on(drawn.plant.id, scene_sim)
+	var limbs := drawn.shape.limbs
+	var limb := limbs.find(herd.limb) if herd != null else null
+	var ids := PackedInt32Array()
+	var hinged := drawn.shape.hinged
+	if hinged >= 0 and limb != null:
+		var tipped: Vector4 = drawn.plant.tipped.get(hinged, Vector4.ZERO)
+		for one in limbs.beyond(hinged, tipped.x):
+			ids.append(one.id)
+	var is_upper := func(place: Vector3) -> bool: return not ids.is_empty() and herd.limb in ids and (herd.limb != hinged or place.z > drawn.shape.hinge.z * drawn.size)
+	drawn.herd.draw_on(drawn.bugs.get_canvas_item(), herd, _hunters_on(drawn.plant.id), limb, drawn.size, tile_render_size, not drawn.is_leaned, driver.blend(), is_upper)
+
+
+# An ant has tapped one of the aphids where it is.
+func tap(ant: Ant) -> void:
+	var drawn: Drawn = _drawn.get(ant.plant_id)
+	var herd := Aphids.herd_on(ant.plant_id, scene_sim)
+	var limb := drawn.shape.limbs.find(herd.limb) if drawn != null and herd != null else null
+	if limb != null and drawn.herd != null:
+		drawn.herd.tap(ant.perch + ant.perch_ahead * ant_length * 0.6, herd, limb, drawn.size)
 
 
 # How far the player's ant has got through a leaf: from where its hind feet are round to where its jaws are now.
@@ -499,7 +562,7 @@ func _clear_around_ant(delta: float) -> void:
 # Draws one again if it has changed enough for anybody to see.
 func _look_at(drawn: Drawn, year: float, plants: Plants) -> void:
 	var plant := drawn.plant
-	var look := [ceili(plant.grown * STEPS), roundi(year * YEAR_STEPS), plant.seeds, roundi(plant.leaves * 12.0), roundi(plant.withered * 8.0), plants.widest]
+	var look := [ceili(plant.grown * STEPS), roundi(year * YEAR_STEPS), plant.seeds, roundi(plant.leaves * 12.0), roundi(plant.limpness() * 8.0), plants.widest]
 	for ripe in plant.nectar:
 		look.append(ceili(ripe * PlantShape.NECTAR_STEPS))
 	if plant.cuts > 0:
@@ -595,6 +658,9 @@ func _new_one(plant: Plant) -> Drawn:
 	drawn.sweet.material = _fruit
 	drawn.sweet.draw.connect(drawn._draw_sweet)
 	drawn.add_child(drawn.sweet)
+	drawn.bugs.material = _fruit
+	drawn.bugs.draw.connect(_draw_bugs.bind(drawn))
+	drawn.add_child(drawn.bugs)
 	drawn.below.material = _shade
 	drawn.below.position = drawn.position
 	drawn.below.draw.connect(drawn._draw_below)
@@ -605,7 +671,7 @@ func _new_one(plant: Plant) -> Drawn:
 	ground.add_child(drawn.below)
 	add_child(drawn)
 	# From the side its leaves are seen much higher up than they lie here. Whether it is in the picture at all is up to _process.
-	for part: Node2D in [drawn, drawn.fruit, drawn.sweet, drawn.before]:
+	for part: Node2D in [drawn, drawn.fruit, drawn.sweet, drawn.bugs, drawn.before]:
 		RenderingServer.canvas_item_set_custom_rect(part.get_canvas_item(), true, Rect2(-Vector2.ONE * REACHES * tile_render_size, Vector2.ONE * REACHES * 2.0 * tile_render_size))
 	return drawn
 

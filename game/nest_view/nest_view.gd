@@ -668,6 +668,7 @@ func _lean_along() -> void:
 			leaning.is_up = plant != null
 			leaning.change_scene()  # It does not jump from the stem to the ground, or back.
 		leaning.is_slicing = plant != null and ant.is_slicing and ant.limb_side > 0
+		leaning.is_at_herd = plant != null and _driver.world.aphids().near(ant, _driver.world) != null
 		if plant != null:
 			leaning.foot = plant.place
 	if plant == null or _tipping != null or _shown_scene != SceneSim.SceneId.SURFACE:
@@ -1410,6 +1411,10 @@ func _show_events(events: Array[SimEvent]) -> void:
 			var biter := _driver.world.find_ant(event.subject_id)
 			if biter != null:
 				_plant_renderer.tremble(biter.plant_id)
+		elif event.type == SimEvent.Type.APHID_TAPPED:
+			var tapper := _driver.world.find_ant(event.subject_id)
+			if tapper != null:
+				_plant_renderer.tap(tapper)
 		elif event.type == SimEvent.Type.SNIPPET_FELL:
 			_snippet_renderer.show_fall(event.position, event.subject_id / 100.0)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:

@@ -58,6 +58,11 @@ func _origins() -> Array[Vector4]:
 	for drop in scene_sim.drops:
 		if drop.crumbs > 0:
 			origins.append(Vector4(drop.position.x, drop.position.y, 0.5, _own(hash(drop.position))))
+	for herd in scene_sim.herds:
+		# Aphids' drops, once there are a few.
+		var plant := scene_sim.plants.find(herd.plant_id) if herd.ready >= Aphids.DROPS_TO_FILL and scene_sim.plants != null else null
+		if plant != null:
+			origins.append(Vector4(plant.place.x, plant.place.y, 0.5, _own(hash(plant.place))))
 	for insect in scene_sim.insects:
 		if insect.pieces > 0:
 			# In steps, because all of it is drawn again whenever one of them has moved.

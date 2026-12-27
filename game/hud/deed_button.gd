@@ -28,6 +28,9 @@ const DROP_RADIUS := 23.0
 # How long a leaf is, from its stalk to its tip, and a stick.
 const LEAF_LENGTH := 74.0
 const SNIPPET_SIZE := 38.0
+# An aphid and their eggs, as half of what their picture is wide.
+const APHID_SIZE := 46.0
+const EGGS_SIZE := 38.0
 const SNIPPET_COLOUR := Color(0.4, 0.62, 0.24)
 const STICK_LENGTH := 82.0
 # And how large a small stone is, from the middle to the side.
@@ -63,6 +66,8 @@ var _piece: Waste.Piece
 var _kind := 0
 # Who would get a sip (Sharing.Taker).
 var _taker := Sharing.Taker.NOBODY
+# Whether the aphid that it is about is a black one.
+var _is_dark := false
 # How far the ant has got with closing a tunnel, from 0 to 1.
 var _progress := 0.0
 var _queen_sign: ArrayMesh
@@ -103,10 +108,16 @@ func _read() -> void:
 	if deed == Handling.Deed.TAKE_WASTE:
 		piece = driver.world.waste().piece_near(driver.world.scenes[ant.scene_id], ant.position, driver.world.handling().take_reach)
 	var is_clay := ant != null and (Clay.share_of(ant) > 0.5 or (deed == Handling.Deed.TAKE_DIRT and driver.world.nest.is_clay_near(NestSim.nose_of(ant), Hauling.GRASP)))
+	var is_dark := ant != null and ant.is_load_dark
+	if deed == Handling.Deed.TAKE_APHID and ant.carried == Ant.Carried.NOTHING:
+		var herd := driver.world.aphids().near(ant, driver.world)
+		var stray := Aphids.stray_near(ant.position, driver.world.surface, driver.world.handling().take_reach) if ant.scene_id == SceneSim.SceneId.SURFACE else null
+		is_dark = herd.is_dark if herd != null else (stray.is_dark if stray != null else false)
 	var taker := driver.world.sharing().taker_for(ant, driver.world) if deed == Handling.Deed.GIVE_SIP else Sharing.Taker.NOBODY
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker) or _is_held:
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark) or _is_held:
 		return
 	_taker = taker
+	_is_dark = is_dark
 	_is_clay = is_clay
 	_piece = piece
 	_is_stick = is_stick
@@ -237,6 +248,22 @@ func _draw() -> void:
 			_draw_arrow(middle - Vector2(0.0, 40.0), -1.0)
 		Handling.Deed.PUT_DOWN_SNIPPET:
 			Signs.draw_half_moon(self, middle - Vector2(0.0, 20.0), SNIPPET_SIZE, SNIPPET_COLOUR)
+			_draw_arrow(middle + Vector2(0.0, 42.0), 1.0)
+		Handling.Deed.TAKE_APHID:
+			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, _is_dark), middle + Vector2(0.0, 18.0), APHID_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
+		Handling.Deed.PUT_DOWN_APHID:
+			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, _is_dark), middle - Vector2(0.0, 18.0), APHID_SIZE)
+			_draw_arrow(middle + Vector2(0.0, 44.0), 1.0)
+		Handling.Deed.THROW_OFF:
+			# It goes off to the side, and over the edge.
+			AphidPictures.draw(self, AphidPictures.Cell.LARVA_SIDE, middle - Vector2(8.0, 10.0), APHID_SIZE * 1.05, Vector2.from_angle(0.5))
+			_draw_arrow(middle + Vector2(26.0, 40.0), 1.0)
+		Handling.Deed.TAKE_APHID_EGGS:
+			AphidPictures.draw(self, AphidPictures.Cell.EGGS, middle + Vector2(0.0, 22.0), EGGS_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 40.0), -1.0)
+		Handling.Deed.PUT_DOWN_APHID_EGGS:
+			AphidPictures.draw(self, AphidPictures.Cell.EGGS, middle - Vector2(0.0, 20.0), EGGS_SIZE)
 			_draw_arrow(middle + Vector2(0.0, 42.0), 1.0)
 		Handling.Deed.TAKE_WASTE:
 			_draw_waste(middle + Vector2(0.0, 24.0))

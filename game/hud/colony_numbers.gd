@@ -193,6 +193,11 @@ func _draw() -> void:
 		_signs.draw_crumb(self, middle, CARRIED_RADIUS, clay_colour if _said[15] else soil_colour)
 	elif _said[3] == Ant.Carried.LEAF:
 		Signs.draw_leaf(self, middle + Vector2(-0.4, 0.2) * SIGN_SIZE, Vector2.from_angle(-0.45), SIGN_SIZE * 0.9, leaf_colour)
+	elif _said[3] == Ant.Carried.APHID:
+		var bearer := driver.possessed_ant()
+		AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, bearer != null and bearer.is_load_dark), middle, CARRIED_RADIUS * 2.0)
+	elif _said[3] == Ant.Carried.APHID_EGGS:
+		AphidPictures.draw(self, AphidPictures.Cell.EGGS, middle, CARRIED_RADIUS * 1.8)
 	elif _said[3] == Ant.Carried.WASTE:
 		var ant := driver.possessed_ant()
 		if ant != null and ant.piece != null and ant.piece.of != Waste.Of.DEAD_ANT:

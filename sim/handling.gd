@@ -260,8 +260,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.TAKE_APHID when scene == world.nest:
 			world.aphids().take_young(ant, Aphids.heap_near(world.nest, ant.position, granary_reach))
 		Deed.TAKE_APHID:
-			world.surface.strays.erase(Aphids.stray_near(ant.position, world.surface, take_reach))
-			ant.carried = Ant.Carried.APHID
+			world.aphids().take_stray(ant, Aphids.stray_near(ant.position, world.surface, take_reach), world.surface)
 		Deed.PUT_DOWN_APHID when scene == world.surface:
 			world.aphids().settle(ant, world)
 		Deed.PUT_DOWN_APHID, Deed.PUT_DOWN_APHID_EGGS:

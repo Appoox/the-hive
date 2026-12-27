@@ -287,7 +287,7 @@ func _tint(i: int, later := 0.0) -> Color:
 	var species := _plant.species
 	var colour := FRESH.lerp(GREEN[species], smoothstep(0.0, 1.0, _year + 0.5 * its if _plant.lives_on() else _plant.grown * 1.4)) * _hue
 	colour = colour.lerp(OLD[species], smoothstep(0.0, 0.75, _year + later - TURNS[species] - its * (0.5 if _plant.lives_on() else 0.25)) if _year < 3.5 else 0.0)
-	colour = colour.lerp(DRY[species], _plant.withered)
+	colour = colour.lerp(DRY[species], _plant.limpness())
 	return colour * lerpf(0.86, 1.12, limbs.own(i, 2))
 
 
@@ -354,7 +354,7 @@ func _build_sunflower() -> void:
 		_cut(pieces[-1], stalk)
 	var is_ripe := _year >= Plant.BLOOMS[Plant.Species.SUNFLOWER].y + 0.12 * _plant.own(8)
 	var petals := _petals(_plant)
-	var colour := petals.lerp(Color(0.66, 0.58, 0.52), _plant.withered) if not is_ripe else Color.WHITE.lerp(Color(0.66, 0.58, 0.52), _plant.withered)
+	var colour := petals.lerp(Color(0.66, 0.58, 0.52), _plant.limpness()) if not is_ripe else Color.WHITE.lerp(Color(0.66, 0.58, 0.52), _plant.limpness())
 	for head in limbs.of_part(Limbs.Part.HEAD):
 		_add_flat(PlantPictures.Part.RIPE_SUNFLOWER if is_ripe else PlantPictures.Part.SUNFLOWER, head, 0.5 * (limbs.own(head.number, 7) - 0.5), colour)
 	for i in _plant.hanging():
@@ -461,7 +461,7 @@ func _add_pods() -> void:
 	for head in limbs.of_part(Limbs.Part.HEAD):
 		if head.number >= Limbs.OTHERS_FROM:
 			_add_stalk(head, 70)
-			_add_flat(PlantPictures.Part.POPPY_POD, head, 0.4 * limbs.own(head.number - Limbs.OTHERS_FROM, 15), Color.WHITE.lerp(Color(0.8, 0.68, 0.5), maxf(smoothstep(2.0, 2.6, _year), _plant.withered)))
+			_add_flat(PlantPictures.Part.POPPY_POD, head, 0.4 * limbs.own(head.number - Limbs.OTHERS_FROM, 15), Color.WHITE.lerp(Color(0.8, 0.68, 0.5), maxf(smoothstep(2.0, 2.6, _year), _plant.limpness())))
 
 
 # Strawberries hang on thin stalks that bend down to the ground around the leaves.

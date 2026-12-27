@@ -29,6 +29,8 @@ const HUNT_UNTIL := 2.4
 
 # Which plants those go to that come by themselves, by Plant.Species: the ones with stems. Ants may put some on any other as well.
 const HOSTS: Array[bool] = [false, true, true, true, true, false, true, false, false, false, false, false]
+# And on which of them they are black, as the black bean aphid is, and not green.
+const DARK_ON: Array[bool] = [false, true, false, false, false, false, false, false, true, true, true, true]
 # How many come at a time, how far from an entrance at least, in tiles, and how often, in seconds, as long as there are too few herds.
 const COME_TOGETHER := 5.0
 const COME_FAR_FROM := 12.0
@@ -66,14 +68,14 @@ const TOO_MANY := 0.95
 
 # How long a row of them is along a stem, in tiles, how many sit beside each other on a thick stem, on a leaf and on a thin twig, and how much of
 # a limb they take up at the most, as a share.
-const ROW := 0.15
+const ROW := 0.19
 const ON_STEM := 3
 const ON_TWIG := 2
 const THICK := 0.08
 const TAKES_UP := 0.7
 # How far around a stem the outer ones sit, in radians, and across a leaf, in tiles.
 const ROUND := 1.15
-const ACROSS := 0.11
+const ACROSS := 0.14
 # From how far beyond the last one of them an ant can reach them, in tiles.
 const REACH := 0.55
 
@@ -132,6 +134,8 @@ class Herd:
 	# On which of its limbs (Limbs), and how far along that the middle of them is, as a share.
 	var limb := 0
 	var at := 0.5
+	# Whether they are black.
+	var is_dark := false
 	# How many there are. Below 1 there are none, and the rest is one that is on its way.
 	var count := 0.0
 	# How many of them have a drop ready.
@@ -173,6 +177,7 @@ class Hunter:
 class Stray:
 	var place := Vector2.ZERO
 	var plant_id := -1
+	var is_dark := false
 
 
 # Eggs that ants have brought into the nest, in a heap beside their larvae, and the young ones that have hatched out of them there. How long it is since
@@ -181,6 +186,7 @@ class Heap:
 	var place := Vector2.ZERO
 	var eggs := 0
 	var young := 0
+	var is_dark := false
 	var licked_ago := 0.0
 	var licker_id := -1
 
@@ -301,15 +307,17 @@ func _let_come(world: World, year: float, rng: Rng) -> void:
 	var free := surface.plants.all.filter(func(plant: Plant) -> bool:
 		return HOSTS[plant.species] and suits(plant) and plant.place.distance_to(surface.nearest_entrance(plant.place).place) >= COME_FAR_FROM and herd_on(plant.id, surface) == null)
 	if not free.is_empty():
-		_join(free[rng.int_between(0, free.size() - 1)], COME_TOGETHER, world)
+		var plant: Plant = free[rng.int_between(0, free.size() - 1)]
+		_join(plant, COME_TOGETHER, DARK_ON[plant.species], world)
 
 
 # So many of them sit down on this plant, with those that are there already.
-func _join(plant: Plant, count: float, world: World, limb := -1, at := 0.5) -> void:
+func _join(plant: Plant, count: float, is_dark: bool, world: World, limb := -1, at := 0.5) -> void:
 	var herd := herd_on(plant.id, world.surface)
 	if herd == null:
 		herd = Herd.new()
 		herd.plant_id = plant.id
+		herd.is_dark = is_dark
 		herd.until_hunter = hunters_every
 		herd.limb = limb
 		herd.at = clampf(at, 0.12, 0.88)
@@ -332,13 +340,14 @@ func _look_for_home(herd: Herd, plant: Plant, world: World) -> bool:
 				# Of a bush the one in the middle is covered by leaves.
 				worth = 3.0 if not plant.is_woody() else 0.0
 			Limbs.Part.TWIG:
-				worth = 2.0 + 0.5 * Climbing.nearer(limb.point_at(0.6)) / maxf(limbs.wide, 0.1) + (0.5 if limb.number < Limbs.OTHERS_FROM else 0.0)
+				var out := limb.point_at(1.0) / maxf(limbs.wide, 0.1)
+				worth = 2.0 + absf(out.x) + 0.5 * out.y + (0.6 if limb.number < Limbs.OTHERS_FROM else 0.0)
 			Limbs.Part.LEAF:
 				worth = -2.0 + 0.5 * Climbing.nearer(limb.point_at(0.6)) / maxf(limbs.wide, 0.1) + limb.length() / maxf(limbs.wide, 0.1)
 		if worth > best and limb.left >= 1.0:
 			best = worth
 			herd.limb = limb.id
-			herd.at = {Limbs.Part.STEM: 0.62, Limbs.Part.TWIG: 0.5, Limbs.Part.LEAF: 0.55}[limb.part]
+			herd.at = {Limbs.Part.STEM: 0.62, Limbs.Part.TWIG: 0.6, Limbs.Part.LEAF: 0.55}[limb.part]
 	return best > -INF
 
 
@@ -387,7 +396,7 @@ func _fly_on(herd: Herd, plant: Plant, world: World, rng: Rng) -> void:
 	if there.is_empty():
 		return
 	herd.count -= FLY_TOGETHER
-	_join(there[rng.int_between(0, there.size() - 1)], FLY_TOGETHER, world)
+	_join(there[rng.int_between(0, there.size() - 1)], FLY_TOGETHER, herd.is_dark, world)
 
 
 # In winter there are only their eggs. Of those that nobody has brought into a nest few hatch.
@@ -410,7 +419,7 @@ static func _season_length(world: World) -> float:
 # Their plant is gone, or what they sat on. A few find another one.
 func _scatter(herd: Herd, place: Vector2, world: World) -> void:
 	for i in range(mini(floori(herd.count), SAVED) if place != Vector2.INF else 0):
-		_set_down(place + Vector2.from_angle(i * Limbs.GOLDEN_ANGLE) * 0.5, world.surface)
+		_set_down(place + Vector2.from_angle(i * Limbs.GOLDEN_ANGLE) * 0.5, herd.is_dark, world.surface)
 	herd.count = 0.0
 	herd.eggs = 0
 
@@ -498,6 +507,7 @@ func take(ant: Ant, herd: Herd, to_eat := false) -> void:
 	herd.ready = minf(herd.ready, maxf(floorf(herd.count), 0.0))
 	ant.carried = Ant.Carried.MEAT if to_eat else Ant.Carried.APHID
 	ant.is_load_aphid = to_eat
+	ant.is_load_dark = herd.is_dark
 	ant.is_scouting = false
 
 
@@ -506,17 +516,18 @@ func settle(ant: Ant, world: World) -> void:
 	ant.carried = Ant.Carried.NOTHING
 	var plant := world.surface.plants.find(ant.plant_id) if ant.plant_id >= 0 else null
 	if plant == null:
-		_set_down(world.surface.jaws_place(ant), world.surface)
+		_set_down(world.surface.jaws_place(ant), ant.is_load_dark, world.surface)
 		return
 	var limb := world.climbing().limbs_of(plant, world).find(ant.limb)
 	var stays := limb != null and limb.part in [Limbs.Part.STEM, Limbs.Part.TWIG, Limbs.Part.LEAF]
-	_join(plant, 1.0, world, ant.limb if stays else -1, ant.limb_at)
+	_join(plant, 1.0, ant.is_load_dark, world, ant.limb if stays else -1, ant.limb_at)
 	world.report(SimEvent.Type.APHID_SETTLED, world.surface.id, ant.position, ant.id)
 
 
 # She takes some of their eggs up in her jaws, all that she can.
 func take_eggs(ant: Ant, herd: Herd) -> void:
 	ant.load_eggs = mini(herd.eggs, EGGS_AT_ONCE)
+	ant.is_load_dark = herd.is_dark
 	herd.eggs -= ant.load_eggs
 	ant.carried = Ant.Carried.APHID_EGGS
 	ant.is_scouting = false
@@ -533,6 +544,7 @@ func let_go(ant: Ant, world: World) -> void:
 		var heap := heap_near(world.nest, ant.position, CRAWLS_WITHIN)
 		if heap == null:
 			heap = _begin_heap(world.nest, ant.position)
+		heap.is_dark = ant.is_load_dark
 		if is_eggs:
 			heap.eggs += ant.load_eggs
 		else:
@@ -722,6 +734,7 @@ func _go_on_inside(ant: Ant, world: World, dt: float) -> void:
 		return
 	if ant.carried == Ant.Carried.APHID_EGGS:
 		heap.eggs += ant.load_eggs
+		heap.is_dark = ant.is_load_dark
 		ant.load_eggs = 0
 		ant.carried = Ant.Carried.NOTHING
 		ant.busy_left = TAPS_FOR
@@ -755,6 +768,7 @@ func take_from_heap(ant: Ant, heap: Heap) -> void:
 func take_young(ant: Ant, heap: Heap) -> void:
 	heap.young -= 1
 	ant.carried = Ant.Carried.APHID
+	ant.is_load_dark = heap.is_dark
 
 
 # How many eggs the colony has, those that somebody is just bringing not counted.
@@ -929,7 +943,12 @@ func _come_to(hunter: Hunter, herd: Herd, limbs: Limbs, plant: Plant, dt: float)
 	else:
 		hunter.lands_in -= dt
 	var limb := limbs.find(hunter.limb)
-	var found := on_limb(limb, hunter.at, 0.55, plant.grown)
+	# In the middle of a thick stem, and on top of a twig.
+	var found := on_limb(limb, hunter.at, 0.0, plant.grown)
+	if beside_each_other(limb) == ON_TWIG:
+		for aside: float in [-0.8, 0.8]:
+			if on_limb(limb, hunter.at, aside, plant.grown)[1].z > found[1].z:
+				found = on_limb(limb, hunter.at, aside, plant.grown)
 	hunter.up = found[1]
 	hunter.ahead = limb.way_at(hunter.at)
 	hunter.place = found[0] + COMES_FROM * pow(maxf(hunter.lands_in, 0.0) / LANDS_IN, 1.5)
@@ -1001,10 +1020,17 @@ static func _go_off(hunter: Hunter, surface: SurfaceSim, gravity: float, dt: flo
 
 # --- On the ground --------------------------------------------------------------------------------------
 
-func _set_down(place: Vector2, surface: SurfaceSim) -> void:
+func _set_down(place: Vector2, is_dark: bool, surface: SurfaceSim) -> void:
 	var stray := Stray.new()
+	stray.is_dark = is_dark
 	stray.place = place.clamp(Vector2.ZERO, surface.size)
 	surface.strays.append(stray)
+
+
+func take_stray(ant: Ant, stray: Stray, surface: SurfaceSim) -> void:
+	surface.strays.erase(stray)
+	ant.carried = Ant.Carried.APHID
+	ant.is_load_dark = stray.is_dark
 
 
 # The one that is nearest to a place on the ground, no further than that, or null.
@@ -1035,4 +1061,4 @@ func _crawl(stray: Stray, world: World, dt: float) -> void:
 	stray.place = stray.place.move_toward(plant.place, CRAWLS * dt)
 	if stray.place.distance_to(plant.place) <= THERE:
 		surface.strays.erase(stray)
-		_join(plant, 1.0, world)
+		_join(plant, 1.0, stray.is_dark, world)

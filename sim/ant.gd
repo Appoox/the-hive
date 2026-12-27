@@ -231,10 +231,11 @@ var climbs_along := 0.0
 # What it climbs for, and at a herd of aphids what it does there (Aphids).
 var errand := Climbing.Errand.SEED
 var shift := Aphids.Shift.DRINKS
-# How many of their eggs it carries, whether the meat in its jaws is a whole aphid, and for how long more it wipes its mouth because it has bitten a
+# How many of their eggs it carries, whether the meat in its jaws is a whole aphid, whether that is a black one, and for how long more it wipes its mouth because it has bitten a
 # ladybird, in seconds.
 var load_eggs := 0
 var is_load_aphid := false
+var is_load_dark := false
 var wipes_left := 0.0
 # While it slices through a leaf (Cutting): how far the thumb has gone round that the ant has not followed yet, in radians, above 0 for clockwise,
 # for how long there has been nothing of that, in seconds, how far round the ant has cut, in radians, and whether it goes from back along the leaf

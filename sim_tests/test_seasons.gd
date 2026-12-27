@@ -148,6 +148,7 @@ func test_what_lies_outside_is_gone_and_comes_back_in_spring():
 func test_ants_get_less_hungry_at_home_and_the_queen_does_not_lay():
 	for season in [1, 3]:
 		_in(season)
+		_tick(8.0)  # She finishes an egg that she has begun.
 		world.colony.food = 1e6
 		nest.stores[0].food = 1e6
 		world.colony.meat = 1e5
