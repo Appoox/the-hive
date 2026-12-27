@@ -48,6 +48,9 @@ const HIGHEST := 4.0
 
 # Set by the owning view before this enters the tree.
 var scene_sim: SurfaceSim
+# There is a second one of these over the worm. That has the driver, and draws nothing but the stem that holds the worm down (Cutting), if any.
+var driver: WorldDriver
+var _over: Obstacle
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 
@@ -84,15 +87,19 @@ func rebuild() -> void:
 	_colours.clear()
 	_triangles.clear()
 	queue_redraw()
-	if scene_sim.obstacles.is_empty():
+	if scene_sim.obstacles.is_empty() or (driver != null and _over == null):
 		return
 	# All the shadows first, so that none falls on another thing.
 	for is_shadow in [true, false]:
 		for index in range(scene_sim.obstacles.size()):
+			if driver != null and scene_sim.obstacles[index] != _over:
+				continue
 			if scene_sim.obstacles[index].kind == Obstacle.Kind.STONE:
 				_add_stone(scene_sim.obstacles[index], index, is_shadow)
 			else:
 				_add_twig(scene_sim.obstacles[index], index, is_shadow)
+	if _points.is_empty():
+		return
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -103,7 +110,14 @@ func rebuild() -> void:
 
 
 func _process(_delta: float) -> void:
-	if scene_sim.obstacle_changes != _shows:
+	if driver != null:
+		var worm := driver.world.raids().worm
+		var over := worm.pinned_by if worm != null else null
+		if over == _over:
+			return
+		_over = over
+		rebuild()
+	elif scene_sim.obstacle_changes != _shows:
 		_shows = scene_sim.obstacle_changes
 		rebuild()
 

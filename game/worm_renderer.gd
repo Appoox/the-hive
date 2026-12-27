@@ -416,7 +416,7 @@ func _process(delta: float) -> void:
 	var was_here := not _middles.is_empty()
 	if worm != null:
 		_lined_up = move_toward(_lined_up, 1.0 if worm.state == Worm.State.DIGGING else 0.0, delta / LINES_UP_IN)
-		_writhing = move_toward(_writhing, 1.0 if worm.is_fighting else 0.0, WRITHE_STARTS * delta)
+		_writhing = move_toward(_writhing, 1.0 if worm.is_fighting or worm.pinned_for > 0.0 else 0.0, WRITHE_STARTS * delta)
 		_bend_body(worm)
 	else:
 		_middles.clear()

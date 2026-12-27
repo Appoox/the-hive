@@ -74,7 +74,8 @@ func _target() -> Vector2:
 		var leaning := tipping as Leaning
 		var at := leaning.seen(leaning.in_space(pose.scene_id, pose.position, pose.high))
 		var middle := leaning.seen(Vector3(leaning.foot.x, leaning.foot.y, HALF_WAY_UP))
-		return _held_to_map(at.lerp(middle, TO_PLANT * leaning.leaned()) * tile_render_size)
+		# While it cuts a leaf the leaf is what one wants to see.
+		return _held_to_map(at.lerp(middle, TO_PLANT * leaning.leaned() * (1.0 - leaning.nearness_to_leaf())) * tile_render_size)
 	if tipping != null:
 		return _held_to_map(tipping.seen(tipping.in_space(pose.scene_id, pose.position)) * tile_render_size)
 	return _held_to_map(pose.position * tile_render_size)

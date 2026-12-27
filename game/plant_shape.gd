@@ -263,7 +263,8 @@ func _cut(piece: Piece, limb: Limbs.Limb, from := 0.0, to := 1.0) -> void:
 		piece.to = clampf((limb.left - from) / (to - from), 0.0, 1.0)
 	piece.moons = _plant.bites.get(limb.id, [])
 	if _plant.notches.has(limb.id) or _plant.tipped.has(limb.id):
-		var notch: Vector3 = _plant.notches.get(limb.id, Vector3(_plant.tipped.get(limb.id, Vector4.ZERO).x, 1.0, signf(_plant.tipped.get(limb.id, Vector4.ZERO).y)))
+		var tipped: Vector4 = _plant.tipped.get(limb.id, Vector4.ZERO)
+		var notch: Vector4 = _plant.notches.get(limb.id, Vector4(tipped.x, 1.0, signf(tipped.y), 0.0))
 		piece.notch = Vector3((notch.x * limb.left - from) / (to - from), notch.y, notch.z)
 
 

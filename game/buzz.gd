@@ -7,7 +7,7 @@ class_name Buzz
 extends RefCounted
 
 # For how long, in milliseconds (x), and how strongly, from 0 to 1 (y).
-const SLICES := Vector2(26.0, 0.25)
+const SLICES := Vector2(60.0, 0.22)
 const GNAWS := Vector2(30.0, 0.4)
 const COMES_OFF := Vector2(45.0, 0.6)
 const BREAKS := Vector2(70.0, 0.8)

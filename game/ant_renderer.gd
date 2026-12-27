@@ -956,7 +956,11 @@ func _raise_sail(drawn: DrawnAnt) -> void:
 	if drawn.snippet == null:
 		return
 	var shape := SnippetShape.of(drawn.snippet)
-	var up := SAIL_UP.normalized()
+	# It leans to the right, or, while one looks on from the side, away from there, so that one sees the leaf and not its edge.
+	var leans := SAIL_UP
+	if drawn.seen != null:
+		leans.z *= clampf(-drawn.seen.nearer.z * 4.0, -1.0, 1.0)
+	var up := leans.normalized()
 	var jaws := _shape.held_in_space(drawn.look) / _shape.size_of(drawn.look)
 	var middle := Vector3(-shape.half.x * SAIL_BACK, 0.0, 0.0) + up * shape.half.y * SAIL_HIGH
 	var back := Vector3.LEFT

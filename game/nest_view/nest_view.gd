@@ -181,6 +181,7 @@ var _tile_size := 1.0
 var _terrain_renderer: TerrainRenderer
 var _ground_renderer: GroundRenderer
 var _obstacle_renderer: ObstacleRenderer
+var _stem_over_worm: ObstacleRenderer
 var _plant_renderer: PlantRenderer
 # The small stones outside, and those on the hills that one sees from the nest.
 var _pebble_renderer: PebbleRenderer
@@ -646,6 +647,7 @@ func _tip_on(delta: float) -> void:
 	if _tipping.share == goal and not _tipping.stays():
 		_stop_tipping()
 	else:
+		_camera.zoom = _zoom()
 		_lay_out()
 
 
@@ -665,6 +667,7 @@ func _lean_along() -> void:
 		if leaning.is_up != (plant != null):
 			leaning.is_up = plant != null
 			leaning.change_scene()  # It does not jump from the stem to the ground, or back.
+		leaning.is_slicing = plant != null and ant.is_slicing and ant.limb_side > 0
 		if plant != null:
 			leaning.foot = plant.place
 	if plant == null or _tipping != null or _shown_scene != SceneSim.SceneId.SURFACE:
@@ -719,10 +722,11 @@ func _lay_out() -> void:
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
 		if shown not in see_to_it:
 			_clipped[shown] = true
-			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _pebble_renderer] else shows)
+			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _stem_over_worm, _pebble_renderer] else shows)
 			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
 	var relief := _tipping.relief(_tile_size)
 	_obstacle_renderer.set_look(relief)
+	_stem_over_worm.set_look(relief)
 	_pebble_renderer.set_look(relief)
 	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
 	var standing := relief.duplicate()
@@ -775,12 +779,14 @@ func _stop_tipping() -> void:
 		_layers[id].z_index = 0
 		_ant_renderers[id].tipping = null
 		_ant_renderers[id].z_index = 0
-	_clipped.clear()
-	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
+	for shown: CanvasItem in _clipped:
 		RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), false)
 		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
+	_clipped.clear()
+	_camera.zoom = _zoom()
 	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9), "flatness": 1.0}
 	_obstacle_renderer.set_look(from_above)
+	_stem_over_worm.set_look(from_above)
 	_pebble_renderer.set_look(from_above)
 	_plant_renderer.set_look(from_above)
 	_snippet_renderer.set_look(from_above)
@@ -1048,14 +1054,17 @@ func _build_surface() -> void:
 	_glow_renderer.colour = alarm_colour
 	layer.add_child(_glow_renderer)
 	_obstacle_renderer = ObstacleRenderer.new()
-	_obstacle_renderer.scene_sim = surface
-	_obstacle_renderer.tile_render_size = _tile_size
-	_obstacle_renderer.set_look({
-		"stone_colour": stone_colour,
-		"lichen_colour": lichen_colour,
-		"twig_colour": twig_colour,
-		"shadow_colour": shadow_colour,
-	})
+	_stem_over_worm = ObstacleRenderer.new()
+	_stem_over_worm.driver = _driver
+	for renderer: ObstacleRenderer in [_obstacle_renderer, _stem_over_worm]:
+		renderer.scene_sim = surface
+		renderer.tile_render_size = _tile_size
+		renderer.set_look({
+			"stone_colour": stone_colour,
+			"lichen_colour": lichen_colour,
+			"twig_colour": twig_colour,
+			"shadow_colour": shadow_colour,
+		})
 	layer.add_child(_obstacle_renderer)
 	_trunk_renderer = TrunkRenderer.new()
 	_trunk_renderer.driver = _driver
@@ -1121,6 +1130,7 @@ func _build_surface() -> void:
 	_fall_renderer.tile_render_size = _tile_size
 	_add_brood(layer, surface).fall_renderer = _fall_renderer
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
+	layer.add_child(_stem_over_worm)
 	_ant_renderers[surface.id] = _add_ants(layer, surface)
 	_ant_renderers[surface.id].shows = AntRenderer.Shows.ON_GROUND
 	layer.add_child(_plant_renderer)
@@ -1464,7 +1474,7 @@ func _fit_view() -> void:
 		_place_thumb_buttons()
 
 
-# How close the view is: to the player's ant as tuning.json has it, or so far away that
+# How close the view is: to the player's ant as tuning.json has it, and closer while that cuts a leaf (Leaning), or so far away that
 # all of the scene is on screen, whatever the screen's shape.
 func _zoom() -> Vector2:
 	if _is_portrait:
@@ -1472,7 +1482,8 @@ func _zoom() -> Vector2:
 		var room := get_viewport_rect().size
 		return Vector2.ONE * minf(room.x / extent.x, room.y * PORTRAIT_HEIGHT / extent.y)
 	if not _is_watching:
-		return Vector2.ONE * _follow_zoom
+		var leaning := _tipping as Leaning
+		return Vector2.ONE * _follow_zoom * (lerpf(1.0, Leaning.CLOSER, leaning.nearness_to_leaf()) if leaning != null else 1.0)
 	var all := _map_size()
 	if _shown_scene == SceneSim.SceneId.NEST:
 		all.y += SKY_OVER_NEST * _tile_size
