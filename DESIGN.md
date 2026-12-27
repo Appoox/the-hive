@@ -230,7 +230,7 @@ res://
   art/                      # The icon and the splash screen, drawn by tools/draw_art.gd (§15.5)
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     checks/                 #   Claude's own checks by touch, and measurements (§13). Godot ignores it
-    models/                 #   Models for the new look, as Python for Blender (§15.10). Godot ignores them too
+    models/                 #   Models made in Blender, as Python, to try out another look (§15.10). Godot ignores them too
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
     colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
     touch_button.gd
@@ -793,6 +793,12 @@ Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens i
 - **If one of them dies, you go on in the other.** It is over when both are dead.
 - There is one daughter, no more. What her daughters would do is left open.
 
+**You will fly as the young queen** (decided by cards on 27 December 2026, §15.11): "I fly as the queen", instead of a nest that is founded without you.
+
+- **You steer her with the thumb,** as when an ant walks, only faster and over everything. Her shadow on the ground below shows where she is. After about a minute she is tired and has to land, and the button lands her sooner.
+- **"Some danger":** in the air a bird's shadow glides over the land, and she has to get out of its way. On the ground foreign ants hunt her until she is below it. If she dies the colony raises another one next year. In nature [up to 99 of 100 young queens of harvester ants die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/).
+- **You do all of it yourself.** She throws off her wings. You dig the first chamber by strokes and close it behind you. She lays her eggs and feeds the larvae from her own body, until the first small workers are there, and you go on as one of them. That is to take about three minutes, and the first colony lives on without you meanwhile. Queens of the Florida harvester ant do it like that: they [fly after heavy rain, mate on the nest that they come from, fly off or walk away, and raise their first young shut in, on their own fat and wing muscles](https://en.wikipedia.org/wiki/Pogonomyrmex_badius).
+
 ### 8.8 Three kinds of food
 
 Since v0.9 (`sim/foods.gd`, `sim/insect.gd`). Until then there were only crumbs, and a colony lived on whatever it found. Real ants need two things: [sugars are what the workers live on, and protein is for the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/), and colonies with larvae [go for food with protein first](https://www.eurekalert.org/news-releases/498156). So it matters what you look for, and not only how far you go. Each kind also comes home in a way of its own:
@@ -859,7 +865,7 @@ One enemy type in v1. One.
   - The third time it usually dies on the way to the nest, and one that the player has shut in dies in there. Then it is food, though less than one that has eaten.
   - So hiding the larvae pays off, but one has to do it again. Any bite, an ant's too, and the five minutes begin anew.
   - Real blind snakes eat rarely, but then a lot and fast, [often 20 or more at once](https://snakesarelong.blogspot.com/2015/07/snakes-that-decapitate-their-food.html). It is thought that they do that to be in the ants' nest for as short as possible, so one does not wait there where it finds nothing. How long they can live without food nobody seems to have written down.
-- **Nobody knows how strong the next one is** (since 27 December 2026): "Make worm strength random with the first few being weaker in general". Real snakes come in all sizes as well. The first three (`first_few`) have between 60 and 100 health (`weakest`, `health_first`). After that it is anything from 100 up to a limit that is 1.4 times as high with each worm that has come (`health_growth`), and never above 1500. A stronger one is longer and thicker, and bites harder, so one sees it coming. Until then each was stronger than the last by the same share: 1.2 times from 25 December 2026, and 1.3 times from the 26th. With it eight colonies with the scripted player had 37 ants after an hour and 23 after 100 minutes, by when twelve worms had come. In the same eight nests worms that grow by 1.3 left 39 and 15. So a colony is at its largest after about an hour, and from then on worms take more than it can raise.
+- **Nobody knows how strong the next one is** (since 27 December 2026): "Make worm strength random with the first few being weaker in general". Real snakes come in all sizes as well. The first three (`first_few`) have between 60 and 100 health (`weakest`, `health_first`). After that it is anything from 100 up to a limit that goes by how many ants live in the nest, 14 health for each (`health_per_ant`): "Grow with my colony". So a small colony gets weak ones and can recover, and a large one is always in danger. A stronger one is longer and thicker, and bites harder, so one sees it coming. Until then each was stronger than the last by the same share: 1.2 times from 25 December 2026, and 1.3 times from the 26th. With that all eight colonies of a test got smaller after an hour, from 39 ants to 15 after 100 minutes, because in the end one worm killed all their soldiers.
 - **A fight takes a while,** ten seconds or more. Ten soldiers hold a worm of 100 health fast, and with three it goes on at two thirds of its speed. It hurts one soldier at a time, a small one in ten seconds as much as a soldier can take, the biggest in under three.
 - **Its body follows its head** through every bend, and any part of it can be bitten. It shows its wounds. There is no bar for its health.
 - **It has a scent of its own** (second round of v0.5), drawn in violet, which nothing else in the game is.
@@ -1584,8 +1590,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
 - **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there. And it comes "from wounds you can see", which close after about a season, while new ones open somewhere else.
 - **Thief ants stay silent** (§9.1), as they are in nature.
-- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them. A scene outside and a nest that were made in Blender convinced: see the new look (§15.10). Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
-- **After that** come the new look (v0.11), the rival colony (v0.12) and the fungus (v0.13), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
+- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them. A scene outside and a nest were made in Blender to see what is possible, but whether the game gets such a look is open (§15.10). Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
+- **After that** come the rival colony (v0.12) and the fungus (v0.13), and perhaps a new look (v0.11, open: §15.10), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A roof for the hill** (§4.10): "workers by themselves". Stones and roof "both on one hill". It keeps rain and cold out, and "warms the larvae": those right below grow a quarter faster, so a nursery near the top pays off, but a worm gets there sooner. The hole is "closed at night and in rain". Workers take "the nearest, needles last": a year, where leaves last a season.
 - **A third way to begin,** where you choose what is in the game (`game/start/choice_page.gd`, `sim/choice.gd`). A fourth sign on the start picture opens a page of twelve large signs that one taps on and off, each "with a word" below it. What is lit is in the game. Below them are the signs for a large and a small nest, which begin it, and an arrow that goes back. One can leave out:
   - **dangers:** the worm, thief ants, and later the rival colony;
@@ -1602,18 +1608,27 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 
 **The numbers of the building materials.** With them a colony has 37 ants after an hour with the scripted player, who does not use them, and without them 35, twelve colonies each. So laying stones and pressing clay costs nothing that could be told from chance. After 15 to 20 minutes most of the hill is covered.
 
-### 15.10 v0.11 — the new look
+**After part 12** (cards of 27 December 2026):
 
-Decided on 26 December 2026, after seeing the same place outside and the same nest twice: as they are drawn now, and made in Blender. To be built when v0.10 is done.
+- **Worms:** "Grow with my colony". The limit of how strong one can be goes by how many ants live in the nest, and no longer by how many worms have come (§9). So a small colony can recover, a large one is always in danger, and a game lasts for as long as one plays well.
+- **Without seasons** it stays summer: "Endless summer".
+
+### 15.10 v0.11 — a new look (open)
+
+**Open since 27 December 2026:** "Wait I didn't say anything about a new look did I?" That is right. The idea was mine, and it was only ever chosen on question cards, the last of which had no "leave it as it is" on it. So nothing of it is built until it has been asked for. What follows is what those cards came to.
+
+On 26 December 2026 the same place outside and the same nest were shown twice: as they are drawn now, and made in Blender.
 
 - **Everything gets pictures of real models:** ants, queen, worm, larvae, plants, stones, food, the ground and the nest. Blender takes them from above and from the side, with light from the upper left as everywhere here. The rules, the buttons and the nest as a slice stay as they are.
 - **"As real as in the pictures",** with every blade of grass and every grain of earth. The other choices were calmer ground, on which one sees ants more easily, and something like a painting. In the first picture the thin legs of the others got lost in the grass, so that has to be looked at on the phone.
 - **Ants stay black.** The Florida harvester ant, which ours are modelled on, is [dark rust red](https://edis.ifas.ufl.edu/publication/IN536/pdf).
 - **An ant has about 150 looks** (`AntShape`), with legs that are worked out in three dimensions already. So a picture of each can take the place of today's meshes, and they walk as they do now.
+- **Drawn live instead of from pictures** (tried out on 27 December 2026): the game can draw the Blender ant as a real model, in a layer of its own with a camera that looks from above or from the side. That fits the view that tips over and climbing on plants, which show an ant from any angle, and needs no pictures at all. So that is what will be done for whatever moves.
+- **"All of it at once":** one patch when everything is done, so that one never sees old and new side by side. The other choices were the ants first, with a switch in Tune, or first the whole nest.
 
-### 15.11 v0.12 — a rival colony
+### 15.11 v0.12 — the queen's flight, and a rival colony
 
-Decided on 26 December 2026, and to be built after the new look:
+First comes the flight (§8.7), as decided on 27 December 2026. Whether a new look (§15.10) comes before that is open. Then the rivals, decided on 26 December 2026:
 
 - **They look like yours, but smell wrong.** Black too: "enemy colony can have wrong pheromone instead". Real ants tell their own from strangers [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), not by colour. How one sees that smell is still to be asked.
 
@@ -1681,7 +1696,7 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Nectar in detail** (§10.12) — the decision was a few small drops on some plants, in spring and summer, for you and the workers. Which plants have some, how many and where, that each fills one crop, and that it takes three minutes until one is there again are defaults I added.
 - **The page where one chooses in detail** (§15.9) — the decisions are there. That a large and a small nest are chosen on the same page, that it remembers what was chosen last, that aphids and plants go together, that the queen still gets hungry when she cannot starve, and what the seasons leave behind when they are out are defaults I added.
 - **The roof in detail** (§4.10) — the decisions are in §15.9. That it has 42 pieces and covers the top of the hill and not its foot, that two workers are at it, how much of the rain and the cold it keeps out, how deep it warms, that one moves the brood by laying a larva down in a warm chamber, that one needs more than half of the first ring to cover the hole, that nobody has to push on the way out, and that the worm tears some of it off are defaults I added.
-- **How strong worms are** (§9) — the decision is in §15.9. That the first few are three, that they have 60 to 100 health, and that the most that a later one can have still grows are defaults I added.
+- **How strong worms are** (§9) — the decisions are in §15.9. That the first few are three, that they have 60 to 100 health, and that it is 14 health for each ant are defaults I added.
 - **Aphids in detail** (§10.13) — the decisions are in §15.9. How many there are and how fast they get more, how many drops fill a crop, that some fly to other plants, on which plants they are black, that two workers guard a herd and for how long, how often ladybirds come and how much they eat, that every third worker takes one home if meat is short, how many a plant bears, how many eggs are kept, that they are licked every 45 seconds and get mouldy otherwise, that the young ones are carried to the nearest plant, that the button drinks first and takes one up after that, and that the view comes closer to a herd are defaults I added.
 - **Cutting in detail** (§10.11) — the decisions are in §15.9: as in nature, by arcs and strokes, with a buzz, sap, workers that go on, and roots that die after too many cuts. How far round the thumb has to go, how large a half-moon is and where it comes off, how many strokes each stem takes, that a slight notch closes again, that a plant falls to the side of the notch, how long it leans before that, that its stem lies there like a twig and rots after a season, how fast leaves come again and pieces wilt, how much sap there is, how much each cut costs the root, that two workers help and how fast, how hard a stem hits the worm and for how long it holds it, how close the view comes, and how strongly the phone buzzes are defaults I added.
 - **Climbing in detail** (§10.10) — the decisions are in §15.9. How the thumb means what it means up there, that one gets up without a button, that an ant is half as fast, that it goes round to the other side of a leaf after a fifth of a second, that a seed is taken from three quarters of a tile away, that two workers climb at a time and every second one lets some fall, that a worker lets go when it hears the alarm, that the worm does not reach anybody up there, and how low the view leans are defaults I added.

@@ -169,6 +169,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 |---|---|---|
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
 | **Strangers that smell wrong** (v0.12) | Ants [know their own by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487) | The rivals look like yours, and one tells them apart by their smell |
+| **The young queen's flight** (v0.12) | Florida harvester ant: [after heavy rain, mates on the nest that she comes from, flies off or walks away, shuts herself in, and raises her first young on her fat and wing muscles](https://en.wikipedia.org/wiki/Pogonomyrmex_badius). Of harvester ants [up to 99 of 100 young queens die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/) | You steer her, and it takes minutes instead of weeks |
 | **The rival colony** (v0.12) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
 
 ---

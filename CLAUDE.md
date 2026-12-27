@@ -265,7 +265,9 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 16 — a third way to begin, where you choose what is in the game, on a page of twelve signs (`sim/choice.gd`, `game/start/choice_page.gd`, `DESIGN.md` §15.9)
 - [ ] Item 17 — play it
 
-After that comes v0.11, the new look: pictures of models made in Blender (`DESIGN.md` §15.10), then v0.12, a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
+After part 12: worms whose limit goes by how many ants there are (`sim/raids.gd`, `DESIGN.md` §9).
+
+After that comes v0.12, first the flight of a young queen that you steer (`DESIGN.md` §8.7) and then a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning. Whether there is a v0.11 with a new look before or after that is open (§15.10): don't build it before the user has asked for it.
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
