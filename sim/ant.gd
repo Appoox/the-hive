@@ -316,6 +316,9 @@ var vigour := 1.0
 var rushes := 1.0
 var wet := 0.0
 var fled_rain := false
+# Whether it floats on water in the nest, and which way it paddles there: to the left, -1, or to the right, 1, or 0 for wherever it is nearer (Swimming).
+var afloat := false
+var paddles_to := 0.0
 # Whether it is the queen that it is going to feed (Nursing).
 var serves_queen := false
 # How old it is, and how old it gets if nothing happens to it, both in seconds. 0 if it does not

@@ -214,6 +214,14 @@
     "dry_in": 10.0
   },
 
+  "swimming": {
+    "_comment": "Ants in deep water in the nest (DESIGN.md §10.5). From deep tiles of water above its feet on an ant floats. It comes up at rises tiles a second, paddles at paddles tiles a second, and climbs out at the wall. If there are larvae in the same water the ants make a raft, and each of them carries so many (raft_holds).",
+    "deep": 0.35,
+    "rises": 1.6,
+    "paddles": 0.9,
+    "raft_holds": 3.0
+  },
+
   "seasons": {
     "_comment": "The year (DESIGN.md §10.6). A season lasts `days` days with their nights and changes at sunrise, and a new colony begins in season number begins_in: 0 is spring, 1 summer, 2 autumn, 3 winter. It rains spring_rain, summer_rain and autumn_rain times as often as the weather section says, and in winter it snows winter_snow times as often. In spring food grows back spring_growth times as fast, because nothing is left after the winter, and in autumn autumn_growth times. In summer insects and drops come summer_insects times as fast. In winter nothing grows, nobody goes out, no worm and no thieves come, and the queen does not lay. Ants get hungry winter_hunger times as fast then, but outside in the snow cold_drains times as fast, and there they walk winter_speed times as fast.",
     "days": 1.0,

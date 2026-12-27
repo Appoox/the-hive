@@ -362,6 +362,12 @@ const SLIDERS := {
 			["weather", "drowns_in", 0.0, 120.0, 5.0, " s"],
 			["weather", "rots", 0.0, 2.0, 0.05, " /s"],
 		],
+		"swimming": [
+			["swimming", "deep", 0.05, 1.5, 0.05, " tiles"],
+			["swimming", "rises", 0.2, 5.0, 0.2, " tiles/s"],
+			["swimming", "paddles", 0.1, 3.0, 0.1, " tiles/s"],
+			["swimming", "raft_holds", 0.0, 10.0, 0.5, ""],
+		],
 		"year": [
 			["seasons", "days", 0.1, 4.0, 0.1, " days"],
 			["seasons", "spring_rain", 0.0, 4.0, 0.1, "x"],

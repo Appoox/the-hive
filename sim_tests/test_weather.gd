@@ -333,6 +333,8 @@ func test_a_puddle_in_the_middle_leaves_the_other_beds():
 
 
 func test_a_larva_that_nobody_fetches_drowns():
+	tuning["swimming"]["raft_holds"] = 0.0  # Nor is there a raft (Swimming).
+	_build()
 	_take_walls_away()
 	var larva := world.colony.larvae[0]
 	_let_it_rain()

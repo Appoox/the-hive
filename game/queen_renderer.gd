@@ -258,7 +258,7 @@ func _process(delta: float) -> void:
 	_seconds += delta
 	var queen := world.nest.queen
 	var drawn := _before.lerp(_now, driver.blend())
-	_at = Vector2(drawn.x, queen.place.y)
+	_at = Vector2(drawn.x, queen.place.y - queen.lift + (WaterRenderer.bobs(drawn.x, _seconds) if queen.lift > 0.05 else 0.0))
 	_yaw = acos(clampf(drawn.y, -1.0, 1.0))
 	_is_at = drawn.z
 	_shift = Vector2(sin(_seconds * SWAY_RATE) * SWAY.x + sin(_seconds * SWAY_RATE * 2.3 + 1.0) * SWAY.x * 0.4,

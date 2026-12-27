@@ -214,6 +214,7 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 	var found := Surface.nearest(terrain, pos)
 	if found.is_empty():
 		return false
+	ant.afloat = false
 	_attach(ant, terrain, found)
 	ant.display_normal = ant.normal
 	# Any hole it was on its way into is somewhere else now, and so is any gap.
@@ -235,10 +236,28 @@ func face_in(ant: Ant, terrain: Terrain) -> void:
 
 # Takes an ant off the outline: it is somewhere else now.
 func leave(ant: Ant) -> void:
+	ant.afloat = false
 	ant.segment_index = -1
 	ant.digging = false
 	ant.crossing = false
 	ant.hole_distance = 0.0
+
+
+# Moves an ant that floats on the water by so much, level, and looking the way that it paddles: to the left if `goes` is below 0, and to the right if it is above.
+# While it floats nothing else moves it (Swimming).
+func drift(ant: Ant, by: Vector2, goes: float, dt: float) -> void:
+	ant.segment_index = -1
+	ant.digging = false
+	ant.crossing = false
+	ant.hole_distance = 0.0
+	ant.is_in_dirt = false
+	ant.is_in_water = true
+	ant.normal = Vector2.UP
+	if absf(goes) > 0.05:
+		ant.facing_sign = 1 if goes > 0.0 else -1
+	_turn(ant, dt)
+	_swing_body(ant, dt)
+	ant.position += by
 
 
 # Advances one ant by one tick of `dt` seconds.
@@ -248,6 +267,8 @@ func leave(ant: Ant) -> void:
 # now. Movement knows nothing of scenes or events; the caller turns this into a TILE_DUG
 # event and a pile of spoil.
 func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
+	if ant.afloat:
+		return {}
 	ant.digging = false  # Until _dig finds soil to dig this tick.
 	_feel_dirt(ant, terrain)
 	if ant.crossing or ant.hole_distance > 0.0:
@@ -315,6 +336,8 @@ func step(ant: Ant, terrain: Terrain, dt: float) -> Dictionary:
 # `share` is how fast it goes, as a share of its full speed: a worm's head is moved like
 # this too (Raids).
 func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share := 1.0) -> bool:
+	if ant.afloat:
+		return false
 	ant.digging = false
 	ant.hole_distance = 0.0  # If it has just dug, the field knows how to go on from there.
 	_feel_dirt(ant, terrain)
@@ -348,6 +371,8 @@ func follow(ant: Ant, terrain: Terrain, field: DistanceField, dt: float, share :
 # Takes an ant one tick of `dt` seconds away from where `field` leads, along the outline, as
 # fast as it can. Where neither way leads further from there it stays.
 func flee(ant: Ant, terrain: Terrain, field: DistanceField, dt: float) -> void:
+	if ant.afloat:
+		return
 	ant.digging = false
 	ant.hole_distance = 0.0
 	_feel_dirt(ant, terrain)
@@ -392,6 +417,8 @@ func is_going_out(ant: Ant, terrain: Terrain) -> bool:
 # way it faces, at `share` of its full speed; at 0 it stays where it is. Where the
 # outline ends, at the rim of an opening, it turns round.
 func amble(ant: Ant, terrain: Terrain, share: float, dt: float) -> void:
+	if ant.afloat:
+		return
 	ant.digging = false
 	_feel_dirt(ant, terrain)
 	if ant.crossing:

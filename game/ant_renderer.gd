@@ -58,6 +58,8 @@ const WET_AT: Array[Vector3] = [Vector3(-0.31, 0.05, 0.06), Vector3(0.06, -0.03,
 const WET := Color(0.62, 0.8, 0.94, 0.62)
 const WET_EDGE := Color(0.16, 0.26, 0.36, 0.75)
 const WET_LIGHT := Color(1.0, 1.0, 1.0, 0.92)
+# AFLOAT on water in the nest (Swimming): how fast its legs paddle, in tiles of walking a second.
+const PADDLES := 0.6
 # A larva does not hold its head up while it is carried: so much less, in radians.
 const CARRIED_BENT := -0.4
 # The player's ant is marked in a colour that nothing else has (DESIGN.md §7.4): an
@@ -386,6 +388,8 @@ func _process(delta: float) -> void:
 			continue
 		var pose := driver.drawn_pose(ant)
 		var drop := _step_up_to_the_other(ant, pose)
+		if ant.afloat:
+			pose.position.y += WaterRenderer.bobs(pose.position.x, _seconds)
 		var gait: Gait = _gaits.get(ant.id)
 		if gait == null:
 			gait = Gait.new(pose)
@@ -499,6 +503,8 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> 
 	# One that drags something walks backward.
 	var goes_back := pose.scene_id == SceneSim.SceneId.SURFACE and moved >= turned * TURN_RADIUS \
 		and (pose.position - before.position).dot(Vector2.from_angle(pose.bearing)) < 0.0
+	if ant.afloat:
+		stepped = maxf(stepped, PADDLES * delta)  # With all six legs, whether it gets anywhere or not.
 	gait.walked += -stepped if goes_back else stepped
 	gait.still_for = 0.0 if stepped > STANDS_BELOW * delta else gait.still_for + delta
 	gait.here_for = 0.0 if moved > STANDS_BELOW * delta else gait.here_for + delta

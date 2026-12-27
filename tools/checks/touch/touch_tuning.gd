@@ -352,6 +352,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.nectar().get(name))
 	for name in Shower.ABOVE_ZERO + Shower.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.shower().get(name))
+	for name in Swimming.ABOVE_ZERO + Swimming.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.swimming().get(name))
 	for name in Aphids.ABOVE_ZERO + Aphids.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.aphids().get(name))
 	for name in Roof.ABOVE_ZERO + Roof.ZERO_OR_MORE:

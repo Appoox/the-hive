@@ -37,6 +37,7 @@ static func _classes() -> Dictionary:
 		"PheromoneField": [PheromoneField, []],
 		"Weather": [Weather, []],
 		"Shower": [Shower, []],
+		"Swimming": [Swimming, []],
 		"Seasons": [Seasons, []],
 		"Litter": [Litter, []],
 		"Frost": [Frost, []],

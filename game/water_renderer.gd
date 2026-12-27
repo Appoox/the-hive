@@ -11,6 +11,10 @@ const PICTURE_EVERY := 0.1
 const RUN_WIDTH := 0.24
 const FULL_FLOW := 20.0
 const RUN_SPEED := 6.0
+# Whoever floats on it goes up and down by so much, in tiles, so often, and not everywhere at the same time.
+const BOBS := 0.035
+const BOBS_FAST := 2.6
+const BOBS_ALONG := 1.4
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -26,6 +30,11 @@ var _shows := -1
 var _until_picture := 0.0
 var _seconds := 0.0
 var _runs := Node2D.new()
+
+
+# How far whoever floats at this place along the nest is above its place now, or below it if that is more than 0, in tiles.
+static func bobs(x: float, seconds: float) -> float:
+	return sin(seconds * BOBS_FAST + x * BOBS_ALONG) * BOBS
 
 
 func _ready() -> void:

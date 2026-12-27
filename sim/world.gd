@@ -85,6 +85,7 @@ var _eating: Eating
 var _foods: Foods
 var _weather: Weather
 var _shower: Shower
+var _swimming: Swimming
 var _seasons: Seasons
 var _frost: Frost
 var _snow: Snow
@@ -174,6 +175,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._foods = Foods.from_dict(tuning.get("foods", {}))
 	world._weather = Weather.from_dict(tuning.get("weather", {}))
 	world._shower = Shower.from_dict(tuning.get("shower", {}))
+	world._swimming = Swimming.from_dict(tuning.get("swimming", {}))
 	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	world._frost = Frost.from_dict(tuning.get("frost", {}))
 	world._snow = Snow.from_dict(tuning.get("snow", {}))
@@ -187,7 +189,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._nectar = Nectar.from_dict(tuning.get("nectar", {}))
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null \
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null \
 			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
 		return null
 
@@ -471,6 +473,7 @@ func tick(input: TickInput) -> void:
 		_weather.begin(self, _rng)
 	_weather.update(self, tick_seconds, _rng)
 	_shower.update(self, tick_seconds, _rng)
+	_swimming.update(self, tick_seconds)
 	_movement.in_water_share = _weather.in_water
 	_frost.update(self, tick_seconds)
 	_movement.stiff_share = _frost.stiff_speed if _frost.is_on else 1.0
@@ -569,7 +572,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
 			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -610,6 +613,9 @@ func retune(tuning: Dictionary) -> bool:
 	if _shower == null:
 		_shower = Shower.new()
 	_shower.retune(tuning.get("shower", {}))
+	if _swimming == null:
+		_swimming = Swimming.new()
+	_swimming.retune(tuning.get("swimming", {}))
 	if _seasons == null:
 		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	_seasons.retune(tuning.get("seasons", {}))
@@ -771,6 +777,10 @@ func weather() -> Weather:
 
 func shower() -> Shower:
 	return _shower
+
+
+func swimming() -> Swimming:
+	return _swimming
 
 
 func seasons() -> Seasons:

@@ -201,7 +201,9 @@ func _lay_out(larva: Colony.Larva, out: float) -> void:
 	var lifts := (sin(rhythm) * WRIGGLE * (1.0 + BEGS * begs) + BEGS_HIGHER * begs) * lively
 	var is_from_side := scene_sim.id == SceneSim.SceneId.NEST
 	var place := larva.place
-	if is_from_side and out >= 1.0:
+	if is_from_side and larva.afloat:
+		place.y += WaterRenderer.bobs(place.x, _seconds)
+	elif is_from_side and out >= 1.0:
 		place.y = _height_of(larva)
 	if out < 1.0:
 		place = queen_renderer.birth_place().lerp(place - _lift(look.half * look.thickness()), out)

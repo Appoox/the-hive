@@ -73,6 +73,8 @@ const LOOKS_FOR_FLOOR := 8.0
 var home: Vector2
 # Where the middle of her body is now, on the floor, in tiles.
 var place: Vector2
+# How high above that she floats, because there is water, in tiles (Swimming).
+var lift := 0.0
 # Which way she is going, -1 for left and 1 for right, and which way she faces: the same, or
 # somewhere in between while she turns round.
 var side := -1.0
@@ -213,6 +215,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	if worm != null and worm.state == Worm.State.EATING and worm.prey == Worm.Prey.QUEEN:
 		doing = Doing.BITTEN
 		return
+	if lift > 0.05:
+		return  # She floats (Swimming), and there is nothing she could do.
 	if (doing == Doing.LAYING or doing == Doing.EATING) and time_left > 0.0:
 		return
 	if doing == Doing.EATING:
