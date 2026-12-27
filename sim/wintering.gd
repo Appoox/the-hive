@@ -71,6 +71,7 @@ func _send(entrance: Entrance, world: World) -> void:
 	var nest := world.nest
 	var plug := _place_in(entrance, world)
 	if plug == null:
+		frozen_for = 0.0  # It takes a while to look for one, so not again at once.
 		return
 	# On the side that is away from the entrance.
 	var stand := plug.ends[0] if plug.ends[0].y > plug.ends[1].y else plug.ends[1]
@@ -86,12 +87,13 @@ func _send(entrance: Entrance, world: World) -> void:
 	ant.work_left = world.frost().closes_in
 
 
-# Where in the shaft below an entrance it could be closed, as near to the top as that goes, or null.
+# Where in the shaft below an entrance it could be closed, as near to the top as that goes, or null. Never between the
+# brood and a store: there may be another way in, and then the cold still gets to one of them, but nobody starves.
 func _place_in(entrance: Entrance, world: World) -> Closing.Plug:
 	var y := FROM
 	while y <= TO:
 		var plug := world.closing().plug_in_shaft(entrance, y, world)
-		if plug != null:
+		if plug != null and world.closing().leaves_them_together(plug, world.nest):
 			return plug
 		y += STEP
 	return null

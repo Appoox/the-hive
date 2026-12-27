@@ -35,12 +35,21 @@ class Plug:
 	# Which way the tunnel goes there, and how wide it is, in tiles.
 	var way: Vector2
 	var width := 0.0
+	# The way there from everywhere, to whichever side of it is nearer, and for which Terrain.changes() that is
+	# (NestSim). It can be worked out again.
+	const NOT_KEPT: Array[String] = ["way_there", "known_for"]
+	var way_there: DistanceField
+	var known_for := -1
 
 	func _init(place: Vector2, along: Vector2, radius: float, across := 0.0) -> void:
 		middle = place
 		way = along
 		width = across
 		ends = [place - along * (radius + 0.3), place + along * (radius + 0.3)]
+
+	# Whether this ant can get to either side of it.
+	func is_in_reach(ant: Ant) -> bool:
+		return way_there != null and ant.is_on_surface() and way_there.distance_from(ant.square, ant.segment_index) < INF
 
 
 # How long the button has to be held, in seconds. What is no wider than this is a tunnel, in
@@ -127,6 +136,22 @@ func _is_in_chamber(place: Vector2, nest: NestSim) -> bool:
 		var from := chamber.from_x
 		return place.y < chamber.floor_y and place.y > chamber.floor_y - Digging.CHAMBER_RADIUS * 2.0 - 0.3 \
 			and place.x > minf(from, chamber.far_end) and place.x < maxf(from, chamber.far_end))
+
+
+# Whether the brood, the queen and the stores could still be reached from each other if a tunnel were closed there, as far
+# as they can be now.
+func leaves_them_together(plug: Plug, nest: NestSim) -> bool:
+	var before := nest.terrain.tiles_joined_to(nest.nursery)
+	var after := nest.terrain.tiles_joined_to(nest.nursery, plug.middle, maxf(plug_radius, plug.width / 2.0 + WIDER))
+	var places := PackedVector2Array([nest.nursery, nest.queen.place])
+	for store in nest.stores:
+		if store.food > 0.0:
+			places.append(store.place)
+	for place in places:
+		var tile := floori(place.y) * nest.terrain.width_tiles() + floori(place.x)
+		if before[tile] == 1 and after[tile] == 0:
+			return false
+	return true
 
 
 # How long it takes to close a tunnel there, in seconds. A wide one takes longer, unless there

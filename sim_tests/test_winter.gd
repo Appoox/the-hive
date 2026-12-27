@@ -198,6 +198,45 @@ func test_workers_close_a_shaft_late_and_open_it_in_spring():
 	assert_eq(nest.plugs.size(), 0)
 
 
+func test_nobody_closes_the_way_between_the_brood_and_the_store():
+	# The store is in the top chamber and the brood in the lowest.
+	var closing := world.closing()
+	var entrance := nest.entrances[0]
+	assert_lt(nest.granary.y, nest.nursery.y - 4.0)
+	var above := 0
+	var between := 0
+	var y := 3.2
+	while y < nest.nursery.y:
+		var plug := closing.plug_in_shaft(entrance, y, world)
+		if plug != null and plug.middle.y < nest.granary.y - 2.0:
+			above += 1
+			assert_true(closing.leaves_them_together(plug, nest), "above both of them, at %.1f" % y)
+		elif plug != null and plug.middle.y > nest.granary.y + 1.0 and plug.middle.y < nest.nursery.y - 2.0:
+			between += 1
+			assert_false(closing.leaves_them_together(plug, nest), "between them, at %.1f" % y)
+		y += 0.4
+	assert_gt(between, 0)
+	nest.stores[0].food = 0.0
+	y = nest.granary.y + 1.0
+	while y < nest.nursery.y - 2.0:
+		var plug := closing.plug_in_shaft(entrance, y, world)
+		if plug != null and plug.middle.y > nest.granary.y + 1.0:
+			assert_true(closing.leaves_them_together(plug, nest), "an empty one is no loss")
+		y += 0.4
+
+
+func test_a_second_way_in_does_not_make_them_starve_beside_a_full_store():
+	# The cold still comes in by the other shaft when the first is closed, and there is no place left that would not cut off the store.
+	tuning["frost"]["closes_after"] = 5.0
+	tuning["frost"]["closes_in"] = 2.0
+	_build()
+	_winter()
+	for i in range(8):
+		_tick(20.0)
+		for ant in nest.ants:
+			assert_lt(nest.way_in.distance_from(ant.square, ant.segment_index), INF, "after %d seconds" % (i * 20 + 20))
+
+
 func test_a_shaft_that_the_player_has_closed_stays_closed_in_winter():
 	_winter()
 	_close(nest.entrances[0])

@@ -163,6 +163,34 @@ func test_a_worker_opens_it_again():
 	assert_gt(world.nest.terrain.open_area(), open - 0.1)
 
 
+func test_of_two_in_a_row_they_open_the_one_that_they_can_get_to():
+	# The upper one is closed first. Everybody sits below the lower one, and the store is between them.
+	var nest := world.nest
+	var closing := world.closing()
+	var entrance := nest.entrances[0]
+	var upper := closing.plug_in_shaft(entrance, 3.2, world)
+	closing.close(upper, world)
+	var lower: Closing.Plug = null
+	var y := upper.middle.y + 2.0
+	while lower == null and y < nest.nursery.y:
+		lower = closing.plug_in_shaft(entrance, y, world)
+		y += 0.4
+	assert_not_null(lower)
+	closing.close(lower, world)
+	for ant in nest.ants:
+		world.movement().place(ant, nest.terrain, nest.floor_below(nest.nursery))
+	world.tick(TickInput.away())
+	world.tick(TickInput.away())
+	world.tick(TickInput.away())
+	assert_false(upper.is_in_reach(nest.ants[0]))
+	assert_true(lower.is_in_reach(nest.ants[0]))
+	for i in range(120 * 20):
+		if nest.plugs.is_empty():
+			break
+		world.tick(TickInput.away())
+	assert_eq(nest.plugs.size(), 0, "the lower one first, and then the upper one")
+
+
 func test_nobody_opens_it_while_there_is_alarm():
 	_put(LOWER_SHAFT, true)
 	_hold(1.1)

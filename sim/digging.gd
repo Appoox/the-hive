@@ -218,13 +218,23 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng, closing: Closing = null) -> boo
 	return true
 
 
-# Whether this worker is the one that opens the first of the closed tunnels.
+# Whether this worker is the one that opens the first of the closed tunnels that it can get to. Behind one there may be
+# another.
 func _opens_plug(ant: Ant, nest: NestSim, closing: Closing) -> bool:
 	for other in nest.ants:
 		if other.state == Ant.State.DIGGING and other != ant:
 			return false
-	if nest.bites.is_empty() or nest.bites[0].plug != nest.plugs[0]:
-		nest.bites.push_front(closing.bite_for(nest.plugs[0]))
+	var plug: Closing.Plug = null
+	for one in nest.plugs:
+		if one.is_in_reach(ant):
+			plug = one
+			break
+	if plug == null:
+		return false
+	if nest.bites.is_empty() or nest.bites[0].plug != plug:
+		# Another one that somebody was about to open has to wait.
+		nest.bites = nest.bites.filter(func(bite: Bite) -> bool: return bite.plug == null)
+		nest.bites.push_front(closing.bite_for(plug))
 		nest.way_to_bite = null
 	# It needs its jaws. Somebody will take the crumb to the store.
 	nest.let_fall(ant)

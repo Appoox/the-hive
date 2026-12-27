@@ -543,8 +543,12 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		way_to_remains = null
 		_look_for_finds()
 	# First those that somebody is waiting for.
+	var plug := _plug_without_way()
 	if way_to_bite == null and not bites.is_empty():
 		way_to_bite = _way_to_next_bite(movement)
+	elif plug != null:
+		plug.way_there = DistanceField.to_either(terrain, plug.ends, movement.step_across_reach, movement.step_cost())
+		plug.known_for = _ways_changes
 	elif way_to_spoil == null and not spoil.is_empty():
 		way_to_spoil = _way_to_dirt(movement)
 	elif way_to_remains == null and not remains.is_empty():
@@ -555,6 +559,14 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	elif _ways_outdated > 0:
 		_build_next_way(movement)
 	return opened
+
+
+# A closed tunnel to which nobody knows the way in the nest as it is now, or null.
+func _plug_without_way() -> Closing.Plug:
+	for plug in plugs:
+		if plug.known_for != _ways_changes:
+			return plug
+	return null
 
 
 # Seeds that somebody has dug up are there for everybody. It is enough to have come upon their edge.

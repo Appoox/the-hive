@@ -413,6 +413,43 @@ func tiles_with_air() -> Array[PackedInt32Array]:
 	return [tiles, from]
 
 
+# Which tiles one can get to from a place through the open, as 1 or 0 for each, in the order of open_tiles. None if the
+# place is in the ground. If a radius is given it is as if everything so close to `closed_at` were solid.
+func tiles_joined_to(place: Vector2, closed_at := Vector2.INF, closed_radius := 0.0) -> PackedByteArray:
+	var is_reached := PackedByteArray()
+	is_reached.resize(open_tiles.size())
+	var is_seen := PackedByteArray()
+	is_seen.resize(_materials.size())
+	var middle := closed_at * cells_per_tile
+	var too_close := pow(closed_radius * cells_per_tile, 2.0)
+	var start := cell_at(place)
+	# A place on a floor may lie just in the ground.
+	for i in range(cells_per_tile):
+		if not is_solid(start):
+			break
+		start.y -= 1
+	if is_solid(start):
+		return is_reached
+	var cells := PackedInt32Array([start.y * width + start.x])
+	is_seen[cells[0]] = 1
+	var across := width_tiles()
+	var next := 0
+	while next < cells.size():
+		var cell := cells[next]
+		next += 1
+		var x := cell % width
+		var y := floori(cell / float(width))
+		is_reached[floori(y / float(cells_per_tile)) * across + floori(x / float(cells_per_tile))] = 1
+		for other: int in [cell - width, cell + width, cell - 1 if x > 0 else -1, cell + 1 if x < width - 1 else -1]:
+			if other < 0 or other >= _materials.size() or is_seen[other] == 1 or _materials[other] == TileMaterial.SOIL or _materials[other] == TileMaterial.ROCK:
+				continue
+			if closed_radius > 0.0 and Vector2(other % width + 0.5, floori(other / float(width)) + 0.5).distance_squared_to(middle) <= too_close:
+				continue
+			is_seen[other] = 1
+			cells.append(other)
+	return is_reached
+
+
 # Fills every open cell with soil whose centre lies within `radius` tiles of `centre`, for a
 # tunnel that is closed. Returns those cells, in row-major order.
 func fill_in(centre: Vector2, radius: float) -> Array[Vector2i]:
