@@ -112,6 +112,7 @@ class Drawn:
 	var tile: float
 	var shape := PlantShape.new()
 	var fruit := Node2D.new()
+	var sweet := Node2D.new()  # Its drops of nectar.
 	var below := Node2D.new()
 	# What it is drawn as, so that one can tell whether anything has changed, and how large it was for that.
 	var look := []
@@ -250,24 +251,33 @@ class Drawn:
 			(leaned_before if is_before else leaned).append_array(of_piece[int(one.y)])
 
 	func _draw_fruit() -> void:
-		var whole := FoodPictures.PICTURE.get_size()
+		_draw_round(fruit, shape.fruits, FoodPictures.PICTURE)
+
+	func _draw_sweet() -> void:
+		if is_leaned or plant.species != Plant.Species.SUNFLOWER:  # From above the blossom hides them.
+			_draw_round(sweet, shape.drops, DropTexture.get_texture())
+
+	# Whatever is round and hangs on it, out of this picture.
+	func _draw_round(on: Node2D, all: Array[PlantShape.Fruit], picture: Texture2D) -> void:
+		var is_food := picture == FoodPictures.PICTURE
+		var whole := picture.get_size()
 		var its_corners := PackedVector2Array()
 		var its_colours := PackedColorArray()
 		var its_places := PackedVector2Array()
 		var its_order := PackedInt32Array()
-		for one in shape.fruits:
-			var region := FoodPictures.region(one.kind, one.number)
-			var half := one.size * FoodPictures.LARGER[one.kind]
+		for one in all:
+			var region := FoodPictures.region(one.kind, one.number) if is_food else Rect2(Vector2.ZERO, whole)
+			var half := one.size * (FoodPictures.LARGER[one.kind] if is_food else 1.0)
 			var first := its_corners.size()
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				# A seed is always as large as any other.
-				var off := (corner * half).rotated(one.number * 1.7) * tile
+				var off := (corner * half).rotated(one.number * 1.7 if is_food else 0.0) * tile
 				its_corners.append(one.place * size * tile + off)
 				its_places.append((region.position + region.size * (corner * 0.5 + Vector2(0.5, 0.5))) / whole + (UPPER if one.is_upper else Vector2.ZERO))
 				its_colours.append(Color(off.y, 0.0, 0.0, one.high * size / HIGHEST))
 			its_order.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 		if not its_order.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(fruit.get_canvas_item(), its_order, its_corners, its_colours, its_places, PackedInt32Array(), PackedFloat32Array(), FoodPictures.PICTURE.get_rid())
+			RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), its_order, its_corners, its_colours, its_places, PackedInt32Array(), PackedFloat32Array(), picture.get_rid())
 
 
 func _ready() -> void:
@@ -352,6 +362,7 @@ func _dress(drawn: Drawn) -> void:
 		_leaning.erase(id)
 		drawn.material = _leaves
 		drawn.fruit.material = _fruit
+		drawn.sweet.material = _fruit
 		drawn.below.material = _shade
 		drawn.before.material = _before
 		return
@@ -365,6 +376,7 @@ func _dress(drawn: Drawn) -> void:
 	_leaning[id] = leans
 	drawn.material = leans.leaves
 	drawn.fruit.material = leans.fruit
+	drawn.sweet.material = leans.fruit
 	drawn.below.material = leans.shade
 	drawn.before.material = leans.before
 
@@ -488,6 +500,8 @@ func _clear_around_ant(delta: float) -> void:
 func _look_at(drawn: Drawn, year: float, plants: Plants) -> void:
 	var plant := drawn.plant
 	var look := [ceili(plant.grown * STEPS), roundi(year * YEAR_STEPS), plant.seeds, roundi(plant.leaves * 12.0), roundi(plant.withered * 8.0), plants.widest]
+	for ripe in plant.nectar:
+		look.append(ceili(ripe * PlantShape.NECTAR_STEPS))
 	if plant.cuts > 0:
 		look.append_array([plant.cut.hash(), plant.bites.hash(), plant.tipped.keys()])
 		for limb: int in plant.notches:
@@ -504,6 +518,7 @@ func _look_at(drawn: Drawn, year: float, plants: Plants) -> void:
 			drawn.leaned_for = []
 		_draw_again(drawn)
 		drawn.fruit.queue_redraw()
+		drawn.sweet.queue_redraw()
 		drawn.below.queue_redraw()
 	var scaled := plant.grown / drawn.size
 	drawn.scale = Vector2.ONE * scaled
@@ -514,6 +529,7 @@ func _look_at(drawn: Drawn, year: float, plants: Plants) -> void:
 func _draw_again(drawn: Drawn) -> void:
 	drawn.queue_redraw()
 	drawn.before.queue_redraw()
+	drawn.sweet.queue_redraw()
 
 
 # The plant that the ant is on: the leaves that are nearer than that are drawn over it.
@@ -576,6 +592,9 @@ func _new_one(plant: Plant) -> Drawn:
 	drawn.fruit.material = _fruit
 	drawn.fruit.draw.connect(drawn._draw_fruit)
 	drawn.add_child(drawn.fruit)
+	drawn.sweet.material = _fruit
+	drawn.sweet.draw.connect(drawn._draw_sweet)
+	drawn.add_child(drawn.sweet)
 	drawn.below.material = _shade
 	drawn.below.position = drawn.position
 	drawn.below.draw.connect(drawn._draw_below)
@@ -586,7 +605,7 @@ func _new_one(plant: Plant) -> Drawn:
 	ground.add_child(drawn.below)
 	add_child(drawn)
 	# From the side its leaves are seen much higher up than they lie here. Whether it is in the picture at all is up to _process.
-	for part: Node2D in [drawn, drawn.fruit, drawn.before]:
+	for part: Node2D in [drawn, drawn.fruit, drawn.sweet, drawn.before]:
 		RenderingServer.canvas_item_set_custom_rect(part.get_canvas_item(), true, Rect2(-Vector2.ONE * REACHES * tile_render_size, Vector2.ONE * REACHES * 2.0 * tile_render_size))
 	return drawn
 

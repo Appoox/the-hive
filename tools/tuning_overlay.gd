@@ -451,6 +451,7 @@ const SLIDERS := {
 			["climbing", "pace", 0.1, 1.5, 0.05, "x"],
 			["climbing", "goes_round_in", 0.05, 1.0, 0.05, " s"],
 			["climbing", "fruit_reach", 0.25, 2.0, 0.05, " tiles"],
+			["nectar", "back_in", 10.0, 900.0, 10.0, " s"],
 		],
 		"fetching": [
 			["climbing", "fetchers", 0, 12, 1, ""],

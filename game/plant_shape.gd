@@ -57,7 +57,7 @@ class Piece:
 		return from <= 0.0 and to >= 1.0 and moons.is_empty() and notch.y <= 0.0
 
 
-# A seed, a nut or a berry that it carries: where, and how high.
+# A seed, a nut or a berry that it carries: where, and how high. Or a drop of nectar. Then `kind` is the limb that it is on.
 class Fruit:
 	var kind: int
 	var number: int
@@ -102,10 +102,15 @@ const LEAF_STALK := 0.018
 const SHOWS_FROM := 0.3
 # A blossom in a bush hangs no further than this from some twig or leaf, in tiles.
 const HANGS_WITHIN := 0.6
+# How large a drop of nectar is when it is there to drink, from the middle to its edge, in tiles, and in how many steps it grows.
+const NECTAR := 0.085
+const NECTAR_STEPS := 4.0
 
 # What it is put together from, the lowest first.
 var pieces: Array[Piece] = []
 var fruits: Array[Fruit] = []
+# Its drops of nectar (Nectar).
+var drops: Array[Fruit] = []
 # The limb with a notch at which the rest leans over, or falls (Cutting), or -1, and where that is, in tiles.
 var hinged := -1
 var hinge := Vector3.ZERO
@@ -123,6 +128,7 @@ var _hue := Color.WHITE
 func build(plant: Plant, year: float, half_width: float) -> void:
 	pieces.clear()
 	fruits.clear()
+	drops.clear()
 	_plant = plant
 	_year = year
 	limbs.is_upright = true  # Whoever draws it leans it over.
@@ -173,6 +179,11 @@ func build(plant: Plant, year: float, half_width: float) -> void:
 		for stalk in limbs.of_part(Limbs.Part.STALK):
 			if stalk.left < 1.0:
 				_draw_stalk(stalk, _tint(stalk.number % Limbs.OTHERS_FROM + 70))  # The blossom is gone.
+	for i in range(mini(plant.nectar.size(), limbs.nectaries.size())):
+		var there := ceilf(plant.nectar[i] * NECTAR_STEPS) / NECTAR_STEPS
+		if there > 0.3 and limbs.nectaries[i].x >= 0.0:
+			var at := limbs.at_nectary(i)
+			drops.append(Fruit.new(int(limbs.nectaries[i].x), i, Vector2(at.x, at.y), at.z, NECTAR * sqrt(there)))
 	hinged = _hinged_limb()
 	if hinged >= 0:
 		_part_at_hinge()
@@ -249,6 +260,8 @@ func _part_at_hinge() -> void:
 			rest.from = piece.notch.x
 			piece.to = piece.notch.x
 			pieces.append(rest)
+	for drop in drops:
+		drop.is_upper = drop.kind in ids and (drop.kind != hinged or drop.high > hinge.z)
 	if fruits.is_empty():
 		return
 	var on := limbs.carriers()
