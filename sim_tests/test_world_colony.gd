@@ -39,7 +39,7 @@ const TUNING := {
 		"trail_loyalty": 2.0, "bend_share": 0.5, "homeward_pull": 0.1, "crosswind_pull": 0.0,
 		"wander_noise": 0.6, "search_time": 20.0, "food_reach": 1.0,
 		"granary_reach": 1.0, "take_reach": 1.0, "go_on_reach": 3.0},
-	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
+	"pheromone": {"diffusion_rate": 0.02, "forage_half_life": 60.0, "forage_half_life_in_nest": 60.0, "trail_full": 1e9, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1, "ai_trail_strength": 1.0, "player_trail_strength": 5.0,
 		"gradient_sample_radius": 2.0},
 }
 # 16 x 6 tiles: one chamber with a flat floor at y = 4 from x = 2 to x = 14. The
@@ -364,7 +364,7 @@ func test_new_values_are_taken_all_together_or_not_at_all():
 	for bad in [[{"colony": {"egg_interval": 0.0, "food_upkeep_per_ant": 0.4}}, "egg_interval must be above 0"],
 			[{"surface": {"food_source_count": 9}, "colony": {"food_upkeep_per_ant": 0.4}}, "food_source_count cannot change"],
 			[{"foraging": {"stride": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "stride must be above 0"],
-			[{"pheromone": {"forage_half_life": 0.0, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
+			[{"pheromone": {"forage_half_life": 0.0, "forage_half_life_in_nest": 0.0, "trail_full": 1e9, "alarm_half_life": 20.0, "alarm_diffusion_rate": 2.0, "worm_half_life": 15.0, "worm_diffusion_rate": 0.0, "alarm_lay_time": 5.0, "alarm_threshold": 0.3, "uproar_from": 0.01, "player_alarm_strength": 40.0, "ant_alarm_strength": 8.0, "death_alarm_burst": 10.0, "entrance_transfer_rate": 0.1}, "colony": {"food_upkeep_per_ant": 0.4}}, "forage_half_life must be above 0"],
 			[{"terrain": {"dig_time_base": 0.0}, "colony": {"food_upkeep_per_ant": 0.4}}, "dig_time_base must be above 0"]]:
 		var world := _world()
 		assert_false(world.retune(_tuned(bad[0])))

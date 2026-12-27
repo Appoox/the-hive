@@ -10,26 +10,26 @@
 class_name PheromoneField
 extends RefCounted
 
-enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST, WORM_OUTSIDE, WORM_IN_NEST }
+enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST, WORM_OUTSIDE, WORM_IN_NEST, FORAGE_IN_NEST }
 
 # What WorldState leaves out: that is the terrain's own (spread_in).
 const NOT_KEPT: Array[String] = ["_open_tiles"]
 # The keys this class reads from the "pheromone" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["forage_half_life", "alarm_half_life", "worm_half_life"]
+const ABOVE_ZERO: Array[String] = ["forage_half_life", "forage_half_life_in_nest", "alarm_half_life", "worm_half_life"]
 const ZERO_OR_MORE: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "worm_diffusion_rate"]
 
 # Which of them says how fast each kind fades, and how fast it spreads.
-const HALF_LIFE: Array[String] = ["forage_half_life", "alarm_half_life", "alarm_half_life", "worm_half_life", "worm_half_life"]
-const SPREAD: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "alarm_diffusion_rate", "worm_diffusion_rate", "worm_diffusion_rate"]
+const HALF_LIFE: Array[String] = ["forage_half_life", "alarm_half_life", "alarm_half_life", "worm_half_life", "worm_half_life", "forage_half_life_in_nest"]
+const SPREAD: Array[String] = ["diffusion_rate", "alarm_diffusion_rate", "alarm_diffusion_rate", "worm_diffusion_rate", "worm_diffusion_rate", "diffusion_rate"]
 # Outside alarm and the worm's scent spread this much more slowly than in the nest, so that
 # they still lead somewhere. The worm leaves a narrow track.
-const SPREAD_SHARE: Array[float] = [1.0, 0.1, 1.0, 0.02, 1.0]
+const SPREAD_SHARE: Array[float] = [1.0, 0.1, 1.0, 0.02, 1.0, 1.0]
 # Spreading and fading take minutes, so there is no need to work them out for every
 # tile on every tick. The field is gone through row by row, a few of them a tick, and
 # is through once in this many seconds. Alarm in the nest is quicker, so it takes more
 # rounds.
-const ROUND_TIME: Array[float] = [1.0, 0.5, 0.1, 1.0, 0.2]
+const ROUND_TIME: Array[float] = [1.0, 0.5, 0.1, 1.0, 0.2, 1.0]
 # Less than this is nothing. It keeps a trail from spreading ever thinner over the
 # whole map without ever being gone.
 const FAINTEST := 1e-4

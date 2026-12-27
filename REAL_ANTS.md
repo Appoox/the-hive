@@ -67,6 +67,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | In the game | The real one | Our change |
 |---|---|---|
 | The stronger of two trails is likelier, but never certain | Argentine ant, *Linepithema humile*: [turns by how strong the scent is on either side](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3400603/) | |
+| Less scent is laid where a trail is strong already | Black garden ant, *Lasius niger*: [lays a little less on a trail that is marked](https://epub.uni-regensburg.de/59034/1/s00040-024-00995-y.pdf), and [far less in a crowd](https://pmc.ncbi.nlm.nih.gov/articles/PMC3627113) | Ours lay nothing any more on a trail that is full |
 | Nobody follows a trail the wrong way for long | Pharaoh's ant, *Monomorium pharaonis*: [tells it from the angles of the forks](https://pubmed.ncbi.nlm.nih.gov/15602563/) | Ours know where home is instead |
 | Straight home without a trail | Desert ants, *Cataglyphis*: [keep track of where their nest lies](https://en.wikipedia.org/wiki/Path_integration) | |
 | Food is smelled on the wind | Desert ant *Cataglyphis fortis*: [searches across the wind until it meets the smell](https://www.sussex.ac.uk/lifesci/insectnavigation/documents/buehlmann-et-al-2014-currbiol.pdf) | You can see the smell |

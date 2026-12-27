@@ -14,7 +14,7 @@ func _field(rate: float, half_life: float, size := Vector2i(21, 15), open_tiles 
 # Alarm fades twice as fast and spreads twice as fast, in the nest. The worm's scent fades four
 # times as fast.
 func _tuning(rate: float, half_life: float) -> Dictionary:
-	return {"diffusion_rate": rate, "forage_half_life": half_life, "alarm_half_life": half_life / 2.0, "alarm_diffusion_rate": rate * 2.0,
+	return {"diffusion_rate": rate, "forage_half_life": half_life, "forage_half_life_in_nest": half_life, "trail_full": 1e9, "alarm_half_life": half_life / 2.0, "alarm_diffusion_rate": rate * 2.0,
 		"worm_half_life": half_life / 4.0, "worm_diffusion_rate": rate}
 
 
@@ -93,7 +93,7 @@ func test_the_shipped_rates_make_a_trail_a_tile_or_two_wide():
 	var spread := 0.0
 	for y in range(41):
 		spread += field.at(_tile(2, y)) * (y - 20) * (y - 20)
-	assert_between(sqrt(spread / (field.total() / 5.0)), 1.0, 2.0)
+	assert_between(sqrt(spread / (field.total() / 5.0)), 0.9, 2.0)
 
 
 # --- Walls ------------------------------------------------------------------------

@@ -61,9 +61,11 @@
   },
 
   "pheromone": {
-    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about 1.5 tiles wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength. ALARM: an ant that sees the worm lays ant_alarm_strength of it a second at first, wherever it goes, and evenly less over alarm_lay_time seconds. The one you steer lays player_alarm_strength, but only at the touch of the button. Where an ant is killed there is death_alarm_burst at once. In the nest alarm spreads by alarm_diffusion_rate, much faster than anything outside. entrance_transfer_rate of it goes through an entrance on every tick. Ants react to alarm_threshold of it. They pass it on as long as there is an UPROAR: while uproar_from of it has been raised lately, which the one you steer does alone, and others only if several of them have met the worm. THE WORM'S SCENT lies where it has been, and alarms each ant once that comes across alarm_threshold of it. It fades by worm_half_life, and spreads in the nest by worm_diffusion_rate.",
+    "_comment": "Diffusion is mechanically required, not decorative — gradient following cannot work on a zero-width trail. diffusion_rate is the share of a tile's scent that spreads to its four neighbours every second; at 0.02 a trail is about one tile wide to each side after one forage_half_life. Half-lives are in seconds. The forage/alarm gap is where the interesting behaviour lives: forage becomes infrastructure, alarm stays an emergency. An ant with food lays ai_trail_strength on every tile it walks, and the one you steer player_trail_strength, both less the stronger the trail is there already, and nothing where it is trail_full. In the nest it fades by forage_half_life_in_nest. ALARM: an ant that sees the worm lays ant_alarm_strength of it a second at first, wherever it goes, and evenly less over alarm_lay_time seconds. The one you steer lays player_alarm_strength, but only at the touch of the button. Where an ant is killed there is death_alarm_burst at once. In the nest alarm spreads by alarm_diffusion_rate, much faster than anything outside. entrance_transfer_rate of it goes through an entrance on every tick. Ants react to alarm_threshold of it. They pass it on as long as there is an UPROAR: while uproar_from of it has been raised lately, which the one you steer does alone, and others only if several of them have met the worm. THE WORM'S SCENT lies where it has been, and alarms each ant once that comes across alarm_threshold of it. It fades by worm_half_life, and spreads in the nest by worm_diffusion_rate.",
     "diffusion_rate": 0.02,
-    "forage_half_life": 180.0,
+    "forage_half_life": 100.0,
+    "forage_half_life_in_nest": 40.0,
+    "trail_full": 8.0,
     "alarm_half_life": 10.0,
     "alarm_diffusion_rate": 4.0,
     "worm_half_life": 20.0,
@@ -479,7 +481,7 @@
     "idle_rest": 8.0,
     "idle_speed_mult": 0.4,
     "scout_chance": 0.005,
-    "join_scent": 10.0,
+    "join_scent": 3.0,
     "discouraged_time": 240.0,
     "stride": 1.0,
     "sniff_angle_deg": 45.0,

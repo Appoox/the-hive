@@ -23,7 +23,7 @@ const ABOVE_ZERO: Array[String] = ["stride", "search_time", "food_reach", "scent
 const ZERO_OR_MORE: Array[String] = ["wander_noise", "scout_chance", "discouraged_time", "sniff_angle_deg",
 	"trail_turn_deg", "trail_loyalty", "idle_speed_mult", "bend_share", "homeward_pull", "crosswind_pull"]
 # And those it reads from the "pheromone" section.
-const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius"]
+const TRAIL_ABOVE_ZERO: Array[String] = ["gradient_sample_radius", "trail_full"]
 const TRAIL_ZERO_OR_MORE: Array[String] = ["ai_trail_strength", "player_trail_strength"]
 
 # An ant that comes out of the nest sniffs in this many directions all around, and this
@@ -87,6 +87,8 @@ var idle_speed_share: float
 # as much scent an ant lays that comes from an insect: it takes several to bring that home.
 var has_meat := false
 var calls_for_help := 1.0
+# Nobody adds anything to a trail that is as strong as this.
+var trail_full := 1.0
 
 
 # Reads and checks the "foraging" and "pheromone" tuning sections. Returns null after
@@ -119,6 +121,7 @@ static func from_dict(foraging_tuning: Dictionary, pheromone_tuning: Dictionary)
 	foraging.ai_trail_strength = float(pheromone_tuning["ai_trail_strength"])
 	foraging.player_trail_strength = float(pheromone_tuning["player_trail_strength"])
 	foraging.sniff_distance = float(pheromone_tuning["gradient_sample_radius"])
+	foraging.trail_full = float(pheromone_tuning["trail_full"])
 	return foraging
 
 
@@ -426,6 +429,9 @@ func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
 		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
 			strength *= calls_for_help
+		# The stronger a trail is already the less an ant adds to it. So it is gone soon once nobody uses it any more, however many have been there. Until v0.11
+		# there was no end to it, and a busy one lasted for a quarter of an hour.
+		strength *= clampf(1.0 - scene.forage_scent.at(nose) / trail_full, 0.0, 1.0)
 		scene.forage_scent.lay(nose, strength * walked)
 
 

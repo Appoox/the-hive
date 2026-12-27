@@ -70,9 +70,13 @@ const SLIDERS := {
 		"scent": [
 			["pheromone", "player_trail_strength", 0.0, 20.0, 0.5, ""],
 			["pheromone", "ai_trail_strength", 0.0, 5.0, 0.1, ""],
-			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
 			["pheromone", "diffusion_rate", 0.0, 0.2, 0.005, " /s"],
 			["presentation", "wind_opacity", 0.0, 1.0, 0.05, ""],
+		],
+		"how long": [
+			["pheromone", "forage_half_life", 10.0, 900.0, 10.0, " s"],
+			["pheromone", "forage_half_life_in_nest", 5.0, 600.0, 5.0, " s"],
+			["pheromone", "trail_full", 1.0, 100.0, 1.0, ""],
 		],
 		"go out": [
 			["foraging", "join_scent", 0.5, 50.0, 0.5, ""],

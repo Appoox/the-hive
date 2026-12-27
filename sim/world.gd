@@ -234,7 +234,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world.nest.frost = world._frost
 	world.scenes = [world.nest, world.surface]
 	world.nest.forage_scent = PheromoneField.from_dict(
-		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning)
+		Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles, pheromone_tuning, PheromoneField.Kind.FORAGE_IN_NEST)
 	world.surface.forage_scent = PheromoneField.from_dict(Vector2i(world.surface.size), PackedByteArray(), pheromone_tuning)
 	world.nest.alarm_scent = PheromoneField.from_dict(Vector2i(terrain.width_tiles(), terrain.height_tiles()), terrain.open_tiles,
 		pheromone_tuning, PheromoneField.Kind.ALARM_IN_NEST)
@@ -411,6 +411,7 @@ func take_up_again() -> void:
 		_eating = Eating.new()  # A colony that was kept before ants ate for themselves.
 	if _foods == null:
 		_foods = Foods.new()  # Or before there were three kinds of food.
+	nest.forage_scent.kind = PheromoneField.Kind.FORAGE_IN_NEST  # In a colony that was kept before v0.11 it faded as slowly as outside.
 	for field: PheromoneField in [nest.forage_scent, nest.alarm_scent, nest.worm_scent]:
 		field.spread_in(nest.terrain.open_tiles)
 	nest.build_ways(_movement)
