@@ -18,6 +18,7 @@ func before_each():
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["worm"]["digs_from"] = 1
 	tuning["worm"]["digs_chance"] = 1.0
+	tuning["worm"]["weakest"] = 1.0  # As strong as it can be, so that one knows how strong that is.
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1e4
 	tuning["colony"]["starting_soldiers"] = 0
