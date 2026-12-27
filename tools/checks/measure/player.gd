@@ -167,7 +167,11 @@ func _steer(trips: int) -> TickInput:
 		# In winter it stays at home, like the others. With what it carries it goes to the heap first.
 		if ant.scene_id == 1: return _round(ant, (world.surface.nearest_entrance(ant.position).place - ant.position).normalized())
 		if ant.carried == Ant.Carried.NOTHING and not ant.has_drunk:
-			if ant.segment_index >= 0 or ant.crossing: world._movement.follow(ant, world.nest.terrain, world.nest.way_in, 0.05)
+			# When it gets hungry it goes where there is something: its usual heap may be empty.
+			if ant.segment_index >= 0 or ant.crossing:
+				ant.facing_gap_time = gap_time  # See below.
+				world._movement.follow(ant, world.nest.terrain, world.nest.way_to_food if ant.hunger() > 0.4 else world.nest.way_in, 0.05)
+				gap_time = ant.facing_gap_time
 			return TickInput.new()
 	if run_home > 0:
 		# Home as fast as it can, and through the nest to the brood.
