@@ -13,12 +13,13 @@
 #   bark     the bark of both trees, and needles (bark_pictures.gdshader)
 #   pebbles  small stones (pebble_pictures.gdshader)
 #   wounds   broken branches and beetle holes in the bark of the pine (wound_pictures.gdshader)
+#   aphids   aphids, ladybirds and their larvae, and aphids' eggs (aphid_pictures.gdshader)
 #   guides   food and plants once more, with the name of everything beside it, for whoever paints
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles`, `wounds` or `aphids` any more: that would draw over them. How to
-# replace what is drawn is in ART.md.
+# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles`, `wounds` or `aphids` any more: that would draw over
+# them. How to replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
 # uses it.

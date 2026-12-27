@@ -50,7 +50,7 @@ func _init() -> void:
 	var crowded := 0; var spent := {}
 	var line := "%s seed %d:" % ["player" if player else "alone ", world.world_seed]
 	var mine := 0; var theirs := 0; var died := 0; var outside := 0.0; var idle := 0.0; var n := 0; var first := -1
-	var by_min := []
+	var by_min := []; var aphids := []; var tapped := 0; var chased := 0; var most_eggs := 0; var herding := 0
 	for tick in range(minutes * 1200):
 		if famine >= 0 and tick == famine * 1200:
 			var t := tuning.duplicate(true); t["surface"]["food_per_source"] = 0; t["surface"]["food_per_source_far"] = 0; world.retune(t)
@@ -94,6 +94,10 @@ func _init() -> void:
 				elif e.type == SimEvent.Type.WORM_SPAWNED: came += 1
 				elif e.type == SimEvent.Type.WORM_DIED: killed += 1
 				elif e.type == SimEvent.Type.LARVA_DIED: eaten += 1
+				elif e.type == SimEvent.Type.APHID_TAPPED: tapped += 1
+				elif e.type == SimEvent.Type.LADYBIRD_FLED or e.type == SimEvent.Type.HUNTER_THROWN: chased += 1
+			herding += world.surface.ants.filter(func(a: Ant) -> bool: return a.state == Ant.State.CLIMBING and a.errand == Climbing.Errand.HERD).size(); most_eggs = maxi(most_eggs, Aphids.kept_in(world.nest))
+		if world.aphids().is_on and (tick + 1) % 6000 == 0: aphids.append("%d in %d" % [world.surface.herds.reduce(func(sum: float, herd: Aphids.Herd) -> float: return sum + herd.count, 0.0), world.surface.herds.size()])
 		if (tick + 1) % (1200 * every) == 0:
 			line += "  %d:%d(%d+%d)" % [(tick + 1) / 1200, world.living_ants().size(), theirs, mine]
 			var fighters := world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size(); line += "s%dl%d" % [fighters, world.colony.larvae.size()]
@@ -102,6 +106,7 @@ func _init() -> void:
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
 	line += "  [up on plants %d s]" % [up_there / 20]
+	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
