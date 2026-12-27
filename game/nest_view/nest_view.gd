@@ -40,6 +40,8 @@ const START_LAYER := 4
 # While the view tips over the surface lies behind the nest, and the sky behind both.
 const BEHIND_NEST := -8
 const BEHIND_ALL := -9
+# Larger than any map, in pixels at 1x zoom.
+const EVERYWHERE := Rect2(-1e5, -1e5, 2e5, 2e5)
 # How much air lies over the ground at the horizon, seen from the side.
 const HAZE := 0.75
 # While it leans over because the ant climbs a plant (Leaning) the sky is so much paler at the horizon, as a share, over so many tiles.
@@ -836,7 +838,9 @@ func _stop_tipping() -> void:
 		_ant_renderers[id].z_index = 0
 	for shown: CanvasItem in _clipped:
 		RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), false)
-		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), false)
+		# Not none at all: until it is drawn anew the engine would take what it covers for nothing, and leave it out. So stones, twigs and roofs were
+		# gone for a while after one had come out of the nest, until v0.11.
+		RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, EVERYWHERE)
 	_clipped.clear()
 	_camera.zoom = _zoom()
 	var from_above := {"slant": 0.0, "between": Vector2(-1e9, 1e9), "flatness": 1.0}
