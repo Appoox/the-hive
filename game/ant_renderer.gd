@@ -50,10 +50,10 @@ const THROWN_HIGH := 0.34
 # as the air behind it.
 const FRESH_EARTH_SHADE := 0.45
 # What it has in its jaws, in body lengths: how large a crumb or a lump of spoil is, half
-# across. And a grown larva, half its length and half its thickness. A younger one is smaller.
+# across. A larva is as large as where it lies (BroodPictures).
 const CRUMB_RADIUS := 0.13
-const LARVA_LOAD := Vector2(0.4, 0.2)
-const SMALLEST_LARVA_LOAD := 0.45
+# A larva does not hold its head up while it is carried: so much less, in radians.
+const CARRIED_BENT := -0.4
 # The player's ant is marked in a colour that nothing else has (DESIGN.md §7.4): an
 # edge all round it, so wide in body lengths but never less than so many pixels, and,
 # if it is drawn too small for that to be seen, a ring of this many pixels.
@@ -203,7 +203,6 @@ var crop_colour := Color.WHITE
 var _crop_meshes: Dictionary[int, ArrayMesh] = {}
 var spoil_colour := Color.WHITE
 var clay_colour := Color.WHITE
-var larva_colour := Color.WHITE
 var mark_colour := Color.WHITE
 var alarm_colour := Color.RED
 var young_colour := Color.WHITE
@@ -234,6 +233,7 @@ var _sail_places := PackedVector2Array()
 var _sail_colours := PackedColorArray()
 # What it draws from now (_set_out_from).
 var _placed := Transform2D.IDENTITY
+var _brood := BroodPictures.new()
 var _notch: ArrayMesh
 var _notch_length_px := 0.0
 # How long it has been drawing, without the pauses.
@@ -302,7 +302,7 @@ class DrawnAnt:
 	var is_sprout := false  # Whether what it has for the larvae is a seed that has sprouted.
 	var kind := 0  # Of the crumb that it carries or eats (Crumb.Kind, Ant.MEAT_MEAL).
 	var number := 0  # And which picture of it.
-	var larva_size := 0.0  # of the larva it carries, as a share of a grown one
+	var brood: BroodPictures.Look = null  # Of the larva that it carries, or the egg or the pupa.
 	var is_marked: bool  # the player's
 	# Whether it rakes back earth now, how far round its front feet are, and whether it faces
 	# along the outline or against it, as 1 or -1.
@@ -389,7 +389,7 @@ func _process(delta: float) -> void:
 		gaits[ant.id] = gait
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
-			drawn.larva_size = lerpf(SMALLEST_LARVA_LOAD, 1.0, driver.world.colony.size_share(ant.larva))
+			drawn.brood = BroodPictures.Look.of(ant.larva, driver.world.colony)
 		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
 		drawn.number = ant.id
 		drawn.stick_length = ant.stick_length
@@ -1078,14 +1078,28 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		load_colour = meat_colour
 		picture = MorselTexture.get_texture()
 	if drawn.carried == Ant.Carried.LARVA:
-		# Held by its middle, across the way the ant goes as seen from above.
-		var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
-		half = (Vector2(LARVA_LOAD.y, LARVA_LOAD.x) if is_from_above else LARVA_LOAD) * drawn.larva_size * length_px
-		load_colour = larva_colour
+		_draw_brood(drawn, centre, length_px, edge_px)
+		return
 	if drawn.is_marked:
 		var edge := Vector2.ONE * edge_px
 		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - half - edge, (half + edge) * 2.0), false, Color(mark_colour, drawn.mark.a))
 	draw_texture_rect(picture, Rect2(centre - half, half * 2.0), false, load_colour)
+
+
+# An egg, a larva or a pupa, held by its middle, and across the way that the ant goes as seen from above.
+func _draw_brood(drawn: DrawnAnt, centre: Vector2, length_px: float, edge_px: float) -> void:
+	var look := drawn.brood
+	if look == null:
+		return
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
+	var half := look.half / body_length * length_px * drawn.load_share
+	var ahead := Vector2.DOWN if is_from_above else Vector2(-1.0 if centre.x < 0.0 else 1.0, 0.0)
+	var down := Vector2.LEFT if is_from_above else Vector2.DOWN
+	if drawn.is_marked:
+		var edge := Vector2.ONE * edge_px + (ahead.abs() + down.abs() * look.thickness() * 1.15) * half
+		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - edge, edge * 2.0), false, Color(mark_colour, drawn.mark.a))
+	_brood.add(look, centre, ahead * half, down * half, CARRIED_BENT, 0.0, false)
+	_brood.put(self)
 
 
 # An aphid, held by its back, so that it looks the way that the ant goes. Or a few of their eggs.

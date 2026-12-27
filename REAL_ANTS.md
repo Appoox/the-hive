@@ -126,6 +126,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | In the game | The real one | Our change |
 |---|---|---|
+| Hungry larvae hold their heads up and sway | Ants of several kinds: [larvae bend the head or the whole body to attract workers](https://www.frontiersin.org/journals/ecology-and-evolution/articles/10.3389/fevo.2019.00398/full). In *Gnamptogenys striatula* hungry ones do it more often (same source) | |
 | What the queen looks like | Black garden ant: [up to 9 mm long, with brown stripes](https://en.wikipedia.org/wiki/Black_garden_ant) | |
 | She is fed all the time, and her eggs are carried off | Red fire ant: [the same](https://www.eurekalert.org/multimedia/917367) | |
 | She walks about in the nest | The *Diacamma* of Japan: [its queen often roams the nest](https://pmc.ncbi.nlm.nih.gov/articles/PMC10075462/) | Ours runs from the worm, and comes to you for a crumb |

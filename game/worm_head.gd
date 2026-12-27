@@ -42,6 +42,8 @@ const JERKS := 0.16
 const TAKES_HOLD_UNTIL := 0.1
 # A larva wriggles on its way in, by so much, in radians, and so often in a second.
 const WRIGGLE := 0.24
+# It is stretched out and does not hold its head up: so much less, in radians.
+const STRETCHED := -0.6
 const WRIGGLES := 2.6
 # Where crumbs lie before they are raked in: the nearest one, and how far apart they are.
 const CRUMBS_FROM := Vector2(1.25, 0.72)
@@ -52,10 +54,11 @@ var colour := Color.WHITE
 var edge_colour := Color.BLACK
 # Inside its mouth.
 var mouth_colour := Color(0.3, 0.05, 0.07)
-var larva_colour := Color.WHITE
 # What the crumbs are of that it eats (Crumb.Kind).
 var crumb_kinds := PackedByteArray()
 var edge_width := 0.035
+
+var _brood := BroodPictures.new()
 
 
 # How far its jaw is out when it is this far through with a mouthful, both from 0 to 1.
@@ -89,10 +92,9 @@ func draw_face(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2
 
 
 # Its open mouth, behind the upper half of its head: the jaw, and what it is eating. `share` is
-# how far it is through with its mouthful. `larva_size` is half the length of the larva, measured
-# as `radius` is. `floor_y` is where the ground lies below, in pixels, and `seconds` is for what
+# how far it is through with its mouthful. `larva` is what the larva looks like, if it eats one. `floor_y` is where the ground lies below, in pixels, and `seconds` is for what
 # goes on by itself.
-func draw_mouth(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2, down: Vector2, share: float, food: Food, larva_size: float, floor_y: float, tile: float, seconds: float) -> void:
+func draw_mouth(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector2, down: Vector2, share: float, food: Food, larva: BroodPictures.Look, floor_y: float, tile: float, seconds: float) -> void:
 	canvas.draw_set_transform_matrix(Transform2D(ahead, down, place))
 	var out := jaw_out(share)
 	var along := Vector2.from_angle(JAW_OPENS * out)
@@ -101,8 +103,8 @@ func draw_mouth(canvas: CanvasItem, place: Vector2, radius: float, ahead: Vector
 		tip + along * JAW_THICKNESS * radius, THROAT * radius]), mouth_colour)
 	if food == Food.LARVA:
 		var inside := swallowed(share)
-		var turn := _off_the_ground(place + (ahead * LIPS.x + down * LIPS.y) * radius, ahead, down, larva_size * 2.0 * (1.0 - inside) * radius, floor_y)
-		_draw_larva(canvas, radius, inside, larva_size, turn + sin(seconds * WRIGGLES * TAU) * WRIGGLE * (1.0 - inside))
+		var turn := _off_the_ground(place + (ahead * LIPS.x + down * LIPS.y) * radius, ahead, down, larva.half * tile * 2.0 * (1.0 - inside), floor_y)
+		_draw_larva(canvas, radius, inside, larva, tile, turn + sin(seconds * WRIGGLES * TAU) * WRIGGLE * (1.0 - inside))
 	elif food == Food.CRUMBS:
 		_draw_crumbs(canvas, radius, share, tile)
 	# The jaw goes from the corner of its mouth to a round tip, and back to the throat below.
@@ -136,18 +138,13 @@ static func _off_the_ground(lips: Vector2, ahead: Vector2, down: Vector2, length
 	return atan2(lies.dot(down), lies.dot(ahead))
 
 
-# The larva lengthwise in its mouth, as far as it is not in yet, and turned about its lips.
-func _draw_larva(canvas: CanvasItem, radius: float, inside: float, size: float, turn: float) -> void:
-	var middle := size * (1.0 - 2.0 * inside)
-	var outline := PackedVector2Array()
-	for point in BroodRenderer.shape(BroodRenderer.THICKNESS, BroodRenderer.BEND * 0.5, BroodRenderer.TAPER):
-		outline.append((LIPS + Vector2(middle + point.x * size, point.y * size).rotated(turn)) * radius)
-	outline = _cut_off(outline, (LIPS.x - OUT_OF_SIGHT) * radius)
-	if outline.size() < 3:
-		return
-	canvas.draw_colored_polygon(outline, larva_colour)
-	outline.append(outline[0])
-	canvas.draw_polyline(outline, larva_colour.darkened(0.32), 0.03 * radius, true)
+# The larva lengthwise in its mouth, as far as it is not in yet, and turned about its lips. One of what is left out lies out of sight already.
+func _draw_larva(canvas: CanvasItem, radius: float, inside: float, larva: BroodPictures.Look, tile: float, turn: float) -> void:
+	var half := larva.half * tile
+	var ahead := Vector2.from_angle(turn)
+	var middle := LIPS * radius + ahead * half * (1.0 - 2.0 * inside)
+	_brood.add(larva, middle, ahead * half, ahead.orthogonal() * -half, STRETCHED, 0.0, false, -1.0 + 2.0 * inside - OUT_OF_SIGHT * radius / half)
+	_brood.put(canvas)
 
 
 # One crumb with every stroke. Those whose turn has not come yet lie on the ground before it.
@@ -159,16 +156,3 @@ func _draw_crumbs(canvas: CanvasItem, radius: float, share: float, tile: float) 
 		var from := CRUMBS_FROM + Vector2(CRUMBS_APART * (i % 3), -0.16 if i >= 3 else 0.0)
 		var place := from.lerp(LIPS, raked) * radius
 		FoodPictures.draw(canvas, crumb_kinds[i % crumb_kinds.size()] if not crumb_kinds.is_empty() else 0, i, place, CRUMB_RADIUS * tile * (1.0 - raked * raked * 0.6))
-
-
-# What is left of a shape beyond this line across it.
-static func _cut_off(outline: PackedVector2Array, from_x: float) -> PackedVector2Array:
-	var left := PackedVector2Array()
-	for i in range(outline.size()):
-		var here := outline[i]
-		var next := outline[(i + 1) % outline.size()]
-		if here.x >= from_x:
-			left.append(here)
-		if (here.x >= from_x) != (next.x >= from_x):
-			left.append(here.lerp(next, inverse_lerp(here.x, next.x, from_x)))
-	return left

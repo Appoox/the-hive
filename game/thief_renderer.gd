@@ -11,10 +11,8 @@ const EDGE_WIDTH := 0.05
 const LUMPS := 4
 const LUMP_RADIUS := 0.055
 const LUMPS_AROUND := 0.22
-# How long one of them is, as a share of one of your ants, and the larva that it carries, half its
-# length and half its thickness, in tiles.
+# How long one of them is, as a share of one of your ants.
 const SMALLER := 0.42
-const LARVA := Vector2(0.2, 0.1)
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
@@ -26,13 +24,13 @@ var colour := Color.WHITE
 var gallery_colour := Color.WHITE
 var edge_colour := Color.BLACK
 var soil_colour := Color.WHITE
-var larva_colour := Color.WHITE
 
 # Where each of them was before the last tick, in tiles, and how far it has walked. By the thief.
 var _before: Dictionary[Thieves.Thief, Vector2] = {}
 var _now: Dictionary[Thieves.Thief, Vector2] = {}
 var _walked: Dictionary[Thieves.Thief, float] = {}
 var _shape := AntShape.new()
+var _brood := BroodPictures.new()
 var _seconds := 0.0
 var _was_there := false
 
@@ -83,8 +81,10 @@ func _draw() -> void:
 		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, colour)
 		if thief.larva != null and thief.is_leaving:
 			var held := _shape.held_at(look)
-			var half := LARVA * tile_render_size * zoom
-			draw_texture_rect(CrumbTexture.get_texture(), Rect2(held - half, half * 2.0), false, larva_colour)
+			var its := BroodPictures.Look.of(thief.larva, driver.world.colony)
+			var half := its.half * tile_render_size * zoom
+			_brood.add(its, held, Vector2(-half if held.x < 0.0 else half, 0.0), Vector2(0.0, half), 0.0, 0.0, false)
+			_brood.put(self)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

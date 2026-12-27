@@ -5,36 +5,23 @@
 class_name BroodRenderer
 extends Node2D
 
-# Half a larva's length in tiles, when it has just been laid and when it is grown.
-const SMALLEST := 0.17
-const LARGEST := 0.4
-# Its shape, as a share of that: how thick it is, how far it is bent like a comma, and how
-# much thinner its head end is than the other.
-const THICKNESS := 0.5
-const BEND := 0.34
-const TAPER := 0.45
-# An egg is smooth and hardly bent. A larva has rings.
-const EGG_THICKNESS := 0.62
-const RINGS := 4
-const POINTS := 14
-# How far it wriggles, as a share of its bend, and how often, in wriggles a second.
-const WRIGGLE := 0.4
+# How far it wriggles, in radians that its head goes up and down, and how often, in wriggles a second.
+const WRIGGLE := 0.13
 const WRIGGLES_PER_SECOND := 0.45
-# A hungry larva gets paler and thinner (DESIGN.md §11.2): by up to this much when it starves.
-const STARVED_THINNER := 0.45
-# One that is waiting for something to eat, though not starving yet, begs: it wriggles so much
-# more, and faster.
+# One that is waiting for something to eat, though not starving yet, begs: it holds its head up so much higher, in radians, and wriggles so much more, and faster.
+# Real larvae do that too (REAL_ANTS.md).
+const BEGS_HIGHER := 0.45
 const BEGS := 1.0
 const BEGS_FASTER := 2.5
-# A pupa is an ant already, pale, with its legs drawn up, and it lies still. It gets almost as brown
-# as an ant is that has just come out: by this share. Its body on a scale on which half its length is 1,
-# its head to the right: the middle and the radii of its hind part, its middle and its head. Its
-# legs, each as three points. And its eye.
-const PUPA_DARKENS := 0.75
-const PUPA_BODY: Array[Rect2] = [Rect2(-0.5, 0.02, 0.47, 0.36), Rect2(0.13, -0.05, 0.3, 0.23), Rect2(0.64, 0.05, 0.31, 0.27)]
-const PUPA_LEGS: Array[Vector2] = [Vector2(0.28, 0.12), Vector2(0.42, 0.36), Vector2(0.0, 0.42), Vector2(0.14, 0.13), Vector2(0.2, 0.4),
-	Vector2(-0.24, 0.42), Vector2(0.02, 0.12), Vector2(-0.06, 0.42), Vector2(-0.46, 0.4)]
-const PUPA_EYE := Vector2(0.72, -0.02)
+# Outside one sees them from above, lying any way round: each is turned by so much from the one before, in radians.
+const TURNED_BY := 2.4
+# When the nursery is full some lie on others. In the rules they lie so high above the floor at least, in tiles. Here such a one lies on whichever is below it, no
+# further to the side than this, and sinks in a little, as a share of the height of that one. If there is none any more it goes down to the floor, so many tiles
+# in a second.
+const UPPER_ROW := 0.1
+const LIES_ON := 0.34
+const SINKS_IN := 0.12
+const GOES_DOWN := 1.6
 # Seeds in the ground: one for so many crumbs, how large, how far apart they lie, in tiles, and how much of
 # the colour of the soil they have while they are buried.
 const CRUMBS_PER_SEED := 1.6
@@ -84,9 +71,6 @@ var fall_renderer: FallRenderer
 var tile_render_size: float = 0.0
 var meat_colour := Color.WHITE
 var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
-var larva_colour := Color.WHITE
-var ant_colour := Color.BLACK
-var young_colour := Color.WHITE
 var soil_colour := Color.BLACK
 
 var _seconds := 0.0
@@ -94,6 +78,13 @@ var _seconds := 0.0
 # long so far, in seconds (w).
 var _falls: Array[Vector4] = []
 var _meals: Dictionary[int, Meal] = {}  # by the id of the larva
+var _pictures := BroodPictures.new()
+# Where the mouths of those are that have just been fed, in pixels, by their ids.
+var _mouths: Dictionary[int, Vector2] = {}
+# Where the floor is below each of them (z), in tiles, and where it lay when that was looked up (x, y). And at which height it is drawn. By their ids.
+var _floors: Dictionary[int, Vector3] = {}
+var _heights: Dictionary[int, float] = {}
+var _since_drawn := 0.0
 
 
 func _ready() -> void:
@@ -103,6 +94,7 @@ func _ready() -> void:
 # Larvae wriggle all the time, so they are drawn anew in every frame. There are never many.
 func _process(delta: float) -> void:
 	_seconds += delta * minf(driver.speed, 1.0)  # In a pause they hold still too.
+	_since_drawn += delta * driver.speed
 	for i in range(_falls.size()):
 		_falls[i].w += delta * driver.speed
 	_falls = _falls.filter(func(fall: Vector4) -> bool: return fall.z > FALLS * fall.w * fall.w / 2.0)
@@ -152,12 +144,19 @@ func _draw() -> void:
 	for piece in scene_sim.loose_meat:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect((piece - _lift(CRUMB_RADIUS)) * tile_render_size, CRUMB_RADIUS * 1.3 * tile_render_size), false, meat_colour)
 	_draw_aphids()
+	_mouths.clear()
+	if _floors.size() > world.colony.larvae.size() * 2 + 20:
+		_floors.clear()  # Of many that are ants by now.
+		_heights.clear()
 	for larva in world.colony.larvae:
 		if larva.scene_id == scene_sim.id and not larva.is_carried:
 			var out := queen_renderer.birth_share(larva.id) if queen_renderer != null else 1.0
 			if out > 0.0:
-				_draw_larva(larva, out)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+				_lay_out(larva, out)
+	_since_drawn = 0.0
+	_pictures.put(self)
+	for id: int in _mouths:
+		_draw_piece(_meals[id], _mouths[id])
 
 
 # A handful of seeds, laid out as they are in the head of a sunflower, so that they lie close.
@@ -193,78 +192,56 @@ func _lift(half_height: float) -> Vector2:
 
 
 # `out` is how much of it is out of the queen, from 0 to 1: she is drawn over it.
-func _draw_larva(larva: Colony.Larva, out: float) -> void:
-	var stage := world.colony.stage_of(larva)
-	var is_egg := stage == Colony.Stage.EGG
-	var hunger := world.colony.hunger_share(larva)
-	var length := lerpf(SMALLEST, LARGEST, world.colony.size_share(larva))
-	if stage == Colony.Stage.PUPA:
-		_draw_pupa(larva, length)
-		return
-	var thick := (EGG_THICKNESS if is_egg else THICKNESS) * (1.0 - STARVED_THINNER * hunger)
+func _lay_out(larva: Colony.Larva, out: float) -> void:
+	var look := BroodPictures.Look.of(larva, world.colony)
 	var begs := 1.0 if world.colony.is_due(larva, 0.0) else 0.0
-	# Each has a rhythm of its own, and starving ones lie still.
-	var wriggle := sin((_seconds * WRIGGLES_PER_SECOND * (1.0 + BEGS_FASTER * begs) + larva.id * 0.37) * TAU) * WRIGGLE * (1.0 + BEGS * begs) * (1.0 - hunger)
-	var bend := 0.0 if is_egg else BEND * (1.0 + wriggle)
-	var place := larva.place - _lift(length * thick * 0.95)
+	# Each has a rhythm of its own, and starving ones lie still. So do those that are stiff with cold.
+	var lively := 1.0 - maxf(look.hunger, look.frost)
+	var rhythm := (_seconds * WRIGGLES_PER_SECOND * (1.0 + BEGS_FASTER * begs) + larva.id * 0.37) * TAU
+	var lifts := (sin(rhythm) * WRIGGLE * (1.0 + BEGS * begs) + BEGS_HIGHER * begs) * lively
+	var is_from_side := scene_sim.id == SceneSim.SceneId.NEST
+	var place := larva.place
+	if is_from_side and out >= 1.0:
+		place.y = _height_of(larva)
 	if out < 1.0:
-		place = queen_renderer.birth_place().lerp(place, out)
-	draw_set_transform(place * tile_render_size, 0.0, Vector2.ONE * length * tile_render_size)
-	var outline := shape(thick, bend, 0.0 if is_egg else TAPER)
-	var colour := larva_colour.lerp(Color(0.72, 0.7, 0.68), hunger)
-	draw_colored_polygon(outline, colour)
-	outline.append(outline[0])
-	draw_polyline(outline, colour.darkened(EDGE_SHADE), 0.05, true)
-	if is_egg:
-		return
+		place = queen_renderer.birth_place().lerp(place - _lift(look.half * look.thickness()), out)
+	# Not all of them look the same way.
+	var ahead := Vector2(1.0 if larva.id % 2 == 0 else -1.0, 0.0) if is_from_side else Vector2.from_angle(larva.id * TURNED_BY)
+	var down := Vector2.DOWN if is_from_side else ahead.orthogonal() * -1.0
+	var half := look.half * tile_render_size
+	var mouth := _pictures.add(look, place * tile_render_size, ahead * half, down * half, lifts, rhythm * lively, is_from_side and out >= 1.0)
 	if larva.id in _meals:
-		_draw_piece(_meals[larva.id], place, Vector2(0.98, _bent(0.98, bend) - 0.12) * length, length)
-	for ring in range(1, RINGS + 1):
-		var along := lerpf(-0.75, 0.7, ring / (RINGS + 1.0))
-		var half := thick * sqrt(1.0 - along * along) * (1.0 - TAPER * maxf(along, 0.0)) * 0.9
-		var middle := Vector2(along, _bent(along, bend))
-		draw_line(middle - Vector2(0.03, half), middle + Vector2(0.03, half), colour.darkened(EDGE_SHADE * 0.55), 0.04, true)
+		_mouths[larva.id] = mouth
 
 
-# The piece of a crumb that a larva nibbles at. `mouth` is where that is from its middle, in tiles.
-func _draw_piece(meal: Meal, place: Vector2, mouth: Vector2, length: float) -> void:
+# At which height one of them lies, seen from the side: where the rules have it if that is on the floor, or on top of another one, and nowhere in the air.
+func _height_of(larva: Colony.Larva) -> float:
+	var known: Vector3 = _floors.get(larva.id, Vector3.INF)
+	if known.x != larva.place.x or known.y != larva.place.y:
+		known = Vector3(larva.place.x, larva.place.y, (scene_sim as NestSim).floor_below(larva.place).y)
+		_floors[larva.id] = known
+		_heights[larva.id] = larva.place.y
+	if known.z - larva.place.y < UPPER_ROW:
+		return larva.place.y
+	var goal := known.z
+	for other in world.colony.larvae:
+		if other == larva or other.is_carried or other.scene_id != scene_sim.id or absf(other.place.x - larva.place.x) > LIES_ON or other.place.y < larva.place.y + UPPER_ROW:
+			continue
+		var its := BroodPictures.Look.of(other, world.colony)
+		goal = minf(goal, other.place.y - its.half * its.thickness() * 2.0 * (1.0 - SINKS_IN))
+	_heights[larva.id] = move_toward(_heights[larva.id], goal, GOES_DOWN * _since_drawn)
+	return _heights[larva.id]
+
+
+# The piece of a crumb that a larva nibbles at, at its mouth.
+func _draw_piece(meal: Meal, mouth: Vector2) -> void:
 	var there := smoothstep(0.0, 1.0, meal.since / HANDED_OVER_IN)
 	var left := 1.0 - floorf(maxf(meal.since - HANDED_OVER_IN, 0.0) / NIBBLES_FOR * BITES) / BITES
-	var at := (meal.from - place).lerp(mouth, there)
-	var radius := DROP_RADIUS if meal.is_drop else PIECE_RADIUS
+	var at := (meal.from * tile_render_size).lerp(mouth, there)
+	var radius := (DROP_RADIUS if meal.is_drop else PIECE_RADIUS) * tile_render_size * sqrt(left)
 	if meal.is_meat:
-		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at / length, radius * 1.15 * sqrt(left) / length), false, meat_colour)
+		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(at, radius * 1.15), false, meat_colour)
 	elif meal.is_drop:
-		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at / length, radius * sqrt(left) / length), false, drop_colour)
+		draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at, radius), false, drop_colour)
 	else:
-		FoodPictures.draw(self, meal.kind, 0, at / length, radius * sqrt(left) / length)
-
-
-# A pupa lies on its side. The older it is, the more it has the colour of an ant.
-func _draw_pupa(larva: Colony.Larva, length: float) -> void:
-	var hunger := world.colony.hunger_share(larva)
-	var tint := larva_colour.lerp(young_colour, PUPA_DARKENS * world.colony.pupa_share(larva) ** 1.5).lerp(Color(0.72, 0.7, 0.68), hunger)
-	var edge := tint.darkened(EDGE_SHADE)
-	draw_set_transform((larva.place - _lift(length * 0.4)) * tile_render_size, 0.0, Vector2.ONE * length * tile_render_size)
-	for part in PUPA_BODY:
-		var outline := AntShape.ellipse(part.position, part.size)
-		draw_colored_polygon(outline, tint)
-		outline.append(outline[0])
-		draw_polyline(outline, edge, 0.05, true)
-	for i in range(0, PUPA_LEGS.size(), 3):
-		draw_polyline(PackedVector2Array([PUPA_LEGS[i], PUPA_LEGS[i + 1], PUPA_LEGS[i + 2]]), edge, 0.06, true)
-	draw_circle(PUPA_EYE, 0.06, larva_colour.lerp(ant_colour, minf(world.colony.pupa_share(larva) * 2.0, 1.0)), true, -1.0, true)
-
-
-# A larva's outline on a scale on which half its length is 1, its head to the right.
-static func shape(thick: float, bend: float, taper: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in range(POINTS * 2):
-		var way := Vector2.from_angle(TAU * i / (POINTS * 2.0))
-		points.append(Vector2(way.x, way.y * thick * (1.0 - taper * maxf(way.x, 0.0)) + _bent(way.x, bend)))
-	return points
-
-
-# How far the middle line of its body lies below the straight line at this place along it.
-static func _bent(along: float, bend: float) -> float:
-	return bend * (along * along - 0.35)
+		FoodPictures.draw(self, meal.kind, 0, at, radius)

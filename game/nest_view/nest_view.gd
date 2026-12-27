@@ -1109,7 +1109,6 @@ func _build_nest() -> void:
 	thief_renderer.gallery_colour = open_deep_colour
 	thief_renderer.edge_colour = rim_colour
 	thief_renderer.soil_colour = spoil_colour
-	thief_renderer.larva_colour = larva_colour
 	layer.add_child(thief_renderer)
 	_add_finds(layer, nest)
 	_add_worm(layer, nest)
@@ -1350,7 +1349,6 @@ func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
 	renderer.hole_colour = hole_colour
 	renderer.soil_colour = heap_colour
 	renderer.shadow_colour = shadow_colour
-	renderer.larva_colour = larva_colour
 	renderer.ant_colour = ant_colour
 	renderer.ant_length = ant_length_tiles
 	layer.add_child(renderer)
@@ -1383,9 +1381,6 @@ func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
 	renderer.tile_render_size = _tile_size
 	renderer.meat_colour = meat_colour
 	renderer.drop_colour = drop_colour
-	renderer.larva_colour = larva_colour
-	renderer.ant_colour = ant_colour
-	renderer.young_colour = young_colour
 	renderer.soil_colour = soil_colour
 	layer.add_child(renderer)
 	_brood_renderers[scene_sim.id] = renderer
@@ -1407,7 +1402,6 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.stick_colour = stick_colour
 	renderer.leaf_colour = fallen_leaf_colour
 	renderer.frosty_colour = frosty_colour
-	renderer.larva_colour = larva_colour
 	renderer.mark_colour = possessed_colour
 	renderer.alarm_colour = alarm_colour
 	renderer.young_colour = young_colour

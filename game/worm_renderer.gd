@@ -145,7 +145,6 @@ var bite_colour := Color.BLACK
 var hole_colour := Color.BLACK
 var soil_colour := Color.WHITE
 var shadow_colour := Color(0.0, 0.0, 0.0, 0.3)
-var larva_colour := Color.WHITE
 var ant_colour := Color.BLACK
 # How long an ant is, in tiles.
 var ant_length := 0.0
@@ -251,7 +250,6 @@ func _ready() -> void:
 	_head_shape.colour = belly_colour.lerp(colour, 0.45)
 	_head_shape.edge_colour = edge_colour
 	_head_shape.edge_width = EDGE_WIDTH
-	_head_shape.larva_colour = larva_colour
 
 
 # Notes down where it is, after every tick.
@@ -868,16 +866,16 @@ func _draw_under() -> void:
 	if _middles.is_empty() or worm == null or not _has_head or _mouthful() < 0.0:
 		return
 	var food := WormHead.Food.NONE
-	var larva_size := 0.0
+	var larva: BroodPictures.Look = null
 	if worm.state == Worm.State.EATING and worm.prey == Worm.Prey.LARVA and worm.larva != null:
 		food = WormHead.Food.LARVA
-		larva_size = lerpf(BroodRenderer.SMALLEST, BroodRenderer.LARGEST, driver.world.colony.size_share(worm.larva)) / worm.radius
+		larva = BroodPictures.Look.of(worm.larva, driver.world.colony)
 	elif worm.state == Worm.State.EATING and worm.prey == Worm.Prey.STORE:
 		_head_shape.crumb_kinds = driver.world.nest.store_near(worm.mouth()).kinds
 		food = WormHead.Food.CRUMBS
 	var ahead := (_middles[0] - _middles[7]).normalized()
 	var floor_y := driver.world.nest.floor_below(_middles[6]).y
-	_head_shape.draw_mouth(_under, _middles[6] * tile_render_size, worm.radius * tile_render_size, ahead, _down(worm, ahead), _mouthful(), food, larva_size,
+	_head_shape.draw_mouth(_under, _middles[6] * tile_render_size, worm.radius * tile_render_size, ahead, _down(worm, ahead), _mouthful(), food, larva,
 		floor_y * tile_render_size, tile_render_size, _seconds)
 
 

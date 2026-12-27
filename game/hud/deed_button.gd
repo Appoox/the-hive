@@ -13,6 +13,12 @@ const RING_WIDTH := 5.0
 # whether it is taken up or put down.
 const CRUMB_RADIUS := 23.0
 const LARVA_LENGTH := 34.0
+# The larva on the sign, with half its length as 1: how thick it is, how far it is bent like a comma, how much thinner its head end is than the other, and how many
+# points its outline has.
+const LARVA_THICKNESS := 0.5
+const LARVA_BEND := 0.34
+const LARVA_TAPER := 0.45
+const LARVA_POINTS := 28
 const QUEEN_LENGTH := 78.0
 const ANT_LENGTH := 92.0
 const JAW_LENGTH := 40.0
@@ -405,9 +411,10 @@ func _beetle() -> ArrayMesh:
 
 
 func _draw_larva(at: Vector2, large := 1.0, colour := larva_colour) -> void:
-	var outline := BroodRenderer.shape(BroodRenderer.THICKNESS, BroodRenderer.BEND, BroodRenderer.TAPER)
-	for i in range(outline.size()):
-		outline[i] = at + outline[i] * LARVA_LENGTH * large
+	var outline := PackedVector2Array()
+	for i in range(LARVA_POINTS):
+		var way := Vector2.from_angle(TAU * i / LARVA_POINTS)
+		outline.append(at + Vector2(way.x, way.y * LARVA_THICKNESS * (1.0 - LARVA_TAPER * maxf(way.x, 0.0)) + LARVA_BEND * (way.x * way.x - 0.35)) * LARVA_LENGTH * large)
 	draw_colored_polygon(outline, colour)
 	outline.append(outline[0])
 	draw_polyline(outline, colour.darkened(0.3), 2.0, true)

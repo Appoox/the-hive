@@ -32,6 +32,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | `game/pictures/pebbles.png` | 512 × 512 | Sixteen small stones, each 128 × 128, for the hills around the entrances |
 | `game/pictures/thatch.png` | 1024 × 1024 | What roofs are made of, each 256 × 256, with the lower end of the hill to the right. First row: a few needles, four times. Second: leaves that have fallen. Third: pieces cut out of leaves, with their round side down. Fourth: needles that lie over the hole, any way round. How large each is drawn is in `game/surface_view/roof_renderer.gd` |
 | `game/pictures/aphids.png` | 1024 × 1024 | Aphids and those who eat them, each 256 × 256, looking to the right. First row: a green aphid from the side, the same with its hind part up, and twice from above. Second: a ladybird from the side, from above, and flying. Third: its larva from the side and from above, and aphids' eggs, twice. Fourth: the same as the first with a black aphid. Whoever is seen from the side stands with its feet 26 above the lower edge of its cell. How large each is drawn is in `game/aphid_pictures.gd` |
+| `game/pictures/brood.png` | 1024 × 1024 | Eggs, larvae and pupae, each 256 × 256, with their heads to the right. First row: four eggs. Second: a young larva and a grown one, both lying straight, and what a larva that has eaten has in its belly, which is laid over it. The game bends them. Third: a pupa as it gets older, four times. The fourth row is empty. How large each is drawn, and how far it is bent, is in `game/brood_pictures.gd` |
 | `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
 | `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
 | `art/splash.png` | 2400 × 1080 | What one sees while the game starts. On some screens the sides are cut off |
@@ -41,7 +42,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
 2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
 3. Commit the `.png` together with its `.import`.
-4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids` or `thatch` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids`, `brood` or `thatch` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
 **Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
 
@@ -86,7 +87,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
 | The bird's shadow, and the mark at the edge of the screen | `game/surface_view/bird_renderer.gd` | `shadow_colour`, `alarm_colour` | It beats its wings now and then, and folds them when it goes for you |
 | The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
-| Eggs, larvae, pupae | `game/brood_renderer.gd` | `larva_colour` | They grow, wriggle and nibble |
+| Eggs, larvae, pupae | `brood.png`. How they are bent: `game/brood_pictures.gd` | In the picture. On signs `larva_colour` | They grow, lift their heads, breathe and nibble. One that starves gets thin and grey, one in the frost blue |
 | Beetle, caterpillar, fly | `game/finds.gdshader` | In the file | They get smaller as they are cut up |
 
 ### Food and what goes with it
