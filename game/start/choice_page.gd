@@ -47,6 +47,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false  # On a phone that leads to the start picture from here, not out of the game.
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_choice.left_out.assign(_remembered())
 	for group: Array in GROUPS:
@@ -76,6 +77,15 @@ func _ready() -> void:
 		_lowest.append(one)
 	resized.connect(_lay_out)
 	_lay_out()
+
+
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		goes_back.emit()
 
 
 # What is in the game now, for the checks.

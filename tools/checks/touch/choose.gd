@@ -37,6 +37,7 @@ func run() -> void:
 	await tap(Choice.Of.PLANTS); ok(not "PLANTS" in lit() and not "APHIDS" in lit(), "without plants there are no aphids"); await tap(Choice.Of.APHIDS); ok("PLANTS" in lit() and "APHIDS" in lit(), "and aphids bring the plants back")
 	var at := sign_of(Choice.Of.RAIN).get_global_rect().get_center(); touch(true, at); await frames(4); touch(false, at + Vector2(0.0, 400.0)); await frames(4); ok("RAIN" in lit(), "a finger that slips off a sign changes nothing")
 	await hold(lowest(0), 5); await frames(4); ok(page() == null and view._start_picture._signs.all(func(one): return one.visible), "the arrow goes back")
+	await hold(start_sign(StartSign.Kind.CHOOSE), 5); await frames(4); ok(not quit_on_go_back, "on the page the phone's own way back does not end the game"); root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); await frames(4); ok(page() == null and view._start_picture != null and quit_on_go_back, "but leads to the start picture")
 	print("--- a colony without some of it"); await hold(start_sign(StartSign.Kind.CHOOSE), 5); await frames(4); for of in [Choice.Of.WORM, Choice.Of.SEASONS, Choice.Of.OLD_AGE]: await tap(of)
 	await frames(20); await shot("chosen"); await hold(lowest(1), 5); await frames(10); var world: World = view._driver.world
 	ok(view._start_picture == null and world.living_ants().size() == 10 and world.nest.layout.chambers.size() == 3, "a tap on the large nest begins the game", world.living_ants().size())
