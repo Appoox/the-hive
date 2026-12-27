@@ -204,5 +204,6 @@ Things that no real ant does, or that I found no study of. If one of them turns 
 - **Digging for food in the snow.**
 - **Water that stands in the way, leaves that slow everybody down, and twigs that rot within two years.**
 - **Holes that worms leave,** and that fall in after some rains.
+- **A plant that is felled onto a worm,** and workers who leave the last bites to you.
 - **Plants that are fully grown after a quarter of an hour,** and only a few times as tall as an ant is long. To a real ant a sunflower is as high as a tower.
 - **Insects that lie dead beside flowers.** Living ones do come to flowers.
