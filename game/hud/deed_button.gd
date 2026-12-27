@@ -30,6 +30,7 @@ const LEAF_LENGTH := 74.0
 const SNIPPET_SIZE := 38.0
 # An aphid and their eggs, as half of what their picture is wide.
 const APHID_SIZE := 46.0
+const NEEDLES_SIZE := 46.0
 const EGGS_SIZE := 38.0
 const SNIPPET_COLOUR := Color(0.4, 0.62, 0.24)
 const STICK_LENGTH := 82.0
@@ -249,6 +250,20 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_SNIPPET:
 			Signs.draw_half_moon(self, middle - Vector2(0.0, 20.0), SNIPPET_SIZE, SNIPPET_COLOUR)
 			_draw_arrow(middle + Vector2(0.0, 42.0), 1.0)
+		Handling.Deed.TAKE_NEEDLES:
+			ThatchPictures.draw(self, Roof.Of.NEEDLES, 1, middle + Vector2(0.0, 20.0), NEEDLES_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 38.0), -1.0)
+		Handling.Deed.PUT_DOWN_NEEDLES:
+			ThatchPictures.draw(self, Roof.Of.NEEDLES, 1, middle - Vector2(0.0, 18.0), NEEDLES_SIZE)
+			_draw_arrow(middle + Vector2(0.0, 40.0), 1.0)
+		Handling.Deed.LAY_ROOF:
+			_draw_roof(middle)
+		Handling.Deed.FOUND_NURSERY:
+			# Where only its own larva lies so far the others are still to come.
+			_draw_larva(middle - Vector2(0.0, 40.0))
+			_draw_arrow(middle - Vector2(0.0, 4.0), 1.0)
+			for i in range(3):
+				_draw_larva(middle + Vector2((i - 1) * 36.0, 38.0), 0.62, Color(larva_colour, 0.34))
 		Handling.Deed.TAKE_APHID:
 			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, _is_dark), middle + Vector2(0.0, 18.0), APHID_SIZE)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
@@ -333,13 +348,25 @@ func _beetle() -> ArrayMesh:
 	return shape.to_mesh()
 
 
-func _draw_larva(at: Vector2) -> void:
+func _draw_larva(at: Vector2, large := 1.0, colour := larva_colour) -> void:
 	var outline := BroodRenderer.shape(BroodRenderer.THICKNESS, BroodRenderer.BEND, BroodRenderer.TAPER)
 	for i in range(outline.size()):
-		outline[i] = at + outline[i] * LARVA_LENGTH
-	draw_colored_polygon(outline, larva_colour)
+		outline[i] = at + outline[i] * LARVA_LENGTH * large
+	draw_colored_polygon(outline, colour)
 	outline.append(outline[0])
-	draw_polyline(outline, larva_colour.darkened(0.3), 2.0, true)
+	draw_polyline(outline, colour.darkened(0.3), 2.0, true)
+
+
+# A hill with needles on both sides of its hole, and whatever the ant has on its way down to it.
+func _draw_roof(middle: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([middle + Vector2(-58, 40), middle + Vector2(-22, 12), middle + Vector2(-13, 40)]), soil_colour)
+	draw_colored_polygon(PackedVector2Array([middle + Vector2(58, 40), middle + Vector2(22, 12), middle + Vector2(13, 40)]), soil_colour)
+	for side: float in [-1.0, 1.0]:
+		for i in range(2):
+			ThatchPictures.draw(self, Roof.Of.NEEDLES, i, middle + Vector2(side * (48.0 - i * 16.0), 28.0 - i * 12.0), 21.0, 0.62 if side > 0.0 else PI - 0.62)
+	var ant := driver.possessed_ant()
+	ThatchPictures.draw(self, maxi(Roof.material_in_jaws(ant) if ant != null else 0, 1) as Roof.Of, 1, middle - Vector2(0.0, 38.0), 30.0)
+	_draw_arrow(middle - Vector2(0.0, 2.0), 1.0)
 
 
 # An arrowhead, up for -1 and down for 1.

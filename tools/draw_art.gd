@@ -14,11 +14,12 @@
 #   pebbles  small stones (pebble_pictures.gdshader)
 #   wounds   broken branches and beetle holes in the bark of the pine (wound_pictures.gdshader)
 #   aphids   aphids, ladybirds and their larvae, and aphids' eggs (aphid_pictures.gdshader)
+#   thatch   what ants make their roofs of (thatch_pictures.gdshader)
 #   guides   food and plants once more, with the name of everything beside it, for whoever paints
 #
 #   "$GODOT" --path . -s res://tools/draw_art.gd -- food
 #
-# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles`, `wounds` or `aphids` any more: that would draw over
+# Whoever has put pictures of their own in the place of those must not run `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids` or `thatch` any more: that would draw over
 # them. How to replace what is drawn is in ART.md.
 #
 # It needs a screen, because the same shaders draw it all as in the game. Nothing in the game
@@ -95,6 +96,8 @@ func _draw_all() -> void:
 		await _draw_square("wounds.png", "wound_pictures", 512)
 	if "aphids" in wanted:
 		await _draw_square("aphids.png", "aphid_pictures", 1024)
+	if "thatch" in wanted:
+		await _draw_square("thatch.png", "thatch_pictures", 1024)
 	if "guides" in wanted:
 		await _draw_guides()
 	if not wanted.is_empty():
@@ -142,7 +145,7 @@ func _draw_plants() -> void:
 	viewport.queue_free()
 
 
-# --- Small stones, wounds in the bark, and aphids -----------------------------------------------------
+# --- Small stones, wounds in the bark, aphids and roofs -----------------------------------------------------
 
 # A square picture of this name, as large as this, that one shader draws all of. Its size is not taken from the class that uses it, because
 # that needs the picture to be there already.

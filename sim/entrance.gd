@@ -40,6 +40,8 @@ var roof := PackedByteArray()
 var roof_left := PackedFloat32Array()
 var lid := 0.0
 var draught := 1.0
+# How far the roof reaches from the edge of the hole, in tiles, or will, once there is one. 0 if nobody builds any.
+var roof_reach := 0.0
 # The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built
 # again whenever something has been dug.
 var way: DistanceField

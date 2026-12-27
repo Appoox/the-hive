@@ -304,6 +304,7 @@ func test_a_crumb_brought_by_the_player_brings_out_more_of_the_colony_than_one_b
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 300.0
+	tuning.erase("roof")  # Whoever goes out for that follows nobody.
 	var followers := {"player_trail_strength": 0, "ai_trail_strength": 0}
 	for strength: String in followers:
 		for seed_number in range(1, 5):

@@ -186,6 +186,8 @@ var _plant_renderer: PlantRenderer
 # The small stones outside, and those on the hills that one sees from the nest.
 var _pebble_renderer: PebbleRenderer
 var _pebbles_on_cut: PebbleRenderer
+var _roof_renderer: RoofRenderer
+var _roofs_on_cut: RoofRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
@@ -723,12 +725,13 @@ func _lay_out() -> void:
 	for shown in _layers[SceneSim.SceneId.SURFACE].get_children():
 		if shown not in see_to_it:
 			_clipped[shown] = true
-			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _stem_over_worm, _pebble_renderer] else shows)
+			RenderingServer.canvas_item_set_custom_rect(shown.get_canvas_item(), true, stands_up if shown in [_ground_renderer, _obstacle_renderer, _stem_over_worm, _pebble_renderer, _roof_renderer] else shows)
 			RenderingServer.canvas_item_set_clip(shown.get_canvas_item(), true)
 	var relief := _tipping.relief(_tile_size)
 	_obstacle_renderer.set_look(relief)
 	_stem_over_worm.set_look(relief)
 	_pebble_renderer.set_look(relief)
+	_roof_renderer.set_look(relief)
 	relief["flatness"] = _tipping.squash(SceneSim.SceneId.SURFACE)
 	var standing := relief.duplicate()
 	if leaning != null:
@@ -789,6 +792,7 @@ func _stop_tipping() -> void:
 	_obstacle_renderer.set_look(from_above)
 	_stem_over_worm.set_look(from_above)
 	_pebble_renderer.set_look(from_above)
+	_roof_renderer.set_look(from_above)
 	_plant_renderer.set_look(from_above)
 	_snippet_renderer.set_look(from_above)
 	_trunk_renderer.set_look(from_above.merged({"leaned": 0.0, "haze": Color(0.0, 0.0, 0.0, 0.0)}))
@@ -822,6 +826,8 @@ func _show_weather(delta: float) -> void:
 	_terrain_renderer.take_frost(_driver.world.frost(), delta * _driver.speed)
 	_pebble_renderer.go_on(delta * _driver.speed)
 	_pebbles_on_cut.go_on(delta * _driver.speed)
+	_roof_renderer.go_on(delta * _driver.speed)
+	_roofs_on_cut.go_on(delta * _driver.speed)
 	if _driver.world.snow().pit_changes != _pits_show:
 		_pits_show = _driver.world.snow().pit_changes
 		_ground_renderer.take_pits(_driver.world.snow().pits)
@@ -848,6 +854,8 @@ func _show_season() -> void:
 	_obstacle_renderer.set_look({"snow": seasons.snow})
 	_pebble_renderer.set_look({"snow": seasons.snow})
 	_pebbles_on_cut.set_look({"snow": seasons.snow})
+	_roof_renderer.set_look({"snow": seasons.snow})
+	_roofs_on_cut.set_look({"snow": seasons.snow})
 	_terrain_renderer.set_look({"snow": seasons.snow})
 
 
@@ -982,6 +990,8 @@ func _build_nest() -> void:
 	_terrain_renderer.rebuild()
 	_pebbles_on_cut = _add_pebbles(layer)
 	_pebbles_on_cut.nest = nest
+	_roofs_on_cut = _add_roofs(layer)
+	_roofs_on_cut.nest = nest
 	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
 	_add_worm_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
@@ -1074,6 +1084,7 @@ func _build_surface() -> void:
 	_trunk_renderer.shadow_colour = shadow_colour
 	layer.add_child(_trunk_renderer)
 	_pebble_renderer = _add_pebbles(layer)
+	_roof_renderer = _add_roofs(layer)
 	_resin_outside = _add_resin(layer, surface)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
@@ -1175,6 +1186,15 @@ func _add_resin(layer: Node2D, scene_sim: SceneSim) -> ResinRenderer:
 
 func _add_pebbles(layer: Node2D) -> PebbleRenderer:
 	var renderer := PebbleRenderer.new()
+	renderer.scene_sim = _driver.world.surface
+	renderer.tile_render_size = _tile_size
+	layer.add_child(renderer)
+	return renderer
+
+
+func _add_roofs(layer: Node2D) -> RoofRenderer:
+	var renderer := RoofRenderer.new()
+	renderer.driver = _driver
 	renderer.scene_sim = _driver.world.surface
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)

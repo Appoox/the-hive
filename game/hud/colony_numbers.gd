@@ -198,6 +198,8 @@ func _draw() -> void:
 		AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, bearer != null and bearer.is_load_dark), middle, CARRIED_RADIUS * 2.0)
 	elif _said[3] == Ant.Carried.APHID_EGGS:
 		AphidPictures.draw(self, AphidPictures.Cell.EGGS, middle, CARRIED_RADIUS * 1.8)
+	elif _said[3] == Ant.Carried.NEEDLES:
+		ThatchPictures.draw(self, Roof.Of.NEEDLES, 0, middle, SIGN_SIZE * 0.5)
 	elif _said[3] == Ant.Carried.WASTE:
 		var ant := driver.possessed_ant()
 		if ant != null and ant.piece != null and ant.piece.of != Waste.Of.DEAD_ANT:

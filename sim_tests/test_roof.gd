@@ -45,6 +45,9 @@ func _build() -> void:
 		source.crumbs = 0
 	ant = world.find_ant(world.possessed_id)
 	_set_year(1.2)
+	world.tick(TickInput.new())
+	roof._until_look = 0.0
+	world.tick(TickInput.new())
 
 
 func _set_year(year: float) -> void:
@@ -188,7 +191,8 @@ func test_no_worm_digs_in_below_it_and_stones_lie_further_out():
 	surface.earth.pour(roof.place_of(entrance, 30), 1.0, surface.entrances)
 	_finish()
 	assert_false(world.raids().is_loose(roof.place_of(entrance, 30), world))
-	assert_eq(roof.foot(), 2.0)
+	assert_gt(entrance.roof_reach, 0.9)
+	assert_lt(entrance.roof_reach, entrance.heap_reach - entrance.radius, "and not onto the foot of the hill")
 
 
 func test_at_night_a_worker_covers_the_hole_and_in_the_morning_it_is_open_again():
@@ -275,6 +279,8 @@ func test_you_choose_another_chamber_for_the_brood():
 	var larva: Colony.Larva = world.colony.larvae[0]
 	world.movement().place(ant, nest.terrain, nest.floor_below(top.middle()))
 	world.brood().take(ant, larva)
+	assert_eq(world.deed(), Handling.Deed.PUT_DOWN_LARVA, "without a roof it is just one larva")
+	_finish()
 	assert_eq(world.deed(), Handling.Deed.FOUND_NURSERY)
 	_press()
 	assert_almost_eq(nest.nursery.y, top.floor_y, 1.2)
@@ -284,6 +290,15 @@ func test_you_choose_another_chamber_for_the_brood():
 	for one in world.colony.larvae:
 		assert_lt(absf(one.place.y - top.floor_y), 1.5, "the workers have brought the others")
 	assert_almost_eq(nest.nursery.y, top.floor_y, 1.2, "and nobody moves them down again")
+	var deep: Digging.Chamber = nest.layout.chambers[0]
+	for chamber in nest.layout.chambers:
+		if chamber.floor_y > deep.floor_y and not nest.terrain.is_solid(nest.terrain.cell_at(chamber.middle())):
+			deep = chamber
+	world.movement().place(ant, nest.terrain, nest.floor_below(deep.middle()))
+	world.brood().take(ant, larva)
+	assert_eq(world.deed(), Handling.Deed.FOUND_NURSERY, "but you can")
+	_press()
+	assert_false(nest.is_nursery_yours)
 
 
 func test_a_colony_that_is_kept_keeps_its_roof():

@@ -146,6 +146,10 @@ const SIPS := 1.6
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
 const NODS := 0.07
+# Half of how long the needles are that it carries, in tiles. And one that pushes through what lies over a hole nods like this, in radians, so fast.
+const NEEDLES_HALF := 0.36
+const PUSHES := 0.14
+const PUSHES_FAST := 22.0
 # One that has bitten a ladybird wipes its mouth on whatever it stands on: it puts its head down by so much and swings it to either side, both in radians, so
 # fast.
 const WIPES := 0.13
@@ -392,6 +396,8 @@ func _process(delta: float) -> void:
 		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
 		if ant.drinks_left > 0.0:
 			drawn.bow += NODS * absf(sin(ant.drinks_left * SIPS * PI)) * drawn.side
+		if ant.pushes_for > 0.0:
+			drawn.bow += PUSHES * (0.5 + 0.5 * sin(_seconds * PUSHES_FAST)) * drawn.side
 		if ant.wipes_left > 0.0:
 			var share := minf(ant.wipes_left * 3.0, 1.0)
 			drawn.bow += WIPES * share * drawn.side
@@ -933,6 +939,11 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 		return
 	if drawn.carried == Ant.Carried.RESIN:
 		ResinShape.draw(self, centre, RESIN_RADIUS / body_length * length_px, Vector2.RIGHT * (signf(centre.x) if centre.x != 0.0 else 1.0))
+		return
+	if drawn.carried == Ant.Carried.NEEDLES:
+		# A few of them, held across by their middle.
+		var is_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE and drawn.seen == null
+		ThatchPictures.draw(self, Roof.Of.NEEDLES, drawn.number, centre + Vector2(0.06 * (signf(centre.x) if centre.x != 0.0 else 1.0) * length_px, 0.0), NEEDLES_HALF / body_length * length_px, PI / 2.0 if is_above else 0.12)
 		return
 	if drawn.carried == Ant.Carried.PEBBLE:
 		PebblePictures.draw(self, drawn.number, centre, PEBBLE_RADIUS / body_length * length_px)

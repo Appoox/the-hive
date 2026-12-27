@@ -21,6 +21,9 @@ const ZERO_OR_MORE: Array[String] = ["builders", "sheds", "insulates", "warms", 
 const RINGS := 3
 const AROUND := 14
 const PIECES := RINGS * AROUND
+# How much of a hill is roofed, as a share of the way from the hole to its foot, and how far at least, in tiles.
+const COVERS_HILL := 0.62
+const LEAST_REACH := 1.0
 # How far from the edge of the hole the first ring is, and the last one from the edge of the roof, in tiles.
 const FIRST_RING := 0.2
 const LAST_RING := 0.35
@@ -50,12 +53,13 @@ const OPEN_INSULATES := 0.3
 const TEARS_EVERY := 8
 # How far to both sides of the hole one still feels the warmth, in tiles, and how much of it is left at night.
 const WARMS_ASIDE := 9.0
+const WARM_FROM := 0.4
 const AT_NIGHT := 0.5
 
 # How long it takes until the next worker goes out for the roof, in seconds, and how many do so at a time.
 var roofs_every := 1.0
 var builders := 0.0
-# How far a roof reaches from the edge of the hole, in tiles.
+# How far a roof reaches from the edge of the hole at the most, in tiles.
 var roof_reach := 1.0
 # How long needles last, and leaves, in seasons.
 var needles_last := 1.0
@@ -104,12 +108,16 @@ func update(world: World, dt: float) -> void:
 	surface.pushes_through = pushes_through if is_on else 0.0
 	surface.seconds_a_tick = dt
 	if not is_on:
+		for entrance in surface.entrances:
+			entrance.roof_reach = 0.0
 		return
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY
 		for entrance in surface.entrances:
 			_let_rot(entrance, world)
+			# It covers the top of the hill, and grows with it. The foot is for the stones (Paving).
+			entrance.roof_reach = clampf((entrance.heap_reach - entrance.radius) * COVERS_HILL, LEAST_REACH, roof_reach)
 			entrance.draught = 1.0 - insulates * cover(entrance) * lerpf(OPEN_INSULATES, 1.0, entrance.lid)
 			if (entrance.lid >= COVERED) != wants_hole_covered(entrance, world):
 				_send_to_hole(entrance, world)
@@ -159,7 +167,7 @@ static func first_ring(entrance: Entrance) -> float:
 # Where this piece lies on the ground.
 func place_of(entrance: Entrance, number: int) -> Vector2:
 	var ring := floori(number / float(AROUND))
-	var out := entrance.radius + lerpf(FIRST_RING, maxf(roof_reach - LAST_RING, FIRST_RING), ring / float(RINGS - 1))
+	var out := entrance.radius + lerpf(FIRST_RING, maxf(entrance.roof_reach - LAST_RING, FIRST_RING), ring / float(RINGS - 1))
 	return entrance.place + Vector2.from_angle(way_of(number)) * out
 
 
@@ -217,7 +225,7 @@ func _has_changed(surface: SurfaceSim) -> void:
 	for entrance in surface.entrances:
 		if entrance.roof.is_empty():
 			continue
-		var far := entrance.radius + roof_reach
+		var far := entrance.radius + entrance.roof_reach
 		for y in range(maxi(floori(entrance.place.y - far), 0), mini(ceili(entrance.place.y + far), int(surface.size.y))):
 			for x in range(maxi(floori(entrance.place.x - far), 0), mini(ceili(entrance.place.x + far), int(surface.size.x))):
 				var middle := Vector2(x + 0.5, y + 0.5)
@@ -246,15 +254,20 @@ func keeps_out(entrance: Entrance) -> float:
 	return cover(entrance) * lerpf(sheds, 1.0, entrance.lid) if is_on else 0.0
 
 
-# From how far off the hole on there is no roof, in tiles, for whoever lays stones or drops earth there.
-func foot() -> float:
-	return roof_reach if is_on else 0.0
-
-
 # Whether the hole is to be covered now: at night, in the rain, and all winter long, if there is enough to cover it with.
 func wants_hole_covered(entrance: Entrance, world: World) -> bool:
 	return first_ring(entrance) >= ENOUGH_FOR_HOLE and not entrance.is_fallen_in \
 		and (world.daytime.darkness() >= DARK_FROM or world.weather().pours() >= RAINS_FROM or world.nest.is_winter)
+
+
+# Whether larvae would grow faster at this place in the nest while the sun shines, so much that it is worth bringing them there.
+func is_warm(place: Vector2, nest: NestSim) -> bool:
+	return is_on and warms > 0.0 and nest.entrances.any(func(entrance: Entrance) -> bool: return cover(entrance) * _below(place, entrance) >= WARM_FROM)
+
+
+# How well a place in the nest lies for that below an entrance, from 0 to 1.
+func _below(place: Vector2, entrance: Entrance) -> float:
+	return (1.0 - smoothstep(0.55, 1.0, place.y / warms_down_to)) * (1.0 - smoothstep(0.55, 1.0, absf(place.x - entrance.x) / WARMS_ASIDE))
 
 
 # How much faster a larva grows at this place in the nest, as a share.
@@ -266,9 +279,7 @@ func warmth_at(place: Vector2, world: World) -> float:
 	sun *= lerpf(1.0, AT_NIGHT, world.daytime.darkness()) * (1.0 - 0.5 * world.weather().pours())
 	var warmest := 0.0
 	for entrance in world.nest.entrances:
-		var below := 1.0 - smoothstep(0.55, 1.0, place.y / warms_down_to)
-		var beside := 1.0 - smoothstep(0.55, 1.0, absf(place.x - entrance.x) / WARMS_ASIDE)
-		warmest = maxf(warmest, cover(entrance) * below * beside)
+		warmest = maxf(warmest, cover(entrance) * _below(place, entrance))
 	return warms * sun * warmest
 
 
@@ -328,7 +339,7 @@ func _choose(ant: Ant, entrance: Entrance, world: World) -> bool:
 	ant.roof_of = Of.NOTHING
 	for piece in surface.snippets:
 		var off := piece.place.distance_to(entrance.place)
-		if piece.part == Limbs.Part.LEAF and off < minf(nearest, LEAVES_WITHIN) and off > entrance.radius + roof_reach:
+		if piece.part == Limbs.Part.LEAF and off < minf(nearest, LEAVES_WITHIN) and off > entrance.radius + entrance.roof_reach:
 			nearest = off
 			ant.roof_of = Of.CUT_LEAF
 			ant.fetches_at = piece.place
@@ -340,7 +351,7 @@ func _choose(ant: Ant, entrance: Entrance, world: World) -> bool:
 					continue
 				var middle := Vector2(x + 0.5, y + 0.5)
 				var off := middle.distance_to(entrance.place)
-				if off < nearest and off > entrance.radius + roof_reach:
+				if off < nearest and off > entrance.radius + entrance.roof_reach:
 					nearest = off
 					ant.roof_of = Of.LEAF
 					ant.fetches_at = middle
@@ -466,7 +477,7 @@ func gap_for(ant: Ant, world: World) -> Array:
 		return []
 	for entrance in world.surface.entrances:
 		var off := ant.position.distance_to(entrance.place)
-		if entrance.is_fallen_in or off > entrance.radius + roof_reach + LAYS_FROM:
+		if entrance.is_fallen_in or off > entrance.radius + entrance.roof_reach + LAYS_FROM:
 			continue
 		var number := _nearest(entrance, ant.position, true)
 		if number >= 0 and place_of(entrance, number).distance_to(ant.position) <= LAYS_FROM:

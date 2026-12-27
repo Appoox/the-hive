@@ -260,10 +260,10 @@
     "buried_by": 0.15
   },
   "roof": {
-    "_comment": "Roofs over the hills around the entrances (DESIGN.md §4.10). Every roofs_every seconds a worker goes out for one, `builders` at a time at the most, and brings up to three pieces: needles from under the pine, or leaves and cut pieces if those lie nearer. A roof reaches roof_reach tiles from the edge of the hole. Needles last needles_last seasons, and leaves leaves_last. While its hole is open a finished roof keeps the share `sheds` of the rain out, and all of it when that is covered. Then it also keeps the share `insulates` of the cold out. In spring and summer larvae right below grow by the share `warms` faster, down to warms_down_to tiles. At night, in the rain and in winter a worker covers the hole, which takes covered_in seconds, and whoever comes home needs pushes_through seconds to get in. Without this section nobody builds any.",
+    "_comment": "Roofs over the hills around the entrances (DESIGN.md §4.10). Every roofs_every seconds a worker goes out for one, `builders` at a time at the most, and brings up to three pieces: needles from under the pine, or leaves and cut pieces if those lie nearer. A roof covers the top of a hill, up to roof_reach tiles from the edge of the hole. Needles last needles_last seasons, and leaves leaves_last. While its hole is open a finished roof keeps the share `sheds` of the rain out, and all of it when that is covered. Then it also keeps the share `insulates` of the cold out. In spring and summer larvae right below grow by the share `warms` faster, down to warms_down_to tiles. At night, in the rain and in winter a worker covers the hole, which takes covered_in seconds, and whoever comes home needs pushes_through seconds to get in. Without this section nobody builds any.",
     "roofs_every": 25.0,
     "builders": 2,
-    "roof_reach": 2.0,
+    "roof_reach": 2.6,
     "needles_last": 4.0,
     "leaves_last": 1.0,
     "sheds": 0.75,

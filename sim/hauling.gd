@@ -51,8 +51,6 @@ var heap_spread: float
 var heap_share: float
 # How many cells of terrain there are in a square tile.
 var cells_in_tile: int
-# How far from the edge of a hole its roof reaches, in tiles (Roof). Nobody drops earth onto that.
-var roof_reaches := 0.0
 
 
 # Reads and checks the "nestwork" tuning section. Returns null after push_error if
@@ -162,7 +160,7 @@ func set_out(ant: Ant, surface: SurfaceSim, rng: Rng, gaps := PackedFloat32Array
 # How far from the middle of an entrance a load ends up, in tiles: anywhere on its heap.
 func _somewhere_on(entrance: Entrance, rng: Rng) -> float:
 	# Not onto the roof, if there is one, but around it.
-	var nearest := entrance.radius + (roof_reaches if Roof.cover(entrance) > 0.0 else 0.0) + CLEAR_OF_HOLE
+	var nearest := entrance.radius + (entrance.roof_reach if Roof.cover(entrance) > 0.0 else 0.0) + CLEAR_OF_HOLE
 	# The root spreads them evenly over the heap, and not thicker in the middle.
 	return lerpf(nearest, maxf(entrance.heap_reach, nearest + CLEAR_OF_HOLE), sqrt(rng.next_float()))
 

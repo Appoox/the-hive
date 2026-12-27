@@ -150,9 +150,12 @@ func _look_deeper(world: World) -> void:
 		_move_nursery(best.middle(), world)
 
 
-# Whether a larva that the player's ant lays down here could be the first of a new nursery: on the floor of a chamber with some beds, while all is quiet.
+# Whether a larva that the player's ant lays down here could be the first of a new nursery: on the floor of a chamber with some beds, right below a roof,
+# where it is warm (Roof), while all is quiet. Anywhere else it is only one larva that lies there. But whoever has done that can take the brood down again.
 func can_found_nursery(ant: Ant, world: World) -> bool:
 	var nest := world.nest
+	if not world.roof().is_warm(ant.position, nest) and not (nest.is_nursery_yours and ant.position.y > nest.nursery.y + APART):
+		return false
 	if nest.is_alarmed or world.raids().is_about() or ant.normal.y > -0.7 or ant.is_in_dirt or ant.position.distance_to(nest.nursery) < APART or is_in_nursery(ant.position, nest) \
 			or nest.is_unfit(ant.position) or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
 		return false
@@ -161,7 +164,8 @@ func can_found_nursery(ant: Ant, world: World) -> bool:
 
 # From now on this is where the brood lies. The workers bring the others.
 func found_nursery(ant: Ant, world: World) -> void:
-	world.nest.is_nursery_yours = true
+	# Deeper down the workers know themselves where it is best.
+	world.nest.is_nursery_yours = world.roof().is_warm(ant.position, world.nest)
 	_flooded = Vector2.INF
 	_move_nursery(_middle_of_chamber(ant.position, world.nest), world)
 

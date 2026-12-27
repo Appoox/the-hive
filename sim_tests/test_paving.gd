@@ -22,6 +22,7 @@ func before_each():
 	tuning["nestwork"]["dig_chance"] = 0.0
 	tuning["nestwork"]["haul_chance"] = 0.0
 	tuning["paving"].merge({"pebbles": 0, "goes_every": 2.0, "fetches_from": 24.0, "washed_free": 10.0, "holds": 1.0, "buried_by": 0.15}, true)
+	tuning.erase("roof")  # Below one there are no stones.
 	_build()
 
 

@@ -340,7 +340,6 @@ func tick(input: TickInput) -> void:
 	_waste.update(self, tick_seconds, _rng)
 	_paving.update(self, tick_seconds, _rng)
 	_roof.update(self, tick_seconds)
-	_hauling.roof_reaches = _roof.foot()
 	_clay.update(self, tick_seconds)
 	_resin.update(self, tick_seconds, _rng)
 	for scene in scenes:

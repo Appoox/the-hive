@@ -30,6 +30,8 @@ var _material := ShaderMaterial.new()
 # taken.
 var _mounds: ImageTexture
 var _has_earth_moved := true
+# And how far all holes were covered then.
+var _lids := 0.0
 # What the texture holds, one pixel per cell. Kept so that rebuild_around() can
 # change a few cells of it and leave the rest as they are.
 var _image: Image
@@ -106,16 +108,22 @@ func _process(delta: float) -> void:
 	_clay_wait -= delta
 	if terrain != null and terrain.clay_changes != _clay_shows and _clay_wait <= 0.0:
 		_take_clay()
-	if not _has_earth_moved or surface == null:
+	if surface == null:
+		return
+	var lids := 0.0
+	for entrance in surface.entrances:
+		lids += entrance.lid * (entrance.id + 1.0)
+	if not _has_earth_moved and lids == _lids:
 		return
 	_has_earth_moved = false
+	_lids = lids
 	var first := surface.entrances[0]
 	var from := first.place + Vector2(-first.x - MOUNDS_BEYOND, 0.0)
 	var tiles := terrain.size_in_tiles().x + MOUNDS_BEYOND * 2.0
-	var image := Image.create_empty(int(tiles) * EarthField.CELLS_PER_TILE, 1, false, Image.FORMAT_RGH)
+	var image := Image.create_empty(int(tiles) * EarthField.CELLS_PER_TILE, 1, false, Image.FORMAT_RGBAH)
 	for x in range(image.get_width()):
 		var place := from + Vector2((x + 0.5) / EarthField.CELLS_PER_TILE, 0.0)
-		image.set_pixel(x, 0, Color(surface.earth.height_at(place), surface.earth.clay_at(place), 0.0))
+		image.set_pixel(x, 0, Color(surface.earth.height_at(place), surface.earth.clay_at(place), _covered_at(place)))
 	if _mounds == null:
 		_mounds = ImageTexture.create_from_image(image)
 		_material.set_shader_parameter("mounds", _mounds)
@@ -123,6 +131,14 @@ func _process(delta: float) -> void:
 		_material.set_shader_parameter("tile_px", tile_render_size)
 	else:
 		_mounds.update(image)
+
+
+# How much of the daylight a roof keeps out here because it lies over the hole (Roof), from 0 to 1.
+func _covered_at(place: Vector2) -> float:
+	for entrance in surface.entrances:
+		if entrance.lid > 0.0 and absf(place.x - entrance.place.x) <= entrance.radius + 1.0:
+			return entrance.lid
+	return 0.0
 
 
 # Where there is clay, and where it begins in the ground.

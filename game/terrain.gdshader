@@ -301,7 +301,8 @@ void fragment() {
 
 	// Air, with loose dug dirt where there is spoil.
 	vec3 air = mix(open_colour.rgb, open_deep_colour.rgb, depth);
-	float light_in = daylight(p);
+	// Needles over the hole (Roof) let only a little of it through.
+	float light_in = daylight(p) * (1.0 - 0.82 * texture(mounds, vec2((p.x - mounds_px.x) / mounds_px.y, 0.5)).b);
 	air = mix(air, sky_colour.rgb, light_in);
 	float drops = rain > 0.0 && (p.y < 0.0 || light_in > 0.0) ? falling(p) : 0.0;
 	air = mix(air, drop_colour.rgb, drops * light_in * 0.7);
