@@ -72,7 +72,7 @@ func _init() -> void:
 			outside += world.surface.ants.size(); n += 1
 			for ant in world.nest.ants: if ant.state == Ant.State.IDLE and ant.caste == Ant.Caste.WORKER: idle += 1
 			for ant in world.living_ants(): hungers[0] += ant.hunger(); hungers[1] += 1 if ant.hunger() > 0.7 else 0; hungers[2] += 1
-			# Nobody should ever be this hungry with so much in the store: somebody is stuck then.
+			# Nobody should be this hungry for long with so much in the store: somebody is stuck then. One that has just come home may be.
 			if world.colony.crumbs_stored() > 10: for ant in world.living_ants(): if ant.hunger() > 0.85 and ant.scene_id == SceneSim.SceneId.NEST: starving += 1; starving_at = tick / 1200 if starving_at < 0 else starving_at
 			for ant in world.living_ants(): if ant.caste == Ant.Caste.WORKER and ant.id != world.possessed_id: spent[ant.state] = spent.get(ant.state, 0) + 1
 		if tick % 4 == 0:
@@ -111,7 +111,7 @@ func _init() -> void:
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
 	line += "  [up on plants %d s]" % [up_there / 20]
-	if starving > 0: line += "  [HUNGRY BESIDE A FULL STORE for %d s in all, first at minute %d]" % [starving, starving_at]
+	if starving > 60: line += "  [HUNGRY BESIDE A FULL STORE for %d s in all, first at minute %d]" % [starving, starving_at]
 	if world.roof().is_on: line += "  [roof every 5 min: %s, ants at it %.1f]" % [", ".join(roofs), roofing / (minutes * 30.0)]
 	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
