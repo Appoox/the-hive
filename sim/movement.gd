@@ -29,6 +29,18 @@ extends RefCounted
 const MOVEMENT_KEYS: Array[String] = ["crawl_speed", "turn_rate", "corner_ease", "perpendicular_deadzone_deg",
 	"step_across_reach", "carry_speed_mult", "carry_turn_penalty", "still_held_deg", "loose_dirt_speed", "climb_speed", "lets_go_in", "gravity"]
 const TERRAIN_KEYS: Array[String] = ["dig_bite_radius", "dig_bite_overlap", "dig_aim_limit_deg", "stroke_dig_time"]
+# THE PLAYER'S BITES. A dig that goes no more up or down than this is one to the side, as the height of its way: that is 25 degrees. It is a gallery if there is a floor within so
+# many tiles below the ant, measured so far beside the wall that it is on, where the corner between them is no longer round, and if so much ground is left above it. Each bite of it goes so deep into the wall.
+const FLAT_WITHIN := 0.42
+const AT_FOOT := 1.25
+const FOOT_BESIDE := 0.6
+const BELOW_TOP := 0.6
+const GALLERY_BITE := 0.9
+# Any other bite goes on in line with the last one if its middle is no further from that, in tiles, and its way differs by no more than this, in radians.
+# It turns by so much of that difference, because no thumb is quite steady.
+const GOES_ON_WITHIN := 1.5
+const BENDS_BY := 0.5
+const TURNS_BY := 0.35
 
 # How far from its piece of outline an ant may drift, in tiles, and still count
 # as on it. Far below anything visible; it absorbs 32-bit float error.
@@ -743,33 +755,77 @@ func _set_off(ant: Ant, terrain: Terrain, spot: Dictionary) -> void:
 #
 # `seconds` is how much work it does on this tick: as much as so long a time of digging
 # steadily.
+#
+# Until v0.11 that was all, and what came of it "looks like worm bites": each disc lay wherever the feet happened to be. Now a dig to the side goes on at the
+# level of the floor, as high as the chambers of the workers and as flat as those (Digging). And any other goes on in line with the bite before.
 func _dig(ant: Ant, terrain: Terrain, seconds: float) -> Dictionary:
 	var direction := _bite_direction(ant)
+	var is_aimed := ant.dig_aim != Vector2.ZERO
+	var floor_y := _floor_at_foot(ant, terrain) if is_aimed and absf(direction.y) <= FLAT_WITHIN else INF
+	if floor_y < INF and floor_y - Digging.CHAMBER_RADIUS * 2.0 > BELOW_TOP:
+		return _dig_gallery(ant, terrain, seconds, signf(direction.x), floor_y)
 	var centre := ant.position + direction * dig_bite_radius * (1.0 - 2.0 * dig_bite_overlap)
+	var goes_on := ant.last_bite.distance_to(centre) <= GOES_ON_WITHIN and absf(ant.last_way.angle_to(direction)) <= BENDS_BY
+	if goes_on and is_aimed:
+		direction = ant.last_way.slerp(direction, TURNS_BY)
+		centre = ant.last_bite + direction * maxf((centre - ant.last_bite).dot(direction), dig_bite_radius * 0.5)
 	# A bite may come out through the top of the ground, but only on its way up.
 	# Otherwise a new dig from the rim of an opening would go sideways, and scrape
 	# a trench along the top.
 	if centre.y < dig_bite_radius and direction.y > -Surface.ALONG:
 		return {}
-	var opened := dig_at(ant, terrain, centre, dig_bite_radius, direction, seconds)
+	var opened := dig_at(ant, terrain, centre, dig_bite_radius, direction, seconds, INF, ant.last_bite if goes_on else Vector2.INF)
 	if opened.is_empty():
 		return {}
 	ant.dig_direction = direction
+	ant.last_bite = centre
+	ant.last_way = direction
 	ant.is_through = _is_open_ahead(terrain, centre, direction)
 	return {"centre": centre, "cells": opened}
+
+
+# A bite out of the wall to one side, with a floor that goes on where the one that the ant has come from ends.
+func _dig_gallery(ant: Ant, terrain: Terrain, seconds: float, side: float, floor_y: float) -> Dictionary:
+	var direction := Vector2(side, 0.0)
+	var radius := Digging.CHAMBER_RADIUS * Digging.BITE_ACROSS
+	var centre := Vector2(ant.position.x + side * (GALLERY_BITE - radius), floor_y - Digging.CHAMBER_RADIUS)
+	var opened := dig_at(ant, terrain, centre, radius, direction, seconds, Digging.CHAMBER_RADIUS)
+	if opened.is_empty():
+		return {}
+	ant.dig_direction = direction
+	ant.last_bite = centre
+	ant.last_way = direction
+	ant.is_through = _is_open_ahead(terrain, centre + direction * (radius - dig_bite_radius), direction)
+	return {"centre": centre, "cells": opened}
+
+
+# How deep down the floor is below an ant that digs into a wall, or INF if it is up on the wall and not at its foot.
+func _floor_at_foot(ant: Ant, terrain: Terrain) -> float:
+	var step := 0.5 / terrain.cells_per_tile
+	var beside := ant.position + Vector2(ant.normal.x, 0.0) * FOOT_BESIDE + Vector2(0.0, minf(ant.normal.y, 0.0)) * FOOT_BESIDE
+	var down := 0.0
+	while down <= AT_FOOT:
+		if terrain.is_solid(terrain.cell_at(beside + Vector2(0.0, down))):
+			# At the top of the cell that it has come to.
+			return floorf((beside.y + down) * terrain.cells_per_tile) / terrain.cells_per_tile
+		down += step
+	return INF
 
 
 # Digs at a bite around `centre` that goes this way, for `seconds`. Returns the cells
 # that this has opened: none until the bite opens, and then all of them. ant.digging says
 # whether there was anything left to dig. A flat bite goes only half_height up and down.
+# If the bite goes on from another one the wall between them is smoothed as well.
 func dig_at(ant: Ant, terrain: Terrain, centre: Vector2, radius: float, direction: Vector2, seconds: float,
-		half_height := INF) -> Array[Vector2i]:
+		half_height := INF, goes_on_from := Vector2.INF) -> Array[Vector2i]:
 	# Asked before the bite is applied, because that may leave no soil in it.
 	ant.digging = not terrain.soil_within(centre, radius, half_height).is_empty()
 	ant.bite_centre = centre
 	var opened := terrain.apply_bite(centre, radius, seconds, half_height)
 	if opened.is_empty():
 		return opened
+	if goes_on_from.is_finite():
+		opened.append_array(terrain.smooth_between(goes_on_from, centre, radius))
 	# The ant goes down into its own hole: to the surface nearest the far side of
 	# the bite rather than nearest where it stood, which would be the hole's rim.
 	# That is what turns held digging into a tunnel, not a crater.

@@ -142,6 +142,9 @@ var bite_centre := Vector2.ZERO
 # digging; zero before the first. Set by Movement, so that a held dig carries
 # straight on.
 var dig_direction := Vector2.ZERO
+# The middle of the last bite that the player's ant has taken, and which way it went, so that the next one goes on in line with it (Movement).
+var last_bite := Vector2.INF
+var last_way := Vector2.ZERO
 # Whether its dig has broken through, into a chamber, a tunnel or the outside. It
 # digs no further then until it has been told to stop digging: until the thumb has
 # lifted. Set by Movement.

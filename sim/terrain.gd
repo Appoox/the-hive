@@ -366,6 +366,26 @@ func apply_bite(centre: Vector2, radius: float, seconds: float, half_height := I
 	return bite
 
 
+# Takes off what is left standing between two bites of this size, so that the wall runs straight from the one to the other instead of in scallops. Returns the
+# cells that this has opened. It is so little that it is done along with the bite.
+func smooth_between(from: Vector2, to: Vector2, radius: float) -> Array[Vector2i]:
+	var ridges: Array[Vector2i] = []
+	var reach := Vector2.ONE * radius
+	var low := cell_at(from.min(to) - reach)
+	var high := cell_at(from.max(to) + reach)
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, y)
+			var place := cell_centre(cell)
+			if place.distance_to(Geometry2D.get_closest_point_to_segment(place, from, to)) <= radius and is_diggable(cell):
+				ridges.append(cell)
+	for cell in ridges:
+		_open(cell)
+	if outline_graph != null and not ridges.is_empty():
+		dug_areas.append(_area_of(ridges))
+	return ridges
+
+
 # How often anything has been dug or filled in, in cells. Whoever works something out from
 # the terrain can tell by it whether that still holds.
 func changes() -> int:

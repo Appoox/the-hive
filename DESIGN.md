@@ -339,6 +339,11 @@ Digging is gradual, not instantaneous. A digging ant takes a **round bite under 
 
 **A dig can be aimed** (§11.1). An aimed bite goes toward the aim, but leans at most `dig_aim_limit_deg` from straight into the ground. The ant comes out of it facing further round, so over a few bites a tunnel bends to any aim. The limit starts at 35°: from 39° a tunnel dug along under a flat floor has holes in its roof.
 
+**What you dig looks as good as what the workers dig** (v0.11, `Movement._dig`). "Currently workers can build good looking chambers while ours look like worm bites." Each bite was a disc that lay wherever the feet happened to be, so a tunnel to the side sagged, and its walls ran in scallops. Now:
+
+- **To the side a dig keeps the level of the floor.** As long as there is a floor at the ant's feet, and the stroke goes no more than 25° up or down, each bite is as high and as flat as those that the workers make chambers with (§4.4). High up on a wall there is none, so there it goes where it is aimed.
+- **Up, down and aslant it goes on in line with the bite before,** and turns only a third of the way to where the stroke points, because no thumb is quite steady. The wall between two bites is smoothed along with it.
+
 **Dig time scales with depth.** Deeper soil is denser:
 
 ```

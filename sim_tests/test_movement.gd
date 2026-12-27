@@ -608,6 +608,76 @@ func test_a_new_dig_starts_straight_into_the_ground_again():
 		"not on along the last dig's way")
 
 
+# Digs so many bites this way as a player does, with a thumb that is not quite steady: each stroke goes up to 17 degrees askew.
+func _dig_askew(ant: Ant, count: int, way: Vector2) -> void:
+	var askew: Array[float] = [0.3, -0.25, 0.1, -0.3, 0.2, 0.28, -0.1]
+	var bites := 0
+	ant.dig_intent = true
+	for i in range(4000):
+		ant.dig_aim = way.rotated(askew[bites % askew.size()])
+		if not movement.step(ant, terrain, DT).is_empty():
+			bites += 1
+		if bites == count and not ant.is_on_its_way():
+			ant.dig_intent = false
+			return
+	fail_test("Only %d bites opened" % bites)
+
+
+# "Currently workers can build good looking chambers while ours look like worm bites."
+func test_a_dig_to_the_side_keeps_the_level_of_the_floor():
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT]:
+		terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 14, "chambers": [{"centre_x": 12, "floor_y": 8.0, "width": 6, "height": 1.6}]}, TUNNEL_TUNING)
+		var ant := _ant_at(Vector2(12.0 + way.x * 3.2, 7.4))
+		_dig_askew(ant, 6, way)
+		assert_gt((ant.position.x - 12.0) * way.x, 7.0, "it has got on")
+		var cell := 1.0 / terrain.cells_per_tile
+		for i in range(1, 8):
+			var x := 12.0 + way.x * (2.8 + i * 0.5)
+			assert_true(terrain.is_solid(terrain.cell_at(Vector2(x, 8.0 + cell * 0.5))), "the floor goes on at %.1f" % x)
+			assert_false(terrain.is_solid(terrain.cell_at(Vector2(x, 8.0 - cell * 0.5))), "with no step in it at %.1f" % x)
+			assert_true(terrain.is_solid(terrain.cell_at(Vector2(x, 8.0 - Digging.CHAMBER_RADIUS * 2.0 - cell * 0.5))), "and so does the ceiling at %.1f" % x)
+			assert_false(terrain.is_solid(terrain.cell_at(Vector2(x, 8.0 - Digging.CHAMBER_RADIUS * 2.0 + cell * 0.5))), "with no notch in it at %.1f" % x)
+
+
+func test_the_walls_of_a_shaft_are_smooth():
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 14, "chambers": [{"centre_x": 12, "floor_y": 4.0, "width": 12, "height": 1.6}]}, TUNNEL_TUNING)
+	var ant := _ant_at(Vector2(12.0, 4.0))
+	_dig_askew(ant, 7, Vector2.DOWN)
+	assert_gt(ant.position.y, 8.5)
+	# Where its walls are in each row of cells, and how far they jump from one row to the next.
+	var before := Vector2i(-1, -1)
+	for y in range(roundi(4.8 * 8), roundi(8.0 * 8)):
+		var walls := Vector2i(-1, -1)
+		for x in range(8 * 8, 16 * 8):
+			if not terrain.is_solid(Vector2i(x, y)):
+				walls = Vector2i(x if walls.x < 0 else walls.x, x)
+		assert_gte(walls.y - walls.x, 7, "wide enough in row %d" % y)
+		if before.x >= 0:
+			assert_lte(maxi(absi(walls.x - before.x), absi(walls.y - before.y)), 1, "no scallops in row %d" % y)
+		before = walls
+
+
+func test_up_on_a_wall_a_dig_goes_where_it_is_aimed():
+	# No floor is near, so there is nothing whose level it could keep.
+	movement = Movement.from_dict(MOVEMENT_TUNING, TUNNEL_TUNING)
+	terrain = Terrain.from_dict({"width_tiles": 24, "height_tiles": 20, "tunnels": [{"width": 1.6, "points": [[8, 1], [8, 18]]}]}, TUNNEL_TUNING)
+	var ant := _ant_at(Vector2(8.8, 9.0))
+	var feet := ant.position
+	ant.dig_intent = true
+	ant.dig_aim = Vector2.from_angle(-0.2)
+	for i in range(400):
+		if not movement.step(ant, terrain, DT).is_empty():
+			break
+	assert_almost_eq((ant.last_bite - feet).normalized(), Vector2.from_angle(-0.2), Vector2(1e-3, 1e-3))
+	# From there on it has a floor to stand on, and goes on level with that.
+	_dig_askew(ant, 3, Vector2.RIGHT)
+	var floor_y := ant.last_bite.y
+	_dig_askew(ant, 3, Vector2.RIGHT)
+	assert_almost_eq(ant.last_bite.y, floor_y, 1e-4)
+
+
 func test_a_held_dig_stops_when_it_breaks_through():
 	# From one corridor through 2.4 tiles of ground into the next, whichever way that
 	# is. Three bites are enough. Held on for as long again, there must be no more.
