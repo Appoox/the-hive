@@ -20,7 +20,7 @@ func before_each():
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["nestwork"]["dig_chance"] = 0.0
 	tuning["nestwork"]["haul_chance"] = 0.0
-	for section: String in ["paving", "litter", "trees", "resin"]:
+	for section: String in ["paving", "litter", "trees", "resin", "nectar", "aphids"]:
 		tuning.erase(section)
 	tuning["climbing"].merge({"pace": 0.5, "goes_round_in": 0.2, "fruit_reach": 0.75, "fetchers": 2, "sees_seeds_from": 3.0, "lets_fall": 0.0}, true)
 	_build()

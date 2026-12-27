@@ -72,6 +72,8 @@ var regrows := {}
 # Which limbs have tipped over at a notch, with all that grows out of them beyond that: how far along each of them that is (x), to which side as
 # seen from above (y and z), and how far, in radians (w).
 var tipped := {}
+# How far each of its drops of nectar has come (Nectar): at 1 it is there to drink.
+var nectar := PackedFloat32Array()
 # How much strength there is left in its root, from 0 to 1. Whatever is cut off uses it up.
 var root := 1.0
 # Goes up whenever any of that changes.

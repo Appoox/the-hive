@@ -227,8 +227,9 @@ var climbs_for := -1
 var seed_wanted := -1
 var climbs_to := -1
 var climbs_along := 0.0
-# Whether it climbs to go on gnawing at a stem instead (Cutting).
+# Whether it climbs to go on gnawing at a stem instead (Cutting), or for something sweet (Nectar).
 var goes_cutting := false
+var goes_drinking := false
 # While it slices through a leaf (Cutting): how far the thumb has gone round that the ant has not followed yet, in radians, above 0 for clockwise,
 # for how long there has been nothing of that, in seconds, how far round the ant has cut, in radians, and whether it goes from back along the leaf
 # to ahead, 1, or the other way round, -1. Where that is on the leaf, as a share of its length, and at which edge, or 0 if it cuts right across.

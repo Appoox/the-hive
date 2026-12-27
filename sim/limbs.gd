@@ -97,6 +97,8 @@ class Limb:
 var all: Array[Limb] = []
 # Where its seeds, nuts or berries are, all that it had when they were ripe: in ears there are none to be seen one by one.
 var fruits := PackedVector3Array()
+# Where its drops of nectar are (Nectar): on which limb, by its id (x), or -1 if that is not there, how far along it (y), and on which side (z).
+var nectaries := PackedVector3Array()
 # How far it reaches to every side and up, which way it is turned, and how long its leaves are next to others of its species.
 var wide := 0.0
 var tall := 0.0
@@ -139,6 +141,7 @@ static func _without(plant: Plant, world: World, any_cut: bool) -> Limbs:
 func build(plant: Plant, year: float, half_width: float) -> void:
 	all.clear()
 	fruits.clear()
+	nectaries.clear()
 	_by_id.clear()
 	_plant = plant
 	_year = year
@@ -184,10 +187,39 @@ func build(plant: Plant, year: float, half_width: float) -> void:
 			_add_rosette(12, 0.95, 0.35)
 			_add_blossoms(4, 0.36, 0.62)
 			_add_pods()
+	if Nectar.PLACES[plant.species] > 0:
+		_add_nectaries(Nectar.PLACES[plant.species])
 	if not plant.cut.is_empty() and not is_uncut:
 		_take_off_what_is_cut()
+		for i in range(nectaries.size()):
+			if find(int(nectaries[i].x)) == null:
+				nectaries[i] = Vector3(-1.0, 0.0, 1.0)
 	if not plant.tipped.is_empty() and not is_upright:
 		_lean_over()
+
+
+# The first two of a sunflower are on the stem right below the blossom, and all others where a leaf begins, the upper ones first.
+func _add_nectaries(count: int) -> void:
+	var leaves := of_part(Part.LEAF)
+	leaves.sort_custom(func(a: Limb, b: Limb) -> bool: return a.points[-2].z > b.points[-2].z if a.points[-2].z != b.points[-2].z else a.id < b.id)
+	for i in range(count):
+		if _plant.species == Plant.Species.SUNFLOWER and i < 2:
+			nectaries.append(Vector3(id_of(Part.STEM, 0), 0.94 - 0.03 * i, 1 - 2 * i))
+			continue
+		# Not all of them on neighbouring leaves.
+		var leaf := i * 2 + 1 - (2 if _plant.species == Plant.Species.SUNFLOWER else 0)
+		if leaf < leaves.size():
+			nectaries.append(Vector3(leaves[leaf].id, lerpf(leaves[leaf].blade_from(), 1.0, 0.12), 1))
+		else:
+			nectaries.append(Vector3(-1.0, 0.0, 1.0))
+
+
+# Where one of them is in space.
+func at_nectary(number: int) -> Vector3:
+	var limb := find(int(nectaries[number].x))
+	if limb == null:
+		return Vector3(0.0, 0.0, -1e3)
+	return limb.point_at(nectaries[number].y) + Climbing.out_of(limb, nectaries[number].y) * nectaries[number].z * (limb.half_width if not limb.is_flat() else 0.02)
 
 
 # The one with this id, or null if it is not there now.
@@ -277,6 +309,10 @@ func _take_off_what_is_cut() -> void:
 		limb.points = points
 		limb.left = share
 		limb.is_new = _plant.regrows.get(id, 0.0) == Cutting.NEW_ONE
+		for i in range(nectaries.size()):
+			# Beyond the cut there is none any more, and on what is left it is where it was.
+			if int(nectaries[i].x) == id:
+				nectaries[i] = Vector3(id, nectaries[i].y / share, nectaries[i].z) if nectaries[i].y < share else Vector3(-1.0, 0.0, 1.0)
 		for one in all:
 			if one.parent == id:
 				one.at = minf(one.at / share, 1.0)

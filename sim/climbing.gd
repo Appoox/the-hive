@@ -268,6 +268,7 @@ func _fall_on(ant: Ant, world: World, dt: float) -> void:
 func _leave(ant: Ant) -> void:
 	ant.plant_id = NOBODY
 	ant.goes_cutting = false
+	ant.goes_drinking = false
 	ant.is_slicing = false
 	ant.arc_due = 0.0
 	ant.drag_on = Vector2.ZERO
@@ -493,9 +494,12 @@ func _send(world: World) -> void:
 		if ant.is_steered or ant.state != Ant.State.FORAGING or ant.carried != Ant.Carried.NOTHING or ant.caste != Ant.Caste.WORKER:
 			continue
 		for plant: Plant in surface.plants.near(ant.position, sees_seeds_from):
-			if is_ripe(plant, world) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING):
+			# If there are ripe seeds as well some go for those and some for the nectar.
+			var is_sweet := world.nectar().has_some(plant) and carries(plant) and world.foods().is_thirsty(ant, world.colony) and (ant.id % 2 == 0 or not is_ripe(plant, world))
+			if (is_sweet or is_ripe(plant, world)) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING):
 				ant.state = Ant.State.CLIMBING
 				ant.climbs_for = plant.id
+				ant.goes_drinking = is_sweet
 				ant.work_left = PATIENCE
 				ant.seed_wanted = -1
 				return
@@ -515,19 +519,40 @@ func _walk_there(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
 	var plant := surface.plants.find(ant.climbs_for)
 	ant.work_left -= dt
-	if plant == null or ant.work_left <= 0.0 or ant.carried != Ant.Carried.NOTHING or not (is_ripe(plant, world) if not ant.goes_cutting else Cutting.notch_to_go_on_with(plant) >= 0):
+	if plant == null or ant.work_left <= 0.0 or ant.carried != Ant.Carried.NOTHING or not _is_worth_it(ant, plant, world):
 		ant.state = Ant.State.RETURNING if ant.has_food() or ant.work_left <= 0.0 else Ant.State.FORAGING
 		ant.goes_cutting = false
+		ant.goes_drinking = false
 		return
 	var off := plant.place - ant.position
 	if off.length() <= maxf(plant.stem() + Plants.HALF_ANT + BESIDE_STEM, GETS_ON_WITHIN):
 		get_on(ant, plant, world)
-		if ant.plant_id != NOBODY and not ant.goes_cutting:
+		if ant.plant_id != NOBODY and ant.goes_drinking:
+			_choose_drop(ant, limbs_of(plant, world), plant)
+		elif ant.plant_id != NOBODY and not ant.goes_cutting:
 			_choose_seed(ant, limbs_of(plant, world), plant, rng)
 		return
 	ant.wanted_bearing = off.angle()
 	world.movement().walk(ant, 1.0, dt, surface)
 	ant.position = surface.beside_trunks(ant.position.clamp(Vector2.ZERO, surface.size), ant.bearing)
+
+
+# Whether what it climbs for is still there.
+func _is_worth_it(ant: Ant, plant: Plant, world: World) -> bool:
+	if ant.goes_cutting:
+		return Cutting.notch_to_go_on_with(plant) >= 0
+	return world.nectar().has_some(plant) if ant.goes_drinking else is_ripe(plant, world)
+
+
+# The drop of nectar that is lowest down.
+func _choose_drop(ant: Ant, limbs: Limbs, plant: Plant) -> void:
+	var lowest := INF
+	for i in range(mini(plant.nectar.size(), limbs.nectaries.size())):
+		if plant.nectar[i] >= 1.0 and limbs.nectaries[i].x >= 0.0 and limbs.at_nectary(i).z < lowest:
+			lowest = limbs.at_nectary(i).z
+			ant.seed_wanted = i
+			ant.climbs_to = int(limbs.nectaries[i].x)
+			ant.climbs_along = limbs.nectaries[i].y
 
 
 # Any of those that still hang there, and where on the plant one gets at it best.
@@ -571,7 +596,15 @@ func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world
 			_get_off(ant, plant, Vector2.from_angle(rng.float_between(-PI, PI)), world)
 			world.foraging().take_over(ant)  # Home with what it has, or on with the search.
 		return
+	if ant.busy_left > 0.0:
+		return  # It drinks.
 	if not _goes_toward(ant, limbs, plant, ant.climbs_to, ant.climbs_along, speed * dt):
+		return
+	if ant.goes_drinking:
+		if ant.seed_wanted < plant.nectar.size() and plant.nectar[ant.seed_wanted] >= 1.0:
+			world.nectar().drink(ant, ant.seed_wanted, world)
+		ant.goes_drinking = false
+		ant.seed_wanted = -1
 		return
 	if not ant.seed_wanted in plant.hanging():
 		ant.seed_wanted = -1  # It has fallen meanwhile, or somebody else has it.

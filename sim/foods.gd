@@ -273,13 +273,18 @@ func is_thirsty(ant: Ant, colony: Colony) -> bool:
 # She fills her crop, and takes it home.
 func drink(ant: Ant, drop: SurfaceSim.FoodSource, colony: Colony) -> void:
 	drop.crumbs -= 1
+	fill_up(ant, colony)
+
+
+func fill_up(ant: Ant, colony: Colony) -> void:
 	ant.crop = maxf(ant.crop, drink_crumbs * colony.food_per_crumb())
 	ant.has_drunk = true
 	ant.drinks_left = drink_time
 	if not ant.is_steered:
 		ant.busy_left = drink_time
 		ant.is_scouting = false
-		ant.state = Ant.State.RETURNING
+		if ant.plant_id < 0:
+			ant.state = Ant.State.RETURNING  # And whoever is up on a plant climbs down first (Climbing).
 
 
 # An ant that has drunk is at home, where the others are that she can give it to.

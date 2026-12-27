@@ -69,6 +69,7 @@ static func _classes() -> Dictionary:
 		"Climbing": [Climbing, []],
 		"Sharing": [Sharing, []],
 		"Cutting": [Cutting, []],
+		"Nectar": [Nectar, []],
 		"Snippet": [Cutting.Snippet, []],
 		"Fall": [Cutting.Fall, []],
 		"Wound": [Resin.Wound, [Resin.By.BRANCH, Vector2.ZERO]],

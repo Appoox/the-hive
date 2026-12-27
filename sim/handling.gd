@@ -129,7 +129,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_SNIPPET
 	if ant.plant_id >= 0:
 		# Up on a plant there is nothing but what hangs there. Whatever it has in its jaws it may let fall from up there.
-		return Deed.TAKE_FOOD if world.climbing().seed_near(ant, world) >= 0 else Deed.NONE
+		if world.climbing().seed_near(ant, world) >= 0:
+			return Deed.TAKE_FOOD
+		return Deed.DRINK if world.nectar().near(ant, world) >= 0 and world.foods().is_thirsty(ant, world.colony) else Deed.NONE
 	if world.snow().stiff_near(world.scenes[ant.scene_id], ant.position, take_reach) != null:
 		return Deed.TAKE_ANT
 	if world.sharing().taker_for(ant, world) != Sharing.Taker.NOBODY:
@@ -229,6 +231,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.cutting().take(ant, world.surface)
 		Deed.PUT_DOWN_SNIPPET:
 			world.cutting().let_go(ant, world)
+		Deed.DRINK when ant.plant_id >= 0:
+			world.nectar().drink(ant, world.nectar().near(ant, world), world)
 		Deed.DRINK:
 			world.foods().drink(ant, world.surface.drop_near(ant.position, food_reach), world.colony)
 		Deed.TAKE_HOLD:
