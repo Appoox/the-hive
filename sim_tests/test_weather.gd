@@ -275,6 +275,63 @@ func test_the_larvae_are_carried_to_a_dry_chamber_and_back():
 	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DROWNED).size(), 0)
 
 
+# As if water had filled everything from this depth on, in tiles.
+func _flood_below(depth: float) -> void:
+	var terrain := nest.terrain
+	terrain.water = Water.new(terrain.width * terrain.height)
+	for i in range(terrain.water.cells.size()):
+		var cell := Vector2i(i % terrain.width, floori(float(i) / terrain.width))
+		if cell.y >= depth * terrain.cells_per_tile and not terrain.is_solid(cell):
+			terrain.water.cells[i] = Water.FULL
+			terrain.water.count += 1
+
+
+func test_with_no_dry_bed_the_larvae_lie_beside_the_store_and_nobody_starves():
+	# Workers used to stand there with the larvae in their jaws until the water was gone, or they were dead.
+	tuning["colony"].merge({"starting_larvae": 4, "larva_maturation_time": 1e5}, true)
+	tuning["weather"]["drowns_in"] = 60.0
+	_build()
+	nest.layout = null  # There is no other chamber that they could go to.
+	_flood_below(nest.nursery.y - 1.0)
+	for larva in world.colony.larvae:
+		larva.growth = 1.0
+	var ants := world.living_ants().size()
+	_tick(60.0)
+	for i in range(9):
+		for larva in world.colony.larvae:
+			assert_true(larva.is_at_home(), "after %d minutes" % (i + 1))
+			assert_false(nest.terrain.is_under_water(larva.place))
+			assert_lt(larva.place.distance_to(nest.floor_below(nest.stores[0].place)), 4.0)
+		_tick(60.0)
+	assert_eq(world.living_ants().size(), ants)
+	assert_eq(world.colony.larvae.size(), 4)
+	# When it is dry again they come back to bed.
+	nest.terrain.water.cells.fill(0)
+	nest.terrain.water.count = 0
+	_tick(60.0)
+	for larva in world.colony.larvae:
+		assert_gt(larva.bed, -1)
+
+
+func test_a_puddle_in_the_middle_leaves_the_other_beds():
+	tuning["colony"]["starting_larvae"] = 2
+	tuning["weather"]["drowns_in"] = 60.0
+	_build()
+	var middle := nest.floor_below(nest.nursery)
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	for x in range(-2, 3):
+		var cell := nest.terrain.cell_at(middle - Vector2(0.0, 0.05)) + Vector2i(x, 0)
+		for y in range(2):
+			nest.terrain.water.cells[(cell.y - y) * nest.terrain.width + cell.x] = Water.FULL
+			nest.terrain.water.count += 1
+	for larva in world.colony.larvae:
+		larva.bed = -1
+	_tick(40.0)
+	for larva in world.colony.larvae:
+		assert_gt(larva.bed, -1)
+		assert_false(nest.terrain.is_under_water(larva.place))
+
+
 func test_a_larva_that_nobody_fetches_drowns():
 	_take_walls_away()
 	var larva := world.colony.larvae[0]

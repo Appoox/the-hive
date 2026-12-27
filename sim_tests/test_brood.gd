@@ -317,6 +317,20 @@ func test_where_there_is_nothing_to_do_the_button_does_nothing():
 
 # --- The same run twice -------------------------------------------------------------------
 
+func test_a_hole_in_the_floor_of_the_nursery_does_not_take_the_brood_down():
+	# As the worm does it: it breaks right through the middle of the floor.
+	var nest := world.nest
+	for i in range(6):
+		nest.terrain.hollow_out(Vector2(16.0, 9.2 + 0.4 * i), 0.5)
+	assert_gt(nest.floor_below(Vector2(16.0, 8.8)).y, 10.5)
+	assert_true(_wait_until(func() -> bool: return world.colony.larvae.all(func(larva: Colony.Larva) -> bool: return larva.bed >= 0 and nest.nursery.x != 16.0)))
+	assert_almost_eq(nest.floor_below(nest.nursery).y, FLOOR_Y, 0.3, "it is beside the hole now")
+	assert_between(absf(nest.nursery.x - 16.0), 0.5, 2.0)
+	for larva in world.colony.larvae:
+		assert_gt(larva.bed, -1)
+		assert_almost_eq(larva.place.y, FLOOR_Y, 0.3)
+
+
 func test_the_same_seed_and_the_same_touches_give_byte_identical_worlds():
 	var ends: Array[PackedByteArray] = []
 	for run in range(2):

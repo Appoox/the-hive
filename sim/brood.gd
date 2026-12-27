@@ -43,11 +43,22 @@ const NOTICED_FROM := 1.2
 const PATIENCE := 25.0
 # How often it is looked whether any larva needs somebody, in seconds.
 const LOOK_INTERVAL := 0.5
+# If there is a hole in the nursery's floor right in the middle, it is looked in such steps to both sides where the floor goes on, no further than so many
+# tiles, and the new middle is so far from the edge of the hole.
+const HOLE_STEP := 0.25
+const WIDEST_HOLE := 5.0
+const FROM_HOLE := 0.5
 
 var _until_look := 0.0
 var _until_deeper := LOOKS_DEEPER_EVERY
 # Where the nursery was before water or frost came into it, or Vector2.INF. They go back there when that is over.
 var _flooded := Vector2.INF
+# Whether there is no bed in the nursery that is above the water. And how often the ground had changed when its floor was looked at last.
+var _is_without_dry_bed := false
+var _floor_is_for := -1
+# Where that floor ends on the left (x) and on the right (y), in tiles from the left of the map. What lies beyond, such as on the other side of a hole, has a
+# way of its own.
+var _floor := Vector2(-INF, INF)
 
 
 # Puts the first brood to bed.
@@ -141,13 +152,51 @@ func _look_deeper(world: World) -> void:
 		var middle := chamber.middle()
 		if nest.terrain.is_solid(nest.terrain.cell_at(middle)):
 			continue  # It has only been planned. To look for a wall from in there would take long.
+		middle = _above_floor(middle, nest)
 		var there := Surface.nearest(nest.terrain, middle)
 		if nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
 			continue  # It is full of loose dirt.
 		if _fit_beds(nest, middle) >= maxi(BEDS_TO_MOVE, world.colony.larvae.size()):
 			best = chamber
 	if best != null:
-		_move_nursery(best.middle(), world)
+		_move_nursery(_above_floor(best.middle(), nest), world)
+
+
+# The ground has changed. The nursery may have a hole in its floor now.
+func _look_at_floor(world: World) -> void:
+	var nest := world.nest
+	var beside := _above_floor(nest.nursery, nest)
+	if beside != nest.nursery:
+		_move_nursery(beside, world)
+	else:
+		_measure_floor(nest)
+
+
+func _measure_floor(nest: NestSim) -> void:
+	_floor = nest.floor_ends(nest.floor_below(nest.nursery))
+	_floor_is_for = nest.terrain.changes()
+
+
+# The same place, or if there is a hole in the floor below it, as the worm digs one (Raids), a place beside that: on the side with more beds. Otherwise
+# whoever looks for the floor there would find that of another chamber, further down.
+static func _above_floor(place: Vector2, nest: NestSim) -> Vector2:
+	if nest.floor_below(place).y - place.y <= ON_THE_FLOOR:
+		return place
+	var best := place
+	var most := 0
+	for side: float in [-1.0, 1.0]:
+		var away := HOLE_STEP
+		while away <= WIDEST_HOLE and not nest.terrain.is_solid(nest.terrain.cell_at(place + Vector2(side * away, 0.0))):
+			var beside := place + Vector2(side * (away + FROM_HOLE), 0.0)
+			if nest.floor_below(place + Vector2(side * away, 0.0)).y - place.y <= ON_THE_FLOOR and nest.floor_below(beside).y - place.y <= ON_THE_FLOOR \
+					and not nest.terrain.is_solid(nest.terrain.cell_at(beside)):
+				var beds := _look_for_beds(nest, beside).size()
+				if beds > most:
+					most = beds
+					best = beside
+				break
+			away += HOLE_STEP
+	return best
 
 
 # Whether a larva that the player's ant lays down here could be the first of a new nursery: on the floor of a chamber with some beds, right below a roof,
@@ -180,6 +229,7 @@ func _move_nursery(middle: Vector2, world: World) -> void:
 	var nest := world.nest
 	nest.nursery = middle
 	nest.way_to_brood = nest.way_to(nest.nursery, world.movement())
+	_measure_floor(nest)
 	for larva in world.colony.larvae:
 		if larva.scene_id == nest.id and not larva.is_carried:
 			larva.bed = -1
@@ -225,7 +275,10 @@ func _look_out_for_danger(world: World) -> void:
 	var best_y := 0.0
 	for chamber in nest.layout.chambers:
 		var middle := chamber.middle()
-		if nest.terrain.is_solid(nest.terrain.cell_at(middle)) or absf(middle.x - nest.nursery.x) + absf(middle.y - nest.nursery.y) < 0.5:
+		if nest.terrain.is_solid(nest.terrain.cell_at(middle)):
+			continue
+		middle = _above_floor(middle, nest)
+		if absf(middle.x - nest.nursery.x) + absf(middle.y - nest.nursery.y) < 0.5:
 			continue
 		var there := Surface.nearest(nest.terrain, middle)
 		if nest.way_to_brood.distance_from(there["square"], there["index"]) == INF:
@@ -238,7 +291,33 @@ func _look_out_for_danger(world: World) -> void:
 	if best != null:
 		if _flooded == Vector2.INF:
 			_flooded = nest.nursery
-		_move_nursery(best.middle(), world)
+		_move_nursery(_above_floor(best.middle(), nest), world)
+
+
+# Whether all beds in the nursery are under water. While there is another one left the larvae go there, even if the middle is a puddle.
+static func _has_no_dry_bed(nest: NestSim) -> bool:
+	if nest.terrain.water == null or nest.terrain.water.count == 0 or not nest.terrain.is_under_water(nest.floor_below(nest.nursery)):
+		return false
+	for bed in _beds_in(nest, nest.nursery):
+		if not nest.terrain.is_under_water(bed):
+			return false
+	return true
+
+
+# There is no dry bed. So an ant brings its larva to the nearest store that is dry, and lays it down beside the heap. There the nurses find it, and nobody
+# has to stand about with it for minutes, because whoever has something in its jaws cannot eat. If no store is dry either it keeps it there after all.
+func _lay_beside_store(ant: Ant, world: World, dt: float) -> void:
+	var nest := world.nest
+	var found: NestSim.Store = null
+	for store in nest.stores:
+		if not nest.terrain.is_under_water(nest.floor_below(store.place)) and (found == null or store.place.distance_to(ant.position) < found.place.distance_to(ant.position)):
+			found = store
+	if found == null:
+		world.movement().amble(ant, nest.terrain, 0.0, dt)
+	elif nest.is_at_store(ant, found) or go_to(ant, nest.floor_below(found.place), world, dt):
+		let_go(ant)
+		ant.state = Ant.State.IDLE
+		ant.stride_left = 0.0
 
 
 # Those that have been under water for too long. They are gone from the colony then.
@@ -312,7 +391,10 @@ func update(world: World, dt: float) -> void:
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = LOOK_INTERVAL
+		if _floor_is_for != world.nest.terrain.changes():
+			_look_at_floor(world)
 		_look_out_for_danger(world)
+		_is_without_dry_bed = _has_no_dry_bed(world.nest)
 		_look_after(world)
 	# A copy, because an ant may go to the other scene.
 	for ant: Ant in world.nest.ants.duplicate():
@@ -343,6 +425,8 @@ func _look_after(world: World) -> void:
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
 			var is_drowning := world.nest.terrain.is_under_water(larva.place)
+			if _is_without_dry_bed and not is_drowning and not is_unsafe:
+				continue  # It lies as well there as anywhere.
 			var is_sent := send_for(larva, world, func(ant: Ant) -> bool:
 				return (ant.state == Ant.State.IDLE or (is_drowning and ant.state == Ant.State.FORAGING)) and ant.carried == Ant.Carried.NOTHING \
 					and (not is_unsafe or ant.roused_left > 0.0))
@@ -418,9 +502,8 @@ func fetch(ant: Ant, world: World, dt: float) -> bool:
 # One tick in the life of an ant that brings a larva to the nursery.
 func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
-	if nest.terrain.is_under_water(nest.floor_below(nest.nursery)):
-		# There is nowhere dry to put it, so it keeps it in its jaws until there is.
-		world.movement().amble(ant, nest.terrain, 0.0, dt)
+	if _is_without_dry_bed:
+		_lay_beside_store(ant, world, dt)
 		return
 	if go_to(ant, nest.floor_below(nest.nursery), world, dt):
 		var larva := ant.larva
@@ -434,7 +517,8 @@ func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 # to lie. Returns whether it is there.
 #
 # In the nursery it goes along the floor, as if the thumb pointed that way. To get to it, it
-# follows the way there. Anywhere else a larva has a way of its own.
+# follows the way there. Anywhere else a larva has a way of its own, on the other side of a hole in that floor too: otherwise the ant would go to the hole,
+# and in there back to the nursery, for ever.
 #
 # To work out a way takes long. So if a place moves, as the queen does, `by` is one close to it that
 # stays where it is, and until the ant is on the same floor it goes there.
@@ -449,7 +533,7 @@ func go_to(ant: Ant, place: Vector2, world: World, dt: float, by := Vector2.INF)
 		ant.move_intent = Vector2.ZERO
 		return false
 	var goal := place if by == Vector2.INF else by
-	var is_there := is_in_nursery(goal, nest)
+	var is_there := is_in_nursery(goal, nest) and goal.x >= _floor.x - GRASP and goal.x <= _floor.y + GRASP
 	var way := nest.way_to_brood if is_there else nest.way_to_place(goal, world.movement())
 	return world.movement().follow(ant, nest.terrain, way, dt) and not is_there and goal == place
 
