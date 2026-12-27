@@ -7,7 +7,7 @@ const TUNING_PATH := "res://data/tuning.json"
 
 # The numbers these tests go by, so that finding better ones for the game changes nothing here.
 const WORM := {"first_arrival": 1e9, "spawn_interval": 240.0, "spawn_interval_min": 120.0, "spawn_interval_decay": 0.95,
-	"health_first": 60.0, "health_growth": 1.2, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
+	"health_first": 60.0, "first_few": 0, "weakest": 1.0, "health_per_ant": 0.0, "health_most": 200.0, "damage_per_second": 15.0, "retreat_health_pct": 0.2,
 	"move_speed": 2.5, "nest_speed_mult": 1.0, "meal": 3.0, "crumbs_per_bite": 5.0, "crumbs_fill": 0.5, "ant_fill": 0.25, "bite_time": 1.5,
 	"bite_reach": 0.8, "snap_rest": 5.0, "patience": 15.0, "starve_time": 0.0, "comes_back_after": 0.0, "hungry_vigour": 1.0, "smell_reach": 0.0, "scent_strength": 0.0, "digs_from": 99, "searches_for": 30.0, "digs_chance": 0.0, "dig_speed": 0.6, "through_time": 20.0, "crumbs_most": 0}
 const COMBAT := {"soldier_health": 40.0, "soldier_damage_per_second": 8.0, "soldier_attack_range": 1.0, "soldier_holds": 1.0, "soldier_heal_time": 90.0, "worm_sight": 3.0, "dares_from": 0.0, "roused_time": 4.0, "worm_felt": 5.0, "messenger_speed": 1.3, "messenger_rest": 45.0}
@@ -70,36 +70,23 @@ func _bring_close(worm: Worm, entrance := 0) -> void:
 
 # --- Coming ---------------------------------------------------------------------------
 
-func test_the_first_few_are_weak_and_after_that_they_come_in_all_sizes():
-	tuning["worm"].merge({"health_first": 100.0, "health_growth": 1.4, "health_most": 1500.0, "first_few": 3, "weakest": 0.6}, true)
+func test_the_first_few_are_weak_and_after_that_the_limit_goes_by_how_many_ants_there_are():
+	tuning["worm"].merge({"health_first": 100.0, "health_per_ant": 14.0, "health_most": 600.0, "first_few": 3, "weakest": 0.6}, true)
 	_build()
 	var raids := world.raids()
-	for visit in range(12):
-		raids.visits = visit
-		var lowest := INF
-		var highest := 0.0
-		for i in range(200):
-			var strength := raids._strength_of_next(world._rng)
-			lowest = minf(lowest, strength)
-			highest = maxf(highest, strength)
-		if visit < 3:
-			assert_between(lowest, 60.0, 64.0)
-			assert_between(highest, 96.0, 100.0)
-		else:
-			var most := minf(100.0 * pow(1.4, visit), 1500.0)
-			assert_between(lowest, 100.0, 100.0 + (most - 100.0) * 0.06)
-			assert_between(highest, 100.0 + (most - 100.0) * 0.94, most)
-
-
-func test_without_a_weakest_each_is_stronger_than_the_last():
-	var raids := world.raids()
-	var last := 0.0
-	for visit in range(5):
-		raids.visits = visit
-		var strength := raids._strength_of_next(world._rng)
-		assert_almost_eq(strength, 60.0 * pow(1.2, visit), 0.01)
-		assert_gt(strength, last)
-		last = strength
+	for visit in [0, 1, 2, 3, 8]:
+		for ants: int in [3, 20, 80]:
+			raids.visits = visit
+			var lowest := INF
+			var highest := 0.0
+			for i in range(200):
+				var strength := raids._strength_of_next(ants, world._rng)
+				lowest = minf(lowest, strength)
+				highest = maxf(highest, strength)
+			var least := 60.0 if visit < 3 else 100.0
+			var most := 100.0 if visit < 3 else clampf(ants * 14.0, 100.0, 600.0)
+			assert_between(lowest, least, least + (most - least) * 0.06, "%d ants, visit %d" % [ants, visit])
+			assert_between(highest, most - (most - least) * 0.06, most, "%d ants, visit %d" % [ants, visit])
 
 
 func test_the_first_worm_comes_after_first_arrival_at_the_edge_of_the_map():
@@ -118,19 +105,15 @@ func test_the_first_worm_comes_after_first_arrival_at_the_edge_of_the_map():
 	assert_eq(events.size(), 1)
 
 
-func test_each_one_is_bigger_than_the_last_up_to_a_limit():
-	var strengths: Array[float] = []
-	var lengths: Array[float] = []
-	for i in range(9):
-		var worm := _send()
-		strengths.append(worm.health)
-		lengths.append(worm.length)
-		world.raids().worm = null
-	for i in range(9):
-		assert_almost_eq(strengths[i], minf(60.0 * pow(1.2, i), 200.0), 1e-3)
-	assert_eq(strengths[7], 200.0)
-	assert_lt(lengths[0], lengths[7])
-	assert_eq(lengths[7], 8.0)
+func test_a_stronger_one_is_longer():
+	var weak := _send()
+	assert_eq(weak.health, 60.0)
+	world.raids().worm = null
+	world.raids()._tuning["health_first"] = 200.0
+	var strong := _send()
+	assert_eq(strong.health, 200.0)
+	assert_lt(weak.length, strong.length)
+	assert_eq(strong.length, 8.0, "as long as they come")
 
 
 func test_there_is_never_more_than_one():

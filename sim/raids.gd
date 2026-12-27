@@ -12,8 +12,8 @@
 # tunnels stay, and so there are more ways into the nest. Any of them digs through a tunnel that has been closed, if the
 # brood is behind it: that only holds it up.
 #
-# The first few are small, and after them they come in all sizes, up to one that gets bigger every time. There is never
-# more than one.
+# The first few are small, and after them they come in all sizes, the larger the more ants there are. There is never more
+# than one.
 class_name Raids
 extends RefCounted
 
@@ -21,7 +21,7 @@ extends RefCounted
 # those that must be above 0, and those that may be 0 too.
 const WORM_ABOVE_ZERO: Array[String] = ["spawn_interval", "spawn_interval_min", "spawn_interval_decay", "health_first", "health_most",
 	"move_speed", "nest_speed_mult", "meal", "crumbs_per_bite", "crumbs_fill", "bite_time", "bite_reach", "dig_speed", "through_time", "hungry_vigour"]
-const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "health_growth", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience",
+const WORM_ZERO_OR_MORE: Array[String] = ["first_arrival", "first_few", "weakest", "health_per_ant", "damage_per_second", "retreat_health_pct", "ant_fill", "snap_rest", "patience",
 	"smell_reach", "scent_strength", "digs_from", "digs_chance", "searches_for", "crumbs_most", "starve_time", "comes_back_after"]
 const COMBAT_ABOVE_ZERO: Array[String] = ["soldier_health", "soldier_attack_range", "soldier_holds", "worm_sight"]
 const COMBAT_ZERO_OR_MORE: Array[String] = ["soldier_damage_per_second", "worm_felt"]
@@ -140,13 +140,9 @@ static func is_tuning_valid(worm_tuning: Dictionary, combat_tuning: Dictionary) 
 	if not (TuningCheck.passes("Raids", worm_tuning, WORM_ABOVE_ZERO, WORM_ZERO_OR_MORE, []) \
 			and TuningCheck.passes("Raids", combat_tuning, COMBAT_ABOVE_ZERO, COMBAT_ZERO_OR_MORE, [])):
 		return false
-	if float(worm_tuning["health_growth"]) < 1.0:
-		push_error("Raids: health_growth must be at least 1, got %s." % float(worm_tuning["health_growth"]))
+	if float(worm_tuning["weakest"]) > 1.0:
+		push_error("Raids: weakest must be at most 1, got %s." % float(worm_tuning["weakest"]))
 		return false
-	for key: String in ["first_few", "weakest"]:
-		if float(worm_tuning.get(key, 0.0)) < 0.0:
-			push_error("Raids: %s must be at least 0, got %s." % [key, float(worm_tuning[key])])
-			return false
 	if float(worm_tuning["hungry_vigour"]) > 1.0:
 		push_error("Raids: hungry_vigour must be at most 1, got %s." % float(worm_tuning["hungry_vigour"]))
 		return false
@@ -258,7 +254,7 @@ func send(world: World, rng: Rng) -> void:
 		worm.without_food = minf(worm.without_food, maxf(worm.lasts - LAST_STEPS, 0.0))
 		_come_up(world, rng)
 		return
-	var strength := _strength_of_next(rng)
+	var strength := _strength_of_next(world.living_ants().size(), rng)
 	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
 	worm.meal = float(_tuning["meal"])
 	worm.holds_against = ceili(strength / float(_combat["soldier_holds"]))
@@ -270,16 +266,13 @@ func send(world: World, rng: Rng) -> void:
 
 
 # Nobody knows beforehand how strong it is: snakes come in all sizes. The first few are weak, and none of them is stronger than health_first. After that
-# any strength is as likely as any other, from health_first up to what grows with each of them. Without `weakest` each is as strong as it can be.
-func _strength_of_next(rng: Rng) -> float:
+# any strength is as likely as any other, from health_first up to a limit that goes by how many ants live here. A large colony is worth it for a large snake,
+# and it is found sooner. So a small one can recover, and a large one is never safe.
+func _strength_of_next(ants: int, rng: Rng) -> float:
 	var first := float(_tuning["health_first"])
-	var strongest := minf(first * pow(float(_tuning["health_growth"]), visits), float(_tuning["health_most"]))
-	var weakest := float(_tuning.get("weakest", 1.0))
-	if weakest >= 1.0:
-		return strongest
-	if visits < int(_tuning.get("first_few", 0)):
-		return first * rng.float_between(weakest, 1.0)
-	return rng.float_between(minf(first, strongest), strongest)
+	if visits < int(_tuning["first_few"]):
+		return first * rng.float_between(float(_tuning["weakest"]), 1.0)
+	return rng.float_between(first, clampf(ants * float(_tuning["health_per_ant"]), first, maxf(float(_tuning["health_most"]), first)))
 
 
 # It comes out of the ground somewhere on the edge, any of it as likely as any other.

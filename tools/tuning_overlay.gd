@@ -203,7 +203,7 @@ const SLIDERS := {
 			["worm", "health_first", 10.0, 400.0, 10.0, ""],
 			["worm", "first_few", 0, 10, 1, ""],
 			["worm", "weakest", 0.1, 1.0, 0.05, "x"],
-			["worm", "health_growth", 1.0, 2.0, 0.05, "x"],
+			["worm", "health_per_ant", 0.0, 50.0, 1.0, ""],
 		],
 		"meal": [
 			["worm", "meal", 0.5, 10.0, 0.5, " larvae"],

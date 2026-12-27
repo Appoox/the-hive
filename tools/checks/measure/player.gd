@@ -17,6 +17,7 @@ var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
 var starving := 0; var starving_at := -1
+var raid_log := []; var raid_of := -1; var before := [0, 0]
 var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
@@ -68,6 +69,12 @@ func _init() -> void:
 		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
 			var a := world.find_ant(world.possessed_id)
 			print(tick / 20, "s scene ", a.scene_id, " at ", a.position, " carried ", a.carried, " input ", world.find_ant(world.possessed_id).move_intent, " state ", a.state, " way ", world.nest.entrances[out_by % world.nest.entrances.size()].way.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " in ", world.nest.way_in.way_from(a.square, a.segment_index) if a.scene_id == 0 else -1, " drag_in ", a.drag_in)
+		# What each worm costs: when it came and how strong it was, how many ants and soldiers there were, and how many when it was gone.
+		var worm := world.raids().worm
+		if worm != null and worm.id != raid_of:
+			raid_of = worm.id; before = [world.living_ants().size(), world.living_ants().filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER).size()]; raid_log.append("%d: %.0f against %d+%d" % [tick / 1200, worm.full_health, before[0] - before[1], before[1]])
+		elif worm == null and raid_of >= 0 and not raid_log.is_empty() and not "->" in raid_log[-1]:
+			var now := [world.living_ants().size(), world.living_ants().filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER).size()]; raid_log[-1] += " -> %d+%d" % [now[0] - now[1], now[1]]
 		if tick % 20 == 0:
 			outside += world.surface.ants.size(); n += 1
 			for ant in world.nest.ants: if ant.state == Ant.State.IDLE and ant.caste == Ant.Caste.WORKER: idle += 1
@@ -111,6 +118,7 @@ func _init() -> void:
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
 	line += "  [up on plants %d s]" % [up_there / 20]
+	line += "  [worms: %s]" % ", ".join(raid_log)
 	if starving > 60: line += "  [HUNGRY BESIDE A FULL STORE for %d s in all, first at minute %d]" % [starving, starving_at]
 	if world.roof().is_on: line += "  [roof every 5 min: %s, ants at it %.1f]" % [", ".join(roofs), roofing / (minutes * 30.0)]
 	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
