@@ -197,9 +197,13 @@ const SLIDERS := {
 		"raid": [
 			["worm", "spawn_interval", 30.0, 900.0, 10.0, " s"],
 			["worm", "spawn_interval_min", 30.0, 600.0, 10.0, " s"],
-			["worm", "health_first", 10.0, 400.0, 10.0, ""],
-			["worm", "health_growth", 1.0, 2.0, 0.05, "x"],
 			["worm", "move_speed", 0.5, 6.0, 0.1, " tiles/s"],
+		],
+		"how strong": [
+			["worm", "health_first", 10.0, 400.0, 10.0, ""],
+			["worm", "first_few", 0, 10, 1, ""],
+			["worm", "weakest", 0.1, 1.0, 0.05, "x"],
+			["worm", "health_growth", 1.0, 2.0, 0.05, "x"],
 		],
 		"meal": [
 			["worm", "meal", 0.5, 10.0, 0.5, " larvae"],

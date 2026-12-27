@@ -12,8 +12,8 @@
 # tunnels stay, and so there are more ways into the nest. Any of them digs through a tunnel that has been closed, if the
 # brood is behind it: that only holds it up.
 #
-# The first one is small, and each that comes after it is bigger. There is never more than
-# one.
+# The first few are small, and after them they come in all sizes, up to one that gets bigger every time. There is never
+# more than one.
 class_name Raids
 extends RefCounted
 
@@ -141,6 +141,10 @@ static func is_tuning_valid(worm_tuning: Dictionary, combat_tuning: Dictionary) 
 	if float(worm_tuning["health_growth"]) < 1.0:
 		push_error("Raids: health_growth must be at least 1, got %s." % float(worm_tuning["health_growth"]))
 		return false
+	for key: String in ["first_few", "weakest"]:
+		if float(worm_tuning.get(key, 0.0)) < 0.0:
+			push_error("Raids: %s must be at least 0, got %s." % [key, float(worm_tuning[key])])
+			return false
 	if float(worm_tuning["hungry_vigour"]) > 1.0:
 		push_error("Raids: hungry_vigour must be at most 1, got %s." % float(worm_tuning["hungry_vigour"]))
 		return false
@@ -252,7 +256,7 @@ func send(world: World, rng: Rng) -> void:
 		worm.without_food = minf(worm.without_food, maxf(worm.lasts - LAST_STEPS, 0.0))
 		_come_up(world, rng)
 		return
-	var strength := minf(float(_tuning["health_first"]) * pow(float(_tuning["health_growth"]), visits), float(_tuning["health_most"]))
+	var strength := _strength_of_next(rng)
 	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
 	worm.meal = float(_tuning["meal"])
 	worm.holds_against = ceili(strength / float(_combat["soldier_holds"]))
@@ -261,6 +265,19 @@ func send(world: World, rng: Rng) -> void:
 	worm.can_dig = visits >= int(_tuning["digs_from"])
 	worm.digs_in = worm.can_dig and rng.next_float() < float(_tuning["digs_chance"])
 	_come_up(world, rng)
+
+
+# Nobody knows beforehand how strong it is: snakes come in all sizes. The first few are weak, and none of them is stronger than health_first. After that
+# any strength is as likely as any other, from health_first up to what grows with each of them. Without `weakest` each is as strong as it can be.
+func _strength_of_next(rng: Rng) -> float:
+	var first := float(_tuning["health_first"])
+	var strongest := minf(first * pow(float(_tuning["health_growth"]), visits), float(_tuning["health_most"]))
+	var weakest := float(_tuning.get("weakest", 1.0))
+	if weakest >= 1.0:
+		return strongest
+	if visits < int(_tuning.get("first_few", 0)):
+		return first * rng.float_between(weakest, 1.0)
+	return rng.float_between(minf(first, strongest), strongest)
 
 
 # It comes out of the ground somewhere on the edge, any of it as likely as any other.

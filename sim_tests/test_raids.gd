@@ -70,6 +70,38 @@ func _bring_close(worm: Worm, entrance := 0) -> void:
 
 # --- Coming ---------------------------------------------------------------------------
 
+func test_the_first_few_are_weak_and_after_that_they_come_in_all_sizes():
+	tuning["worm"].merge({"health_first": 100.0, "health_growth": 1.4, "health_most": 1500.0, "first_few": 3, "weakest": 0.6}, true)
+	_build()
+	var raids := world.raids()
+	for visit in range(12):
+		raids.visits = visit
+		var lowest := INF
+		var highest := 0.0
+		for i in range(200):
+			var strength := raids._strength_of_next(world._rng)
+			lowest = minf(lowest, strength)
+			highest = maxf(highest, strength)
+		if visit < 3:
+			assert_between(lowest, 60.0, 64.0)
+			assert_between(highest, 96.0, 100.0)
+		else:
+			var most := minf(100.0 * pow(1.4, visit), 1500.0)
+			assert_between(lowest, 100.0, 100.0 + (most - 100.0) * 0.06)
+			assert_between(highest, 100.0 + (most - 100.0) * 0.94, most)
+
+
+func test_without_a_weakest_each_is_stronger_than_the_last():
+	var raids := world.raids()
+	var last := 0.0
+	for visit in range(5):
+		raids.visits = visit
+		var strength := raids._strength_of_next(world._rng)
+		assert_almost_eq(strength, 60.0 * pow(1.2, visit), 0.01)
+		assert_gt(strength, last)
+		last = strength
+
+
 func test_the_first_worm_comes_after_first_arrival_at_the_edge_of_the_map():
 	tuning["worm"]["first_arrival"] = 3.0
 	_build()
