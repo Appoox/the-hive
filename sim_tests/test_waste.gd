@@ -21,6 +21,7 @@ func before_each():
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["waste"].merge({"tidiers": 2, "heap_from": 7.0, "sprouts_in": 0.0, "sprout_keeps": 60.0, "rots_in": 1000.0, "meat_is_short": 5}, true)
 	tuning.erase("roof")  # Nobody is out for anything else.
+	tuning["nestwork"]["dig_chance"] = 0.0  # Not even with earth.
 	_build()
 
 

@@ -56,7 +56,7 @@ func _press() -> TickInput:
 
 # A worker outside, on its way home to the entrance from here.
 func _walker(from: Vector2) -> Ant:
-	var ant := world.nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id)[0] as Ant
+	var ant := world.nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id and one.carried == Ant.Carried.NOTHING)[0] as Ant
 	ant.entrance_id = 0
 	world.go_out(ant)
 	ant.state = Ant.State.RETURNING
