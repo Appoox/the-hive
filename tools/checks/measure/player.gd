@@ -16,6 +16,7 @@ var who := {}; var deaths := {}
 var died_of := {}; var queen_fed := 0; var laid := 0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
+var starving := 0; var starving_at := -1
 var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
@@ -71,6 +72,8 @@ func _init() -> void:
 			outside += world.surface.ants.size(); n += 1
 			for ant in world.nest.ants: if ant.state == Ant.State.IDLE and ant.caste == Ant.Caste.WORKER: idle += 1
 			for ant in world.living_ants(): hungers[0] += ant.hunger(); hungers[1] += 1 if ant.hunger() > 0.7 else 0; hungers[2] += 1
+			# Nobody should ever be this hungry with so much in the store: somebody is stuck then.
+			if world.colony.crumbs_stored() > 10: for ant in world.living_ants(): if ant.hunger() > 0.85 and ant.scene_id == SceneSim.SceneId.NEST: starving += 1; starving_at = tick / 1200 if starving_at < 0 else starving_at
 			for ant in world.living_ants(): if ant.caste == Ant.Caste.WORKER and ant.id != world.possessed_id: spent[ant.state] = spent.get(ant.state, 0) + 1
 		if tick % 4 == 0:
 			for a in world.living_ants(): who[a.id] = ["you" if a.id == world.possessed_id else ("S" if a.caste == 1 else "w"), "out" if a.scene_id == 1 else "in", Ant.State.keys()[a.state].to_lower(), "hungry" if a.hunger() > 0.98 else ("old" if a.life > 0.0 and a.age > a.life - 1.0 else "hurt")]
@@ -108,6 +111,7 @@ func _init() -> void:
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
 	if OS.has_environment("DEATHS"): print("DEATHS ", deaths)
 	line += "  [up on plants %d s]" % [up_there / 20]
+	if starving > 0: line += "  [HUNGRY BESIDE A FULL STORE for %d s in all, first at minute %d]" % [starving, starving_at]
 	if world.roof().is_on: line += "  [roof every 5 min: %s, ants at it %.1f]" % [", ".join(roofs), roofing / (minutes * 30.0)]
 	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
