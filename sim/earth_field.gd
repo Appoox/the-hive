@@ -29,6 +29,8 @@ const FEET_APART := 0.6
 # than this, in tiles, is gone. And so many times that share of any stones that fresh earth has buried comes to light again.
 const SPREADS := 2.5
 const FREES_STONES := 6.0
+# Where ants keep the ground bare grass that is there already goes so many times as fast as it comes up elsewhere.
+const BITTEN_OFF := 12.0
 # How thick earth has to lie on top for nothing below to be seen, in tiles.
 const HIDES := 0.03
 # As much of a heap is left where something has broken through, as a share.
@@ -243,13 +245,25 @@ func tear(place: Vector2, reach: float) -> void:
 				_bury_stones(x, y, INF)
 
 
-# Grass spreads over whatever nobody has dropped anything on, by this share.
-func grow(share: float) -> void:
+# Grass spreads over whatever nobody has dropped anything on, by this share. `bare` are places that ants keep free of it, each as [x, y, how far around it],
+# in tiles: they bite off what comes up there.
+func grow(share: float, bare: Array[Vector3] = []) -> void:
 	_make_room_for_grass()
+	var across := floori(width / float(CELLS_PER_TILE))
+	for place in bare:
+		var reach := ceili(place.z)
+		for y in range(floori(place.y) - reach, floori(place.y) + reach + 1):
+			for x in range(floori(place.x) - reach, floori(place.x) + reach + 1):
+				var tile := y * across + x
+				if x >= 0 and x < across and tile >= 0 and tile < grass.size() and Vector2(x + 0.5, y + 0.5).distance_to(Vector2(place.x, place.y)) <= place.z:
+					# As much as comes up now goes again below, and what is there already goes as well.
+					grass[tile] = maxf(grass[tile] - share * (1.0 + BITTEN_OFF), -share)
 	for tile in range(_is_any.size()):
 		# Nothing comes up between stones.
 		if _is_any[tile] == 1 and grass[tile] < 1.0 and (tile >= stones.size() or stones[tile] < 0.5) and (tile >= roofed.size() or roofed[tile] == 0):
-			grass[tile] = minf(grass[tile] + share, 1.0)
+			grass[tile] = clampf(grass[tile] + share, 0.0, 1.0) if grass[tile] > -share * 0.999 else 0.0
+		elif grass[tile] < 0.0:
+			grass[tile] = 0.0
 	grass_changes += 1
 
 

@@ -180,7 +180,7 @@
     "worms_at_night": 2.0
   },
   "weather": {
-    "_comment": "Rain (DESIGN.md §10.5). It rains for the first time after first_rain seconds, then every rain_every seconds or so, for about rain_lasts seconds, and the sky clouds over clouds_before seconds ahead. In the rain half of all scent outside is gone in scent_in_rain seconds, and outings_in_rain times as many ants go out. Soaked soil takes softens times as long to dig through at the top, and that wears off down to soaks_down tiles; it is dry again dries_in seconds after the rain. runs_in square tiles of water a second run into an entrance that has no wall of earth around it, and a wall of `wall` tiles all round keeps nearly all of it out. In the nest it sinks by seeps tiles a minute. In it ants are in_water times as fast, a larva drowns after drowns_in seconds, and each store under water loses rots crumbs a second. A rain of the usual length washes the share washes_off off every heap of earth outside, and overgrown_in seconds without a new load let grass grow over one, which holds it. Water stands in puddles hollows after a rain, and there one walks in_puddle times as fast. A hole that a worm has left falls in after falls_in rains, if hardly any ant uses it and there is no wall around it.",
+    "_comment": "Rain (DESIGN.md §10.5). It rains for the first time after first_rain seconds, then every rain_every seconds or so, for about rain_lasts seconds, and the sky clouds over clouds_before seconds ahead. In the rain half of all scent outside is gone in scent_in_rain seconds, and outings_in_rain times as many ants go out. Soaked soil takes softens times as long to dig through at the top, and that wears off down to soaks_down tiles; it is dry again dries_in seconds after the rain. runs_in square tiles of water a second run into an entrance that has no wall of earth around it, and a wall of `wall` tiles all round keeps nearly all of it out. In the nest it sinks by seeps tiles a minute. In it ants are in_water times as fast, a larva drowns after drowns_in seconds, and each store under water loses rots crumbs a second. A rain of the usual length washes the share washes_off off every heap of earth outside, and overgrown_in seconds without a new load let grass grow over one, which holds it, but not within keeps_bare tiles of an entrance that is in use. Water stands in puddles hollows after a rain, and there one walks in_puddle times as fast. A hole that a worm has left falls in after falls_in rains, if hardly any ant uses it and there is no wall around it.",
     "first_rain": 400.0,
     "rain_every": 300.0,
     "rain_lasts": 45.0,
@@ -198,6 +198,7 @@
     "rots": 0.25,
     "washes_off": 0.12,
     "overgrown_in": 1200.0,
+    "keeps_bare": 3.5,
     "puddles": 12,
     "in_puddle": 0.4,
     "falls_in": 2.5

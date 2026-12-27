@@ -9,7 +9,7 @@ extends RefCounted
 # those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["rain_every", "rain_lasts", "dries_in", "scent_in_rain", "wall", "softens", "in_water"]
 const ZERO_OR_MORE: Array[String] = ["first_rain", "clouds_before", "soaks_down", "outings_in_rain", "runs_in", "seeps", "drowns_in", "rots",
-	"washes_off", "overgrown_in", "puddles", "in_puddle", "falls_in"]
+	"washes_off", "overgrown_in", "keeps_bare", "puddles", "in_puddle", "falls_in"]
 # It rains so much shorter or longer than usual, and the time between two rains is as uneven.
 const UNEVEN := Vector2(0.65, 1.35)
 # How long rain takes to get as hard as it gets, and to stop, and until the ground is soaked, in seconds.
@@ -78,6 +78,8 @@ var rots := 0.0
 # many seconds grass has grown over one that nobody drops anything on.
 var washes_off := 0.0
 var overgrown_in := 0.0
+# How far around an entrance in use no grass comes up, in tiles from the edge of the hole.
+var keeps_bare := 0.0
 # How many hollows there are outside in which water stands after a rain, and how fast one walks through them, as a
 # share.
 var puddles := 0.0
@@ -164,7 +166,17 @@ func _shape(world: World, dt: float) -> void:
 		surface.earth.wash(washes_off * pours() * SHAPES_EVERY / rain_lasts, surface.entrances)
 		world.report(SimEvent.Type.EARTH_WASHED, surface.id, surface.size / 2.0, -1)
 	elif overgrown_in > 0.0 and world.seasons().growth() > 0.0:
-		surface.earth.grow(SHAPES_EVERY / overgrown_in)
+		surface.earth.grow(SHAPES_EVERY / overgrown_in, _kept_bare(world))
+
+
+# The ground around each entrance that ants use: harvester ants keep that bare. Until v0.11 grass came up right at the hole, and the hill around it
+# disappeared patch by patch.
+func _kept_bare(world: World) -> Array[Vector3]:
+	var bare: Array[Vector3] = []
+	for entrance in world.surface.entrances:
+		if not entrance.is_fallen_in and (not entrance.is_worms or entrance.passages >= IN_USE):
+			bare.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius + keeps_bare))
+	return bare
 
 
 # Every rain washes some earth into a hole that a worm has left (Raids). Ants that use it keep it clear, and with a wall of

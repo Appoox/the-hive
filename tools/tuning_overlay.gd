@@ -383,6 +383,7 @@ const SLIDERS := {
 			["litter", "sticks", 0, 60, 2, ""],
 			["litter", "twigs_last", 1.0, 40.0, 1.0, " days"],
 			["weather", "falls_in", 0.0, 20.0, 0.5, " rains"],
+			["weather", "keeps_bare", 0.0, 12.0, 0.5, " tiles"],
 			["combat", "worm_felt", 0.0, 15.0, 0.5, " tiles"],
 		],
 	},

@@ -1022,7 +1022,7 @@ Since v0.10. What happens outside leaves something behind, and most of it goes b
 
 **Hills of earth wear down** (`sim/earth_field.gd`). A rain washes about an eighth off every hill (`washes_off`). Most of that comes to lie right beside, so hills get flatter and wider. After about ten rains, 50 minutes, the wall around an entrance has gaps, and water runs in. Then the workers mend it, and you can at any time. That it lasts about an hour, and that the workers only begin when water has run in once, is decided.
 
-**Grass grows over them** where nobody has dropped anything for twenty minutes (`overgrown_in`), and holds the earth: rain takes nothing off there any more. Nor can a worm dig in there. In winter it does not grow. Small stones that ants lay on a hill do the same (§4.9), and between them no grass comes up.
+**Grass grows over them** where nobody has dropped anything for twenty minutes (`overgrown_in`), and holds the earth: rain takes nothing off there any more. But not within three and a half tiles of an entrance that is in use (`keeps_bare`): there ants bite it off. Real harvester ants [keep the ground around their nest bare](https://extension.arizona.edu/sites/extension.arizona.edu/files/attachment/HarvesterAnts.pdf), in circles of one to ten metres. Until v0.11 it came up right at the hole, and "graphics around the entrance disappear randomly" was partly that. Nor can a worm dig in there. In winter it does not grow. Small stones that ants lay on a hill do the same (§4.9), and between them no grass comes up.
 
 **Water stands in hollows** for two and a half minutes after a rain, up to twelve of them (`puddles`). There one walks less than half as fast (`in_puddle`). In winter they are frozen, and one walks across.
 

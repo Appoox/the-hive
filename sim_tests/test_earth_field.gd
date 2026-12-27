@@ -95,3 +95,19 @@ func test_at_the_edge_of_the_ground_too():
 	assert_gt(field.height_at(Vector2(0.3, 0.3)), 0.0)
 	assert_gt(field.amount(), 0.3)
 	assert_eq(field.height_at(Vector2(-1.0, 50.0)), 0.0)
+
+
+# "Graphics around the entrance disappear": grass grew over the hill right at a hole that ants used all the time.
+func test_no_grass_comes_up_where_ants_keep_the_ground_bare():
+	field.pour(MIDDLE, 0.4, [])
+	field.pour(MIDDLE + Vector2(12.0, 0.0), 0.4, [])
+	for i in range(10):
+		field.grow(0.1, [Vector3(MIDDLE.x, MIDDLE.y, 4.0)] as Array[Vector3])
+	assert_eq(field.grass_at(MIDDLE), 0.0)
+	assert_eq(field.grass_at(MIDDLE + Vector2(0.8, 0.0)), 0.0)
+	assert_almost_eq(field.grass_at(MIDDLE + Vector2(12.0, 0.0)), 1.0, 1e-4, "but over there nobody does")
+	# What is there already they bite off.
+	for i in range(3):
+		field.grow(0.1, [Vector3(MIDDLE.x + 12.0, MIDDLE.y, 4.0)] as Array[Vector3])
+	assert_eq(field.grass_at(MIDDLE + Vector2(12.0, 0.0)), 0.0)
+	assert_almost_eq(field.grass_at(MIDDLE), 0.3, 1e-4, "and where nobody comes by any more it comes up")
