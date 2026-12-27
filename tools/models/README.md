@@ -1,7 +1,7 @@
 # Models for the new look
 
-The game is to look like this from v0.11 on (`DESIGN.md` §15.10). These are the two samples that were made to
-decide it, on 26 December 2026. They are Python for Blender, which runs without a window. The game uses none of
+Later the game may look like this, from v0.12 on (`DESIGN.md` §15.11). These are the two samples that were made to
+see what is possible, on 26 December 2026. They are Python for Blender, which runs without a window. The game uses none of
 it yet, and Godot does not see this folder (`.gdignore`).
 
 | File | What is in it |

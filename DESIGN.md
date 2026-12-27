@@ -230,7 +230,7 @@ res://
   art/                      # The icon and the splash screen, drawn by tools/draw_art.gd (§15.5)
   tools/                    # Debug overlay, spawner, time controls, scenario loader
     checks/                 #   Claude's own checks by touch, and measurements (§13). Godot ignores it
-    models/                 #   Models made in Blender, as Python, to try out another look (§15.10). Godot ignores them too
+    models/                 #   Models made in Blender, as Python, to try out another look (§15.11). Godot ignores them too
     tuning_overlay.gd       #   Sliders to move while the game runs (§12)
     colony_overlay.gd       #   Watching a whole colony, and speeding up its time (§12)
     touch_button.gd
@@ -732,7 +732,7 @@ Since 25 December 2026 ants grow old. Each lives for `life_min` to `life_max`, 4
 - Maturation: `larva_maturation_time` = 5 minutes since v0.5. It was 90 seconds, so there were never more than three larvae at once and often none, and a worm would have found nothing to eat (§15.4). The first three are of different ages, so the first of them is an ant after 75 seconds.
 - **There are only so many beds** (v0.7), one for every 0.8 tiles of the nursery's floor that is free. When all are taken the queen waits, the number of larvae turns amber, and workers widen the nursery. So the wider it is, the faster a colony can grow.
 - **The nursery moves down** (v0.7). When there is a chamber at least two tiles deeper with enough beds, that one is the nursery, and workers carry the larvae there. The queen stays where she is. In the nests of harvester ants [the brood is mostly in the bottom third](https://pmc.ncbi.nlm.nih.gov/articles/PMC528881/). For the worm it is a longer way.
-- **They lie in beds** on the nursery's floor (v0.5, `sim/brood.gd`). The queen lays behind herself, and an idle worker takes the young one to a bed. One that lies anywhere else is fetched too. A larva that is carried, or lies outside, does not eat or grow.
+- **They lie in beds** on the nursery's floor (v0.5, `sim/brood.gd`). The queen lays behind herself, and an idle worker takes the young one to a bed. One that lies anywhere else is fetched too. A larva that is carried, or lies outside, does not eat or grow. If there is a hole in the middle of that floor, as the worm digs them (§9), the brood lies beside it, on the side with more room.
 - Starvation: larvae die after roughly 2× maturation time without food.
 
 ### 8.3 Birth
@@ -793,7 +793,7 @@ Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`). Raising young queens i
 - **If one of them dies, you go on in the other.** It is over when both are dead.
 - There is one daughter, no more. What her daughters would do is left open.
 
-**You will fly as the young queen** (decided by cards on 27 December 2026, §15.11): "I fly as the queen", instead of a nest that is founded without you.
+**You will fly as the young queen** (decided by cards on 27 December 2026, §15.10): "I fly as the queen", instead of a nest that is founded without you.
 
 - **You steer her with the thumb,** as when an ant walks, only faster and over everything. Her shadow on the ground below shows where she is. After about a minute she is tired and has to land, and the button lands her sooner.
 - **"Some danger":** in the air a bird's shadow glides over the land, and she has to get out of its way. On the ground foreign ants hunt her until she is below it. If she dies the colony raises another one next year. In nature [up to 99 of 100 young queens of harvester ants die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/).
@@ -955,7 +955,7 @@ Since v0.10 (`sim/weather.gd`, `sim/water.gd`). It rains for about 45 seconds, f
 **In the nest it is real water** (`Water`). It fills the ground's own cells: each runs down the shaft and along the floors to the lowest place that it can get to. So it collects in the deepest chamber on its way, which is the nursery as a rule, fills it from the bottom up, and flows over into the next. Without any wall that is about four tenths of a square tile a second (`runs_in`). Afterward it seeps away, at one and a half tiles a minute (`seeps`).
 
 - **A closed tunnel holds it up** (§4.6), and one that you dig below it lets it out: a pit beside the shaft catches it before it gets to the larvae. The nests of one real ant (*Harpegnathos saltator*) have [a chamber of their own that rainwater runs off to](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/), away from the brood.
-- **Larvae drown** after 25 seconds under water (`drowns_in`). So the ants carry all of the brood to the deepest chamber that is dry, those in the water first, and back again afterward. Another real ant [leaves a flooded nest and moves to a higher place](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/). If no chamber is dry they keep the larvae in their jaws.
+- **Larvae drown** after 25 seconds under water (`drowns_in`). So the ants carry all of the brood to the deepest chamber that is dry, those in the water first, and back again afterward. Another real ant [leaves a flooded nest and moves to a higher place](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4562246/). As long as any bed in the nursery is dry they use that one. If no chamber has any, they lay the larvae down beside a store that is dry, where nurses find them. Until 27 December 2026 the workers stood there with the larvae in their jaws until the water was gone, and up to ten of them starved, because whoever carries something cannot eat.
 - **Stores under water rot,** a crumb every four seconds (`rots`). Ants are half as fast in it (`in_water`), and the queen does not lay there.
 
 **The numbers.** With rain a colony has 39 ants after 30 minutes with the scripted player and 29 when left alone, four colonies each, and 29 without rain. So as long as the wall around the first entrance is whole, rain costs nothing but trails. It is what you dig yourself that you have to look after.
@@ -1590,8 +1590,8 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Clay comes from deep ground,** as in nature: whoever digs in the lowest third of the nest gets clay instead of loose dirt, workers press some of it into the walls of the shaft on their way up, and you can press yours against any wall.
 - **Resin:** "They go on for you". You bring the first drop from the pine, and your trail leads the others there. And it comes "from wounds you can see", which close after about a season, while new ones open somewhere else.
 - **Thief ants stay silent** (§9.1), as they are in nature.
-- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them. A scene outside and a nest were made in Blender to see what is possible, but whether the game gets such a look is open (§15.10). Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
-- **After that** come the rival colony (v0.12) and the fungus (v0.13), and perhaps a new look (v0.11, open: §15.10), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
+- **The engine stays Godot for now.** "Don't take godot engine for granted", and the reason was that "it should look better". What holds the look back is how the pictures are made, not what shows them. A scene outside and a nest were made in Blender to see what is possible. Such a look comes later (§15.11). Parts of the rules in C++: only if a phone needs it. Another engine is a question for a v3 in 3D (§17), because most of the drawing would be new then anyway.
+- **After that** come the young queen's flight and the rival colony (v0.11), a new look (v0.12) and the fungus (v0.13), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A roof for the hill** (§4.10): "workers by themselves". Stones and roof "both on one hill". It keeps rain and cold out, and "warms the larvae": those right below grow a quarter faster, so a nursery near the top pays off, but a worm gets there sooner. The hole is "closed at night and in rain". Workers take "the nearest, needles last": a year, where leaves last a season.
 - **A third way to begin,** where you choose what is in the game (`game/start/choice_page.gd`, `sim/choice.gd`). A fourth sign on the start picture opens a page of twelve large signs that one taps on and off, each "with a word" below it. What is lit is in the game. Below them are the signs for a large and a small nest, which begin it, and an arrow that goes back. One can leave out:
   - **dangers:** the worm, thief ants, and later the rival colony;
@@ -1600,7 +1600,7 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
   - **one's own colony:** that ants grow old, that the queen can starve (she still gets hungry, and lays for what she eats), and a second nest.
 
   There are no steps for how hard it is: the strength of worms is up to chance instead (§9). What one has chosen holds until the colony is over, for a daughter's nest too: "Only at the beginning". The page remembers what was chosen last. Whoever begins with one of the two usual signs gets everything.
-- A rival colony is a version of its own (§15.11).
+- A rival colony is a version of its own (§15.10).
 
 **The numbers of the new food.** With fresh food that fills more and goes bad a colony has 35 ants after 30 minutes with the scripted player and 28 when left alone, four colonies each. In v0.9 it had 38 and 28, so it makes no difference that could be told from chance. It is meant to make one in winter.
 
@@ -1613,9 +1613,19 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **Worms:** "Grow with my colony". The limit of how strong one can be goes by how many ants live in the nest, and no longer by how many worms have come (§9). So a small colony can recover, a large one is always in danger, and a game lasts for as long as one plays well.
 - **Without seasons** it stays summer: "Endless summer".
 
-### 15.10 v0.11 — a new look (open)
+### 15.10 v0.11 — the queen's flight, and a rival colony
 
-**Open since 27 December 2026:** "Wait I didn't say anything about a new look did I?" That is right. The idea was mine, and it was only ever chosen on question cards, the last of which had no "leave it as it is" on it. So nothing of it is built until it has been asked for. What follows is what those cards came to.
+First comes the flight (§8.7), as decided on 27 December 2026. Then the rivals, decided on 26 December 2026:
+
+- **They look like yours, but smell wrong.** Black too: "enemy colony can have wrong pheromone instead". Real ants tell their own from strangers [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), not by colour. How one sees that smell is still to be asked.
+
+- **A full colony,** which lives and grows as yours does, and whose nest you can go into. The other choice was a small one at the edge of the surface, of which you would only see the ants outside.
+- **What you can do there:** carry larvae home, which grow up as ants of yours, and kill the queen with your soldiers. Then that colony dies out, and later another one settles there. That is what honey ants do: a much stronger colony [raids a weaker one, kills or drives off its queen, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314).
+- **What they can do to you:** their scouts look how many you are. If they are many more, they come for your larvae in a group. If you are as strong as they are, they stay at the border. Real honey ants mostly [threaten each other there without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf). So a strong colony is your protection.
+
+### 15.11 v0.12 — a new look (later)
+
+**Later.** On 27 December 2026 the user wrote: "Wait I didn't say anything about a new look did I?" That was right: the idea was mine, and it had only ever been chosen on question cards. Asked again in so many words, the answer was "later": first the flight of the young queen and the rival colony (§15.10), then the look. What follows is what the cards came to, and before it is built it is to be asked about again.
 
 On 26 December 2026 the same place outside and the same nest were shown twice: as they are drawn now, and made in Blender.
 
@@ -1625,16 +1635,6 @@ On 26 December 2026 the same place outside and the same nest were shown twice: a
 - **An ant has about 150 looks** (`AntShape`), with legs that are worked out in three dimensions already. So a picture of each can take the place of today's meshes, and they walk as they do now.
 - **Drawn live instead of from pictures** (tried out on 27 December 2026): the game can draw the Blender ant as a real model, in a layer of its own with a camera that looks from above or from the side. That fits the view that tips over and climbing on plants, which show an ant from any angle, and needs no pictures at all. So that is what will be done for whatever moves.
 - **"All of it at once":** one patch when everything is done, so that one never sees old and new side by side. The other choices were the ants first, with a switch in Tune, or first the whole nest.
-
-### 15.11 v0.12 — the queen's flight, and a rival colony
-
-First comes the flight (§8.7), as decided on 27 December 2026. Whether a new look (§15.10) comes before that is open. Then the rivals, decided on 26 December 2026:
-
-- **They look like yours, but smell wrong.** Black too: "enemy colony can have wrong pheromone instead". Real ants tell their own from strangers [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), not by colour. How one sees that smell is still to be asked.
-
-- **A full colony,** which lives and grows as yours does, and whose nest you can go into. The other choice was a small one at the edge of the surface, of which you would only see the ants outside.
-- **What you can do there:** carry larvae home, which grow up as ants of yours, and kill the queen with your soldiers. Then that colony dies out, and later another one settles there. That is what honey ants do: a much stronger colony [raids a weaker one, kills or drives off its queen, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314).
-- **What they can do to you:** their scouts look how many you are. If they are many more, they come for your larvae in a group. If you are as strong as they are, they stay at the border. Real honey ants mostly [threaten each other there without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf). So a strong colony is your protection.
 
 ---
 
@@ -1715,6 +1715,6 @@ Recorded so they are not forgotten, and not built. What the user took off this l
 - **Three ways of bringing food in, each with a food of its own.** Built in v0.9 (§8.8, §15.8), but for the seeds, which are still carried all the way. Decided on 24 December 2026: for v2. Now a forager carries its crumb all the way to the granary. Real colonies have several ways, and it is the food that decides: liquids are [stored in the crop and passed on from mouth to mouth](https://pubmed.ncbi.nlm.nih.gov/29506650/), seeds are dropped [only in the topmost chambers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4624972/), from where other workers carry them down, and large pieces are [carried by many ants together or cut up first](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6397150/). [Sugars feed the workers, and protein the larvae](https://pubmed.ncbi.nlm.nih.gov/19345104/). It takes more than one kind of food, and v1 has only one (NOT_IN_V1 #12).
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
-- Rival colonies. Decided on 26 December 2026: in v0.12 (§15.11)
+- Rival colonies. Decided on 26 December 2026: in v0.11 (§15.10)
 - Audio
 - Spoil as something that is counted

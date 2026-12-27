@@ -1,5 +1,5 @@
 # tools/models/parts.py
-# Models for the new look (DESIGN.md §15.10), made in Blender by code: an ant, a stone, a sunflower, berries, hairs, and the materials for them.
+# Models for the new look (DESIGN.md §15.11), made in Blender by code: an ant, a stone, a sunflower, berries, hairs, and the materials for them.
 # One unit is one tile of the game, x to the right, y to the north, z up. See README.md here.
 import bpy, math, random, addon_utils
 import numpy as np

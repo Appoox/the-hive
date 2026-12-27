@@ -267,7 +267,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 
 After part 12: worms whose limit goes by how many ants there are (`sim/raids.gd`, `DESIGN.md` §9).
 
-After that comes v0.12, first the flight of a young queen that you steer (`DESIGN.md` §8.7) and then a full rival colony (§15.11), and v0.13, a fungus and a choice of ants at the beginning. Whether there is a v0.11 with a new look before or after that is open (§15.10): don't build it before the user has asked for it.
+After that comes v0.11, first the flight of a young queen that you steer (`DESIGN.md` §8.7) and then a full rival colony (§15.10), and later v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
