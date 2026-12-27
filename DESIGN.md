@@ -1121,7 +1121,7 @@ Since part 11 of v0.10 (`sim/aphids.gd`), decided by cards on 26 and 27 December
 
 **Some are eaten.** If the larvae of the colony lack meat, a worker who has come to drink takes an aphid home instead, about every third time (`eaten`), as long as six are left. If there are too many for the plant she always does.
 
-**What it costs the plant.** With twelve aphids or more it has 42% fewer seeds (`costs_seeds`), and with fewer it loses less. A large plant bears 20 of them (`bears`), and a small one down to six. With more than that it gets limp and yellow, and after four minutes (`withers_in`) it dies. With fewer it gets over that. So one chooses for each plant: sweet drops all summer, or a full harvest in autumn.
+**What it costs the plant.** With twelve aphids or more it has 42% fewer seeds (`costs_seeds`), and with fewer it loses less. A large plant bears 20 of them (`bears`), and a small one down to six. With more than that it gets limp and yellow, and after four minutes (`overrun_in`) it dies. With fewer it gets over that. So one chooses for each plant: sweet drops all summer, or a full harvest in autumn.
 
 **In winter there are only eggs.** In autumn they lay some, black and shiny, and die in the cold. Workers bring up to 24 of them into the nest, four at a time, pile them up beside the larvae and lick them clean every 45 seconds. Without that they would get mouldy. At the beginning of spring they hatch, and workers carry the young ones to the nearest plant with room for them, one by one. Of the eggs that are left outside every tenth comes through. So whoever keeps eggs has a herd beside the nest weeks before others come with the wind.
 

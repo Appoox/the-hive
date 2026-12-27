@@ -291,14 +291,14 @@
     "back_in": 180.0
   },
   "aphids": {
-    "_comment": "Aphids on the stems of plants (DESIGN.md §10.13). As long as there are fewer than `wild` herds some come by themselves in spring and summer, far from the nest. There are twice as many in a herd after doubles_in seconds, and each has a sweet drop ready every drop_in seconds: four fill an ant's crop. `guards` workers stay at a large herd and keep ladybirds off, one of which comes by every hunters_every seconds, or its larva. If the larvae of the colony lack meat a worker takes one home to eat with the chance `eaten` when she comes to drink. A large plant bears `bears` of them, and a small one fewer. With twelve of them it loses the share costs_seeds of its seeds, and with more than it bears it withers in withers_in seconds. Without this section there are none.",
+    "_comment": "Aphids on the stems of plants (DESIGN.md §10.13). As long as there are fewer than `wild` herds some come by themselves in spring and summer, far from the nest. There are twice as many in a herd after doubles_in seconds, and each has a sweet drop ready every drop_in seconds: four fill an ant's crop. `guards` workers stay at a large herd and keep ladybirds off, one of which comes by every hunters_every seconds, or its larva. If the larvae of the colony lack meat a worker takes one home to eat with the chance `eaten` when she comes to drink. A large plant bears `bears` of them, and a small one fewer. With twelve of them it loses the share costs_seeds of its seeds, and with more than it bears it withers in overrun_in seconds. Without this section there are none.",
     "wild": 3,
     "doubles_in": 120.0,
     "drop_in": 90.0,
     "guards": 2,
     "eaten": 0.35,
     "bears": 20,
-    "withers_in": 240.0,
+    "overrun_in": 240.0,
     "costs_seeds": 0.42,
     "hunters_every": 45.0
   },

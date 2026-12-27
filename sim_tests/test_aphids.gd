@@ -23,7 +23,7 @@ func before_each():
 	tuning["nestwork"]["haul_chance"] = 0.0
 	tuning["climbing"]["fetchers"] = 0
 	tuning["foods"]["starting_meat"] = 40
-	tuning["aphids"].merge({"wild": 0, "doubles_in": 120.0, "drop_in": 90.0, "guards": 2, "eaten": 0.0, "bears": 20, "withers_in": 60.0, "costs_seeds": 0.42, "hunters_every": 0.0}, true)
+	tuning["aphids"].merge({"wild": 0, "doubles_in": 120.0, "drop_in": 90.0, "guards": 2, "eaten": 0.0, "bears": 20, "overrun_in": 60.0, "costs_seeds": 0.42, "hunters_every": 0.0}, true)
 	for section: String in ["paving", "trees", "resin", "nectar"]:
 		tuning.erase(section)
 	_build()
@@ -124,7 +124,7 @@ func test_there_are_twice_as_many_after_a_while_but_never_too_many():
 	var herd := _herd(_plant(Plant.Species.SUNFLOWER), 3.0)
 	_wait(120.0)
 	assert_between(herd.count, 5.2, 6.0, "a little fewer than twice as many, because it gets fuller")
-	aphids.withers_in = 1e6
+	aphids.overrun_in = 1e6
 	aphids.doubles_in = 5.0
 	_wait(120.0)
 	assert_between(herd.count, 24.0, 30.0)

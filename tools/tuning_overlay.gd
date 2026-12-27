@@ -467,7 +467,7 @@ const SLIDERS := {
 		],
 		"aphids' harm": [
 			["aphids", "bears", 2, 60, 1, ""],
-			["aphids", "withers_in", 30.0, 1200.0, 30.0, " s"],
+			["aphids", "overrun_in", 30.0, 1200.0, 30.0, " s"],
 			["aphids", "costs_seeds", 0.0, 1.0, 0.02, ""],
 			["aphids", "hunters_every", 0.0, 600.0, 15.0, " s"],
 		],

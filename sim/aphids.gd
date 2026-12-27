@@ -11,7 +11,7 @@ extends RefCounted
 enum Shift { DRINKS, GUARDS, LEAVES }
 
 # The keys this class reads from the "aphids" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["doubles_in", "drop_in", "bears", "withers_in"]
+const ABOVE_ZERO: Array[String] = ["doubles_in", "drop_in", "bears", "overrun_in"]
 const ZERO_OR_MORE: Array[String] = ["wild", "guards", "eaten", "costs_seeds", "hunters_every"]
 # How often herds and eggs are looked after, and how often it is looked for workers who come past a herd, in seconds: they are fast.
 const LOOKS_EVERY := 1.0
@@ -202,7 +202,7 @@ var eaten := 0.0
 # How many a large plant bears, and after how many seconds with too many of them it withers. How many of its seeds it loses to them at the most, as a
 # share, and how often a ladybird comes by, in seconds.
 var bears := 1.0
-var withers_in := 1.0
+var overrun_in := 1.0
 var costs_seeds := 0.0
 var hunters_every := 0.0
 var is_on := false
@@ -378,7 +378,7 @@ func _live(herd: Herd, world: World, year: float, rng: Rng) -> void:
 	herd.count += herd.count * log(2.0) / doubles_in * LOOKS_EVERY * maxf(1.0 - herd.count / (room * NEVER_ABOVE), 0.0)
 	herd.ready = minf(herd.ready + herd.count * LOOKS_EVERY / drop_in, floorf(herd.count))
 	if herd.count > room:
-		plant.sucked += LOOKS_EVERY / withers_in + LOOKS_EVERY / Plants.SUCKED_FOR
+		plant.sucked += LOOKS_EVERY / overrun_in + LOOKS_EVERY / Plants.SUCKED_FOR
 		plant.is_dying = plant.is_dying or plant.sucked >= 1.0
 	if herd.count > room * FLY_FROM:
 		herd.until_flight -= LOOKS_EVERY

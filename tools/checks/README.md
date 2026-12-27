@@ -13,7 +13,8 @@ Otherwise it gets the start picture, and writes a colony to `user://`.
 
 Most of the balance numbers in `DESIGN.md` §15.2 to §15.4 were measured with these, so later
 ones can only be compared if they come from here too. When a change to the game breaks one
-of the scripts, mend it along with the change: some fail without saying so.
+of the scripts, mend it along with the change. A touch check that breaks off in the middle has
+"0 failed" as well, so `touch.sh` says "BROKEN" then, and shows the script error.
 
 ## Setting up
 

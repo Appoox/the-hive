@@ -303,6 +303,7 @@ func _values():
 		"alarm_diffusion_rate": func(): return _driver.world.nest.alarm_scent._share * 4.0 / 0.1,
 		"alarm_wisp_opacity": func(): return _view._alarm_overlays[0].wisp_opacity,
 		"roused_time": func(): return _driver.world.defence().roused_time,
+		"buzz": func(): return _view._buzz.strength,
 		"soldier_heal_time": func(): return _driver.world.defence().heal_time,
 		"soldier_ratio_most": func(): return _driver.world.colony.soldier_ratio_most,
 		"soldier_health": func(): return _driver.world.raids().soldier_health,
@@ -339,6 +340,12 @@ func _values():
 		users[name] = func(): return float(_driver.world.sharing().get(name))
 	for name in Climbing.ABOVE_ZERO + Climbing.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.climbing().get(name))
+	for name in Cutting.ABOVE_ZERO + Cutting.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.cutting().get(name))
+	for name in Nectar.ABOVE_ZERO:
+		users[name] = func(): return float(_driver.world.nectar().get(name))
+	for name in Aphids.ABOVE_ZERO + Aphids.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.aphids().get(name))
 	for name in ["crown", "falls_near", "shade", "leaves_far"]:
 		users[name] = func(): return float(_driver.world.surface.get(name))
 	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:
@@ -364,9 +371,11 @@ func _values():
 			n += 1
 			var was: float = users[slider.value_name].call()
 			if absf(was - slider.file_value) > 1e-3: wrong.append("%s started at %s" % [slider.value_name, was])
-			await _pull(slider, 90.0)
+			# At least one step, and the other way if it is at its end already.
+			var way := -1.0 if slider.file_value >= slider.highest else 1.0
+			await _pull(slider, way * maxf(90.0, slider.step / (slider.highest - slider.lowest) * slider._track_length() * 1.2))
 			var now: float = users[slider.value_name].call()
-			if slider.value <= slider.file_value or absf(now - slider.value) > 1e-3 * maxf(1.0, slider.value): wrong.append("%s shows %s, in force %s" % [slider.value_name, slider.value, now])
+			if (slider.value - slider.file_value) * way <= 0.0 or absf(now - slider.value) > 1e-3 * maxf(1.0, slider.value): wrong.append("%s shows %s, in force %s" % [slider.value_name, slider.value, now])
 			if float(JSON.stringify(slider.value)) != slider.value: wrong.append("%s is %s" % [slider.value_name, var_to_str(slider.value)])
 	_ok("all %d of them" % n, wrong.is_empty() and n == users.size() and n > 45, wrong)
 	var text := JSON.stringify(_overlay._changes(), "  ", false)
