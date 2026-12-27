@@ -99,6 +99,7 @@ static func _classes() -> Dictionary:
 		"Plug": [Closing.Plug, [Vector2.ZERO, Vector2.RIGHT, 1.0, 0.0]],
 		"Rng": [Rng, [0]],
 		"Chronicle": [Chronicle, []],
+		"Choice": [Choice, []],
 	}
 
 

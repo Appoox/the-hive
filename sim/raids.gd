@@ -97,6 +97,8 @@ const OUT_FASTER := 1.5
 const SMELLS_FROM := 3
 const NOTICED := 0.1
 
+# Whether there are worms in this game at all (Choice).
+var comes := true
 var worm: Worm
 # Seconds until the next one comes, while there is none. And how many have come so far.
 var next_in: float
@@ -245,7 +247,7 @@ func _vigour() -> float:
 
 # Lets the next worm come now, if there is none. A hungry one that is in the ground comes first.
 func send(world: World, rng: Rng) -> void:
-	if worm != null:
+	if worm != null or not comes:
 		return
 	if hungry != null:
 		worm = hungry
@@ -308,6 +310,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 
 func _go_on(world: World, dt: float, rng: Rng) -> void:
+	if worm == null and not comes:
+		return
 	if worm == null:
 		# The first one comes when it is due, by day or by night, and so does a hungry one.
 		# And in winter none does.

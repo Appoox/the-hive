@@ -90,8 +90,10 @@ var _is_held := false
 # the wrong speed, where feel would be tuned against the wrong numbers. The
 # rate is a project setting (DESIGN.md §2.6); game/ checks it here because the
 # sim knows nothing of the engine.
-func start(nest_map: Dictionary, tuning: Dictionary) -> bool:
-	return _run(Kin.of(World.from_dict(nest_map, tuning), tuning))
+#
+# `whats_in` is what the player has chosen to be in this game (Choice), or null for everything.
+func start(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> bool:
+	return _run(Kin.of(World.from_dict(nest_map, tuning, whats_in), tuning))
 
 
 # Goes on with a family that was kept (ColonyFile), with the numbers of today's tuning.json.

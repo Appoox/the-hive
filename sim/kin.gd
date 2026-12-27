@@ -57,7 +57,7 @@ func retune(tuning: Dictionary) -> bool:
 
 
 func _take(tuning: Dictionary) -> void:
-	_tuning = tuning.duplicate(true)
+	_tuning = worlds[0].choice.applied_to(tuning).duplicate(true)
 	var own: Dictionary = _tuning.get("kin", {})
 	for i in range(worlds.size()):
 		worlds[i].kin_side = side_from(i)
@@ -126,7 +126,7 @@ func _found() -> void:
 			if tuning[start][section] is Dictionary and tuning.has(section):
 				tuning[section].merge(tuning[start][section], true)
 	tuning["sim"]["default_seed"] = mother.world_seed + NEXT_SEED
-	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning)
+	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning, mother.choice)
 	if daughter == null:
 		return  # It has been reported.
 	daughter.daytime.hour = mother.daytime.hour

@@ -57,6 +57,8 @@ var flown := 0
 var kin_side := 1
 # What will be told about it when it is over.
 var chronicle := Chronicle.new()
+# What is in this game. That stays as it is until the end.
+var choice := Choice.new()
 
 var _movement: Movement
 var _foraging: Foraging
@@ -100,7 +102,11 @@ var _next_ant_id := 0
 # sim/ never reads files (CLAUDE.md hard rule 1), so game/ or a test parses
 # them and passes them in; this never reads the "presentation" and "input" sections.
 # Returns null after push_error if anything is missing or malformed.
-static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
+#
+# `whats_in` is what the player has chosen to be in this game. Without it that is everything.
+static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> World:
+	if whats_in != null:
+		tuning = whats_in.applied_to(tuning)
 	for key in PLACES:
 		if not _has_place(nest_map, key):
 			return null
@@ -108,6 +114,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	if not _is_sim_tuning_valid(sim_tuning):
 		return null
 	var world := World.new()
+	if whats_in != null:
+		world.choice = whats_in
 	world.tick_hz = int(sim_tuning["tick_hz"])
 	world.tick_seconds = 1.0 / world.tick_hz
 	world.world_seed = int(sim_tuning["default_seed"])
@@ -139,6 +147,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary) -> World:
 	world._swarming = Swarming.new()
 	world._alarm = Alarm.from_dict(pheromone_tuning)
 	world._raids = Raids.from_dict(tuning.get("worm", {}), tuning.get("combat", {}))
+	if world._raids != null:
+		world._raids.comes = world.choice.has(Choice.Of.WORM)
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
 	world._messenger = Messenger.from_dict(tuning.get("combat", {})) if world._defence != null else null
 	world._closing = Closing.from_dict(tuning["nestwork"])
@@ -389,6 +399,7 @@ func tick(input: TickInput) -> void:
 #
 # From then on the run is no longer its seed and inputs alone (DESIGN.md §3.2).
 func retune(tuning: Dictionary) -> bool:
+	tuning = choice.applied_to(tuning)
 	var sim_tuning: Dictionary = tuning.get("sim", {})
 	if float(sim_tuning.get("tick_hz", tick_hz)) != tick_hz \
 			or float(sim_tuning.get("default_seed", world_seed)) != world_seed:
@@ -923,6 +934,8 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 	if colony.is_queen_dead:
 		return null
 	queen.reserve -= tick_seconds * _seasons.hunger(false)
+	if not choice.has(Choice.Of.HUNGRY_QUEEN):
+		queen.reserve = maxf(queen.reserve, tick_seconds)  # She is as hungry as she can be, and lives on.
 	if queen.reserve <= 0.0:
 		colony.lose_queen()
 		report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
