@@ -30,6 +30,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | `game/pictures/needles.png` | 1024 × 1024 | Needles that lie under the pine |
 | `game/pictures/wounds.png` | 512 × 512 | What has hurt the bark of the pine, each 256 × 256: a broken branch above, beetle holes below. Those on the left are for a pine in the north, where resin runs down, and those on the right for one in the south |
 | `game/pictures/pebbles.png` | 512 × 512 | Sixteen small stones, each 128 × 128, for the hills around the entrances |
+| `game/pictures/thatch.png` | 1024 × 1024 | What roofs are made of, each 256 × 256, with the lower end of the hill to the right. First row: a few needles, four times. Second: leaves that have fallen. Third: pieces cut out of leaves, with their round side down. Fourth: needles that lie over the hole, any way round. How large each is drawn is in `game/surface_view/roof_renderer.gd` |
 | `game/pictures/aphids.png` | 1024 × 1024 | Aphids and those who eat them, each 256 × 256, looking to the right. First row: a green aphid from the side, the same with its hind part up, and twice from above. Second: a ladybird from the side, from above, and flying. Third: its larva from the side and from above, and aphids' eggs, twice. Fourth: the same as the first with a black aphid. Whoever is seen from the side stands with its feet 26 above the lower edge of its cell. How large each is drawn is in `game/aphid_pictures.gd` |
 | `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
 | `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
@@ -40,7 +41,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
 2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
 3. Commit the `.png` together with its `.import`.
-4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds` or `aphids` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids` or `thatch` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
 **Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
 
@@ -110,6 +111,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | Plants from the side, while your ant is up on one | The same pictures out of `plants.png`. Where each leaf is, and how high: `sim/limbs.gd`. How the view leans over: `game/nest_view/leaning.gd` | The sky: `sky_colour`, paler toward the horizon |
 | Seeds that fall | `game/surface_view/fall_renderer.gd`, out of `food.png` | In the picture |
 | Drops of nectar, and those of aphids | `game/drop_texture.gd` | In the file |
+| The roof over a hill, from above and in the cut of the nest | `thatch.png`. How the pieces lie over each other: `game/surface_view/roof_renderer.gd` | In the picture |
 | Aphids, ladybirds, their larvae, and aphids' eggs | `aphids.png`. How they sit on a stem: `game/surface_view/herd_shape.gd` | In the picture |
 | What is left of plants that have been cut, notches, half-moons, and stumps | `game/cut_shapes.gd` cuts it out of `plants.png`. **It goes by how wide each leaf is painted:** if yours have another shape, change `LEAF_EDGES` in `sim/limbs.gd` too | The fresh edges: `FRESH_EDGE` in `game/surface_view/plant_renderer.gd` |
 | Pieces that have been cut off: on the ground, in the air, and over an ant like a sail | `game/surface_view/snippet_renderer.gd` and `game/ant_renderer.gd`, out of `plants.png` | The same |

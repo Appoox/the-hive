@@ -261,7 +261,7 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 - [x] Item 12 — climbing plants, all twelve of them, seen from the side: up the stem, along the leaves and below them, for ripe seeds that you and workers carry down or let fall (`sim/climbing.gd`, `sim/limbs.gd`, `game/nest_view/leaning.gd`, `DESIGN.md` §10.10). With it, by what was said while playing: ants that let go of a ceiling and fall (`DESIGN.md` §6.1), and sweet food that others come for (`sim/sharing.gd`, §8.8)
 - [x] Item 13 — cutting plants as real ants do: an arc of the thumb takes a half-moon out of a leaf, strokes gnaw through a stem until the plant falls over, with a buzz and sweet sap (`sim/cutting.gd`, `game/cut_shapes.gd`, `game/buzz.gd`, `DESIGN.md` §10.11)
 - [x] Item 14 — nectar on leaves and stems (`sim/nectar.gd`, `DESIGN.md` §10.12), and aphids: herds that workers tap for sweet drops and guard, ladybirds and larvae that eat them, one that you carry to another plant, eggs that are kept in the nest over the winter, and plants that suffer from them (`sim/aphids.gd`, `game/surface_view/herd_shape.gd`, §10.13)
-- [ ] Item 15 — a roof for the hill, of needles, fallen leaves and what is cut
+- [x] Item 15 — a roof for the hill, of needles, fallen leaves and what is cut, which workers lay: it keeps rain and cold out, is covered at night, and warms the larvae right below, so that it can pay off to move the brood up there (`sim/roof.gd`, `game/surface_view/roof_renderer.gd`, `DESIGN.md` §4.10). With it, worms whose strength is up to chance (`sim/raids.gd`, §9)
 - [ ] Item 16 — a third way to begin, where you choose what is in the game
 - [ ] Item 17 — play it
 

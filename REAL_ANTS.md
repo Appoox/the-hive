@@ -57,6 +57,9 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Walls that are coated with clay | Leaf-cutting ant *Atta vollenweideri*: [coats loose, sandy walls with clay that it is offered](https://link.springer.com/article/10.1007/s10905-011-9290-8), in a lab | It holds up worms, and keeps water out |
 | Resin in the store | Wood ant *Formica paralugubris*: drops of it among the needles of its nest [keep bacteria and fungus down](https://pmc.ncbi.nlm.nih.gov/articles/PMC2275180) | It keeps food good. The real ones bring it by themselves, and ours only along your trail |
 | Resin comes only from wounds in the bark | Pines, not ants: they keep it under pressure in ducts in their wood, and [these carry it to a wound](https://research.fs.usda.gov/treesearch/50793) | A wound of ours bleeds for a season |
+| A roof of needles and leaves over the hill | Red wood ant, *Formica rufa*, and its kin: [pine needles, small twigs, dry grass, which shed the rain like an umbrella and catch the sun](https://cairngorms.co.uk/uploads/documents/CNPA2021-Guide-to-Wood-Ants-of-UK.pdf), [with small stones in between](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | Stones lie at the foot of the hill. Leaves that somebody has cut do as well |
+| The holes in it are covered and uncovered | Wood ants: [open and close them to keep the nest warm and dry](https://cairngorms.co.uk/uploads/documents/CNPA2021-Guide-to-Wood-Ants-of-UK.pdf) | At night, in the rain and in winter |
+| Larvae grow faster in the warmth below | Wood ants: [the warmth is crucial for the brood](https://cairngorms.co.uk/uploads/documents/CNPA2021-Guide-to-Wood-Ants-of-UK.pdf). The red imported fire ant and harvester ants of the genus *Pogonomyrmex* [move their brood to where it is warm](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | You choose the chamber. Of the colony nobody does so by itself |
 
 ### Finding the way
 
@@ -164,7 +167,6 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | What | The real one | What will be ours |
 |---|---|---|
-| **A roof of plant pieces** on the hill | Thatching ant: [its hills are made of them](https://animaldiversity.org/accounts/Formica_obscuripes/). Wood ants' hills [hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) | That it keeps rain out is our guess |
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
 | **Strangers that smell wrong** (v0.12) | Ants [know their own by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487) | The rivals look like yours, and one tells them apart by their smell |
 | **The rival colony** (v0.12) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
@@ -188,11 +190,10 @@ What that means for the game is still to be decided.
 
 ### What else ants build with
 
-Asked about on 26 December 2026. Ours use small stones, clay and resin now, besides the earth that they dig out (§2, "What they build with"), and a roof of plant pieces is decided. The rest is here to choose from.
+Asked about on 26 December 2026. Ours use small stones, clay, resin, needles and leaves now, besides the earth that they dig out (§2, "What they build with"). The rest is here to choose from.
 
 | Ant | Material | What for |
 |---|---|---|
-| Wood ants, thatching ant | Needles, twigs and stalks | [Hold warmth while they are dry](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962001) |
 | Jet ant, *Lasius fuliginosus* | Cardboard from crumbs of wood, spit and honeydew | [The walls of its nest, inside hollow trees](https://link.springer.com/article/10.1007/s13592-023-01037-5) |
 | Weaver ants, *Oecophylla* | Living leaves, glued with silk from their larvae | [Nests up in the trees](https://en.wikipedia.org/wiki/Weaver_ant) |
 | Carpenter ants, *Camponotus* | None: they [hollow out wood, and do not eat it](https://ohioline.osu.edu/factsheet/hyg-2063) | Galleries inside a trunk |
