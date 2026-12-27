@@ -26,6 +26,8 @@ var is_up := false
 var high := 0.0
 var ahead := Vector3.RIGHT
 var up := Vector3(0.0, 0.0, 1.0)
+# How high up in the air it is, in tiles (Swarming).
+var altitude := 0.0
 
 
 static func of(ant: Ant) -> AntPose:
@@ -36,6 +38,7 @@ static func of(ant: Ant) -> AntPose:
 	pose.facing = ant.facing()
 	pose.height = ant.height()
 	pose.bearing = ant.bearing
+	pose.altitude = ant.altitude
 	if ant.plant_id >= 0:
 		pose.is_up = true
 		pose.high = ant.perch.z
@@ -62,6 +65,7 @@ func blended_to(next: AntPose, weight: float) -> AntPose:
 	pose.bearing = lerp_angle(bearing, next.bearing, weight)
 	pose.is_up = next.is_up
 	pose.high = lerpf(high, next.high, weight)
+	pose.altitude = lerpf(altitude, next.altitude, weight)
 	pose.ahead = next.ahead
 	pose.up = next.up
 	if is_up and next.is_up and (ahead.dot(next.ahead) < 0.9999 or up.dot(next.up) < 0.9999):

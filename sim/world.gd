@@ -303,7 +303,7 @@ static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = nu
 func break_ground(queen: Ant) -> void:
 	var entrance := nest.entrances[0]
 	surface.is_wild = false
-	surface.nest_at = queen.position
+	surface.nest_at = founding.broken_at if founding.is_at_loose_ground(queen) else queen.position
 	entrance.is_fallen_in = false
 	surface.put_on_the_ground(entrance)
 	var depth := 0.0
@@ -486,6 +486,8 @@ func tick(input: TickInput) -> void:
 	_brood.update(self, tick_seconds)
 	_wintering.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
+	if input.send_queen and _swarming.can_send(self):
+		_send_young_queen()
 	_swarming.update(self, tick_seconds, _rng)
 	if founding != null:
 		founding.update(self, tick_seconds, _rng)
@@ -731,7 +733,7 @@ func deed() -> Handling.Deed:
 func closing_share() -> float:
 	var ant := find_ant(possessed_id)
 	if ant != null and founding != null:
-		return (founding.broken if ant.is_wingless else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
+		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
 	return _closing.share_done(ant, self) if ant != null else 0.0
 
 
@@ -960,6 +962,15 @@ func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	if possessed_id < 0 and caste == Ant.Caste.WORKER:
 		possessed_id = ant.id
 	return ant
+
+
+# A young queen comes out on the hill at once, whatever the weather, for trying things out (tools/colony_overlay.gd).
+func _send_young_queen() -> void:
+	var entrance := nest.entrances[0]
+	var queen := _add_colony_ant(Ant.Caste.WINGED, nest.granary)
+	queen.entrance_id = entrance.id
+	go_out(queen)
+	_swarming.waits = _swarming.waits_for
 
 
 # What an ant does where it has got to (NestSim.update_ants). At an entrance it goes
@@ -1198,7 +1209,6 @@ func welcome(ant: Ant, place: Vector2, larva: Colony.Larva) -> void:
 
 # A bird has caught the young queen, or strangers have killed her. Nothing is left of her.
 func lose_young_queen(queen: Ant) -> void:
-	queens_lost += 1
 	_die(queen, true)
 
 
@@ -1229,6 +1239,8 @@ func _die(ant: Ant, is_eaten := false) -> void:
 	_paving.let_go(ant, self)
 	_resin.let_go(ant, self)
 	scenes[ant.scene_id].ants.erase(ant)
+	if ant.caste == Ant.Caste.WINGED and ant.mated >= 1.0:
+		queens_lost += 1  # She had set out already, so the next one flies only in another year (Kin).
 	if colony.crumbs_per_dead_ant > 0 and not is_eaten and not _waste.is_meat_short(colony):
 		_waste.add_dead(ant, scenes[ant.scene_id], nest)
 	elif colony.crumbs_per_dead_ant > 0 and not is_eaten:

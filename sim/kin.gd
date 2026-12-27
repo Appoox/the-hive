@@ -102,6 +102,7 @@ func tick(input: TickInput) -> void:
 		var told := input if i == here else TickInput.away()
 		told.send_rain = input.send_rain
 		told.send_season = input.send_season
+		told.send_queen = input.send_queen and worlds.size() == 1 and int(_tuning.get("kin", {}).get("queens", 0)) > 0
 		worlds[i].tick(told)
 	for i in range(worlds.size()):
 		if i != here:

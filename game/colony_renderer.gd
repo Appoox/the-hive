@@ -225,10 +225,10 @@ func _heap_on(middle: Vector2) -> PackedVector2Array:
 
 # --- The room there is -------------------------------------------------------
 
-# How high the open space above a place on the floor is, in tiles.
+# How high the open space above a place on the floor is, in tiles. Below a shaft that is open at the top it ends where the sky begins.
 func _height_above(place: Vector2) -> float:
 	var top := place - Vector2(0.0, _step() * 2.0)
-	while not _is_solid(top):
+	while top.y > 0.0 and not _is_solid(top):
 		top.y -= _step()
 	return place.y - top.y
 

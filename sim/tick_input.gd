@@ -38,6 +38,8 @@ var send_worm := false
 # The same for rain, and for the next season.
 var send_rain := false
 var send_season := false
+# And for a young queen who waits on the hill for the player (Swarming).
+var send_queen := false
 # Whether the player has let go of the ant altogether, as when watching the whole
 # colony. Then it lives as any other does, and the rest of this means nothing. A thumb
 # that is merely not on the screen is something else: the ant stands still and waits.

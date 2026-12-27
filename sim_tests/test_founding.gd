@@ -20,7 +20,7 @@ func before_each():
 	tuning["day"]["night_share"] = 0.0
 	tuning["weather"]["first_rain"] = 1e9
 	tuning["flight"].merge({"bird_every": 0.0, "flies_at": 11.0}, true)
-	tuning["founding"].merge({"hunters": 0, "hunters_after": 1.0, "stranger_pace": 0.6, "hunters_bite": 0.12, "breaks_in": 2.0, "queen_body": 24, "first_eggs_take": 10.0,
+	tuning["founding"].merge({"hunters": 0, "hunters_after": 1.0, "stranger_pace": 0.6, "hunters_bite": 0.12, "breaks_in": 2.0, "rich_softer": 0.0, "queen_body": 24, "first_eggs_take": 10.0,
 		"first_meals": 3, "meal_keeps": 10.0, "goes_without": 15.0, "first_pupae_take": 10.0, "settled_width": 10.5, "settled_food": 12.0, "settled_meat": 14.0,
 		"settled_brood": 4}, true)
 	_build()
@@ -150,6 +150,34 @@ func test_wet_ground_gives_way_sooner():
 	assert_eq(queen.scene_id, kin.world().nest.id)
 
 
+func test_rich_ground_is_softer():
+	tuning["founding"]["rich_softer"] = 0.5
+	_build()
+	_landed()
+	var land := kin.world()
+	var soil := land.surface.plants.soil
+	soil.richness.fill(0.0)
+	assert_almost_eq(land.founding.takes_to_break(queen.position, land), 2.0, 1e-4)
+	soil.richness.fill(1.0)
+	assert_almost_eq(land.founding.takes_to_break(queen.position, land), 1.0, 1e-4)
+
+
+func test_if_she_runs_off_she_begins_anew_somewhere_else():
+	_landed()
+	var land := kin.world()
+	land.founding.shed_wings(queen, land)
+	_hold(1.0)
+	var at := queen.position
+	assert_almost_eq(land.closing_share(), 0.5, 0.06)
+	queen.position = _room_near(at + Vector2(4.0, 0.0))
+	assert_eq(land.closing_share(), 0.0)
+	queen.position = at
+	assert_almost_eq(land.closing_share(), 0.5, 0.06, "it waits for her")
+	queen.position = _room_near(at + Vector2(4.0, 0.0))
+	_hold(0.5)
+	assert_almost_eq(land.closing_share(), 0.25, 0.06)
+
+
 func test_there_has_to_be_room_for_a_nest():
 	_landed()
 	var surface := kin.world().surface
@@ -194,6 +222,7 @@ func test_she_can_run_away_from_them_and_below_the_ground_they_lose_her():
 	assert_gt(land.founding.health, 0.5)
 	queen.position = _room_near(queen.position)
 	land.founding.shed_wings(queen, land)
+	land.founding.broken_at = queen.position
 	land.founding.broken = 0.99
 	_hold(0.2)
 	assert_eq(queen.scene_id, land.nest.id)
@@ -234,7 +263,7 @@ func test_she_raises_her_first_workers_and_the_player_goes_on_as_one():
 	founder.run(300.0)
 	assert_eq(kin.here, 1)
 	var land := kin.world()
-	assert_null(land.founding, "it is a nest like any other now: %s" % [founder.log])
+	assert_null(land.founding, "it is a nest like any other now: %s" % [founder.did])
 	var ants := land.living_ants()
 	assert_eq(ants.size(), 6)
 	for ant in ants:
@@ -295,6 +324,15 @@ func test_every_egg_and_every_meal_costs_her_something():
 	_hold(0.05)
 	assert_eq(land.founding.body_left, 20.0)
 	assert_eq(land.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_FED).size(), 1)
+
+
+func test_one_sees_when_there_are_too_many():
+	_shut_in(6)
+	var land := kin.world()
+	assert_false(land.founding.is_short(land), "24 are enough for six eggs with three meals each")
+	_hold(0.05)
+	assert_eq(land.colony.larvae.size(), 7)
+	assert_true(land.founding.is_short(land))
 
 
 func test_a_larva_that_gets_nothing_dies_and_is_a_meal_for_the_others():

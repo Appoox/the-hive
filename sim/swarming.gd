@@ -150,6 +150,11 @@ func offered(world: World) -> Ant:
 	return null
 
 
+# Whether one can be sent out for trying things out: there is none yet.
+func can_send(world: World) -> bool:
+	return is_on and world.founding == null and not world.living_ants().any(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED)
+
+
 # What the button does for a young queen by the player's thumb, until she is on ground of her own (Founding).
 func deed_for(ant: Ant, world: World) -> Handling.Deed:
 	if ant.altitude > 0.0:

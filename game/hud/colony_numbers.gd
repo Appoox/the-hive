@@ -26,6 +26,8 @@ const NEXT_GAP := 42.0
 const FONT_SIZE := 40
 # Room for so many digits, so that nothing moves about while the numbers change.
 const DIGITS := 3
+# While a young queen founds a nest there are only two: what she has left to give, and her brood.
+const FOUNDER_NUMBERS := 2
 # How far the sky is from what the ant carries.
 const SKY_GAP := 30.0
 # And between that and the sign for the season.
@@ -70,10 +72,11 @@ var has_foods: bool:
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
 # how far the sun or the moon has got, pieces of meat, what kind of crumb the ant has, how thick the clouds are,
 # whether it rains, what season it is, whether it snows, whether the dirt that the ant has is clay, and how many crumbs' worth there is in all
-# crops.
+# crops. And for a young queen how many meals she has left to give, and whether that is not enough for her brood.
 var _said: Array = []
 var _signs := Signs.new()
 var _stiff_sign: ArrayMesh
+var _is_founder := false
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
 var _finger := NOBODY
 var _came_down_at := Vector2.ZERO
@@ -89,10 +92,18 @@ func _ready() -> void:
 	_stiff_sign = AntShape.sign_from_above(SIGN_SIZE * 0.86)
 	_signs.larva_colour = larva_colour
 	_signs.meat_colour = meat_colour
-	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * (5.0 if has_foods else 3.0) + SIGN_SIZE \
-		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
+	fit()
 	driver.ticked.connect(_read)
 	_read()
+
+
+# As long as what it has to say.
+func fit() -> void:
+	_is_founder = driver.world.founding != null
+	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3)
+	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * numbers + (0.0 if _is_founder else SIGN_SIZE) \
+		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
+	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -147,7 +158,8 @@ func _read() -> void:
 		world.colony.is_queen_dead or world.nest.is_nursery_full, world.daytime.is_night(),
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
 		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false,
-		world.crumbs_in_crops()]
+		world.crumbs_in_crops(), floori(world.founding.body_left) if world.founding != null else 0,
+		world.founding != null and world.founding.is_short(world)]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -160,6 +172,15 @@ func _draw() -> void:
 	draw_style_box(strip, Rect2(Vector2.ZERO, size))
 	var step := SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP
 	var middle := Vector2(PADDING + SIGN_SIZE / 2.0, HEIGHT / 2.0)
+	if _is_founder:
+		Signs.draw_drop(self, middle + Vector2(0.0, SIGN_SIZE * 0.17), SIGN_SIZE * 0.27, drop_colour)
+		_draw_number(middle, _said[17], _said[18])
+		middle.x += step
+		_signs.draw_larva(self, middle)
+		_draw_number(middle, _said[2], false)
+		middle.x += step - SIGN_SIZE - SKY_GAP
+		_draw_time(middle)
+		return
 	_signs.draw_crumbs(self, middle)
 	_draw_number(middle, _said[0], _said[4])
 	middle.x += step
@@ -215,6 +236,11 @@ func _draw() -> void:
 		PebblePictures.draw(self, 5, middle, SIGN_SIZE * 0.4)
 	elif _said[3] == Ant.Carried.STICK:
 		LitterRenderer.draw_sign(self, middle, SIGN_SIZE * 0.86, stick_colour)
+	_draw_time(middle)
+
+
+# What time of the day and of the year it is, to the right of this.
+func _draw_time(middle: Vector2) -> void:
 	if has_days:
 		middle.x += SIGN_SIZE + SKY_GAP
 		_signs.draw_sky(self, middle, _said[7], _said[8])

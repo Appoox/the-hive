@@ -404,7 +404,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 # enough, and for a soldier the nearest worker. That has a button of its own (CasteButton). Whoever
 # has something in its jaws is left alone, the player's ant as well.
 func other_to_go_on_as(ant: Ant, world: World) -> Ant:
-	if ant.carried != Ant.Carried.NOTHING:
+	if ant.carried != Ant.Carried.NOTHING or ant.altitude > 0.0:
 		return null
 	var caste := Ant.Caste.SOLDIER if ant.caste == Ant.Caste.WORKER else Ant.Caste.WORKER
 	return SpatialIndex.nearest_of(world.scenes[ant.scene_id].ants, ant.position, go_on_reach,

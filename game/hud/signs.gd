@@ -31,6 +31,9 @@ const SPROUT_COLOUR := Color(0.55, 0.82, 0.35)
 const FLOWER_COLOUR := Color(0.98, 0.97, 0.93)
 const RED_LEAF_COLOUR := Color(0.9, 0.42, 0.16)
 const SNOW_COLOUR := Color(0.86, 0.95, 1.0)
+# A young queen seen from above, who faces up: her wings, as [where they grow, which way and how long they are, and half how wide], in lengths of her body.
+const YOUNG_WINGS: Array[Array] = [[Vector2(0.0, -0.12), Vector2(0.62, 0.42), 0.15], [Vector2(0.0, -0.05), Vector2(0.4, 0.56), 0.11]]
+const WING_COLOUR := Color(0.88, 0.94, 1.0, 0.72)
 # The sun and the moon.
 const SKY_RADIUS := 9.5
 const SUN_COLOUR := Color(1.0, 0.83, 0.36)
@@ -43,6 +46,8 @@ var worm_colour := Color.WHITE
 var queen_colour := Color.WHITE
 
 var _ant := AntShape.sign_from_above(SIZE)
+var _young_queen: ArrayMesh
+var _young_queen_length := 0.0
 var _larva: ArrayMesh
 
 
@@ -209,6 +214,32 @@ func draw_worm(canvas: CanvasItem, middle: Vector2, is_killed: bool) -> void:
 func draw_queen(canvas: CanvasItem, middle: Vector2) -> void:
 	for part: Array in [[Vector2(-9.0, 0.0), Vector2(15.0, 9.5)], [Vector2(10.0, 0.0), Vector2(8.0, 5.5)], [Vector2(21.0, 0.0), Vector2(5.0, 4.5)]]:
 		canvas.draw_colored_polygon(AntShape.ellipse(middle + part[0], part[1]), queen_colour)
+
+
+# A young queen with her wings spread, so long without her feelers. With `wings` at 0 she has none.
+func draw_young_queen(canvas: CanvasItem, middle: Vector2, length: float, colour: Color, wings := 1.0) -> void:
+	if _young_queen == null or _young_queen_length != length:
+		_young_queen_length = length
+		_young_queen = AntShape.sign_from_above(length)
+	if wings > 0.0:
+		for wing: Array in YOUNG_WINGS:
+			for side: float in [-1.0, 1.0]:
+				var way := Vector2(wing[1].x * side, wing[1].y) * length * 0.86
+				draw_wing(canvas, middle + wing[0] * length, way.normalized(), way.length(), wing[2] * length, wings)
+	canvas.draw_mesh(_young_queen, null, Transform2D(-PI / 2.0, middle), colour)
+
+
+# One wing of an ant, from where it grows this way, so long and half so wide, with the vein along its front.
+static func draw_wing(canvas: CanvasItem, from: Vector2, way: Vector2, length: float, wide: float, opacity := 1.0) -> void:
+	var outline := PackedVector2Array()
+	for i in range(28):
+		var share := i / 14.0 if i <= 14 else 2.0 - i / 14.0
+		# Narrow where it grows, and widest near its round tip.
+		outline.append(from + way * length * share + way.orthogonal() * (1.0 if i <= 14 else -1.0) * wide * pow(share, 0.6) * sqrt(maxf(1.0 - pow(share, 7.0), 0.0)))
+	var colour := Color(WING_COLOUR, WING_COLOUR.a * opacity)
+	canvas.draw_colored_polygon(outline, colour)
+	outline.append(outline[0])
+	canvas.draw_polyline(outline, Color(colour.darkened(0.45), opacity * 0.8), maxf(length * 0.02, 1.0), true)
 
 
 func draw_cross(canvas: CanvasItem, middle: Vector2) -> void:

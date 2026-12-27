@@ -37,4 +37,7 @@ func run() -> void:
 	ok(ant.carried == Ant.Carried.FOOD and heap._flights.is_empty() and ant.load_kind == Crumb.Kind.BERRY, "and it has it: the berry, because that is fresh", ant.load_kind)
 	put(ant, nest.granary + Vector2(3.4, -1.2)); view._camera.jump(); await frames(20); touch(true); await strip("dropped", 7, 4, Vector2i(130, 120)); touch(false); await frames(20)
 	ok(nest.loose_crumbs.size() == 1 and nest.loose_kinds[0] == Crumb.Kind.BERRY and absf(nest.loose_crumbs[0].y - nest.floor_below(ant.position + ant.normal * 0.3).y) < 0.1, "from the ceiling it falls to the floor", nest.loose_crumbs)
+	print("--- a shaft straight up from the store"); var up := nest.granary.y
+	while up > -0.5: nest.terrain.hollow_out(Vector2(nest.granary.x, up), 0.5); up -= 0.3
+	await frames(5); ok(heap._height_above(nest.floor_below(nest.granary)) < nest.granary.y + 2.0 and heap._places[0].size() > 0, "the heap ends where the sky begins", heap._height_above(nest.floor_below(nest.granary)))
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)

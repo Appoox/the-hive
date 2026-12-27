@@ -50,6 +50,9 @@ var _is_going_on := false
 var _is_worm_due := false
 var _is_rain_due := false
 var _is_season_due := false
+var _is_queen_due := false
+# Whether the button with the wings has been tapped since then (WingsButton).
+var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
 # And how far it has gone round in an arc on a leaf, in radians.
@@ -165,6 +168,11 @@ func go_on() -> void:
 	_is_going_on = true
 
 
+# The player goes on as the young queen who waits on the hill.
+func fly() -> void:
+	_is_flight_due = true
+
+
 func send_worm() -> void:
 	_is_worm_due = true
 
@@ -175,6 +183,10 @@ func send_rain() -> void:
 
 func send_season() -> void:
 	_is_season_due = true
+
+
+func send_queen() -> void:
+	_is_queen_due = true
 
 
 # What the ant is told on the next tick: what the thumb says, and the buttons. Always a new
@@ -192,12 +204,16 @@ func _next_input() -> TickInput:
 	next.send_worm = _is_worm_due
 	next.send_rain = _is_rain_due
 	next.send_season = _is_season_due
+	next.send_queen = _is_queen_due
+	next.fly = _is_flight_due
 	_has_acted = false
 	_is_alarm_due = false
 	_is_going_on = false
 	_is_worm_due = false
 	_is_rain_due = false
 	_is_season_due = false
+	_is_queen_due = false
+	_is_flight_due = false
 	return next
 
 
@@ -243,6 +259,8 @@ func _physics_process(_delta: float) -> void:
 	if speed <= FASTEST_BLENDED:
 		for scene_sim in world.scenes:
 			for ant in scene_sim.ants:
+				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
+			for ant in scene_sim.strangers:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 	_previous_poses = poses
 	_is_held = false

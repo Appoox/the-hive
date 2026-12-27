@@ -10,8 +10,10 @@ var kin: Kin
 var eggs := 5
 var lands_at := Vector2(30.0, 40.0)
 # What she has done so far, with the second when, for whoever wants to know.
-var log: Array[String] = []
+var did: Array[String] = []
 var _digs_for := 0
+var _is_deep_enough := false
+var _was_on_floor := false
 var _was_held := false
 var _way := 1.0
 var _last_deed := Handling.Deed.NONE
@@ -24,16 +26,16 @@ func _init(family: Kin) -> void:
 # A young queen who has mated, in the air close to the edge beyond which the other land lies.
 static func at_edge(family: Kin) -> Ant:
 	var world := family.world()
-	var queen := world._add_colony_ant(Ant.Caste.WINGED, world.nest.granary)
-	queen.mated = 1.0
-	world.go_out(queen)
-	world.go_on_as(queen)
-	queen.is_steered = true
+	var flyer := world._add_colony_ant(Ant.Caste.WINGED, world.nest.granary)
+	flyer.mated = 1.0
+	world.go_out(flyer)
+	world.go_on_as(flyer)
+	flyer.is_steered = true
 	var way := family.side_from(family.here)
-	queen.position = Vector2(world.surface.size.x - 6.0 if way > 0 else 6.0, 30.0)
-	queen.bearing = 0.0 if way > 0 else PI
-	world.swarming().take_off(queen, world)
-	return queen
+	flyer.position = Vector2(world.surface.size.x - 6.0 if way > 0 else 6.0, 30.0)
+	flyer.bearing = 0.0 if way > 0 else PI
+	world.swarming().take_off(flyer, world)
+	return flyer
 
 
 func queen() -> Ant:
@@ -58,8 +60,8 @@ func run(seconds: float) -> void:
 
 
 func _note(what: String) -> void:
-	if log.is_empty() or not log[-1].begins_with(what):
-		log.append("%s %.1f" % [what, kin.world().tick_count / 20.0])
+	if did.is_empty() or not did[-1].begins_with(what):
+		did.append("%s %.1f" % [what, kin.world().tick_count / 20.0])
 
 
 func _press(input: TickInput) -> TickInput:
@@ -110,7 +112,8 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 		input.act = true
 		return input
 	if world.colony.larvae.is_empty() and founding.floor_length(she, world) < Founding.FLOOR_TO_LAY + 1.0:
-		if she.position.y < CHAMBER_AT:
+		_is_deep_enough = _is_deep_enough or she.position.y >= CHAMBER_AT
+		if not _is_deep_enough:
 			_note("digs down")
 			# Down the shaft, and on into the ground at its end.
 			if she.normal.y < -0.55 and she.position.y > 1.0:
@@ -120,18 +123,21 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 				input.move = Vector2.DOWN
 			return input
 		_note("widens")
-		if absf(she.normal.x) > 0.6:
+		if she.normal.y < -0.6:
+			_was_on_floor = true
+			input.move = Vector2(_way, 0.0)  # To the wall on that side.
+		elif she.normal.y > 0.5:
+			_was_on_floor = false
+			input.move = Vector2(_way, 0.0)  # Along the ceiling.
+		elif _was_on_floor and she.normal.x * _way < -0.5:
 			input.dig = true
-			input.aim = Vector2(-she.normal.x, 0.0)
+			input.aim = Vector2(_way, 0.0)
 			_digs_for += 1
 			if _digs_for > 70:
-				# On the other side for a while.
 				_digs_for = 0
-				_way = signf(she.normal.x)
-				input.dig = false
-				input.move = Vector2(_way, 0.5)
-			return input
-		input.move = Vector2(_way, 0.2)
+				_way = -_way  # On the other side for a while.
+		else:
+			input.move = Vector2.DOWN
 		return input
 	# The hungriest larva first, and an egg whenever there is nobody to feed.
 	var wanted := world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return world.colony.is_due(larva, Founding.HUNGRY_FROM))
@@ -143,7 +149,7 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 		input.move = Vector2(signf(to), 0.0) if she.normal.y < -0.6 else Vector2(signf(to), 1.0).normalized()
 		_was_held = false
 		return input
-	if world.colony.larvae.size() < eggs and deed == Handling.Deed.LAY_EGG and world.tick_count % 12 == 0 and not log.any(func(line: String) -> bool: return line.begins_with("feeds")):
+	if world.colony.larvae.size() < eggs and deed == Handling.Deed.LAY_EGG and world.tick_count % 12 == 0 and not did.any(func(line: String) -> bool: return line.begins_with("feeds")):
 		_note("lays")
 		_was_held = false
 		return _press(input)

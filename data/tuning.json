@@ -402,12 +402,13 @@
     "bird_catches": 0.8
   },
   "founding": {
-    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). On the ground workers of other colonies hunt her: there are `hunters` of them, they come hunters_after seconds after she has landed, run at stranger_pace times the speed of an ant, and each takes hunters_bite of all that she can take in a second. She breaks the ground open in breaks_in seconds, and sooner when it is wet. Her body is worth queen_body meals. An egg costs one of them and hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there it is as if some days had gone by: all pupae have hatched, the chamber is settled_width tiles wide, and settled_food crumbs, settled_meat pieces of meat and settled_brood larvae lie in it.",
+    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). On the ground workers of other colonies hunt her: there are `hunters` of them, they come hunters_after seconds after she has landed, run at stranger_pace times the speed of an ant, and each takes hunters_bite of all that she can take in a second. She breaks the ground open in breaks_in seconds, by up to rich_softer as a share sooner where it is rich and dark, and sooner when it is wet. Her body is worth queen_body meals. An egg costs one of them and hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there it is as if some days had gone by: all pupae have hatched, the chamber is settled_width tiles wide, and settled_food crumbs, settled_meat pieces of meat and settled_brood larvae lie in it.",
     "hunters": 4,
-    "hunters_after": 3.0,
-    "stranger_pace": 0.6,
-    "hunters_bite": 0.12,
-    "breaks_in": 3.0,
+    "hunters_after": 2.0,
+    "stranger_pace": 0.7,
+    "hunters_bite": 0.08,
+    "breaks_in": 5.0,
+    "rich_softer": 0.6,
     "queen_body": 24,
     "first_eggs_take": 18.0,
     "first_meals": 3,

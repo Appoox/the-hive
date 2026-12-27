@@ -97,6 +97,17 @@ var _stroke_from := Vector2.ZERO
 var _is_stroke_made := false
 
 
+# The thumb that has been steering stays down while everything that is shown is built anew (NestView._show_other_nest). This one goes on where that one was.
+func go_on_from(before: ThumbInput) -> void:
+	if before._gesture != Gesture.DRAG:
+		return
+	_gesture = Gesture.DRAG
+	_pointer = before._pointer
+	_centre = before._centre
+	_drag = before._drag
+	_tell_driver()
+
+
 # Unhandled, so that anything on top of the game, such as the sliders of the
 # tuning overlay (§15 item 12), gets a touch first, and moving a slider does
 # not also steer the ant.

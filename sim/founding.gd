@@ -10,11 +10,11 @@ extends RefCounted
 # The keys this class reads from the "founding" section of data/tuning.json: those that must be above 0, those that may be 0 too, and those that are whole
 # numbers.
 const ABOVE_ZERO: Array[String] = ["breaks_in", "stranger_pace", "queen_body", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take"]
-const ZERO_OR_MORE: Array[String] = ["hunters", "hunters_after", "hunters_bite", "settled_width", "settled_food", "settled_meat", "settled_brood"]
+const ZERO_OR_MORE: Array[String] = ["rich_softer", "hunters", "hunters_after", "hunters_bite", "settled_width", "settled_food", "settled_meat", "settled_brood"]
 const WHOLE: Array[String] = ["hunters", "queen_body", "first_meals", "settled_brood"]
 # STRANGERS come from so far away, in tiles, between these. They see her from so far, and go to where they saw her last when they do not. They bite when they
 # are so close. When she is below the ground they stand about for so many seconds and go away.
-const HUNTERS_FROM := Vector2(15.0, 19.0)
+const HUNTERS_FROM := Vector2(14.0, 18.0)
 const HUNTERS_SEE := 10.0
 const BITES_WITHIN := 0.85
 const GIVES_UP_AFTER := 9.0
@@ -22,6 +22,8 @@ const IS_FAR_AWAY := 26.0
 # Her nest needs so much room around it: from stones, twigs, trees and puddles, and from the edge of the land, in tiles.
 const FROM_THINGS := 1.7
 const FROM_EDGE := Vector2(9.0, 6.0)
+# If she goes on with the button so close to where the ground is loose already it is the same hole, in tiles.
+const SAME_HOLE := 1.0
 # The hole that she breaks open: how deep it is at first, half its width, and in what steps it is dug, in tiles.
 const FIRST_HOLE := 2.1
 const HOLE_RADIUS := 0.62
@@ -54,6 +56,7 @@ var hunters_after := 0.0
 var hunters_bite := 0.0
 var stranger_pace := 1.0
 var breaks_in := 1.0
+var rich_softer := 0.0
 var queen_body := 1
 var first_eggs_take := 1.0
 var first_meals := 1
@@ -70,9 +73,10 @@ var queen_id := -1
 var body_left := 0.0
 var health := 1.0
 # Where her wings lie since she has thrown them off, and which way they point (z), or Vector3.INF. And how far she has got with breaking the ground, from 0
-# to 1.
+# to 1, and where that is.
 var wings_at := Vector3.INF
 var broken := 0.0
+var broken_at := Vector2.INF
 var is_open := false
 # How long she has been on the ground, in seconds, and where strangers have seen her last. How long they have been looking for her in vain.
 var on_ground_for := 0.0
@@ -154,15 +158,29 @@ func shed_wings(queen: Ant, world: World) -> void:
 	world.report(SimEvent.Type.WINGS_SHED, queen.scene_id, queen.position, queen.id)
 
 
-# One tick with the button held while she stands on the ground without wings. Soft ground gives way sooner (Weather).
+# How long it takes to break the ground open here, in seconds. Rich ground (Soil) is softer than poor ground, and wet ground than dry (Weather).
+func takes_to_break(place: Vector2, world: World) -> float:
+	var plants := world.surface.plants
+	return breaks_in * (1.0 - minf(rich_softer, 0.9) * (plants.soil.at(place) if plants != null else 0.0)) * maxf(lerpf(1.0, world.weather().softens, world.weather().wet), 0.1)
+
+
+# One tick with the button held while she stands on the ground without wings.
 func break_ground(queen: Ant, world: World, dt: float) -> void:
 	if queen.move_intent != Vector2.ZERO:
-		return  # She runs on, and what she has done so far waits for her.
-	broken = minf(broken + dt / breaks_in / maxf(lerpf(1.0, world.weather().softens, world.weather().wet), 0.1), 1.0)
+		return  # She runs on, and what she has done so far waits for her there.
+	if not is_at_loose_ground(queen):
+		broken_at = queen.position
+		broken = 0.0
+	broken = minf(broken + dt / takes_to_break(broken_at, world), 1.0)
 	queen.digging = true
 	if broken >= 1.0:
 		is_open = true
 		world.break_ground(queen)
+
+
+# Whether she stands where she has begun to break the ground open.
+func is_at_loose_ground(queen: Ant) -> bool:
+	return broken_at.distance_to(queen.position) <= SAME_HOLE
 
 
 # Where the shaft could be closed above her, or null.
@@ -309,6 +327,14 @@ func feed(queen: Ant, world: World) -> void:
 	body_left -= 1.0
 	world.colony.give_first_meal(larva)
 	world.report(SimEvent.Type.LARVA_FED, world.nest.id, larva.place, larva.id)
+
+
+# Whether she has not enough left for all of her brood, because she has laid too many eggs.
+func is_short(world: World) -> bool:
+	var needed := 0
+	for larva in world.colony.larvae:
+		needed += world.colony.meals_to_come(larva, first_meals * meal_keeps, meal_keeps)
+	return body_left < needed
 
 
 # One tick in the lives of her brood. The first that is grown takes over.

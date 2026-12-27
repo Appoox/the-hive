@@ -435,6 +435,13 @@ func grow_by_hand(larva: Larva, dt: float, as_egg: float, as_larva: float, meal_
 	return larva.growth >= _larva_maturation_time
 
 
+# How many more of such meals it needs until it is a pupa, when a larva that a young queen raises takes `as_larva` seconds for that (grow_by_hand).
+func meals_to_come(larva: Larva, as_larva: float, meal_keeps: float) -> int:
+	var stage_from := _egg_share * _larva_maturation_time
+	var grown := clampf((larva.growth - stage_from) / ((1.0 - _egg_share - _pupa_share) * _larva_maturation_time), 0.0, 1.0)
+	return ceili(maxf((1.0 - grown) * as_larva / meal_keeps - larva.fed_for / _fed_lasts, 0.0) - 0.05)
+
+
 # It has got so far already, from 0 to 1.
 func give_growth(larva: Larva, share: float) -> void:
 	larva.growth = share * _larva_maturation_time

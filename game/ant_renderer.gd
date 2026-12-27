@@ -91,16 +91,28 @@ const LIES_HIGH := 0.56
 const DEAD_FADE_FOR := 6.0
 # WINGED. A young queen is so much larger than a worker. Her wings: how long and how wide they are,
 # half across, how far apart they stand and how far they swing when she flies, in radians, and how
-# often in a second. In the air she is higher by so many body lengths a second, up to this many, and
-# larger by so much at the end.
+# often in a second.
+#
+# In the air she is drawn so far up for every tile that she is high, in tiles, and larger by this share for each, because she is closer to whoever looks on.
+# Once she has nothing left to give she is only so much larger than a worker (Founding), and a male is smaller. And she has a little of the queen's colour.
 const QUEEN_LARGER := 1.42
 const WING := Vector2(0.52, 0.12)
 const WINGS_APART := 0.42
 const WINGS_SWING := 0.5
 const WINGBEATS := 11.0
-const CLIMBS := 1.6
-const HIGHEST := 5.0
-const FLIES_LARGER := 0.5
+const UP_PER_TILE := 0.32
+const LARGER_PER_TILE := 0.09
+const QUEEN_WORN_OUT := 1.16
+const MALE_SMALLER := 0.8
+# Her wings where she has thrown them off, as [where, which way, how long], and the lumps around the hole that she breaks open.
+const FALLEN_WINGS: Array[Array] = [[Vector2(-0.1, 0.34), 0.7, 0.98], [Vector2(-0.35, -0.26), -2.2, 0.98], [Vector2(-0.55, 0.3), 2.5, 0.72], [Vector2(0.12, -0.34), -0.5, 0.72]]
+const LOOSE_LUMPS := 40
+# How far she bends down behind to lay an egg, in radians, and for how long, in seconds.
+const DIP := 0.3
+const DIPS_FOR := 0.7
+# How much larger the notch is in the air that points to the other land.
+const NOTCH_IN_AIR := 1.7
+const QUEENLY := 0.4
 # AGE. An ant that has just come out of its pupa is still this pale for so many seconds, and gets
 # darker all the while. One that is old gets a little greyer from this share of its life on.
 const YOUNG_FOR := 75.0
@@ -199,6 +211,10 @@ var wing_colour := Color(1.0, 1.0, 1.0, 0.5)
 var shadow_colour := Color(0.0, 0.0, 0.0, 0.3)
 # That of the notch that points to the other nest (Kin).
 var kin_colour := Color.WHITE
+# What young queens have something of, and what ants of other colonies look like (Founding).
+var queen_colour := Color.BLACK
+var stranger_colour := Color.BLACK
+var loose_earth_colour := Color.BLACK
 # How often the front feet of an ant go round that goes on digging, in rounds a second.
 # Another export.
 var rakes_per_second: float = 0.0
@@ -248,6 +264,8 @@ class Gait:
 	var carried := Ant.Carried.NOTHING
 	var carried_for := INF
 	var bows_for := 0.0
+	# How much longer she bends her abdomen down who lays an egg (Founding), in seconds.
+	var dips_for := 0.0
 	# Up on a plant while the view leans over: how it was drawn last, in space.
 	var is_perched := false
 	var perched := Transform3D.IDENTITY
@@ -311,6 +329,8 @@ class DrawnAnt:
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
 	var flight := 0.0
+	# How large it is, as a share of others of its caste.
+	var size := 1.0
 	# Whether the meat in its jaws is a whole aphid, and whether that is a black one.
 	var is_aphid := false
 	var is_dark := false
@@ -351,10 +371,11 @@ func _process(delta: float) -> void:
 	# Rebuilt each frame, so an ant that has gone, or that nobody sees, leaves nothing behind.
 	var gaits: Dictionary[int, Gait] = {}
 	var view := _view().grow(OUT_OF_VIEW)
-	for ant in scene_sim.ants:
+	# Those of other colonies first, so that they are below the player's in a crowd.
+	for ant in scene_sim.strangers + scene_sim.ants:
 		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
-		if shows != Shows.ALL and (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant))) != (shows == Shows.UP):
+		if shows != Shows.ALL and (ant.altitude > 0.0 or (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant)))) != (shows == Shows.UP):
 			continue
 		var pose := driver.drawn_pose(ant)
 		var drop := _step_up_to_the_other(ant, pose)
@@ -362,7 +383,7 @@ func _process(delta: float) -> void:
 		if gait == null:
 			gait = Gait.new(pose)
 			gait.carried = ant.carried
-		var footing := Footing.on(scene_sim, pose.position, pose.bearing, body_length) if scene_sim is SurfaceSim else null
+		var footing := Footing.on(scene_sim, pose.position, pose.bearing, body_length) if scene_sim is SurfaceSim and pose.altitude <= 0.0 else null
 		if not is_paused:
 			_go_on(gait, ant, pose, delta, cos(footing.pitch) if footing != null else 1.0)
 		gaits[ant.id] = gait
@@ -391,7 +412,7 @@ func _process(delta: float) -> void:
 		if ant.carried == Ant.Carried.SPOIL:
 			drawn.clay_share = Clay.share_of(ant)
 			drawn.load_size = clampf(sqrt(ant.load_cells / float(driver.world.hauling().cells_per_load(driver.world.nest.terrain))), 0.8, LARGEST_LOAD)
-		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
+		drawn.bow = (BOW * sin(PI * gait.bows_for / BOWS_FOR) - DIP * sin(PI * gait.dips_for / DIPS_FOR)) * drawn.side
 		drawn.drop = drop
 		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
 		if ant.drinks_left > 0.0:
@@ -405,13 +426,16 @@ func _process(delta: float) -> void:
 		if ant.meal_left > 0.0:
 			drawn.meal = ant.meal_left / driver.world.eating().meal_time
 			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
-		drawn.is_winged = ant.caste == Ant.Caste.WINGED
+		drawn.is_winged = ant.caste >= Ant.Caste.WINGED and not ant.is_wingless
 		drawn.flight = ant.flight
+		drawn.size = _size_of(ant)
 		if drawn.is_marked:
 			marked = drawn
 			# The more a soldier is hurt, the more its edge has the colour of alarm. It has no other bar.
 			var full := driver.world.raids().soldier_health
 			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste == Ant.Caste.SOLDIER else mark_colour
+			if driver.world.founding != null and ant.caste == Ant.Caste.WINGED:
+				drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - driver.world.founding.health, 0.0, 1.0))
 			drawn.mark.a *= lerpf(1.0, FAINT_MARK, driver.world.eating().faintness(ant))
 			drawn.mark = drawn.mark.lerp(Color(frosty_colour, drawn.mark.a * 0.75), ant.chill)
 		else:
@@ -421,6 +445,17 @@ func _process(delta: float) -> void:
 		_drawn.append(marked)
 	_gaits = gaits
 	queue_redraw()
+
+
+# The young queen has laid an egg behind her, or gives something to a larva in front of her.
+func show_deed(ant_id: int, is_laying: bool) -> void:
+	var gait: Gait = _gaits.get(ant_id)
+	if gait == null:
+		return
+	if is_laying:
+		gait.dips_for = DIPS_FOR
+	else:
+		gait.bows_for = BOWS_FOR
 
 
 # One frame further. How far an ant has gone is measured on the drawn, blended position, which
@@ -437,6 +472,7 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> 
 		gait.yaw = PI - gait.yaw
 	gait.carried_for += delta
 	gait.bows_for = maxf(gait.bows_for - delta, 0.0)
+	gait.dips_for = maxf(gait.dips_for - delta, 0.0)
 	if ant.carried != gait.carried:
 		gait.carried = ant.carried
 		gait.carried_for = 0.0
@@ -541,7 +577,7 @@ func _draw_all() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and scene_sim.waste.is_empty()):
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and scene_sim.waste.is_empty() and driver.world.founding == null):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
@@ -560,6 +596,7 @@ func _draw_all() -> void:
 		_shape.mesh(last.look, edge_px)
 		_shape.mesh(last.look)
 	var view := _view()
+	_draw_what_she_leaves(length_px, zoom)
 	if tipping != null:
 		_draw_tipping(length_px, edge_px, zoom)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -567,15 +604,17 @@ func _draw_all() -> void:
 	if scene_sim.id == SceneSim.SceneId.SURFACE:
 		# All the shadows first, so that none falls on another ant.
 		for drawn in _drawn:
-			if view.grow(body_length).has_point(drawn.pose.position) and not drawn.is_winged and not drawn.pose.is_up:
-				_place(drawn.pose, zoom)
+			if view.grow(body_length).has_point(drawn.pose.position) and drawn.pose.altitude <= 0.0 and not drawn.pose.is_up:
+				_place(drawn, zoom)
 				_draw_shadow(drawn, length_px, zoom)
 	for drawn in _drawn:
 		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
-		_place(drawn.pose, zoom, drawn.bow)
+		_place(drawn, zoom, drawn.bow)
 		if drawn.is_winged:
-			_draw_winged(drawn, zoom, length_px)
+			_draw_winged(drawn, length_px, edge_px, zoom)
+			if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
+				_draw_notch_to_kin(drawn, zoom, length_px)
 			continue
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
@@ -598,7 +637,7 @@ func _draw_all() -> void:
 			_draw_calls(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
-			_draw_notch_to_kin(drawn.pose, zoom, length_px)
+			_draw_notch_to_kin(drawn, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -618,15 +657,15 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			seen_ants.append(drawn)
 	if is_outside:
 		for drawn in seen_ants:
-			if not drawn.is_winged and not drawn.pose.is_up:
+			if drawn.pose.altitude <= 0.0 and not drawn.pose.is_up:
 				# On whatever it stands on.
 				var high := drawn.footing.height * cos(tipping.angle()) / tipping.squash(scene_sim.id)
 				draw_set_transform((drawn.pose.position - Vector2(0.0, high)) * tile_render_size, drawn.pose.bearing, Vector2.ONE / zoom)
 				_draw_shadow(drawn, length_px, zoom)
 	for drawn in seen_ants:
-		if drawn.is_winged:
-			_place(drawn.pose, zoom)
-			_draw_winged(drawn, zoom, length_px)
+		if drawn.pose.altitude > 0.0:
+			_place(drawn, zoom)
+			_draw_winged(drawn, length_px, edge_px, zoom)
 			continue
 		var turned := Tipping.turned_in(drawn.pose, drawn.yaw, drawn.footing)
 		var at := tipping.in_space(scene_sim.id, drawn.pose.position, drawn.footing.height if drawn.footing != null else 0.0)
@@ -646,7 +685,10 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			tint.a *= tipping.nest_shows()
 		_placed = unsquashed * Transform2D(0.0, Vector2.ONE / zoom, 0.0, place * tile_render_size)
 		draw_set_transform_matrix(_placed)
-		drawn.seen = tipping.lies(turned, _shape.size_of(drawn.look), drawn.footing.larger() if drawn.footing != null else 1.0)
+		drawn.seen = tipping.lies(turned, _shape.size_of(drawn.look) * drawn.size, drawn.footing.larger() if drawn.footing != null else 1.0)
+		if drawn.is_winged:
+			_draw_winged(drawn, length_px * drawn.size, edge_px, zoom)
+			continue
 		if drawn.is_marked:
 			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
 		_shape.draw_from(self, drawn.look, drawn.seen, tint)
@@ -722,8 +764,22 @@ func _held(drawn: DrawnAnt) -> Vector2:
 	return _shape.held_at(drawn.look) if drawn.footing == null else drawn.footing.seen(_shape.held_in_space(drawn.look))
 
 
+# How large an ant is, as a share of what one of its caste measures as a rule. A young queen gets thinner while she gives her body to her brood.
+func _size_of(ant: Ant) -> float:
+	if ant.caste == Ant.Caste.MALE:
+		return MALE_SMALLER
+	if ant.caste != Ant.Caste.WINGED:
+		return ant.build
+	var founding := driver.world.founding
+	return lerpf(QUEEN_WORN_OUT, QUEEN_LARGER, clampf(founding.body_left / founding.queen_body, 0.0, 1.0)) if founding != null else QUEEN_LARGER
+
+
 # What colour an ant has at its age, and when it is cold.
 func _tint(ant: Ant) -> Color:
+	if ant.id < 0:
+		return colour if ant.caste == Ant.Caste.MALE else stranger_colour
+	if ant.caste == Ant.Caste.WINGED:
+		return colour.lerp(queen_colour, QUEENLY)
 	var tint := colour
 	if ant.life > 0.0 and ant.age < YOUNG_FOR:
 		tint = colour.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
@@ -818,20 +874,21 @@ func _view() -> Rect2:
 # in the shapes' size instead.
 #
 # `bow` is how far it is tipped forward over its feet, in radians. That is only seen from the side.
-func _place(pose: AntPose, zoom: float, bow := 0.0) -> void:
+func _place(drawn: DrawnAnt, zoom: float, bow := 0.0) -> void:
+	var pose := drawn.pose
 	if pose.scene_id == SceneSim.SceneId.SURFACE:
-		_set_out_from(pose.position * tile_render_size, pose.bearing, zoom)
+		_set_out_from(pose.position * tile_render_size, pose.bearing, zoom, drawn.size)
 		return
 	var turned := pose.normal.angle() + PI / 2.0
 	# Its front feet stay where they are, and the rest of it comes up behind them.
-	var feet := Vector2.from_angle(turned) * FRONT_FEET * body_length * signf(bow)
-	_set_out_from((pose.position + feet - feet.rotated(bow)) * tile_render_size, turned + bow, zoom)
+	var feet := Vector2.from_angle(turned) * FRONT_FEET * body_length * drawn.size * signf(bow)
+	_set_out_from((pose.position + feet - feet.rotated(bow)) * tile_render_size, turned + bow, zoom, drawn.size)
 
 
-# From now on everything is drawn from here, turned like this, in pixels on the screen. Whoever draws something that is
+# From now on everything is drawn from here, turned like this, in pixels on the screen, and so much larger. Whoever draws something that is
 # turned in itself needs to know that.
-func _set_out_from(place: Vector2, turned: float, zoom: float) -> void:
-	_placed = Transform2D(turned, Vector2.ONE / zoom, 0.0, place)
+func _set_out_from(place: Vector2, turned: float, zoom: float, larger := 1.0) -> void:
+	_placed = Transform2D(turned, Vector2.ONE * larger / zoom, 0.0, place)
 	draw_set_transform_matrix(_placed)
 
 
@@ -862,6 +919,8 @@ func _draw_raked_earth(drawn: DrawnAnt, length_px: float) -> void:
 # Points from an ant on the surface to the nearest entrance, unless that is on the
 # screen. `view` is what is, in tiles.
 func _draw_notch(pose: AntPose, view: Rect2, zoom: float, length_px: float) -> void:
+	if (scene_sim as SurfaceSim).is_wild:
+		return  # She has no home here yet.
 	var home := (scene_sim as SurfaceSim).nearest_entrance(pose.position).place
 	var out_of_sight := home.distance_to(home.clamp(view.position, view.end))
 	if out_of_sight <= 0.0:
@@ -885,33 +944,80 @@ func _notch_mesh(length_px: float) -> ArrayMesh:
 
 
 # If there is another nest, a second notch points to where one goes over to it: the edge of the
-# ground on that side.
-func _draw_notch_to_kin(pose: AntPose, zoom: float, length_px: float) -> void:
-	if driver.kin.worlds.size() < 2:
+# ground on that side. A young queen who has mated has one too: that is where she can found hers. Once she is there it would only lead her back.
+func _draw_notch_to_kin(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
+	var is_leaving := drawn.is_winged and driver.possessed_ant() != null and driver.possessed_ant().mated >= 1.0
+	if driver.world.founding != null or (driver.kin.worlds.size() < 2 and not is_leaving):
 		return
 	var way := Vector2(driver.kin.side_from(driver.kin.here), 0.0)
-	draw_set_transform(pose.position * tile_render_size, way.angle(), Vector2.ONE / zoom)
+	# From the air everything looks small, but that has to be seen.
+	var size := drawn.size * lerpf(1.0, NOTCH_IN_AIR, drawn.pose.altitude / Swarming.HIGH)
+	draw_set_transform(_seen_at(drawn) * tile_render_size, way.angle(), Vector2.ONE * size / zoom)
 	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, kin_colour)
 
 
-# A young queen, larger than the others, with her wings folded over her back, or beating them.
-func _draw_winged(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
-	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE
-	var high := minf(drawn.flight * CLIMBS, HIGHEST) * body_length
-	var size := QUEEN_LARGER * (1.0 + FLIES_LARGER * minf(drawn.flight / Swarming.FLIGHT, 1.0))
+# Where an ant is seen, in tiles: in the air that is above its place on the ground.
+static func _seen_at(drawn: DrawnAnt) -> Vector2:
+	return drawn.pose.position - Vector2(0.0, drawn.pose.altitude * UP_PER_TILE)
+
+
+# The wings that a young queen has thrown off, and the ground that she has begun to break open (Founding).
+func _draw_what_she_leaves(length_px: float, zoom: float) -> void:
+	var founding := driver.world.founding
+	if founding == null or scene_sim.id != SceneSim.SceneId.SURFACE or shows == Shows.UP:
+		return
+	if founding.broken > 0.0 and not founding.is_open:
+		_set_out_from(founding.broken_at * tile_render_size, 0.0, zoom)
+		var large := lerpf(0.2, Founding.HOLE_RADIUS, sqrt(founding.broken)) / body_length * length_px
+		# Loose earth, and in the middle of it the hole, which gets larger and darker.
+		draw_colored_polygon(_uneven(large * 1.3, 0.16, 3), Color(loose_earth_colour.darkened(0.12), 0.85))
+		draw_colored_polygon(_uneven(large * 1.08, 0.14, 11), loose_earth_colour.darkened(0.3))
+		draw_colored_polygon(_uneven(large * lerpf(0.3, 0.85, founding.broken), 0.1, 7), loose_earth_colour.darkened(lerpf(0.55, 0.9, founding.broken)))
+		for i in range(ceili(LOOSE_LUMPS * founding.broken)):
+			# What she has thrown out lies in a ring around it, more and more of it.
+			var one := hash(i * 6151)
+			var at := Vector2.from_angle(i * 2.4) * large * (1.0 + (one % 60) / 100.0)
+			draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at, length_px * (0.035 + (one >> 9) % 60 / 1000.0)), false, loose_earth_colour.darkened(0.25 * ((one >> 4) % 10) / 10.0))
+	if founding.wings_at == Vector3.INF:
+		return
+	_set_out_from(Vector2(founding.wings_at.x, founding.wings_at.y) * tile_render_size, founding.wings_at.z, zoom, QUEEN_LARGER)
+	for wing: Array in FALLEN_WINGS:
+		Signs.draw_wing(self, wing[0] * length_px, Vector2.from_angle(wing[1]), wing[2] * length_px, wing[2] * 0.21 * length_px)
+
+
+# A round patch in pixels around the origin, whose edge goes in and out by so much of its radius. `which` makes one unlike the other.
+static func _uneven(radius: float, by: float, which: int) -> PackedVector2Array:
+	var outline := PackedVector2Array()
+	for i in range(26):
+		var way := TAU * i / 26.0
+		outline.append(Vector2.from_angle(way) * radius * (1.0 + by * (0.6 * sin(way * 3.0 + which) + 0.4 * sin(way * 7.0 + which * 1.7))))
+	return outline
+
+
+# A young queen or a male with their wings folded over the back, or beating them. In the air the shadow stays on the ground below.
+func _draw_winged(drawn: DrawnAnt, length_px: float, edge_px: float, zoom: float) -> void:
+	var is_from_above := drawn.pose.scene_id == SceneSim.SceneId.SURFACE and drawn.seen == null
 	var fades := 1.0 - smoothstep(0.75, 1.0, drawn.flight / Swarming.FLIGHT)
-	var turned := drawn.pose.bearing if is_from_above else drawn.pose.normal.angle() + PI / 2.0
-	if drawn.flight > 0.0:
-		# Her shadow stays on the ground.
-		draw_set_transform(drawn.pose.position * tile_render_size, turned, Vector2.ONE / zoom)
-		draw_colored_polygon(AntShape.ellipse(Vector2.ZERO, Vector2(0.42, 0.16) * length_px * QUEEN_LARGER), Color(shadow_colour, shadow_colour.a * fades * 0.7))
-	draw_set_transform((drawn.pose.position - Vector2(0.0, high)) * tile_render_size, turned, Vector2.ONE * size / zoom)
-	draw_mesh(_shape.mesh(drawn.look), null, Transform2D.IDENTITY, Color(drawn.tint, fades))
-	var beat := sin(_seconds * WINGBEATS * TAU) * WINGS_SWING if drawn.flight > 0.0 else 0.0
+	var size := drawn.size * (1.0 + LARGER_PER_TILE * drawn.pose.altitude)
+	if drawn.pose.altitude > 0.0:
+		var high := drawn.pose.altitude * UP_PER_TILE
+		draw_set_transform(drawn.pose.position * tile_render_size, drawn.pose.bearing, Vector2.ONE * drawn.size / zoom)
+		draw_colored_polygon(AntShape.ellipse(Vector2.ZERO, Vector2(0.44, 0.17) * length_px), Color(shadow_colour, shadow_colour.a * fades))
+		_set_out_from(drawn.pose.position * tile_render_size - Vector2(0.0, high * tile_render_size), drawn.pose.bearing, zoom, size)
+	if drawn.seen != null:
+		if drawn.is_marked:
+			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
+		_shape.draw_from(self, drawn.look, drawn.seen, Color(drawn.tint, fades))
+	else:
+		if drawn.is_marked:
+			_draw_ant(drawn, length_px, drawn.mark, edge_px)
+		_draw_ant(drawn, length_px, Color(drawn.tint, fades))
+	var is_flying := drawn.pose.altitude > 0.0
+	var beat := sin(_seconds * WINGBEATS * TAU + drawn.number) * WINGS_SWING if is_flying else 0.0
 	var facing := 1.0 if is_from_above or drawn.side > 0.0 else -1.0
 	var root := Vector2(0.08 * facing, 0.0 if is_from_above else -0.36) * length_px
 	for side: float in [1.0, -1.0]:
-		var way := PI + side * (WINGS_APART + beat) if is_from_above else PI + 0.18 + side * 0.09 + beat * 0.6
+		var way := PI + side * ((1.15 if is_flying else WINGS_APART) + beat) if is_from_above else PI + 0.18 + side * 0.09 + beat * 0.6
 		var outline := PackedVector2Array()
 		for point in AntShape.ellipse(Vector2(WING.x, 0.0), WING):
 			var at := point.rotated(way) * length_px

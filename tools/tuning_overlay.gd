@@ -567,7 +567,10 @@ const SLIDERS := {
 			["founding", "hunters_after", 0.0, 60.0, 1.0, " s"],
 			["founding", "stranger_pace", 0.1, 1.5, 0.05, "x"],
 			["founding", "hunters_bite", 0.0, 1.0, 0.02, " a second"],
+		],
+		"hole": [
 			["founding", "breaks_in", 0.5, 20.0, 0.5, " s"],
+			["founding", "rich_softer", 0.0, 0.9, 0.05, ""],
 		],
 		"first brood": [
 			["founding", "queen_body", 4, 80, 1, " meals"],

@@ -51,6 +51,12 @@ const JAWS_HIGH := 0.24
 # How far a load of dirt tumbles apart that somebody drops outside, in tiles, and one of the player's.
 const LOAD_SPREADS := 0.4
 const YOUR_LOAD_SPREADS := 0.75
+# How much further away the view is when a young queen flies as high as she gets, as a share: on a phone 36 tiles of the land are to be seen across then.
+const FROM_THE_AIR := 0.36
+# When her first worker is there it is dark for a while, as if some days went by: so many times as long as when the view changes to another ant.
+const DAYS_GO_BY := 3.0
+# How much further toward the middle of the screen her button is than the one below it, in design pixels.
+const WINGS_ASIDE := 24.0
 # The colony is written to its file after every so many seconds, and whenever the app is left.
 const KEEPS_EVERY := 60.0
 
@@ -139,6 +145,8 @@ const KEEPS_EVERY := 60.0
 @export var wing_colour := Color(0.93, 0.96, 1.0, 0.5)
 # The notch beside the player's ant that points to the other nest.
 @export var kin_colour := Color(1.0, 0.72, 0.3)
+# Workers of other colonies, which hunt a young queen on the ground.
+@export var stranger_colour := Color(0.42, 0.13, 0.06)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
@@ -160,6 +168,9 @@ const KEEPS_EVERY := 60.0
 # for a moment instead.
 @export_range(0.0, 3.0) var tip_time := 1.1
 @export var fade_colour := Color(0.06, 0.04, 0.03)
+# The mist at the edge of the land, for a young queen who flies over it, and how long it takes to clear once she is through, in seconds.
+@export var mist_colour := Color(0.93, 0.95, 0.96)
+@export_range(0.0, 3.0) var mist_clears_in := 0.9
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
 # on tuning.json alone. On, they are still hidden until the numbers at the top have been
 # held for a while (ColonyNumbers).
@@ -223,6 +234,7 @@ var _colony_numbers: ColonyNumbers
 var _deed_button: DeedButton
 var _alarm_button: AlarmButton
 var _caste_button: CasteButton
+var _wings_button: WingsButton
 var _again_button: AgainButton
 var _glow_renderer: GlowRenderer
 var _thumb_buttons: Control
@@ -247,6 +259,14 @@ var _follows := -1
 # The sky, for as long as there is something between that and the nest.
 var _sky: Polygon2D
 var _fade: ColorRect
+# The mist right around her, and how much of what she has just come through is still left, from 1 to 0.
+var _haze: ColorRect
+var _haze_left := 0.0
+var _mist_renderer: MistRenderer
+# How high the player's ant is in the air, as it was shown last, in tiles.
+var _altitude := 0.0
+# Whether the colony on the screen is only being founded (Founding).
+var _is_founding := false
 var _colony_overlay: ColonyOverlay
 var _tuning_overlay: TuningOverlay
 # Whether they are to be seen in the game.
@@ -326,9 +346,27 @@ func _go_on() -> void:
 # Without a queen there is a button for another colony. And when the last ant is gone there is
 # nothing left to do but to look back.
 func _look_after_colony() -> void:
-	_again_button.visible = _driver.world.colony.is_queen_dead
-	if _driver.world.colony.is_dead and _driver.kin.world() == _driver.world and _end_picture == null:
+	var is_founding := _driver.world.founding != null
+	if _is_founding and not is_founding:
+		_show_settled()
+	_is_founding = is_founding
+	_again_button.visible = _driver.world.colony.is_queen_dead and not is_founding
+	# Nobody would hear a young queen who raises the alarm.
+	var ant := _driver.possessed_ant()
+	_alarm_button.visible = ant == null or ant.caste != Ant.Caste.WINGED
+	if not is_founding and _driver.world.colony.is_dead and _driver.kin.world() == _driver.world and _end_picture == null:
 		_end()
+
+
+# The first worker of a young queen is there, and it is as if some days had gone by: her chamber looks different, there is food in it, and the numbers at
+# the top are those of a colony.
+func _show_settled() -> void:
+	_stop_tipping()
+	_terrain_renderer.rebuild()
+	_colony_numbers.fit()
+	_fit_view()
+	_camera.jump()
+	_fade.color.a = DAYS_GO_BY
 
 
 # Where another colony is chosen. For the checks it begins at once.
@@ -477,12 +515,19 @@ func _restart() -> void:
 	_start(tuning, nest_map, null, whats_in)
 
 
-# The player has walked over to the other nest, or lives on there because everybody here is dead.
+# The player has walked over to the other nest, or lives on there because everybody here is dead. Or a young queen has flown over, through the mist.
 func _show_other_nest() -> void:
 	var kin := _driver.kin
+	var thumb_before := _thumb_input
 	_clear()
 	_start(_load_json(TUNING_PATH), {}, kin)
-	_fade.color.a = 1.0
+	_thumb_input.go_on_from(thumb_before)
+	var ant := _driver.possessed_ant()
+	if ant != null and ant.altitude > 0.0:
+		_haze_left = 1.0
+		_fly_along(0.0)
+	else:
+		_fade.color.a = 1.0
 	_keep()
 
 
@@ -812,9 +857,25 @@ func _stop_tipping() -> void:
 	_cover_view()
 
 
+# The higher the player's ant flies the more of the land there is to see. And close to where the other land begins there is mist all around it.
+func _fly_along(delta: float) -> void:
+	var ant := _driver.possessed_ant() if not _is_watching and not _is_portrait else null
+	var pose := _driver.drawn_pose(ant) if ant != null else null
+	var altitude := pose.altitude if pose != null else 0.0
+	if altitude != _altitude:
+		_altitude = altitude
+		if _tipping == null and not _is_watching and not _is_portrait:
+			_camera.zoom = _zoom()
+			_cover_view()
+	_haze_left = maxf(_haze_left - delta / mist_clears_in, 0.0) if mist_clears_in > 0.0 else 0.0
+	_mist_renderer.share = altitude / Swarming.HIGH if ant != null and ant.mated >= 1.0 else 0.0
+	_haze.color.a = maxf(_mist_renderer.depth_at(pose.position) * _mist_renderer.share if pose != null else 0.0, smoothstep(0.0, 1.0, _haze_left))
+
+
 func _process(delta: float) -> void:
 	if is_instance_valid(_driver) and _climber_renderer != null:
 		_lean_along()
+		_fly_along(delta)
 	_tip_on(delta)
 	_until_keep -= delta
 	if _until_keep <= 0.0:
@@ -880,6 +941,11 @@ func _build_hud() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The thumb goes on steering through it.
 	fade_layer.add_child(_fade)
+	_haze = ColorRect.new()
+	_haze.color = Color(mist_colour, 0.0)
+	_haze.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_haze)
 	_hud = CanvasLayer.new()
 	_hud.layer = HUD_LAYER
 	add_child(_hud)
@@ -923,6 +989,11 @@ func _build_hud() -> void:
 	_caste_button.driver = _driver
 	_caste_button.mark_colour = possessed_colour
 	_thumb_buttons.add_child(_caste_button)
+	_wings_button = WingsButton.new()
+	_wings_button.driver = _driver
+	_wings_button.queen_colour = ant_colour.lerp(queen_colour, 0.7).lightened(0.32)
+	_wings_button.mark_colour = possessed_colour
+	_thumb_buttons.add_child(_wings_button)
 	_alarm_button = AlarmButton.new()
 	_alarm_button.driver = _driver
 	_alarm_button.colour = alarm_colour
@@ -946,7 +1017,7 @@ func _build_hud() -> void:
 # They change over when the other one starts to, but not from under a finger.
 func _make_way_for_thumb(at: Vector2) -> void:
 	var is_on_right := at.x > get_viewport_rect().size.x / 2.0
-	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held() and not _caste_button.is_held():
+	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held() and not _caste_button.is_held() and not _wings_button.is_held():
 		_is_steered_on_right = is_on_right
 		_place_thumb_buttons()
 
@@ -958,6 +1029,9 @@ func _place_thumb_buttons() -> void:
 	# Toward the middle of the screen, also well away from where the thumb rests.
 	var aside := DeedButton.SIZE.x + caste_button_gap if _is_steered_on_right else -caste_button_gap - CasteButton.SIZE.x
 	_caste_button.position = _deed_button.position + Vector2(aside, (DeedButton.SIZE.y - CasteButton.SIZE.y) / 2.0)
+	# Above that one, and as far from the alarm as from the edge of the screen.
+	_wings_button.position = Vector2(_caste_button.position.x + (WINGS_ASIDE if _is_steered_on_right else CasteButton.SIZE.x - WingsButton.SIZE.x - WINGS_ASIDE),
+		_caste_button.position.y - WingsButton.SIZE.y - alarm_button_gap)
 	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - alarm_button_gap)
 
 
@@ -1153,6 +1227,12 @@ func _build_surface() -> void:
 	_ant_renderers[surface.id].shows = AntRenderer.Shows.ON_GROUND
 	layer.add_child(_plant_renderer)
 	layer.add_child(_plant_renderer.slit)
+	var bird_renderer := BirdRenderer.new()
+	bird_renderer.driver = _driver
+	bird_renderer.tile_render_size = _tile_size
+	bird_renderer.shadow_colour = Color(shadow_colour, 1.0)
+	bird_renderer.alarm_colour = alarm_colour
+	layer.add_child(bird_renderer)
 	# Those that are up on a plant, before the leaves behind them and behind those before them.
 	_climber_renderer = _add_ants(layer, surface)
 	_climber_renderer.shows = AntRenderer.Shows.UP
@@ -1160,6 +1240,11 @@ func _build_surface() -> void:
 	layer.add_child(_snippet_renderer.air)
 	layer.add_child(_fall_renderer)
 	_rain_above = _add_rain(layer, true)
+	_mist_renderer = MistRenderer.new()
+	_mist_renderer.driver = _driver
+	_mist_renderer.tile_render_size = _tile_size
+	_mist_renderer.colour = mist_colour
+	layer.add_child(_mist_renderer)
 	_night_renderer = NightRenderer.new()
 	_night_renderer.driver = _driver
 	_night_renderer.tile_render_size = _tile_size
@@ -1324,6 +1409,9 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.wing_colour = wing_colour
 	renderer.shadow_colour = shadow_colour
 	renderer.kin_colour = kin_colour
+	renderer.queen_colour = queen_colour
+	renderer.stranger_colour = stranger_colour
+	renderer.loose_earth_colour = heap_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
 	return renderer
@@ -1404,11 +1492,19 @@ func _show_events(events: Array[SimEvent]) -> void:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
 				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
+			if event.type == SimEvent.Type.SPOIL_TAKEN and _driver.world.founding != null:
+				# A young queen throws it out of the hole behind her.
+				_ground_renderer.earth_has_moved()
+				_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.WORM_BROKE_GROUND:
 			_ground_renderer.show_burst(event.position)
 			_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.WORM_DUG:
 			_terrain_renderer.rebuild_around(event.position, Worm.RADIUS.y + Raids.WIDER)
+		elif event.type == SimEvent.Type.GROUND_BROKEN:
+			_ground_renderer.show_burst(event.position)
+			_ground_renderer.earth_has_moved()
+			_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.SPOIL_DROPPED:
 			var is_yours := event.subject_id == _driver.world.possessed_id
 			_ground_renderer.show_drop(_jaws_of(event), YOUR_LOAD_SPREADS if is_yours else LOAD_SPREADS)
@@ -1445,8 +1541,12 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_snippet_renderer.show_fall(event.position, event.subject_id / 100.0)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
 			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
+		elif event.type == SimEvent.Type.LARVA_LAID and _driver.world.founding != null:
+			_ant_renderers[event.scene_id].show_deed(_driver.world.founding.queen_id, true)
 		elif event.type == SimEvent.Type.LARVA_FED:
 			_show_larva_fed(event)
+			if _driver.world.founding != null:
+				_ant_renderers[event.scene_id].show_deed(_driver.world.founding.queen_id, false)
 		elif event.type == SimEvent.Type.ANT_DIED:
 			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:
@@ -1460,7 +1560,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 func _show_larva_fed(event: SimEvent) -> void:
 	var nurse := SpatialIndex.nearest_of(_driver.world.scenes[event.scene_id].ants, event.position, Nursing.FEEDS_WITHIN + 0.5,
 		func(ant: Ant) -> bool: return ant.busy_left > 0.0 or ant.is_steered)
-	var is_from_crop := nurse != null and nurse.is_giving and nurse.share_left > 0.0
+	# A young queen gives something from her own body, which looks the same.
+	var is_from_crop := nurse != null and (_driver.world.founding != null or (nurse.is_giving and nurse.share_left > 0.0))
 	# If it has just had meat it has enough of that.
 	var has_meat := not is_from_crop and _driver.world.foods().is_on and _driver.world.colony.larvae.any(func(larva: Colony.Larva) -> bool:
 		return larva.id == event.subject_id and not _driver.world.colony.lacks_meat(larva, 0.9))
@@ -1505,7 +1606,7 @@ func _fit_view() -> void:
 		_place_thumb_buttons()
 
 
-# How close the view is: to the player's ant as tuning.json has it, and closer while that cuts a leaf (Leaning), or so far away that
+# How close the view is: to the player's ant as tuning.json has it, closer while that cuts a leaf (Leaning) and further away while it flies, or so far away that
 # all of the scene is on screen, whatever the screen's shape.
 func _zoom() -> Vector2:
 	if _is_portrait:
@@ -1514,7 +1615,8 @@ func _zoom() -> Vector2:
 		return Vector2.ONE * minf(room.x / extent.x, room.y * PORTRAIT_HEIGHT / extent.y)
 	if not _is_watching:
 		var leaning := _tipping as Leaning
-		return Vector2.ONE * _follow_zoom * (lerpf(1.0, Leaning.CLOSER, leaning.nearness_to_leaf()) if leaning != null else 1.0)
+		return Vector2.ONE * _follow_zoom * (lerpf(1.0, Leaning.CLOSER, leaning.nearness_to_leaf()) if leaning != null else 1.0) \
+			* lerpf(1.0, FROM_THE_AIR, smoothstep(0.0, 1.0, _altitude / Swarming.HIGH))
 	var all := _map_size()
 	if _shown_scene == SceneSim.SceneId.NEST:
 		all.y += SKY_OVER_NEST * _tile_size

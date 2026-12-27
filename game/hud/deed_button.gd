@@ -32,6 +32,11 @@ const SNIPPET_SIZE := 38.0
 const APHID_SIZE := 46.0
 const NEEDLES_SIZE := 46.0
 const EGGS_SIZE := 38.0
+# A young queen, and an egg: half its length and half its width.
+const YOUNG_QUEEN_LENGTH := 74.0
+const EGG := Vector2(21.0, 13.0)
+# When her wings have less strength left than this the ring says so.
+const SOON_TIRED := 0.25
 const SNIPPET_COLOUR := Color(0.4, 0.62, 0.24)
 const STICK_LENGTH := 82.0
 # And how large a small stone is, from the middle to the side.
@@ -69,8 +74,12 @@ var _kind := 0
 var _taker := Sharing.Taker.NOBODY
 # Whether the aphid that it is about is a black one.
 var _is_dark := false
-# How far the ant has got with closing a tunnel, from 0 to 1.
+# How far the ant has got with closing a tunnel, from 0 to 1. For a young queen it is how far she has got with mating, or what strength her wings have left.
 var _progress := 0.0
+# Whether she still has to wait until she can take off.
+var _is_waiting := false
+var _is_flying := false
+var _signs := Signs.new()
 var _queen_sign: ArrayMesh
 var _thief_sign: ArrayMesh
 var _beetle_sign: ArrayMesh
@@ -97,11 +106,19 @@ func _ready() -> void:
 # else turns up under the finger.
 func _read() -> void:
 	var progress := driver.world.closing_share()
-	if progress != _progress:
-		_progress = progress
-		queue_redraw()
 	var deed := driver.world.deed()
 	var ant := driver.possessed_ant()
+	var is_waiting := ant != null and ant.caste == Ant.Caste.WINGED and ant.mated < 1.0 and ant.scene_id == SceneSim.SceneId.SURFACE and ant.altitude <= 0.0
+	_is_flying = ant != null and ant.altitude > 0.0
+	if is_waiting:
+		progress = snappedf(ant.mated, 0.01)
+		deed = Handling.Deed.TAKE_OFF
+	elif _is_flying:
+		progress = snappedf(ant.wing_strength, 0.005)
+	if progress != _progress or is_waiting != _is_waiting:
+		_progress = progress
+		_is_waiting = is_waiting
+		queue_redraw()
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
 	var kind := driver.world.crumb_kind_here(deed)
 	var is_stick := ant != null and (ant.carried == Ant.Carried.STICK or (deed == Handling.Deed.TAKE_LITTER and driver.world.surface.litter.has_stick_at(ant.position)))
@@ -155,7 +172,7 @@ func _draw() -> void:
 	draw_circle(middle, size.x / 2.0, LIT_FILL_COLOUR if _is_held else DARK_FILL_COLOUR, true, -1.0, true)
 	draw_arc(middle, size.x / 2.0 - RING_WIDTH, 0.0, TAU, 48, DIM_COLOUR, RING_WIDTH, true)
 	if _progress > 0.0:
-		draw_arc(middle, size.x / 2.0 - RING_WIDTH, -PI / 2.0, -PI / 2.0 + TAU * _progress, 48, TEXT_COLOUR, RING_WIDTH * 1.8, true)
+		draw_arc(middle, size.x / 2.0 - RING_WIDTH, -PI / 2.0, -PI / 2.0 + TAU * _progress, 48, CHANGED_COLOUR if _is_flying and _progress < SOON_TIRED else TEXT_COLOUR, RING_WIDTH * 1.8, true)
 	match _deed:
 		Handling.Deed.TAKE_FOOD:
 			_draw_crumb(middle + Vector2(0.0, 20.0))
@@ -292,6 +309,25 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_ANT:
 			draw_mesh(_stiff_sign, null, Transform2D(0.0, middle - Vector2(0.0, 24.0)), frosty_colour)
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.TAKE_OFF:
+			_signs.draw_young_queen(self, middle + Vector2(0.0, 18.0), YOUNG_QUEEN_LENGTH, Color(queen_colour, 0.35 if _is_waiting else 1.0), 0.35 if _is_waiting else 1.0)
+			if not _is_waiting:
+				_draw_arrow(middle - Vector2(0.0, 52.0), -1.0)
+		Handling.Deed.LAND:
+			_signs.draw_young_queen(self, middle - Vector2(0.0, 14.0), YOUNG_QUEEN_LENGTH, queen_colour)
+			_draw_arrow(middle + Vector2(0.0, 52.0), 1.0)
+		Handling.Deed.SHED_WINGS:
+			# She stays, and they fall.
+			_signs.draw_young_queen(self, middle - Vector2(0.0, 6.0), YOUNG_QUEEN_LENGTH, queen_colour, 0.0)
+			for side: float in [-1.0, 1.0]:
+				Signs.draw_wing(self, middle + Vector2(side * 22.0, 4.0), Vector2(side * 0.75, 0.66).normalized(), 46.0, 11.0)
+		Handling.Deed.BREAK_GROUND:
+			_draw_hole(middle)
+		Handling.Deed.LAY_EGG:
+			_draw_egg(middle - Vector2(0.0, 22.0), 1.0)
+			_draw_arrow(middle + Vector2(0.0, 12.0), 1.0)
+			for i in range(3):
+				_draw_egg(middle + Vector2((i - 1) * 34.0, 44.0), 0.66)
 		Handling.Deed.TAKE_HOLD:
 			draw_mesh(_beetle_sign, null, Transform2D(0.0, middle + Vector2(0.0, 20.0)), TEXT_COLOUR)
 			_draw_arrow(middle - Vector2(0.0, 46.0), -1.0)
@@ -322,9 +358,29 @@ func _draw_waste(at: Vector2) -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-# What the ant has in its jaws to give away.
+# The ground from the side, and the hole that she makes in it.
+func _draw_hole(middle: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		var wall := PackedVector2Array([Vector2(62.0, 4.0), Vector2(14.0, 4.0), Vector2(12.0, 24.0), Vector2(16.0, 50.0), Vector2(44.0, 50.0), Vector2(56.0, 32.0)])
+		for i in range(wall.size()):
+			wall[i] = middle + Vector2(wall[i].x * side, wall[i].y)
+		draw_colored_polygon(wall, soil_colour)
+		draw_circle(middle + Vector2(side * 27.0, 1.0), 9.0, soil_colour.lightened(0.12), true, -1.0, true)
+	_draw_arrow(middle - Vector2(0.0, 30.0), 1.0)
+
+
+func _draw_egg(at: Vector2, large: float) -> void:
+	var outline := AntShape.ellipse(at, EGG * large)
+	draw_colored_polygon(outline, larva_colour)
+	outline.append(outline[0])
+	draw_polyline(outline, larva_colour.darkened(0.3), 2.0, true)
+
+
+# What the ant has in its jaws to give away. A young queen has only what is in her own body.
 func _draw_food(at: Vector2) -> void:
-	if _gives_meat:
+	if driver.world.founding != null:
+		Signs.draw_drop(self, at + Vector2(0.0, 6.0), DROP_RADIUS * 0.8, drop_colour)
+	elif _gives_meat:
 		_draw_piece(at, PIECE_RADIUS * 0.9)
 	else:
 		_draw_crumb(at)
