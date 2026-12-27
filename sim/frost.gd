@@ -176,7 +176,8 @@ func _spread(nest: NestSim, outside: float) -> void:
 	for i in range(_air_tiles.size() if outside > 0.0 else 0):
 		var index := _air_tiles[i]
 		has_air[index] = 1
-		var air := outside if _air_from[i] < 0 else cold[_air_from[i]] - draught_loses
+		# A roof keeps most of the cold out (Roof).
+		var air := outside * nest.entrances[_air_by[i]].draught if _air_from[i] < 0 else cold[_air_from[i]] - draught_loses
 		_take(index, maxf(air, _in_ground(index)) - float(warmth.get(index, 0.0)), getting_cold, getting_warm)
 		if cold[index] >= FROZEN and index >= INSIDE * _width:
 			let_in[_air_by[i]] += 1

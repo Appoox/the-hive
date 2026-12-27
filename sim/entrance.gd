@@ -34,6 +34,12 @@ var fallen := 0.0
 var is_fallen_in := false
 # How wide its hole was, from the middle to the edge, when earth was last cleared out of it.
 var cleared := 0.0
+# The roof that ants have laid around it (Roof): of what each of its pieces is (Roof.Of), or nothing at all before there are any, and how much of its time
+# each has left, from 1 to 0. How far its hole is covered, from 0 to 1. And how much of the cold outside gets in by it, as a share.
+var roof := PackedByteArray()
+var roof_left := PackedFloat32Array()
+var lid := 0.0
+var draught := 1.0
 # The way out by it, from everywhere in the nest that an ant can stand (§6.3). Built
 # again whenever something has been dug.
 var way: DistanceField

@@ -57,6 +57,8 @@ var stones_below := PackedByteArray()
 # one sees outside how deep a nest goes.
 var clay := PackedFloat32Array()
 var stones_hold := 1.0
+# Which tiles are below a roof (Roof): 1, or 0. Rain does nothing to those, and no grass grows there. Nothing at all as long as there is no roof.
+var roofed := PackedByteArray()
 var stones_buried_by := 0.15
 var stone_changes := 0
 var _highest := 0.0
@@ -206,7 +208,7 @@ func wash(share: float, entrances: Array[Entrance]) -> void:
 		if tile < stones.size() and stones_below[tile] == 1 and stones[tile] < 1.0:
 			stones[tile] = minf(stones[tile] + share * FREES_STONES, 1.0)
 			stone_changes += 1
-		if bare_share <= 0.0:
+		if bare_share <= 0.0 or (tile < roofed.size() and roofed[tile] == 1):
 			continue
 		var corner := Vector2i(tile % tiles_across, floori(float(tile) / tiles_across)) * CELLS_PER_TILE
 		for y in range(maxi(corner.y, 1), mini(corner.y + CELLS_PER_TILE, height - 1)):
@@ -246,7 +248,7 @@ func grow(share: float) -> void:
 	_make_room_for_grass()
 	for tile in range(_is_any.size()):
 		# Nothing comes up between stones.
-		if _is_any[tile] == 1 and grass[tile] < 1.0 and (tile >= stones.size() or stones[tile] < 0.5):
+		if _is_any[tile] == 1 and grass[tile] < 1.0 and (tile >= stones.size() or stones[tile] < 0.5) and (tile >= roofed.size() or roofed[tile] == 0):
 			grass[tile] = minf(grass[tile] + share, 1.0)
 	grass_changes += 1
 
@@ -288,6 +290,11 @@ func lay_stones(place: Vector2) -> void:
 func stones_at(place: Vector2) -> float:
 	var tile := _tile_of(place)
 	return stones[tile] if tile >= 0 and tile < stones.size() else 0.0
+
+
+func is_roofed(place: Vector2) -> bool:
+	var tile := _tile_of(place)
+	return tile >= 0 and tile < roofed.size() and roofed[tile] == 1
 
 
 # How much of what lies on top here is clay, as a share.

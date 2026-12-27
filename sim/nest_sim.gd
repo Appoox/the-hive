@@ -121,6 +121,8 @@ var stores: Array[Store] = []
 # Where meat lies, beside the brood (Foods): one place, and any that the brood has moved away from.
 var larders: Array[Store] = []
 var nursery := Vector2.ZERO
+# Whether the player has chosen where that is (Brood). Then the workers do not move it any deeper.
+var is_nursery_yours := false
 var queen: Queen
 # The way to the granary from everywhere an ant can stand (DESIGN.md §6.3). Every
 # entrance has the way out by it. Null until build_ways(): a nest with no colony does

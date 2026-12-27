@@ -61,6 +61,7 @@ enum Type {
 	APHID_SETTLED,  # An ant has set one down on a plant.
 	LADYBIRD_FLED,  # An ant has bitten a ladybird, and it flies off.
 	HUNTER_THROWN,  # An ant has thrown the larva of one off a plant.
+	ROOF_LAID,      # An ant has laid a piece of the roof around an entrance.
 }
 
 var type: Type

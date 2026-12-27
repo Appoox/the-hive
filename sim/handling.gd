@@ -51,6 +51,10 @@ enum Deed {
 	THROW_OFF,       # The larva of a ladybird, off the plant.
 	TAKE_APHID_EGGS,
 	PUT_DOWN_APHID_EGGS,
+	TAKE_NEEDLES,    # A few, from under the pine.
+	PUT_DOWN_NEEDLES,
+	LAY_ROOF,        # Needles, a leaf or a piece of one, onto the hill around an entrance (Roof).
+	FOUND_NURSERY,   # Laying a larva down in another chamber that has room for the brood. From then on all of it lies there.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -105,7 +109,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
 		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
-		return Deed.PUT_DOWN_LARVA
+		return Deed.FOUND_NURSERY if is_in_nest and world.brood().can_found_nursery(ant, world) else Deed.PUT_DOWN_LARVA
 	if ant.carried == Ant.Carried.FOOD:
 		if not is_in_nest:
 			return Deed.PUT_DOWN_FOOD
@@ -122,6 +126,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return _where_meat_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
 		return Deed.PRESS_CLAY if is_in_nest and world.clay().can_press(ant, world.nest) else Deed.PUT_DOWN_DIRT
+	if not is_in_nest and not world.roof().gap_for(ant, world).is_empty():
+		return Deed.LAY_ROOF
+	if ant.carried == Ant.Carried.NEEDLES:
+		return Deed.PUT_DOWN_NEEDLES
 	if ant.carried == Ant.Carried.LEAF or ant.carried == Ant.Carried.STICK:
 		return Deed.PUT_DOWN_LITTER
 	if ant.carried == Ant.Carried.ANT:
@@ -177,7 +185,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.TAKE_PEBBLE
 		# Under the snow nobody gets at it.
 		var litter := world.surface.litter
-		return Deed.TAKE_LITTER if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position) else Deed.NONE
+		if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position):
+			return Deed.TAKE_LITTER
+		return Deed.TAKE_NEEDLES if world.roof().has_needles_at(ant.position, world.surface) else Deed.NONE
 	var store := world.nest.store_near(ant.position)
 	var is_at_food := ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)
 	# What nobody needs lies mostly around the heap. Right at the heap it is the food that counts.
@@ -235,6 +245,19 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.TAKE_LARVA:
 			var larva := world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach)
 			world.brood().take(ant, larva)
+		Deed.FOUND_NURSERY:
+			var first := ant.larva
+			world.brood().let_go(ant)
+			world.brood().found_nursery(ant, world)
+			first.place = scene.nose_place(ant)
+			world.brood().put_to_bed(first, world.colony, world.nest)
+		Deed.TAKE_NEEDLES:
+			ant.carried = Ant.Carried.NEEDLES
+		Deed.PUT_DOWN_NEEDLES:
+			world.roof().let_go(ant, world)
+		Deed.LAY_ROOF:
+			var gap := world.roof().gap_for(ant, world)
+			world.roof().lay_what_it_has(ant, gap[0], gap[1], world)
 		Deed.PUT_DOWN_LARVA:
 			var larva := ant.larva
 			world.brood().let_go(ant)

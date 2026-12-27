@@ -71,6 +71,7 @@ static func _classes() -> Dictionary:
 		"Cutting": [Cutting, []],
 		"Nectar": [Nectar, []],
 		"Aphids": [Aphids, []],
+		"Roof": [Roof, []],
 		"Herd": [Aphids.Herd, []],
 		"Hunter": [Aphids.Hunter, []],
 		"Stray": [Aphids.Stray, []],

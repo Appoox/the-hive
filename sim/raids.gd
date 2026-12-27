@@ -811,6 +811,8 @@ func is_loose(place: Vector2, world: World) -> bool:
 	var surface := world.surface
 	if surface.earth.stones_at(place) >= 0.5:
 		return false  # Ants have laid small stones there (Paving), and not even rain makes that soft.
+	if surface.earth.is_roofed(place):
+		return false  # Nor does it get at the earth below a roof (Roof).
 	var is_heaped := surface.earth.height_at(place) >= LOOSE_FROM and surface.earth.grass_at(place) < 0.5
 	if not is_heaped and world.weather().wet < WET_FROM:
 		return false

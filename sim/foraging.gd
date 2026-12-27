@@ -462,6 +462,12 @@ func take_over(ant: Ant) -> void:
 	elif ant.carried == Ant.Carried.RESIN:
 		ant.state = Ant.State.BRINGING_RESIN
 		ant.work_left = Resin.PATIENCE
+	elif ant.carried == Ant.Carried.NEEDLES and ant.scene_id == SceneSim.SceneId.SURFACE:
+		ant.state = Ant.State.ROOFING
+		ant.roof_job = Roof.Job.BRINGS
+		ant.roof_of = Roof.Of.NOTHING
+		ant.work_left = Roof.PATIENCE
+		ant.stones_laid = Roof.LAYS_MOST - 1
 	elif ant.carried == Ant.Carried.APHID or ant.carried == Ant.Carried.APHID_EGGS:
 		ant.state = Ant.State.HERDING
 		ant.work_left = Aphids.PATIENCE

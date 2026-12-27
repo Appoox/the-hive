@@ -22,6 +22,9 @@ const STORE_ROOM := 1.0
 # many beds, and one for every larva there is. It is looked for once in so many seconds.
 const DEEPER := 2.0
 const BEDS_TO_MOVE := 6
+# The player can choose a chamber for it that has so many beds, no closer to where the brood lies now than this, in tiles.
+const BEDS_TO_FOUND := 4
+const APART := 3.0
 const LOOKS_DEEPER_EVERY := 5.0
 # How much of the floor is left free at the queen's own place, from the middle of it, in tiles.
 const QUEEN_ROOM := 1.35
@@ -115,6 +118,8 @@ static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array
 # Real brood lies deep: once there is a chamber further down with enough beds, that one is the
 # nursery (DESIGN.md §8.2). The workers carry the larvae there, one by one, and later on also
 # those that the queen lays. She stays where she is.
+#
+# But where the player has laid the brood it stays, however high up that is.
 func _look_deeper(world: World) -> void:
 	var nest := world.nest
 	if nest.layout == null or nest.is_alarmed or world.raids().is_about() or not nest.plugs.is_empty():
@@ -124,8 +129,10 @@ func _look_deeper(world: World) -> void:
 			return
 		var back := _flooded
 		_flooded = Vector2.INF
-		if back.y > nest.nursery.y:
+		if back.y > nest.nursery.y or nest.is_nursery_yours:
 			_move_nursery(back, world)
+		return
+	if nest.is_nursery_yours:
 		return
 	var best: Digging.Chamber = null
 	for chamber in nest.layout.chambers:
@@ -141,6 +148,28 @@ func _look_deeper(world: World) -> void:
 			best = chamber
 	if best != null:
 		_move_nursery(best.middle(), world)
+
+
+# Whether a larva that the player's ant lays down here could be the first of a new nursery: on the floor of a chamber with some beds, while all is quiet.
+func can_found_nursery(ant: Ant, world: World) -> bool:
+	var nest := world.nest
+	if nest.is_alarmed or world.raids().is_about() or ant.normal.y > -0.7 or ant.is_in_dirt or ant.position.distance_to(nest.nursery) < APART or is_in_nursery(ant.position, nest) \
+			or nest.is_unfit(ant.position) or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
+		return false
+	return _look_for_beds(nest, _middle_of_chamber(ant.position, nest)).size() >= BEDS_TO_FOUND
+
+
+# From now on this is where the brood lies. The workers bring the others.
+func found_nursery(ant: Ant, world: World) -> void:
+	world.nest.is_nursery_yours = true
+	_flooded = Vector2.INF
+	_move_nursery(_middle_of_chamber(ant.position, world.nest), world)
+
+
+# The middle of the floor that somebody stands on, a little above it.
+static func _middle_of_chamber(place: Vector2, nest: NestSim) -> Vector2:
+	var ends := nest.floor_ends(nest.floor_below(place - Vector2(0.0, 0.3)))
+	return Vector2(clampf(place.x, (ends.x + ends.y) / 2.0 - ALONG_THE_FLOOR / 3.0, (ends.x + ends.y) / 2.0 + ALONG_THE_FLOOR / 3.0), place.y - 0.4)
 
 
 func _move_nursery(middle: Vector2, world: World) -> void:

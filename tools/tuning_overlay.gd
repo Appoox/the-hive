@@ -501,6 +501,23 @@ const SLIDERS := {
 			["paving", "holds", 0.0, 1.0, 0.05, ""],
 			["paving", "buried_by", 0.02, 0.6, 0.01, " tiles"],
 		],
+		"roof": [
+			["roof", "roofs_every", 5.0, 300.0, 5.0, " s"],
+			["roof", "builders", 0, 6, 1, ""],
+			["roof", "roof_reach", 0.8, 4.0, 0.1, " tiles"],
+			["roof", "needles_last", 0.2, 8.0, 0.2, " seasons"],
+			["roof", "leaves_last", 0.2, 8.0, 0.2, " seasons"],
+		],
+		"below a roof": [
+			["roof", "sheds", 0.0, 1.0, 0.05, ""],
+			["roof", "insulates", 0.0, 1.0, 0.05, ""],
+			["roof", "warms", 0.0, 1.0, 0.05, ""],
+			["roof", "warms_down_to", 2.0, 30.0, 1.0, " tiles"],
+		],
+		"roof's hole": [
+			["roof", "covered_in", 1.0, 30.0, 1.0, " s"],
+			["roof", "pushes_through", 0.0, 5.0, 0.1, " s"],
+		],
 		"clay": [
 			["clay", "share_of_ground", 0.0, 0.8, 0.02, ""],
 			["clay", "pressed", 0.0, 1.0, 0.05, ""],

@@ -40,6 +40,8 @@ var washed_free := 0.0
 var holds := 0.0
 var buried_by := 1.0
 var is_on := false
+# How far from the edge of a hole its roof reaches, in tiles.
+var roof_reaches := 0.0
 
 var _until_look := 0.0
 var _free_due := 0.0
@@ -80,6 +82,7 @@ func strew(surface: SurfaceSim, seed_number: int) -> void:
 func update(world: World, dt: float, rng: Rng) -> void:
 	if not is_on:
 		return
+	roof_reaches = world.roof().foot()
 	world.surface.earth.stones_hold = holds
 	world.surface.earth.stones_buried_by = buried_by
 	_free_due += washed_free * world.weather().pours() * dt / maxf(world.weather().rain_lasts, 1.0)
@@ -169,6 +172,8 @@ func _go_on(ant: Ant, world: World, dt: float) -> void:
 
 # The next place on the hill of this entrance that has no stones yet and would be better for some: the nearest to the hole. Vector2.INF if
 # there is none.
+#
+# Where the roof is, or will be, none are needed: they lie at the foot of the hill (Roof).
 func bare_place(entrance: Entrance, surface: SurfaceSim) -> Vector2:
 	var reach := entrance.radius + HILL
 	var found := Vector2.INF
@@ -178,7 +183,7 @@ func bare_place(entrance: Entrance, surface: SurfaceSim) -> Vector2:
 			var middle := Vector2(x + 0.5, y + 0.5)
 			var off := middle.distance_to(entrance.place) - entrance.radius
 			# Where grass holds the earth nobody has to.
-			if off >= BESIDE_HOLE and off < nearest and off <= HILL and surface.earth.stones_at(middle) < 0.5 and surface.earth.grass_at(middle) < 0.5 \
+			if off >= maxf(BESIDE_HOLE, roof_reaches) and off < nearest and off <= HILL and surface.earth.stones_at(middle) < 0.5 and surface.earth.grass_at(middle) < 0.5 \
 					and surface.earth.height_at(middle) >= WORTH_IT:
 				nearest = off
 				found = middle

@@ -252,6 +252,17 @@ func take(ant: Ant) -> void:
 		leaf_changes += 1
 
 
+# It takes a leaf from here, whatever else may lie there. Returns whether there was one.
+func take_leaf(ant: Ant) -> bool:
+	var tile := _tile(ant.position)
+	if tile < 0 or leaves[tile] <= 0.0:
+		return false
+	ant.carried = Ant.Carried.LEAF
+	leaves[tile] = maxf(leaves[tile] - TAKES, 0.0)
+	leaf_changes += 1
+	return true
+
+
 # One tick in the life of an ant that drags something aside.
 func drag(ant: Ant, surface: SurfaceSim, movement: Movement, dt: float) -> void:
 	ant.drags_for -= dt

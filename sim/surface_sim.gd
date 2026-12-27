@@ -103,6 +103,10 @@ var food_smell_widening: float
 var food_smell_near: float
 # Where the wind blows to, in radians clockwise from the right.
 var wind := 0.0
+# How long it takes to push through what lies over a hole (Roof), and how long a tick is, both in seconds. And goes up whenever a roof has changed.
+var pushes_through := 0.0
+var seconds_a_tick := 0.05
+var roof_changes := 0
 # How long the next empty source has been growing back, in seconds.
 # Hollows in which water stands after a rain: where, and how far each reaches when it is full (z), in tiles. How full
 # they are, from 0 to 1, and how fast one walks through them, as a share (Weather).
@@ -579,12 +583,22 @@ func place_at_entrance(ant: Ant, bearing: float) -> void:
 # its entrance from then on. One that looks for food and walks over an entrance goes in
 # too, and comes out again. That is what happens to those that follow a trail the wrong
 # way.
+#
+# Where needles have been pulled over the hole it has to push through first, and stays where it is meanwhile.
 func is_going_in(ant: Ant) -> bool:
 	for entrance in entrances:
 		var to_middle := entrance.place - ant.position
 		if not entrance.is_fallen_in and to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
+			if entrance.lid >= Roof.COVERED and ant.pushes_for < pushes_through:
+				if ant.pushes_for <= 0.0:
+					ant.pushes_at = ant.position
+				ant.pushes_for += seconds_a_tick
+				ant.position = ant.pushes_at
+				return false
+			ant.pushes_for = 0.0
 			ant.entrance_id = entrance.id
 			return true
+	ant.pushes_for = 0.0
 	return false
 
 

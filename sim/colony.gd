@@ -59,6 +59,8 @@ class Larva:
 	# How much longer it can grow on the meat that it has been given, in seconds (Foods). On anything
 	# else it only stays alive.
 	var grows_for := 0.0
+	# How much faster it grows where it lies because that is warm, as a share (Roof).
+	var warmth := 0.0
 	# Whether it becomes a queen. Then it eats more.
 	var is_royal := false
 
@@ -544,7 +546,7 @@ func _feed_larvae(dt: float) -> void:
 		elif not larva.is_at_home():
 			larva.hunger += dt
 		elif stage_of(larva) != Stage.LARVA:
-			larva.growth += dt  # Eggs and pupae do not eat.
+			larva.growth += dt * (1.0 + larva.warmth)  # Eggs and pupae do not eat.
 			larva.hunger = maxf(larva.hunger - dt, 0.0)
 		elif not needs_nurses():
 			eaters.append(larva)
@@ -552,7 +554,7 @@ func _feed_larvae(dt: float) -> void:
 			# It has eaten that already: a nurse has taken it out of the store.
 			larva.fed_for = maxf(larva.fed_for - dt, 0.0)
 			if meat_per_larva <= 0.0 or larva.grows_for > 0.0:
-				larva.growth += dt
+				larva.growth += dt * (1.0 + larva.warmth)
 			larva.grows_for = maxf(larva.grows_for - dt, 0.0)
 			larva.hunger = maxf(larva.hunger - dt, 0.0)
 		else:
@@ -563,7 +565,7 @@ func _feed_larvae(dt: float) -> void:
 	var fed := clampf(food / (ration * eaters.size()), 0.0, 1.0)
 	food = maxf(food - ration * fed * eaters.size(), 0.0)
 	for larva in eaters:
-		larva.growth += dt * fed
+		larva.growth += dt * fed * (1.0 + larva.warmth)
 		# Eating its fill makes up for going hungry as fast as that went.
 		larva.hunger = maxf(larva.hunger + (dt * (1.0 - fed) if fed < 1.0 else -dt), 0.0)
 

@@ -178,7 +178,7 @@ func update(world: World, dt: float) -> void:
 	surface.drops = surface.drops.filter(func(drop: SurfaceSim.FoodSource) -> bool: return not drop.is_sap or drop.crumbs > 0)
 	for scene in world.scenes:
 		for ant in scene.ants:
-			if ant.carried == Ant.Carried.SNIPPET and not ant.is_steered:
+			if ant.carried == Ant.Carried.SNIPPET and not ant.is_steered and ant.state != Ant.State.ROOFING:
 				let_go(ant, world)  # The player has gone on as another one.
 	_call_helpers(world)
 

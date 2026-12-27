@@ -10,12 +10,13 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS, NEEDLES }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming).
 enum Caste { WORKER, SOLDIER, WINGED }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last sixteen does not go about its
-# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing and Aphids say what it does.
+# What it is doing (DESIGN.md §7.3). An ant in one of the last seventeen does not go about its
+# own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing, Aphids and Roof say what
+# it does.
 enum State {
 	IDLE,       # Nothing much: it wanders about the nest and rests.
 	FORAGING,   # On its way out of the nest, and outside, looking for food.
@@ -39,6 +40,7 @@ enum State {
 	CLIMBING,        # On its way to a plant with ripe seeds, or up on it.
 	COMING_TO_DRINK,  # On its way to one that has brought something sweet home.
 	HERDING,          # Bringing aphids' eggs home, or young aphids out, or licking the eggs.
+	ROOFING,          # Bringing something for the roof of an entrance, or covering its hole.
 }
 
 # What `meal_kind` is when it eats meat.
@@ -231,6 +233,13 @@ var climbs_along := 0.0
 # What it climbs for, and at a herd of aphids what it does there (Aphids).
 var errand := Climbing.Errand.SEED
 var shift := Aphids.Shift.DRINKS
+# What it does about a roof (Roof), what it is on its way to fetch for that, and where that lies, in tiles. And for how long it has been pushing through
+# what lies over a hole, in seconds, and from where.
+var roof_job := Roof.Job.BRINGS
+var roof_of := Roof.Of.NOTHING
+var fetches_at := Vector2.ZERO
+var pushes_for := 0.0
+var pushes_at := Vector2.ZERO
 # How many of their eggs it carries, whether the meat in its jaws is a whole aphid, whether that is a black one, and for how long more it wipes its mouth because it has bitten a
 # ladybird, in seconds.
 var load_eggs := 0
