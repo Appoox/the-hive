@@ -177,8 +177,8 @@ func test_of_two_in_a_row_they_open_the_one_that_they_can_get_to():
 		y += 0.4
 	assert_not_null(lower)
 	closing.close(lower, world)
-	for ant in nest.ants:
-		world.movement().place(ant, nest.terrain, nest.floor_below(nest.nursery))
+	for one in nest.ants:
+		world.movement().place(one, nest.terrain, nest.floor_below(nest.nursery))
 	world.tick(TickInput.away())
 	world.tick(TickInput.away())
 	world.tick(TickInput.away())

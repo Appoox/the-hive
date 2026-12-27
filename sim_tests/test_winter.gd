@@ -215,6 +215,7 @@ func test_nobody_closes_the_way_between_the_brood_and_the_store():
 			between += 1
 			assert_false(closing.leaves_them_together(plug, nest), "between them, at %.1f" % y)
 		y += 0.4
+	assert_gt(above, 0)
 	assert_gt(between, 0)
 	nest.stores[0].food = 0.0
 	y = nest.granary.y + 1.0
