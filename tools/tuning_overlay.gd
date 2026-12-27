@@ -475,8 +475,7 @@ const SLIDERS := {
 			["cutting", "helper_strokes", 0.0, 10.0, 0.25, "/s"],
 			["cutting", "sap", 0.0, 12.0, 0.5, " drinks"],
 		],
-		"plant trap": [
-			["cutting", "stands_for", 0.0, 600.0, 10.0, " s"],
+		"falls on worm": [
 			["cutting", "crushes", 0.0, 300.0, 5.0, ""],
 			["cutting", "pins_for", 0.0, 30.0, 1.0, " s"],
 		],

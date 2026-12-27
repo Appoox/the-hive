@@ -3,8 +3,8 @@
 # leaf like a knife, and a half-moon comes off. The player draws that arc with the thumb. At a stem, a twig or a stalk it gnaws, by short strokes
 # of the thumb, until that breaks and falls with all that grows out of it.
 #
-# Where the player has begun to gnaw workers go on, but they leave the last bites to the player. If nobody comes the wind throws the plant over after
-# a while. The deeper the notch is the further it leans over to that side, and whatever is under it then gets it on the back. What comes off a leaf an
+# Where the player has begun to gnaw workers go on, until it is through. The deeper the notch is the further it leans over to that side, and whatever
+# is under it when it falls gets it on the back. What comes off a leaf an
 # ant carries in its jaws, or it falls. Out of a cut stem runs sweet sap. Leaves grow again after a while, and a plant that lives for several
 # years grows new stems in spring, but every cut takes strength out of its root, and without any it dies.
 class_name Cutting
@@ -49,7 +49,7 @@ class Fall:
 
 # The keys this class reads from the "cutting" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["arc_speed", "half_moon", "stem_strokes", "leaves_back_in", "wilts_in"]
-const ZERO_OR_MORE: Array[String] = ["root_costs", "root_recovers", "helpers", "helper_strokes", "sap", "stands_for", "crushes", "pins_for"]
+const ZERO_OR_MORE: Array[String] = ["root_costs", "root_recovers", "helpers", "helper_strokes", "sap", "crushes", "pins_for"]
 
 # An ant that slices leaves off if the thumb does not go on for so long, in seconds.
 const RESTS_FOR := 0.45
@@ -77,10 +77,6 @@ const JAWS_AHEAD := 0.36
 # something else.
 const SLIGHT := 0.2
 const CLOSES_IN := 30.0
-# Workers gnaw no further than this.
-const NEARLY := 0.88
-# While it rains the wind is so many times as strong.
-const STORM := 4.0
 # From this depth on the plant leans over, so far just before it breaks, in radians. Then it falls the faster the less it stands upright, and it
 # has this much of a push at the beginning, in radians a second. Lying it has tipped over so far.
 const BENDS_FROM := 0.3
@@ -120,9 +116,8 @@ var root_recovers := 0.0
 var helpers := 0.0
 var helper_strokes := 0.0
 var sap := 0.0
-# For how long a plant that is nearly through stands until the wind throws it over, in seconds. And what the stem of a sunflower does to a worm that
-# it falls on: how much health that costs it, and for how long it holds it down, in seconds. Thinner ones do less.
-var stands_for := 0.0
+# What the stem of a sunflower does to a worm that it falls on: how much health that costs it, and for how long it holds it down, in seconds. Thinner
+# ones do less.
 var crushes := 0.0
 var pins_for := 0.0
 var is_on := false
@@ -177,7 +172,7 @@ func update(world: World, dt: float) -> void:
 	var is_growing := surface.plants.is_growing(world)
 	for plant in surface.plants.all:
 		if plant.cuts > 0 and not plant.is_dying:
-			_leave_alone(plant, world)
+			_let_close(plant)
 			if is_growing:
 				_let_grow(plant)
 	surface.drops = surface.drops.filter(func(drop: SurfaceSim.FoodSource) -> bool: return not drop.is_sap or drop.crumbs > 0)
@@ -395,8 +390,7 @@ func gnaw(ant: Ant, limbs: Limbs, plant: Plant, strokes: float, world: World) ->
 	var jaws := _jaws_at(ant, limb, plant)
 	if notch.x < 0.0 or absf(notch.x - jaws) * limb.length() * plant.grown > NOTCH_REACH:
 		notch = Vector4(jaws, 0.0, ant.limb_side, 0.0)
-	notch.y = minf(notch.y + strokes / strokes_for(limb, plant), 1.0 if ant.is_steered else maxf(notch.y, NEARLY + 0.001))
-	notch.w = 0.0
+	notch.y = minf(notch.y + strokes / strokes_for(limb, plant), 1.0)
 	plant.notches[limb.id] = notch
 	_bend(plant, limb, notch)
 	world.report(SimEvent.Type.STEM_GNAWED, ant.scene_id, ant.position, ant.id)
@@ -660,29 +654,18 @@ func _let_grow(plant: Plant) -> void:
 		plant.cuts += 1
 
 
-# Nobody gnaws at it now: a slight notch closes again, and what is nearly through falls in the end.
-func _leave_alone(plant: Plant, world: World) -> void:
+# A slight notch closes again.
+func _let_close(plant: Plant) -> void:
 	for id: int in plant.notches.keys():
 		var notch: Vector4 = plant.notches[id]
-		if notch.y <= SLIGHT:
-			notch.y -= LOOKS_EVERY / CLOSES_IN
-			plant.cuts += 1
-			if notch.y <= 0.0:
-				plant.notches.erase(id)
-				continue
-		elif notch.y >= NEARLY:
-			notch.w += LOOKS_EVERY * lerpf(1.0, STORM, world.weather().pours())
-			if notch.w >= stands_for:
-				var limb := Limbs.straight(plant, world).find(id)
-				if limb == null:
-					plant.notches.erase(id)
-					continue
-				notch.y = 1.0
-				plant.notches[id] = notch
-				_bend(plant, limb, notch)
-				_break_off(plant, limb, world)
-				continue
-		plant.notches[id] = notch
+		if notch.y > SLIGHT:
+			continue
+		notch.y -= LOOKS_EVERY / CLOSES_IN
+		plant.cuts += 1
+		if notch.y > 0.0:
+			plant.notches[id] = notch
+		else:
+			plant.notches.erase(id)
 
 
 # Spring: a plant that lives for several years begins anew from the root, all the smaller the more of it is gone, and gets back some of its
@@ -708,7 +691,7 @@ func wake(plant: Plant) -> void:
 # The limb with a notch in it that workers go on with, or -1.
 static func notch_to_go_on_with(plant: Plant) -> int:
 	for id: int in plant.notches:
-		if plant.notches[id].y > SLIGHT and plant.notches[id].y < NEARLY:
+		if plant.notches[id].y > SLIGHT:
 			return id
 	return -1
 
