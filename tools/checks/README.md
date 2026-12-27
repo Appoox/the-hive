@@ -51,7 +51,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
 | `touch.sh start` (`out=<dir>`) | the start picture, the hidden tools, and that a colony is kept when the app is left | 26 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
-| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 15 |
+| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 19 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 8 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
@@ -59,6 +59,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh night` (`out=<dir>`) | the sun and the moon among the numbers, the sky over the nest, and the dark outside | 4 |
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
+| `touch.sh flight` (`out=<dir>`) | the young queen by the thumb: the button with the wings, the males, taking off, the wide view, the bird, over the edge through the mist, landing, her wings, breaking the ground, the chamber, eggs, meals, and the first worker | 29 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
 | `touch.sh waste` (`out=<dir>`) | a husk taken up and dropped outside with the button, and workers that bring theirs there | 7 |
@@ -72,7 +73,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh roof` (`out=<dir>`) | needles taken from under the pine and laid on the hill, a hole that a worker covers at night and that your ant pushes through, one that is open in the morning, and a larva that founds a nursery in the warm chamber below | 13 |
 | `touch.sh aphids` (`out=<dir>`) | a herd on a sunflower: drinking drop by drop with the button, taking an aphid to a hazel and setting it down there, a ladybird that flies off when your ant gets to it, its larva that the button throws off the plant, eggs that are taken into the nest, and two workers who stay as guards | 31 |
 | `touch.sh build` (`out=<dir>`) | what ants build with: a stone laid on the hill, clay from deep ground that is pressed into a wall while the button is held, and resin from the pine for the store | 19 |
-| `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad | 8 |
+| `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad. And a heap under a shaft that is open at the top, which once froze the game | 9 |
 | `touch.sh thumb_buttons` (`out=<dir>`) | the alarm button is a thumb's width away from the one below it, on either side, and a thumb that slides up a little raises no alarm | 10 |
 | `touch.sh eating` (`out=<dir>`) | an ant that eats at the heap, feeds another, a larva that is fed, a queen who is fed and one who starves, and yours that gets faint | 9 |
 | `touch.sh foods` (`out=<dir>`) | the three kinds of food: drinking, biting a piece off an insect, pulling it along with others, one that falls into the nest, and the larder; sweet food that others come for, and a sip for the queen with the button | 21 |
@@ -87,6 +88,9 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `measure.sh entrance second=1 trips=1` | what an entrance dug 30 tiles toward a find brings in | 193 crumbs in 10 minutes, and 195 with `second=0` |
 | `measure.sh trail`, `measure.sh answer`, `measure.sh bends` | how well trails are followed, and how the colony answers yours | 83% of the ants on a fresh trail of yours get there from upwind (93% before there was wind) |
 | `measure.sh cost ants=80` (`season=3`) | milliseconds per tick, also while somebody digs, or in winter | about 1 ms, and 15 to 25 at most while digging |
+| `measure.sh bird turns=14 late=6 passes=200` | how often the bird catches a young queen who turns aside when it is so close, so many ticks late (`turns=0`: never) | 7% if she turns aside in time, and about half if she never does |
+| `measure.sh landing late=1 wet=1 runs=0` | 300 landings of a young queen with strangers after her, `late` seconds before each press of the button | nobody dies with a second or two for each press, and she is bitten more on poor ground than on rich |
+| `measure.sh founder seed=3 eggs=6 after=10` | the founding of a second nest by a player who does it well, and how it lives on | six workers after two minutes. `measure.sh player … founds=6` plays on in it, and `founds=-1` in one that she has founded alone |
 | `measure.sh anything seed=1 minutes=20` | a player who does anything at all; looks for errors and stuck ants | nothing wrong |
 | `touch.sh stone_pics out=DIR name=x at=all` (`stone`, `twig`, `small`) | pictures of the surface with its stones and twigs | |
 | `touch.sh draw_calls minute=12` | how much is drawn per frame in each view | 60 to 140 draw calls with 28 ants |

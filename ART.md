@@ -82,8 +82,9 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 
 | What | Where | Colours | What moves |
 |---|---|---|---|
-| Workers, soldiers, winged queens, thief ants | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
+| Workers, soldiers, young queens and males with wings, strange ants, thief ants | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `stranger_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
 | The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
+| The bird's shadow, and the mark at the edge of the screen | `game/surface_view/bird_renderer.gd` | `shadow_colour`, `alarm_colour` | It beats its wings now and then, and folds them when it goes for you |
 | The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
 | Eggs, larvae, pupae | `game/brood_renderer.gd` | `larva_colour` | They grow, wriggle and nibble |
 | Beetle, caterpillar, fly | `game/finds.gdshader` | In the file | They get smaller as they are cut up |
@@ -105,6 +106,8 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | The foot of both trees: roots, the wall of bark, shade with spots of light | `game/surface_view/trunk_renderer.gd`, `trunk.gdshader`, out of the pictures of bark and needles. How the roots run: `sim/trunk.gd` | In the pictures |
 | Stones and twigs | `game/surface_view/obstacle.gdshader` | `stone_colour`, `lichen_colour`, `twig_colour` |
 | Small sticks | `game/surface_view/litter_renderer.gd` | `stick_colour` |
+| Mist where the other land begins, while the young queen flies | `game/surface_view/mist_renderer.gd` | `mist_colour` |
+| Her wings on the ground, and the earth that she breaks open | `game/ant_renderer.gd` | `heap_colour`. The wings: `WING_COLOUR` in `game/hud/signs.gd` |
 | Small stones that lie about or cover a hill | `game/surface_view/pebble_renderer.gd`, out of `pebbles.png` | In the picture |
 | Resin: a broken branch or beetle holes in the bark, how it runs down from there, a drop of it in the jaws, and above a store | `game/resin_shape.gd`, and `wounds.png` for what has hurt the bark. Where they are: `game/resin_renderer.gd` | In the file |
 | Stems, and the shadows of plants | `game/surface_view/plant_renderer.gd` | In `game/plant_shape.gd` |
@@ -136,7 +139,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 |---|---|---|
 | The signs before the numbers, and those for weather and seasons | `game/hud/signs.gd` | In the file |
 | What the large button shows | `game/hud/deed_button.gd` | From the things themselves |
-| Pause, scent, alarm, going on as a soldier, another colony | `game/hud/`, a file for each button | In the files |
+| Pause, scent, alarm, going on as a soldier or as the young queen, another colony | `game/hud/`, a file for each button | In the files |
 | What is behind every button | `game/input/touch_control.gd` | `FILL_COLOUR` and others, in the file |
 | The hands that show strokes | `game/hud/hands.gd` | In the file |
 | The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |

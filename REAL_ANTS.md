@@ -130,6 +130,10 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Young ants nurse, old ones go out | Little fire ant, *Wasmannia auropunctata*: [the same](https://pmc.ncbi.nlm.nih.gov/articles/PMC8388608/) | |
 | A colony lives on without its queen | *Temnothorax crassispinus*: [about half of such colonies were still there in the fourth year](https://pmc.ncbi.nlm.nih.gov/articles/PMC7882922/) | Ours raises no males |
 | Young queens with wings, and a second nest | Most ants: [new colonies begin with a queen that has flown off](https://ipm.ucanr.edu/TOOLS/ANTKEY/biolcol.html) | Hers joins ours at the edge of the map |
+| **The young queen's flight:** after rain, mating on the hill, and shutting herself in with her first brood | Florida harvester ant: [after heavy rain, mates on the nest that she comes from, flies off or walks away, shuts herself in, and raises her first young on her fat and wing muscles](https://en.wikipedia.org/wiki/Pogonomyrmex_badius). Of harvester ants [up to 99 of 100 young queens die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/) | You steer her, and it takes minutes instead of weeks |
+| A bird that hunts her in the air | Swallows and swifts [eat flying ants](https://bioone.org/journals/Acta-Ornithologica/volume-35/issue-2/068.035.0201/Diet-of-Swifts-Apodidae-and-Swallows-Hirundinidae-During-the-Breeding/10.3161/068.035.0201.full): at Barcelona [31 of 72 swifts had some in their mouths](https://pmc.ncbi.nlm.nih.gov/articles/PMC13234191). And [many hunters](https://scilit.com/publications/9b1b33a8d9d39020ee98eff38e878db8) go after young fire ant queens in the air | One only sees its shadow |
+| Strangers that hunt her on the ground | *Conomyrma insana*, a pyramid ant, in Florida: [attacked most of 613 fire ant queens that had landed](https://jes.kglmeridian.com/downloadpdf/view/journals/ents/41/4/article-p394.pdf) | Four of them, and they are red so that one can tell them apart |
+| Small first workers, when she has too little for them | Most ants: [the first ones are often much smaller, because the queen can only give them so much](https://antwiki.org/wiki/Colony_Foundation) | Ours are only small if they went hungry |
 
 ### Danger
 
@@ -169,7 +173,6 @@ It is for choosing new behaviour, and for the version in which you choose at the
 |---|---|---|
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
 | **Strangers that smell wrong** (v0.11) | Ants [know their own by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487) | The rivals look like yours, and one tells them apart by their smell |
-| **The young queen's flight** (v0.11) | Florida harvester ant: [after heavy rain, mates on the nest that she comes from, flies off or walks away, shuts herself in, and raises her first young on her fat and wing muscles](https://en.wikipedia.org/wiki/Pogonomyrmex_badius). Of harvester ants [up to 99 of 100 young queens die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/) | You steer her, and it takes minutes instead of weeks |
 | **The rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
 
 ---

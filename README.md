@@ -137,10 +137,22 @@ is a use for a stroke, a small hand shows it.
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
 - **Thief ants** come after 25 minutes: tiny, golden, through a narrow gallery to
   the larvae. Run at them and they drop what they carry. The button closes their hole.
-- **From 30 ants on** the colony raises young queens with wings. One of them flies off and
-  founds a second nest. A golden notch beside your outline points to it: walk on over the
-  edge of the ground on that side. Bring them crumbs, or a larva. Both live on whether you
-  are there or not.
+- **From 30 ants on** the colony raises a young queen with wings. After a rain, or on any
+  quiet warm day if there is no rain in your game, she comes out on the hill, and a button with
+  wings appears. Tap it within two minutes and you go on as her. If you don't, she flies off
+  alone and founds a second nest without you.
+- **As the young queen:** stay among the winged males until the ring on the button is full, then
+  press it and fly. The thumb steers. The ring is your strength now, enough for about a minute.
+  A red mark at the edge of the screen says where the bird comes from: turn aside when its shadow
+  is close. The golden notch points to where the new land begins, behind the mist. Look for dark
+  ground with food close by, and press the button to land.
+- **On the ground be quick,** strange red ants are coming. Press once to throw off your wings, and
+  then hold the button until the ground breaks open. Dig down, hold the button to close the shaft
+  above you, and dig a chamber. Then each press lays an egg. The larvae need three meals each, out
+  of your own body, and the number at the top says how much of that is left. When it changes
+  colour it is not enough for all of them. With the first worker you go on in the new nest.
+- **A golden notch** beside your outline points to the other nest: walk on over the edge of the
+  ground on that side. Bring them crumbs, or a larva. Both live on whether you are there or not.
 - **Rain** washes the trails away and runs into every entrance without a wall of earth around it.
   A cloud before the sun at the top says that it is coming. The first entrance has a wall. One
   that you dig has none at first: drop earth around it, in the gaps where you see water run in,

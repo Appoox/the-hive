@@ -267,7 +267,16 @@ A year outside, by the user's word on 26 December 2026. Its question: *does it m
 
 After part 12: worms whose limit goes by how many ants there are (`sim/raids.gd`, `DESIGN.md` §9).
 
-After that comes v0.11, first the flight of a young queen that you steer (`DESIGN.md` §8.7) and then a full rival colony (§15.10), and later v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
+### v0.11 — begun
+
+The young queen's flight, and then a rival colony, by the user's word on 27 December 2026. The question of its first half: *is it worth the risk to found a nest yourself?* (`DESIGN.md` §15.10)
+
+- [x] Item 1 — a young queen that you fly: she comes out after a rain, mates on the hill, and is steered by the thumb over land and stones, with a bird after her (`sim/swarming.gd`, `game/surface_view/bird_renderer.gd`, `DESIGN.md` §8.7)
+- [x] Item 2 — founding a nest: strangers on the ground, a hole that you break open, a chamber by strokes, eggs and meals out of her own body, and the first worker (`sim/founding.gd`, `sim/kin.gd`)
+- [ ] Item 3 — play it
+- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10)
+
+After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
