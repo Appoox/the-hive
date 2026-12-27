@@ -381,9 +381,9 @@
     "takes_most": 2
   },
   "kin": {
-    "_comment": "A second nest (DESIGN.md §8.7). From queens_from ants on the queen raises so many young queens with wings. Once one of them has flown off it takes founding_time seconds until she has a nest that one can go to, over the edge of the ground.",
+    "_comment": "A second nest (DESIGN.md §8.7). From queens_from ants on the queen raises so many young queens with wings, and if one dies on her flight another one in the next year. If you do not fly as her (see flight and founding) it takes founding_time seconds after she has flown off until she has a nest that one can go to, over the edge of the ground.",
     "queens_from": 30,
-    "queens": 2,
+    "queens": 1,
     "founding_time": 90.0
   },
   "flight": {
@@ -400,6 +400,24 @@
     "bird_turns": 2.5,
     "bird_stoops": 22.0,
     "bird_catches": 0.8
+  },
+  "founding": {
+    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). On the ground workers of other colonies hunt her: there are `hunters` of them, they come hunters_after seconds after she has landed, run at stranger_pace times the speed of an ant, and each takes hunters_bite of all that she can take in a second. She breaks the ground open in breaks_in seconds, and sooner when it is wet. Her body is worth queen_body meals. An egg costs one of them and hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there it is as if some days had gone by: all pupae have hatched, the chamber is settled_width tiles wide, and settled_food crumbs, settled_meat pieces of meat and settled_brood larvae lie in it.",
+    "hunters": 4,
+    "hunters_after": 3.0,
+    "stranger_pace": 0.6,
+    "hunters_bite": 0.12,
+    "breaks_in": 3.0,
+    "queen_body": 24,
+    "first_eggs_take": 18.0,
+    "first_meals": 3,
+    "meal_keeps": 18.0,
+    "goes_without": 26.0,
+    "first_pupae_take": 22.0,
+    "settled_width": 10.5,
+    "settled_food": 12.0,
+    "settled_meat": 14.0,
+    "settled_brood": 4
   },
   "daughter_start": {
     "_comment": "The nest that a young queen has founded, by the time one can go there (DESIGN.md §8.7). It has a single chamber, like small_start, and then these values take the place of those in the sections of the same name. With three ants, as in small_start, the first worm killed the queen in all of four colonies that nobody looked after. With these they lived, but hardly grew.",

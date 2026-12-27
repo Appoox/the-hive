@@ -3,6 +3,9 @@
 # hers has founded. Each is a World of its own, with its own nest, ground, food and worms, and all
 # of them live on all the time. The player is in one of them.
 #
+# If the player flies as the young queen the other land is there as soon as she comes to it, without a nest (World.wild). She founds one there (Founding),
+# or dies, and then the land is forgotten, and the first colony raises another one in the next year.
+#
 # The ground of the one joins that of the other: whoever steers an ant over the edge on that side
 # comes out at the edge of the other, with whatever the ant carries.
 class_name Kin
@@ -27,6 +30,8 @@ var side := 1
 var founds_in := -1.0
 
 var _tuning := {}
+# How many young queens of the first colony have died so far that this knows of.
+var _lost := 0
 
 
 # A family of one so far. `tuning` is the whole parsed tuning.json. Null if the "kin" section is
@@ -62,7 +67,11 @@ func _take(tuning: Dictionary) -> void:
 	for i in range(worlds.size()):
 		worlds[i].kin_side = side_from(i)
 	worlds[0].queens_from = int(own.get("queens_from", 0))
-	worlds[0].queens_wanted = int(own.get("queens", 0)) if worlds.size() == 1 and founds_in < 0.0 else 0
+	_want_queens()
+
+
+func _want_queens() -> void:
+	worlds[0].queens_wanted = int(_tuning.get("kin", {}).get("queens", 0)) if worlds.size() == 1 and founds_in < 0.0 else 0
 
 
 # World.retune() refuses another seed than the one it began with.
@@ -86,6 +95,8 @@ func side_from(which: int) -> int:
 # One tick of all of them. Where the player is not, everybody lives by themselves.
 func tick(input: TickInput) -> void:
 	for i in range(worlds.size()):
+		if worlds[i].founding != null and i != here:
+			continue  # She has flown back. Nobody lives there.
 		if i > 0:
 			worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
 		var told := input if i == here else TickInput.away()
@@ -95,9 +106,12 @@ func tick(input: TickInput) -> void:
 	for i in range(worlds.size()):
 		if i != here:
 			worlds[i].drain_events()  # Nobody is there to see it.
+	if worlds.size() == 1 or worlds[1].founding != null:
+		_look_after_young_queen()
 	if worlds.size() == 1:
 		_wait_for_daughter()
-	elif not _go_where_there_is_life():
+		_go_over(input)
+	elif worlds[1].founding != null or not _go_where_there_is_life():
 		_go_over(input)
 
 
@@ -116,32 +130,74 @@ func _wait_for_daughter() -> void:
 		_found()
 
 
+# What she has flown for is over if she has died, and the first colony does not raise another one before next spring.
+func _look_after_young_queen() -> void:
+	var mother := worlds[0]
+	var has_died := mother.queens_lost > _lost or (worlds.size() > 1 and worlds[1].queens_lost > 0)
+	if not has_died and not (worlds.size() > 1 and mother.flown > 0):
+		return
+	if worlds.size() > 1:
+		# Nobody will live there, or another young queen has flown off by herself.
+		worlds.remove_at(1)
+		if here == 1:
+			here = 0
+			mother.take_anybody()
+	_want_queens()
+	if has_died:
+		_lost = mother.queens_lost
+		var seasons := mother.seasons()
+		mother.queens_from_day = mother.daytime.days + mother.daytime.hour + ((4.0 - seasons.year) * seasons.days if seasons.is_on else 4.0)
+
+
+# The land beyond the edge, for a young queen who comes over it. Nobody has lived there yet.
+func _discover_land() -> bool:
+	var mother := worlds[0]
+	var tuning := _tuning_of_daughter()
+	var land := World.wild(NestPlan.draw_up_wild(mother.world_seed + NEXT_SEED, tuning["nest_plan"]), tuning, mother.choice)
+	if land == null:
+		return false  # It has been reported.
+	_take_sky_from(mother, land)
+	worlds.append(land)
+	_want_queens()
+	return true
+
+
 # She has raised her first workers. The nest has a single chamber, as any that begins with one queen.
 func _found() -> void:
 	var mother := worlds[0]
+	var tuning := _tuning_of_daughter()
+	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning, mother.choice)
+	if daughter == null:
+		return  # It has been reported.
+	_take_sky_from(mother, daughter)
+	worlds.append(daughter)
+	mother.report(SimEvent.Type.NEST_FOUNDED, SceneSim.SceneId.SURFACE, mother.surface.entrances[0].place)
+
+
+func _tuning_of_daughter() -> Dictionary:
 	var tuning := _tuning.duplicate(true)
 	for start: String in ["small_start", "daughter_start"]:
 		for section: String in tuning.get(start, {}):
 			# Without a section of its own there is none of that in this game (Foods).
 			if tuning[start][section] is Dictionary and tuning.has(section):
 				tuning[section].merge(tuning[start][section], true)
-	tuning["sim"]["default_seed"] = mother.world_seed + NEXT_SEED
-	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning, mother.choice)
-	if daughter == null:
-		return  # It has been reported.
+	tuning["sim"]["default_seed"] = worlds[0].world_seed + NEXT_SEED
+	return tuning
+
+
+# It is the same time there, and the same sky.
+func _take_sky_from(mother: World, daughter: World) -> void:
 	daughter.daytime.hour = mother.daytime.hour
 	daughter.daytime.days = mother.daytime.days
 	daughter.seasons().snow = mother.seasons().snow
 	daughter.seasons().skipped = mother.seasons().skipped
 	daughter.surface.wind = mother.surface.wind
 	daughter.kin_side = side_from(1)
-	worlds.append(daughter)
-	mother.report(SimEvent.Type.NEST_FOUNDED, SceneSim.SceneId.SURFACE, mother.surface.entrances[0].place)
 
 
 # --- From one to the other -----------------------------------------------------------------------
 
-# Whether the player's ant has got to the edge, and wants to go on.
+# Whether the player's ant has got to the edge, and wants to go on. A young queen who is ready to found a nest finds land there that nobody has seen yet.
 func _go_over(input: TickInput) -> void:
 	var from := worlds[here]
 	var ant := from.find_ant(from.possessed_id)
@@ -149,13 +205,22 @@ func _go_over(input: TickInput) -> void:
 		return
 	var way := side_from(here)
 	var gap := from.surface.size.x - ant.position.x if way > 0 else ant.position.x
-	if gap > AT_EDGE or input.move.x * way <= 0.2:
+	if gap > AT_EDGE or (cos(ant.bearing) if ant.altitude > 0.0 else input.move.x) * way <= 0.2:
 		return
+	var is_founder := ant.caste == Ant.Caste.WINGED and ant.mated >= 1.0
+	if worlds.size() == 1 and not (is_founder and _discover_land()):
+		return
+	if worlds[1].founding != null and not is_founder:
+		return  # Workers do not go where nobody lives.
 	var to := worlds[1 - here]
+	from.swarming().bird = null
 	var share := ant.position.y / from.surface.size.y
 	var place := Vector2(COMES_OUT_AT if way > 0 else to.surface.size.x - COMES_OUT_AT, share * to.surface.size.y)
 	var larva := from.let_leave(ant)
 	to.welcome(ant, place, larva)
+	if to.founding != null:
+		to.founding.queen_id = ant.id
+		to.swarming().bird_in = to.swarming().bird_every
 	here = 1 - here
 
 

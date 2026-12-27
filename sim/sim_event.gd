@@ -67,6 +67,8 @@ enum Type {
 	QUEEN_LANDED,
 	BIRD_CAME,      # A bird has seen her. It begins here.
 	QUEEN_CAUGHT,   # And it has got her.
+	WINGS_SHED,     # She has thrown them off.
+	GROUND_BROKEN,  # She has opened the ground for a nest of her own.
 }
 
 var type: Type

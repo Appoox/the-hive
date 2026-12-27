@@ -22,7 +22,7 @@ var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
-	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0; var own := 1; var small := false
+	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0; var own := 1; var small := false; var founds := 0
 	for a in OS.get_cmdline_user_args():
 		var key := a.get_slice("=", 0); var v := a.get_slice("=", 1)
 		match key:
@@ -36,6 +36,7 @@ func _init() -> void:
 			"dig": dig = int(v)
 			"alarm": alarm = int(v)
 			"own": own = int(v)
+			"founds": founds = int(v)
 			"small":  # a new colony with a small nest
 				if int(v) > 0:
 					small = true
@@ -49,6 +50,15 @@ func _init() -> void:
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77
 	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"])
 	world = World.from_dict(map, tuning)
+	if founds != 0:
+		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
+		var kin := Kin.of(world, tuning)
+		if founds > 0:
+			var founder: RefCounted = load("res://sim_tests/founder.gd").new(kin); founder.eggs = founds; founder.at_edge(kin); world.swarming().bird_in = 1e9
+			while founder.go_on(): kin.world().swarming().bird_in = 1e9
+		else: kin._found()
+		if kin.worlds.size() < 2: print("seed %d: she has died" % world.world_seed); quit(); return
+		world = kin.worlds[1]
 	var crowded := 0; var spent := {}
 	var line := "%s seed %d:" % ["player" if player else "alone ", world.world_seed]
 	var mine := 0; var theirs := 0; var died := 0; var outside := 0.0; var idle := 0.0; var n := 0; var first := -1

@@ -174,6 +174,18 @@ static func layout_of(nest_map: Dictionary) -> Layout:
 	return layout
 
 
+# The plan of a nest with a single chamber that a young queen has dug by the player's strokes (Founding): the shaft goes down to the end of its floor that is
+# closer to the entrance, and the workers dig on by that.
+static func layout_around(entrance_x: float, ends: Vector2, floor_y: float) -> Layout:
+	var layout := Layout.new()
+	var side := 1 if ends.y - entrance_x > entrance_x - ends.x else -1
+	var foot := clampf(entrance_x, ends.x + SHAFT_RADIUS, maxf(ends.y - SHAFT_RADIUS, ends.x + SHAFT_RADIUS))
+	layout.shaft.append(Vector2(entrance_x, -2.0))
+	layout.shaft.append(Vector2(foot, floor_y - CHAMBER_RADIUS))
+	layout.chambers.append(Chamber.new(side, ends.y if side > 0 else ends.x, floor_y, foot))
+	return layout
+
+
 # The radius of the largest bite that workers take, in tiles.
 func largest_bite() -> float:
 	return maxf(CHAMBER_RADIUS * BITE_ACROSS, SHAFT_RADIUS)

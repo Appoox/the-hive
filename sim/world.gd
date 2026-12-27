@@ -59,10 +59,14 @@ var flown := 0
 var kin_side := 1
 # How many have died on their flight, or before they had a nest.
 var queens_lost := 0
+# The colony raises none before this day, as days since it began.
+var queens_from_day := 0.0
 # What will be told about it when it is over.
 var chronicle := Chronicle.new()
 # What is in this game. That stays as it is until the end.
 var choice := Choice.new()
+# If a young queen is still to found a nest here: how far she has got. Then there is no colony yet, and no worm and no thieves come. Else null.
+var founding: Founding
 
 var _movement: Movement
 var _foraging: Foraging
@@ -157,7 +161,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._defence = Defence.from_dict(tuning.get("combat", {})) if world._raids != null else null
 	world._messenger = Messenger.from_dict(tuning.get("combat", {})) if world._defence != null else null
 	world._closing = Closing.from_dict(tuning["nestwork"])
-	if world._alarm == null or world._messenger == null or world._closing == null or world._swarming == null:
+	if world._alarm == null or world._messenger == null or world._closing == null or world._swarming == null \
+			or not Founding.is_tuning_valid(tuning.get("founding", {})):
 		return null
 	world.colony = Colony.from_dict(tuning.get("colony", {}))
 	if world.colony == null:
@@ -265,11 +270,143 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	return world
 
 
+# Land where nobody lives, for a young queen to found a nest on (Founding). `nest_map` is one without a nest (NestPlan.draw_up_wild), and `tuning` that of the
+# nest that there will be. Returns null after push_error if anything is missing or malformed.
+static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> World:
+	var how := Founding.from_dict(tuning.get("founding", {}))
+	var world := from_dict(nest_map, tuning, whats_in) if how != null else null
+	if world == null:
+		return null
+	world.founding = how
+	how.worm_in = float(tuning["worm"]["first_arrival"])
+	for scene in world.scenes:
+		scene.ants.clear()
+	world.possessed_id = -1
+	world.colony.larvae.clear()
+	world.colony.food = 0.0
+	world.colony.meat = 0.0
+	world.nest.share_out(0.0)
+	world.nest.larders.clear()
+	world.colony.is_queen_dead = true  # There is none here yet.
+	world._raids.comes = false
+	world.surface.is_wild = true
+	world.surface.earth = EarthField.bare(world.surface.size, float(tuning["surface"]["earth_steepness"]))
+	for entrance in world.nest.entrances:
+		entrance.heap = 0.0
+		entrance.heap_reach = 0.0
+		entrance.is_fallen_in = true
+		world.surface.put_on_the_ground(entrance)
+	return world
+
+
+# The young queen breaks the ground open where she stands. From now on that is where the entrance is, and she goes in.
+func break_ground(queen: Ant) -> void:
+	var entrance := nest.entrances[0]
+	surface.is_wild = false
+	surface.nest_at = queen.position
+	entrance.is_fallen_in = false
+	surface.put_on_the_ground(entrance)
+	var depth := 0.0
+	while depth < Founding.FIRST_HOLE:
+		var centre := Vector2(entrance.x, depth)
+		nest.terrain.hollow_out(centre, Founding.HOLE_RADIUS)
+		report(SimEvent.Type.TILE_DUG, nest.id, centre, queen.id)
+		depth += Founding.HOLE_STEP
+	nest.look_for_entrances()
+	nest.build_ways(_movement)
+	_hauling.throw_out(entrance, Founding.FIRST_HOLE * Founding.HOLE_RADIUS * 2.0, surface)
+	report(SimEvent.Type.GROUND_BROKEN, surface.id, entrance.place, queen.id)
+	queen.entrance_id = entrance.id
+	come_in(queen)
+
+
+# The first worker of a young queen comes out of its pupa (Founding), and the player goes on as that one. From now on she is the queen of a nest like any
+# other.
+#
+# It is as if some days had gone by meanwhile. The other pupae have hatched too, the chamber that has been dug for her is wide and level now, and there is a
+# little food in it. Without that such a nest had 11 ants after half an hour, and one that she founds without the player had 39.
+func settle(grown: Colony.Larva) -> void:
+	var founder := find_ant(founding.queen_id)
+	var how := founding
+	founding = null
+	var at := nest.floor_below(founder.position + founder.normal * 0.2) if founder.scene_id == nest.id else nest.floor_below(grown.place - Vector2(0.0, 0.2))
+	var ends := _widen_first_chamber(nest.floor_ends(at), at.y, how.settled_width)
+	scenes[founder.scene_id].ants.erase(founder)
+	colony.is_queen_dead = false
+	nest.queen.settle_at(Vector2(clampf(at.x, ends.x, ends.y), at.y), nest)
+	nest.queen.reserve = nest.queen.lasts * maxf(how.body_left / how.queen_body, Founding.STARTS_AT_LEAST)
+	nest.queen.eggs = mini(floori(how.body_left / Founding.MEALS_PER_EGG), Queen.MOST_EGGS)
+	# The store at the end that is further from her, and the brood in between.
+	var is_left := at.x - ends.x > ends.y - at.x
+	nest.granary = Vector2(ends.x + 0.7 if is_left else ends.y - 0.7, at.y - 0.4)
+	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
+	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
+	nest.larders.clear()
+	nest.layout = Digging.layout_around(nest.entrances[0].x, ends, at.y)
+	nest.build_ways(_movement)
+	chronicle.first_ground = nest.terrain.materials_snapshot()
+	_raids.comes = choice.has(Choice.Of.WORM)
+	_raids.next_in = how.worm_in
+	nest.plugs.clear()  # They have opened the shaft, too.
+	nest.bites.clear()
+	nest.terrain.hollow_out(Vector2(nest.entrances[0].x, 0.0), Founding.HOLE_RADIUS)
+	possessed_id = -1
+	for larva: Colony.Larva in colony.larvae.duplicate():
+		larva.hunger = 0.0
+		larva.place = nest.floor_below(Vector2(clampf(larva.place.x, ends.x + 0.3, ends.y - 0.3), at.y - 0.3))
+		if larva == grown or colony.stage_of(larva) == Colony.Stage.PUPA:
+			colony.larvae.erase(larva)
+			var worker := _add_colony_ant(Ant.Caste.WORKER, larva.place)
+			# Those that she has raised alone are smaller than others if they have gone hungry, and live a shorter life.
+			worker.build = how.build_after(larva.went_without)
+			worker.life *= worker.build
+			report(SimEvent.Type.ANT_BORN, nest.id, worker.position, worker.id)
+			if larva == grown:
+				possessed_id = worker.id
+	# And she has laid again: these are half grown, one a little further than the other.
+	for i in range(how.settled_brood):
+		var larva := colony.add_larva()
+		larva.place = nest.floor_below(Vector2(lerpf(ends.x + 1.5, ends.y - 1.5, (i + 0.5) / how.settled_brood), at.y - 0.3))
+		colony.give_growth(larva, lerpf(0.3, 0.6, i / float(maxi(how.settled_brood - 1, 1))))
+		colony.give_first_meal(larva)
+	_brood.settle(colony, nest)
+	colony.food = how.settled_food * colony.food_per_crumb()
+	colony.meat = how.settled_meat * colony.food_per_crumb() if _foods.is_on else 0.0
+	nest.share_out(colony.food)
+	if _foods.is_on:
+		_foods.larder_of(nest).food = colony.meat
+	var first := find_ant(possessed_id)
+	report(SimEvent.Type.NEST_FOUNDED, surface.id, surface.entrances[0].place)
+	report(SimEvent.Type.POSSESSED_ANT_CHANGED, first.scene_id, first.position, first.id)
+
+
+# Makes the chamber of a young queen as wide as this, to both sides of what has been dug, as high as any and with a level floor. Stones stay where they are.
+# Also opens the shaft down to it. Returns where the floor ends then, on the left and on the right.
+func _widen_first_chamber(dug: Vector2, floor_y: float, wide: float) -> Vector2:
+	var middle := clampf((dug.x + dug.y) / 2.0, wide / 2.0 + 2.0, nest.terrain.width_tiles() - wide / 2.0 - 2.0)
+	var from := minf(dug.x, middle - wide / 2.0)
+	var to := maxf(dug.y, middle + wide / 2.0)
+	var x := from + Digging.CHAMBER_RADIUS
+	while x < to - Digging.CHAMBER_RADIUS + Founding.HOLE_STEP:
+		var centre := Vector2(minf(x, to - Digging.CHAMBER_RADIUS), floor_y - Digging.CHAMBER_RADIUS)
+		nest.terrain.clear_spoil(nest.terrain.apply_bite(centre, Digging.CHAMBER_RADIUS * 1.3, INF, Digging.CHAMBER_RADIUS))
+		report(SimEvent.Type.TILE_DUG, nest.id, centre)
+		x += Founding.HOLE_STEP * 2.0
+	for plug: Closing.Plug in nest.plugs:
+		nest.terrain.hollow_out(plug.middle, plug.width / 2.0 + Closing.OPENED_WIDER)
+		report(SimEvent.Type.TILE_DUG, nest.id, plug.middle)
+	nest.terrain.level(floor_y, Vector2(from, to), Founding.LEVELS)
+	report(SimEvent.Type.TILE_COLLAPSED, nest.id, Vector2(middle, floor_y))
+	return nest.floor_ends(Vector2(middle, floor_y))
+
+
 # What WorldState has left out, after it has given this world back: whatever can be worked out
 # from the rest, and lists that two of them share. Ants may choose another way now and then
 # than they would have without the break, because all the ways are fresh.
 func take_up_again() -> void:
 	surface.entrances = nest.entrances
+	if surface.nest_at == Vector2.ZERO:
+		surface.nest_at = surface.size / 2.0  # From when that was the only place for a nest.
 	if _eating == null:
 		_eating = Eating.new()  # A colony that was kept before ants ate for themselves.
 	if _foods == null:
@@ -339,8 +476,9 @@ func tick(input: TickInput) -> void:
 	# 5. Update the worm, if there is one, or how long it is until the next.
 	if input.send_worm:
 		_raids.send(self, _rng)
-	_raids.update(self, tick_seconds, _rng)
-	_thieves.update(self, tick_seconds, _rng)
+	if founding == null:
+		_raids.update(self, tick_seconds, _rng)
+		_thieves.update(self, tick_seconds, _rng)
 	# 6. Update ants, in id order within each scene, and what they feed on. Those that
 	#    alarm or the worm concerns come first, then those that carry larvae.
 	_defence.update(self, tick_seconds)
@@ -349,6 +487,8 @@ func tick(input: TickInput) -> void:
 	_wintering.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
 	_swarming.update(self, tick_seconds, _rng)
+	if founding != null:
+		founding.update(self, tick_seconds, _rng)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
 	_sharing.update(self, tick_seconds)
@@ -376,13 +516,13 @@ func tick(input: TickInput) -> void:
 	_snow.update(self, tick_seconds)
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
-	if not colony.is_dead:
+	if not colony.is_dead and founding == null:
 		if not colony.is_queen_dead:
 			nest.queen.update(self, tick_seconds, _rng)
 		_update_colony()
 	# 8. Check fail conditions. Without its queen a colony lives on for a while, but there will
 	#    be no more larvae. It is over when the last ant is gone.
-	if not colony.is_dead:
+	if not colony.is_dead and founding == null:
 		for i in range(told_before, _events.size()):
 			chronicle.hear(_events[i])
 		var ant_count := living_ants().size()
@@ -423,7 +563,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
 			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -449,6 +589,8 @@ func retune(tuning: Dictionary) -> bool:
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
 	_swarming.retune(tuning.get("flight", {}))
+	if founding != null:
+		founding.retune(tuning.get("founding", {}))
 	_eating.retune(tuning.get("eating", {}))
 	var had_foods := _foods.is_on
 	_foods.retune(tuning.get("foods", {}))
@@ -588,6 +730,8 @@ func deed() -> Handling.Deed:
 # How far the player's ant has got with closing a tunnel, from 0 to 1.
 func closing_share() -> float:
 	var ant := find_ant(possessed_id)
+	if ant != null and founding != null:
+		return (founding.broken if ant.is_wingless else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
 	return _closing.share_done(ant, self) if ant != null else 0.0
 
 
@@ -769,7 +913,8 @@ func _apply_input(input: TickInput) -> void:
 		if ant.carried != Ant.Carried.LARVA:
 			_brood.let_go(ant)
 	ant.move_intent = _held_on(ant, input.move)
-	ant.dig_intent = input.dig and ant.caste == Ant.Caste.WORKER  # Soldiers do not dig.
+	# Soldiers do not dig, and a young queen only does in a nest of her own.
+	ant.dig_intent = input.dig and (ant.caste == Ant.Caste.WORKER or (founding != null and ant.is_wingless))
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
@@ -1015,7 +1160,7 @@ func _take_plants(tuning: Dictionary) -> void:
 # Whether the next egg is one for a queen: the colony is large enough, and there are not as many
 # young queens yet as there are to be.
 func _is_queen_due(ants: Array[Ant]) -> bool:
-	if queens_wanted <= 0 or ants.size() < queens_from:
+	if queens_wanted <= 0 or ants.size() < queens_from or daytime.days + daytime.hour < queens_from_day:
 		return false
 	var there := colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_royal).size() \
 		+ ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED).size()

@@ -63,6 +63,8 @@ class Larva:
 	var warmth := 0.0
 	# Whether it becomes a queen. Then it eats more.
 	var is_royal := false
+	# For how long it has gone hungry in all, in seconds, if a young queen raises it (Founding).
+	var went_without := 0.0
 
 	func _init(larva_id: int) -> void:
 		id = larva_id
@@ -413,6 +415,34 @@ func meal_of(larva: Larva) -> float:
 # How much a larva eats in a second.
 func _ration(larva: Larva = null) -> float:
 	return (ROYAL_EATS if larva != null and larva.is_royal else 1.0) * _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+
+
+# One tick in the life of a larva that a young queen raises on what her own body gives (Founding). It is an egg, a larva and a pupa for so many seconds
+# each, and only grows while a meal keeps it going. Without one it is dead after `starves_in` seconds. Returns whether it is an ant now.
+func grow_by_hand(larva: Larva, dt: float, as_egg: float, as_larva: float, meal_keeps: float, starves_in: float, as_pupa: float) -> bool:
+	var stage := stage_of(larva)
+	if stage == Stage.EGG:
+		larva.growth += _egg_share * _larva_maturation_time / as_egg * dt
+	elif stage == Stage.PUPA:
+		larva.growth += _pupa_share * _larva_maturation_time / as_pupa * dt
+	elif larva.fed_for > 0.0:
+		larva.fed_for = maxf(larva.fed_for - _fed_lasts / meal_keeps * dt, 0.0)
+		larva.growth += (1.0 - _egg_share - _pupa_share) * _larva_maturation_time / as_larva * dt
+		larva.hunger = 0.0
+	else:
+		larva.hunger += _larva_starve_time / starves_in * dt
+		larva.went_without += dt
+	return larva.growth >= _larva_maturation_time
+
+
+# It has got so far already, from 0 to 1.
+func give_growth(larva: Larva, share: float) -> void:
+	larva.growth = share * _larva_maturation_time
+
+
+# A whole meal, on top of what is left of the last one, so that nothing of it is lost.
+func give_first_meal(larva: Larva) -> void:
+	larva.fed_for += _fed_lasts
 
 
 # How far a larva has grown, from 0 when it is laid to 1 when it becomes an ant.

@@ -203,6 +203,13 @@ func strew(entrance: Entrance, surface: SurfaceSim, rng: Rng) -> void:
 		surface.pour(place, entrance.heap / loads * HANDFUL * heap_share)
 
 
+# A young queen throws what she digs out of the hole (Founding), all around it.
+func throw_out(entrance: Entrance, area: float, surface: SurfaceSim) -> void:
+	heap_up(entrance, area)
+	# Each time a little further round.
+	surface.pour(entrance.place + Vector2.from_angle(entrance.heap * 2.4) * lerpf(entrance.radius + 0.4, entrance.heap_reach + 0.4, 0.5), area * heap_share)
+
+
 # How much ground an ant carries, in square tiles.
 func _area_of_load(ant: Ant) -> float:
 	return ant.load_cells / float(cells_in_tile)

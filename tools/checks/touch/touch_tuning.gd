@@ -322,6 +322,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.weather().get(name))
 	for name in Swarming.ABOVE_ZERO + Swarming.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.swarming().get(name))
+	for name in Founding.ABOVE_ZERO + Founding.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.kin._tuning["founding"][name])
 	for name in Frost.ABOVE_ZERO + Frost.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.frost().get(name))
 	for name in Waste.ABOVE_ZERO + Waste.ZERO_OR_MORE:

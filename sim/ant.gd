@@ -323,6 +323,9 @@ var air_speed := 0.0
 var wing_strength := 1.0
 var is_landing := false
 var mated := 0.0
+# Whether she has thrown off her wings (Founding). And how large a worker is: the first ones of a young queen are smaller, and do not live as long.
+var is_wingless := false
+var build := 1.0
 
 
 func _init(ant_id: int) -> void:

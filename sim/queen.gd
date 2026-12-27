@@ -125,6 +125,18 @@ static func from_dict(queen_tuning: Dictionary, at: Vector2, nest: NestSim) -> Q
 	return queen
 
 
+# She lives here from now on (World.settle).
+func settle_at(at: Vector2, nest: NestSim) -> void:
+	home = at
+	place = at
+	doing = Doing.STANDING
+	time_left = rest_time
+	crumbs = 0
+	seeds = 0
+	_floor_changes = -1
+	_look_at_floor(nest)
+
+
 # Whether from_dict() would take these values. Reports what is wrong with them.
 static func is_tuning_valid(queen_tuning: Dictionary) -> bool:
 	return TuningCheck.passes("Queen", queen_tuning, ABOVE_ZERO, ZERO_OR_MORE, [])

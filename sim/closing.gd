@@ -15,6 +15,9 @@ const BEHIND := 0.45
 # A plug keeps so far below the top of the ground, in tiles. An entrance itself never
 # closes: there is always a hole for ants to go into, even if it leads nowhere.
 const BELOW_TOP := 1.7
+# A young queen closes the shaft of her first nest right below the top, and with less of it below that (Founding), both in tiles.
+const FIRST_BELOW_TOP := 0.5
+const FIRST_DEAD_END := 0.9
 # The worm must be further from the plug than this, in tiles from its middle line.
 const CLEAR_OF_WORM := 0.5
 # If the tunnel ends within half of this many tiles on either side of the plug, there is
@@ -99,26 +102,27 @@ func plug_behind(ant: Ant, world: World) -> Plug:
 	return _plug_across(behind, world) if not behind.is_empty() else null
 
 
-# The same for the shaft below an entrance, about so deep down.
-func plug_in_shaft(entrance: Entrance, depth: float, world: World) -> Plug:
+# The same for the shaft below an entrance, about so deep down. `is_first` is for the shaft of a nest that has only just been begun.
+func plug_in_shaft(entrance: Entrance, depth: float, world: World, is_first := false) -> Plug:
 	var nest := world.nest
 	var way := entrance.way
 	var there := Surface.nearest(nest.terrain, Vector2(entrance.x, depth))
 	if there.is_empty() or absf(there["point"].y - depth) > 1.0 or way.distance_from(there["square"], there["index"]) == INF:
 		return null
-	return _plug_across(there, world)
+	return _plug_across(there, world, is_first)
 
 
 # From this place on a wall across to the other side, if that is a tunnel.
-func _plug_across(behind: Dictionary, world: World) -> Plug:
+func _plug_across(behind: Dictionary, world: World, is_first := false) -> Plug:
 	var nest := world.nest
 	var segment: Surface.Segment = Surface.segments_in(nest.terrain, behind["square"])[behind["index"]]
 	var far_side := Surface.first_hit(nest.terrain, behind["point"], segment.normal(), tunnel_width_most)
-	if far_side.is_empty() or _is_dead_end(nest.terrain, behind, far_side["point"], true) \
-			or _is_dead_end(nest.terrain, behind, far_side["point"], false):
+	var goes_on_for := FIRST_DEAD_END if is_first else DEAD_END
+	if far_side.is_empty() or _is_dead_end(nest.terrain, behind, far_side["point"], true, goes_on_for) \
+			or _is_dead_end(nest.terrain, behind, far_side["point"], false, goes_on_for):
 		return null
 	var middle: Vector2 = (behind["point"] + far_side["point"]) / 2.0
-	if middle.y < BELOW_TOP + plug_radius:
+	if middle.y < (FIRST_BELOW_TOP if is_first else BELOW_TOP) + plug_radius:
 		return null
 	if not _is_clear_of_worm(middle, world):
 		return null
@@ -178,10 +182,10 @@ func _is_clear_of_worm(middle: Vector2, world: World) -> bool:
 
 # Whether the outline soon comes round from `place` to the far side of the tunnel. That is so
 # at the end of a chamber or of a tunnel that leads nowhere.
-func _is_dead_end(terrain: Terrain, place: Dictionary, far_side: Vector2, forward: bool) -> bool:
+func _is_dead_end(terrain: Terrain, place: Dictionary, far_side: Vector2, forward: bool, goes_on_for: float) -> bool:
 	var there := place
 	var way := 0.0
-	while way < DEAD_END:
+	while way < goes_on_for:
 		there = Surface.along(terrain, there, DEAD_END_STEP, forward)
 		if there.is_empty():
 			return false  # Out at the rim of an entrance.

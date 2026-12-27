@@ -562,6 +562,27 @@ const SLIDERS := {
 			["flight", "bird_stoops", 0.0, 30.0, 1.0, " tiles"],
 			["flight", "bird_catches", 0.0, 3.0, 0.1, " tiles"],
 		],
+		"hunters": [
+			["founding", "hunters", 0, 12, 1, ""],
+			["founding", "hunters_after", 0.0, 60.0, 1.0, " s"],
+			["founding", "stranger_pace", 0.1, 1.5, 0.05, "x"],
+			["founding", "hunters_bite", 0.0, 1.0, 0.02, " a second"],
+			["founding", "breaks_in", 0.5, 20.0, 0.5, " s"],
+		],
+		"first brood": [
+			["founding", "queen_body", 4, 80, 1, " meals"],
+			["founding", "first_eggs_take", 1.0, 120.0, 1.0, " s"],
+			["founding", "first_meals", 1, 10, 1, ""],
+			["founding", "meal_keeps", 2.0, 120.0, 1.0, " s"],
+			["founding", "goes_without", 2.0, 120.0, 1.0, " s"],
+		],
+		"settled": [
+			["founding", "first_pupae_take", 1.0, 120.0, 1.0, " s"],
+			["founding", "settled_width", 4.0, 20.0, 0.5, " tiles"],
+			["founding", "settled_food", 0.0, 60.0, 1.0, ""],
+			["founding", "settled_meat", 0.0, 60.0, 1.0, ""],
+			["founding", "settled_brood", 0, 12, 1, ""],
+		],
 	},
 }
 

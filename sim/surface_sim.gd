@@ -23,6 +23,10 @@ const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 # Food lies at least this far from the edge, in tiles, so that it is never half
 # hidden there.
 const EDGE_MARGIN := 3.0
+# Where the entrance is on land without a nest: so far away that nobody ever gets there.
+const NOWHERE := Vector2(-1000.0, -1000.0)
+# An entrance that would open below a stone or a twig opens so far beside it, in tiles. Around a nest in the middle there are none in the way.
+const HOLE_TO_OBSTACLE := 1.0
 # Hollows: how far the smallest and the largest reach, in tiles, and what their places come from besides the seed.
 const PUDDLE_REACH := Vector2(0.7, 2.3)
 const PUDDLE_SEED := 4711
@@ -79,6 +83,10 @@ class FoodSource:
 
 
 var size := Vector2.ZERO
+# Where the first entrance of the nest is: in the middle, unless a young queen has chosen another place (Founding). As long as nobody lives here it is
+# nowhere, and so are all the others.
+var nest_at := Vector2.ZERO
+var is_wild := false
 var obstacles: Array[Obstacle] = []
 # What has been carried out of the nest, where it lies.
 var earth: EarthField
@@ -169,6 +177,7 @@ static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance
 		return null
 	var surface := SurfaceSim.new(SceneId.SURFACE)
 	surface.size = Vector2(float(surface_tuning["width_tiles"]), float(surface_tuning["height_tiles"]))
+	surface.nest_at = surface.size / 2.0
 	surface.entrances = nest_entrances
 	surface.earth = EarthField.bare(surface.size, float(surface_tuning["earth_steepness"]))
 	for entrance in nest_entrances:
@@ -559,9 +568,17 @@ func keep_holes_clear() -> void:
 # Says where on the surface an entrance comes out. The nest is a slice through the ground
 # from left to right, and the first entrance is in the middle of the surface. So any
 # other is as far left or right of that as it is in the nest (DESIGN.md §10.3).
+#
+# A nest that a young queen has founded may lie anywhere, and then something may be in the way of the others.
 func put_on_the_ground(entrance: Entrance) -> void:
+	if is_wild:
+		entrance.place = NOWHERE
+		return
 	var edge := Vector2(EDGE_MARGIN, EDGE_MARGIN)
-	entrance.place = (size / 2.0 + Vector2(entrance.x - entrances[0].x, 0.0)).clamp(edge, size - edge)
+	entrance.place = (nest_at + Vector2(entrance.x - entrances[0].x, 0.0)).clamp(edge, size - edge)
+	var obstacle := obstacle_near(entrance.place)
+	if obstacle != null and obstacle.distance_to(entrance.place) < HOLE_TO_OBSTACLE:
+		entrance.place = obstacle.beside(entrance.place, HOLE_TO_OBSTACLE).clamp(edge, size - edge)
 
 
 # The entrance nearest to a place, as the crow flies.

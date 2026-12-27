@@ -57,6 +57,9 @@ enum Deed {
 	FOUND_NURSERY,   # Laying a larva down in another chamber that has room for the brood. From then on all of it lies there.
 	TAKE_OFF,        # For a young queen on her wings (Swarming).
 	LAND,
+	SHED_WINGS,      # And on land of her own (Founding).
+	BREAK_GROUND,    # For as long as the button is held.
+	LAY_EGG,
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -102,7 +105,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.insect_id >= 0:
 		return Deed.LET_GO
 	if ant.caste == Ant.Caste.WINGED:
-		return world.swarming().deed_for(ant)
+		return world.swarming().deed_for(ant, world)
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.aphids().larva_near(ant, world) != null:
@@ -234,10 +237,15 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 		ant.is_pressing = false
 	elif not ant.was_acting:
 		var deed := deed_for(ant, world)
-		if deed == Deed.CLOSE_TUNNEL:
+		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND:
 			ant.closing_time = 1e-6
 		else:
 			_do(deed, ant, world)
+	elif ant.closing_time > 0.0 and ant.caste == Ant.Caste.WINGED:
+		if world.founding != null and ant.scene_id == SceneSim.SceneId.NEST:
+			world.founding.close_shaft(ant, world, world.tick_seconds)
+		elif deed_for(ant, world) == Deed.BREAK_GROUND:
+			world.founding.break_ground(ant, world, world.tick_seconds)
 	elif ant.closing_time > 0.0:
 		world.closing().press(ant, world, world.tick_seconds)
 	ant.was_acting = is_held
@@ -250,6 +258,12 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.swarming().take_off(ant, world)
 		Deed.LAND:
 			world.swarming().land(ant)
+		Deed.SHED_WINGS:
+			world.founding.shed_wings(ant, world)
+		Deed.LAY_EGG:
+			world.founding.lay_egg(ant, world)
+		Deed.FEED_LARVAE when ant.caste == Ant.Caste.WINGED:
+			world.founding.feed(ant, world)
 		Deed.TAKE_LARVA:
 			var larva := world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach)
 			world.brood().take(ant, larva)

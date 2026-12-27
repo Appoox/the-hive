@@ -50,6 +50,8 @@ const STORE_AT := 0.55
 const BROOD_AT := 2.6
 const QUEEN_FROM_END := 2.1
 const LIES_ABOVE := 0.4
+# How deep the hollow is where nobody has dug yet.
+const HOLLOW := 0.15
 # How large stones are, from the middle to the edge, and how flat.
 const ROCK_SIZE := Vector2(0.75, 2.4)
 const ROCK_FLATNESS := Vector2(0.7, 0.95)
@@ -132,6 +134,21 @@ static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary) ->
 	map["rocks"] = _strew_rocks(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(int(plan_tuning["rocks_least"]), int(plan_tuning["rocks_most"])))
 	map["pockets"] = _leave_pockets(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(0, int(plan_tuning["pockets_most"])))
 	map["seeds"] = _bury_seeds(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(int(plan_tuning["seeds_least"]), int(plan_tuning["seeds_most"])))
+	return map
+
+
+# The ground of the same place before anybody has dug there: with its stones and what is buried, but there is only a hollow at the top where the entrance will
+# be (Founding). Nothing lies in the way below that.
+static func draw_up_wild(world_seed: int, plan_tuning: Dictionary) -> Dictionary:
+	var map := draw_up(world_seed, true, plan_tuning)
+	if map.is_empty():
+		return {}
+	var x := float(map["entrance"][0])
+	map["chambers"] = []
+	map["tunnels"] = [{"width": TUNNEL_WIDTH.x, "points": [[x, -2.4], [x, HOLLOW]]}]
+	map["pockets"] = []
+	for place: String in ["ant_start", "granary", "nursery", "queen"]:
+		map[place] = [x, HOLLOW]
 	return map
 
 

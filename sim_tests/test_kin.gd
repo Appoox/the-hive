@@ -20,7 +20,7 @@ func before_each():
 	tuning["colony"]["starting_food"] = 5000.0
 	tuning["nestwork"]["room_per_ant"] = 0.5
 	tuning["day"]["night_share"] = 0.0
-	tuning["kin"]["queens_from"] = 5
+	tuning["kin"].merge({"queens_from": 5, "queens": 2}, true)
 	tuning["kin"]["founding_time"] = 5.0
 	tuning["flight"].merge({"after_rain": 1e9, "waits_for": 2.0, "mates_in": 1.0}, true)
 	_build()

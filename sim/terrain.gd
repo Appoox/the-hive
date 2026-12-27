@@ -463,6 +463,12 @@ func fill_across(centre: Vector2, way: Vector2, thickness: float, reach: float) 
 		return absf(from_centre.dot(way)) <= thickness and absf(from_centre.cross(way)) <= reach)
 
 
+# Fills every open cell below a floor with soil, between these two places from left to right and no more than so far down, so that the floor is level there.
+func level(floor_y: float, ends: Vector2, down_to: float) -> void:
+	_fill(Vector2((ends.x + ends.y) / 2.0, floor_y), maxf(ends.y - ends.x, down_to), func(from_centre: Vector2) -> bool:
+		return from_centre.y > 0.0 and from_centre.y <= down_to and absf(from_centre.x) <= (ends.y - ends.x) / 2.0)
+
+
 func _fill(centre: Vector2, radius: float, is_in_it: Callable) -> Array[Vector2i]:
 	var filled: Array[Vector2i] = []
 	var low := cell_at(centre - Vector2(radius, radius))

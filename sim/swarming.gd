@@ -151,11 +151,13 @@ func offered(world: World) -> Ant:
 
 
 # What the button does for a young queen by the player's thumb, until she is on ground of her own (Founding).
-func deed_for(ant: Ant) -> Handling.Deed:
-	if ant.scene_id != SceneSim.SceneId.SURFACE:
-		return Handling.Deed.NONE
+func deed_for(ant: Ant, world: World) -> Handling.Deed:
 	if ant.altitude > 0.0:
 		return Handling.Deed.NONE if ant.is_landing else Handling.Deed.LAND
+	if world.founding != null:
+		return world.founding.deed_for(ant, world)
+	if ant.scene_id != SceneSim.SceneId.SURFACE:
+		return Handling.Deed.NONE
 	return Handling.Deed.TAKE_OFF if ant.mated >= 1.0 and ant.wing_strength > TOO_TIRED else Handling.Deed.NONE
 
 
