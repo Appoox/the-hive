@@ -232,7 +232,7 @@ func _send(world: World) -> void:
 # In the nest: to the piece, and then with it to the entrance.
 func _carry_out(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
-	ant.work_left -= dt
+	ant.work_left -= dt * world.movement().quickness(ant)
 	if ant.piece == null or ant.work_left <= 0.0 or world.defence().is_unsafe(world):
 		_stop(ant, world)
 	elif ant.carried == Ant.Carried.WASTE:
@@ -253,7 +253,7 @@ func _by(piece: Piece, nest: NestSim) -> Vector2:
 # Outside: to the heap, and home again.
 func _carry_on(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
-	ant.work_left -= dt
+	ant.work_left -= dt * world.movement().quickness(ant)
 	if ant.piece != null and ant.work_left <= 0.0:
 		let_go(ant, world)
 	if ant.piece == null:

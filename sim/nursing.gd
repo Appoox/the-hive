@@ -110,7 +110,7 @@ static func _goes_to_wards(ant: Ant, wards: Array[Colony.Larva], nest: NestSim) 
 func _nurse(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
 	var ward := ant.ward
-	ant.work_left -= dt
+	ant.work_left -= dt * world.movement().quickness(ant)
 	if ant.serves_queen:
 		_serve_queen(ant, world, dt)
 		return

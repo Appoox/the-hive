@@ -237,6 +237,23 @@ func test_a_second_way_in_does_not_make_them_starve_beside_a_full_store():
 			assert_lt(nest.way_in.distance_from(ant.square, ant.segment_index), INF, "after %d seconds" % (i * 20 + 20))
 
 
+func test_the_queen_is_fed_in_a_frozen_nest_too():
+	# A nurse gives up after a while. But when she is stiff everything takes her as much longer, so she has as much more time: here it is minutes
+	# from the store to the queen.
+	tuning["frost"]["stiff_speed"] = 0.04
+	tuning["frost"]["draught_loses"] = 0.0
+	_build()
+	_winter()
+	_tick(140.0)
+	for ant in nest.ants:
+		assert_gt(ant.chill, 0.95)
+	world.drain_events()
+	nest.queen.reserve = nest.queen.lasts * 0.5
+	_tick(240.0)
+	assert_true(world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_FED))
+	assert_lt(nest.queen.hunger(), 0.4)
+
+
 func test_a_shaft_that_the_player_has_closed_stays_closed_in_winter():
 	_winter()
 	_close(nest.entrances[0])

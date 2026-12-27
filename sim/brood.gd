@@ -397,7 +397,7 @@ func send_for(larva: Colony.Larva, world: World, is_free: Callable) -> bool:
 # whether it has it now.
 func fetch(ant: Ant, world: World, dt: float) -> bool:
 	var larva := ant.larva
-	ant.work_left -= dt
+	ant.work_left -= dt * world.movement().quickness(ant)
 	if world.raids().is_seen_from(ant.position, world.nest.id):
 		# It is too late for this one, unless the worm goes elsewhere.
 		let_go(ant)

@@ -102,7 +102,7 @@ func _place_in(entrance: Entrance, world: World) -> Closing.Plug:
 # One tick in the life of the worker that closes a shaft: on its way there, or at it.
 func _go_on(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
-	_patience -= dt
+	_patience -= dt * world.movement().quickness(ant)
 	if ant.is_steered or ant.state != Ant.State.CLOSING_UP or _patience <= 0.0 or nest.terrain.is_solid(nest.terrain.cell_at(_plug.middle)):
 		_give_up(world)
 		return

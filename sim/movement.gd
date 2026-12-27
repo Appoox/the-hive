@@ -430,11 +430,17 @@ func step_cost() -> float:
 	return PI / 2.0 / turn_rate * crawl_speed
 
 
+# How fast an ant is that is stiff from the cold (Frost, Snow), as a share of its usual speed. Whoever gives up after a while has to count that time by
+# this too: in a frozen nest one nurse after the other turned back before she got to the queen, who starved beside a full store.
+func quickness(ant: Ant) -> float:
+	return lerpf(1.0, stiff_share, ant.chill)
+
+
 # How fast this ant crawls at full drag, and turns, with what it is carrying.
 func full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
 		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour \
-		* lerpf(1.0, stiff_share, ant.chill) * (burden_share if ant.burden != null else 1.0)
+		* quickness(ant) * (burden_share if ant.burden != null else 1.0)
 
 
 # Whether loose dirt fills the way where the ant is now, or water.
