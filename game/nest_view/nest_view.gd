@@ -299,6 +299,10 @@ func _open() -> void:
 	_start_picture.soil_colour = soil_colour
 	_start_picture.air_colour = open_colour
 	_start_picture.sky_colour = sky_colour
+	_start_picture.signs.larva_colour = larva_colour
+	_start_picture.signs.meat_colour = meat_colour
+	_start_picture.signs.worm_colour = worm_colour
+	_start_picture.signs.queen_colour = queen_colour.lightened(0.45)
 	_start_picture.goes_on.connect(_go_on)
 	# Deferred, because the sign that was chosen is one of the things to go.
 	_start_picture.begins_anew.connect(_begin_anew, CONNECT_DEFERRED)
@@ -403,7 +407,7 @@ func _nest_extent() -> Rect2:
 
 
 # Begins another colony in place of the old one.
-func _begin_anew(is_small: bool) -> void:
+func _begin_anew(is_small: bool, whats_in: Choice = null) -> void:
 	var tuning := _load_json(TUNING_PATH)
 	# The nest that is behind the signs is the one that you get, unless somebody lives there.
 	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.world.world_seed
@@ -412,7 +416,7 @@ func _begin_anew(is_small: bool) -> void:
 			if tuning["small_start"][section] is Dictionary:
 				tuning[section].merge(tuning["small_start"][section], true)
 	_clear()
-	_start(tuning, _new_nest(tuning, world_seed, is_small))
+	_start(tuning, _new_nest(tuning, world_seed, is_small), null, whats_in)
 	_fade.color.a = 1.0
 	_keep()
 
@@ -468,8 +472,9 @@ func _restart() -> void:
 	var tuning := _load_json(TUNING_PATH)
 	var nest_map := _new_nest(tuning, _driver.world.world_seed + 1) if not begins_at_once else _load_json(MAP_PATH)
 	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
+	var whats_in := _driver.world.choice
 	_clear()
-	_start(tuning, nest_map)
+	_start(tuning, nest_map, null, whats_in)
 
 
 # The player has walked over to the other nest, or lives on there because everybody here is dead.
@@ -501,8 +506,9 @@ func _clear() -> void:
 		child.queue_free()
 
 
-# Builds everything there is to see, and starts the World: a new one, or one that was kept.
-func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null) -> void:
+# Builds everything there is to see, and starts the World: a new one, or one that was kept. What is
+# in a new one can be chosen (Choice).
+func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in: Choice = null) -> void:
 	if kept != null:
 		tuning["sim"]["default_seed"] = kept.world().world_seed
 
@@ -513,7 +519,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null) -> void:
 	_buzz = Buzz.new()
 	_buzz.driver = _driver
 	add_child(_driver)
-	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning)):
+	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning, whats_in)):
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])

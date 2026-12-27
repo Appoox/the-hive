@@ -1,6 +1,7 @@
 # game/start/start_sign.gd
 # One of the signs on the start picture (DESIGN.md §15.5): go on, or begin a new colony with a
-# large or a small nest. A picture and no words (NOT_IN_V1 #25).
+# large or a small nest. A picture and no words (NOT_IN_V1 #25). The third way to begin (§15.9) has
+# one too, for the page where one chooses what is in the game, and that has one that goes back.
 #
 # If there is something to lose, a tap is not enough: a finger has to stay on it until the ring
 # around it is full. A quick tap makes the ring jump, to show that.
@@ -9,7 +10,7 @@ extends TouchControl
 
 signal chosen
 
-enum Kind { GO_ON, LARGE_NEST, SMALL_NEST }
+enum Kind { GO_ON, LARGE_NEST, SMALL_NEST, CHOOSE, GO_BACK }
 
 # In design pixels: how large it is, how thick the ring around it is, and how large the picture
 # in it is, as a share.
@@ -20,6 +21,11 @@ const PICTURE := 0.62
 const HOLD_TIME := 1.2
 const JUMPS_TO := 0.3
 const FALLS_BACK := 1.6
+# What there is on the sign for the page where one chooses: which of it, and whether that is lit.
+const TO_CHOOSE: Array[Array] = [[Choice.Of.WORM, true], [Choice.Of.RAIN, false], [Choice.Of.PLANTS, true], [Choice.Of.SEASONS, true]]
+const SMALL_SIGN := 0.42
+# The arrow that means go back, on a circle whose radius is 1.
+const ARROW: Array[Vector2] = [Vector2(-0.8, 0.0), Vector2(-0.05, -0.62), Vector2(-0.05, -0.24), Vector2(0.78, -0.24), Vector2(0.78, 0.24), Vector2(-0.05, 0.24), Vector2(-0.05, 0.62)]
 # The triangle that means go on, on a circle whose radius is 1.
 const TRIANGLE: Array[Vector2] = [Vector2(-0.42, -0.72), Vector2(0.84, 0.0), Vector2(-0.42, 0.72)]
 # The nests as cross-sections, on a square from -1 to 1: where the ground begins, the shaft, and
@@ -44,6 +50,8 @@ var is_there := true
 var soil_colour := Color.BLACK
 var air_colour := Color.WHITE
 var sky_colour := Color.WHITE
+# For the sign for the page where one chooses.
+var signs: Signs
 
 # How full the ring is.
 var _share := 0.0
@@ -52,6 +60,23 @@ var _share := 0.0
 func _init() -> void:
 	super()
 	size = Vector2(SIZE, SIZE)
+
+
+func _ready() -> void:
+	if kind != Kind.CHOOSE:
+		return
+	for i in range(TO_CHOOSE.size()):
+		var one := ChoiceSign.new()
+		one.of = TO_CHOOSE[i][0]
+		one.is_lit = TO_CHOOSE[i][1]
+		one.has_word = false
+		one.soil_colour = soil_colour
+		one.air_colour = air_colour
+		one.signs = signs
+		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		one.scale = Vector2.ONE * SMALL_SIGN
+		one.position = size / 2.0 + Vector2(-1.0 if i % 2 == 0 else 1.0, -1.0 if i < 2 else 1.0) * SIZE * 0.168 - Vector2(ChoiceSign.WIDTH, ChoiceSign.SIZE) / 2.0 * SMALL_SIGN
+		add_child(one)
 
 
 func _has_point(point: Vector2) -> bool:
@@ -103,7 +128,12 @@ func _draw() -> void:
 		draw_colored_polygon(triangle, Color(TEXT_COLOUR, brightness))
 		triangle.append(triangle[0])
 		draw_polyline(triangle, Color(TEXT_COLOUR, brightness), 3.0, true)
-	else:
+	elif kind == Kind.GO_BACK:
+		var arrow := PackedVector2Array()
+		for corner in ARROW:
+			arrow.append(middle + corner * scale_to)
+		draw_colored_polygon(arrow, Color(TEXT_COLOUR, brightness))
+	elif kind != Kind.CHOOSE:
 		_draw_nest(middle, scale_to, brightness)
 
 
