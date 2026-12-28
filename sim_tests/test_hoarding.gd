@@ -1,0 +1,227 @@
+extends GutTest
+# Which store everybody brings food to (sim/hoarding.gd, DESIGN.md §8.1): the largest heap, one near the top rather than one far down, or the one that the player has
+# chosen with three crumbs. And the other heaps are carried over.
+
+const MAP_PATH := "res://data/maps/handmade_colony.json"
+const TUNING_PATH := "res://data/tuning.json"
+# On the floor of the top chamber of the hand-made nest. Its granary is in the second, and the brood in the third.
+const TOP := Vector2(34.0, 5.0)
+
+var tuning: Dictionary
+var world: World
+var nest: NestSim
+
+
+func before_each():
+	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning["colony"].merge({"starting_ants": 12, "starting_soldiers": 1, "starting_food": 300, "starting_larvae": 0}, true)
+	tuning["worm"]["first_arrival"] = 1e9
+	tuning["thieves"]["first_arrival"] = 1e9
+	tuning["weather"]["first_rain"] = 1e9
+	tuning["foraging"]["scout_chance"] = 0.0
+	tuning["nestwork"]["dig_chance"] = 0.0
+	tuning["hoarding"].merge({"tips_from": 3, "likes_top": 15.0, "movers": 3}, true)
+	tuning.erase("roof")
+	_build()
+
+
+func _build() -> void:
+	world = World.from_dict(JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH)), tuning)
+	nest = world.nest
+	for ant in nest.ants:
+		ant.reserve = ant.full_reserve
+
+
+func _tick(seconds: float, input := TickInput.away()) -> void:
+	for i in range(roundi(seconds / world.tick_seconds)):
+		world.tick(input)
+
+
+# The player's ant puts so many crumbs down there, one after the other.
+func _lay(count: int, at: Vector2) -> void:
+	var ant := world.find_ant(world.possessed_id)
+	for i in range(count):
+		world.movement().place(ant, nest.terrain, nest.floor_below(at))
+		ant.carried = Ant.Carried.FOOD
+		var press := TickInput.new()
+		press.act = true
+		world.tick(press)
+		world.tick(TickInput.new())
+		assert_eq(ant.carried, Ant.Carried.NOTHING)
+
+
+func _crumbs(store: NestSim.Store) -> int:
+	return world.colony.crumbs_in(store.food)
+
+
+func test_with_one_store_everything_is_as_before():
+	_tick(2.0)
+	assert_null(nest.main_store)
+	assert_eq(nest.stores.size(), 1)
+
+
+func test_two_crumbs_are_not_enough():
+	_lay(2, TOP)
+	assert_eq(nest.stores.size(), 2)
+	assert_eq(world.hoarding().still_to_come(nest.stores[1], nest), 1)
+	_tick(3.0)
+	assert_eq(nest.main_store, nest.stores[0], "everything still goes to the large heap")
+
+
+func test_from_the_third_on_the_others_bring_theirs():
+	_lay(3, TOP)
+	_tick(1.5)
+	var yours := nest.stores[1]
+	assert_eq(nest.main_store, yours)
+	assert_eq(world.hoarding().still_to_come(yours, nest), 0)
+	var old := _crumbs(nest.stores[0])
+	var all := world.colony.crumbs_stored()
+	_tick(90.0)
+	assert_lt(_crumbs(nest.stores[0]), old - 4, "the old place empties")
+	assert_gt(_crumbs(yours), 6, "and the new one fills")
+	# What somebody has in its jaws just now is in neither.
+	var on_the_way := nest.ants.filter(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.FOOD).size()
+	assert_between(world.colony.crumbs_stored() + on_the_way, all - 8, all, "nothing is lost but what they eat")
+
+
+func test_whoever_comes_home_with_food_goes_to_the_one_that_was_chosen():
+	_lay(3, TOP)
+	_tick(1.5)
+	var ant: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id)[0]
+	# Right beside the old heap, and it does not put it down there.
+	world.movement().place(ant, nest.terrain, nest.floor_below(nest.stores[0].place + Vector2(1.0, 0.0)))
+	ant.carried = Ant.Carried.FOOD
+	ant.state = Ant.State.RETURNING
+	var before := _crumbs(nest.stores[1])
+	for i in range(20 * 40):
+		world.tick(TickInput.away())
+		if ant.carried == Ant.Carried.NOTHING:
+			break
+	assert_lt(ant.position.distance_to(nest.stores[1].place), 2.5)
+	assert_gt(_crumbs(nest.stores[1]), before)
+
+
+func test_a_heap_near_the_top_counts_for_more():
+	world.colony.food = 400.0
+	nest.stores.append(NestSim.Store.new(TOP))
+	nest.stores[0].food = 200.0
+	nest.stores[1].food = 200.0
+	_tick(1.2)
+	assert_eq(nest.main_store, nest.stores[1])
+	# But a much larger one wins all the same.
+	nest.stores[0].food = 900.0
+	world.colony.food = 1100.0
+	_tick(1.2)
+	assert_eq(nest.main_store, nest.stores[0])
+
+
+func test_while_it_is_under_water_they_go_to_another():
+	_lay(3, TOP)
+	_tick(1.2)
+	assert_eq(nest.main_store, nest.stores[1])
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	nest.terrain.water._terrain = nest.terrain
+	var cell := nest.terrain.cell_at(nest.floor_below(TOP) - Vector2(0.0, 0.05))
+	for x in range(-24, 24):
+		for y in range(4):
+			if not nest.terrain.is_solid(cell + Vector2i(x, -y)):
+				nest.terrain.water._fill(cell + Vector2i(x, -y))
+	nest.terrain.water._terrain = null
+	world.hoarding()._choose(world)
+	assert_eq(nest.main_store, nest.stores[0])
+	nest.terrain.water.cells.fill(0)
+	nest.terrain.water.count = 0
+	world.hoarding()._choose(world)
+	assert_eq(nest.main_store, nest.stores[1], "what the player has chosen holds")
+
+
+func test_if_the_only_store_is_under_water_they_begin_another_that_is_dry():
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	nest.terrain.water._terrain = nest.terrain
+	var cell := nest.terrain.cell_at(nest.floor_below(nest.granary) - Vector2(0.0, 0.05))
+	for y in range(4):
+		for x in range(-2, 3):
+			nest.terrain.water._fill(cell + Vector2i(x, -y))
+	nest.terrain.water._terrain = null
+	world.hoarding()._choose(world)
+	assert_eq(nest.stores.size(), 2)
+	assert_eq(nest.main_store, nest.stores[1])
+	assert_almost_eq(nest.floor_below(nest.stores[1].place).y, 5.4, 0.2, "in the top chamber")
+
+
+# --- The brood, by the same rule --------------------------------------------------------------------
+
+# So many larvae in their beds.
+func _brood(count: int) -> void:
+	for i in range(count):
+		var larva := Colony.Larva.new(900 + i)
+		larva.growth = 60.0
+		larva.fed_for = 1e6
+		larva.grows_for = 0.0
+		world.colony.larvae.append(larva)
+		world.brood().put_to_bed(larva, world.colony, nest)
+
+
+# The player's ant brings one from its bed and lays it down there. Returns what the button said that this is.
+func _bring(at: Vector2) -> Handling.Deed:
+	var ant := world.find_ant(world.possessed_id)
+	var larva: Colony.Larva = world.colony.larvae.filter(func(one: Colony.Larva) -> bool: return one.bed >= 0 and one.place.distance_to(at) > 3.0)[0]
+	world.brood().take(ant, larva)
+	world.movement().place(ant, nest.terrain, nest.floor_below(at))
+	world.tick(TickInput.new())
+	var deed := world.deed()
+	var press := TickInput.new()
+	press.act = true
+	world.tick(press)
+	world.tick(TickInput.new())
+	assert_null(ant.larva)
+	return deed
+
+
+func test_three_larvae_make_any_chamber_with_room_the_nursery():
+	_brood(7)
+	var ant := world.find_ant(world.possessed_id)
+	assert_eq(_bring(TOP), Handling.Deed.PUT_DOWN_LARVA)
+	assert_eq(_bring(TOP + Vector2(0.6, 0.0)), Handling.Deed.PUT_DOWN_LARVA)
+	assert_eq(world.brood().laid_here(ant, world), 2)
+	# Nobody carries them back meanwhile.
+	_tick(20.0, TickInput.new())
+	assert_eq(world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.place.y < 6.0 and not larva.is_carried).size(), 2)
+	assert_eq(_bring(TOP + Vector2(1.2, 0.0)), Handling.Deed.FOUND_NURSERY)
+	assert_almost_eq(nest.nursery.y, 5.4, 1.0)
+	_tick(200.0)
+	for larva in world.colony.larvae:
+		assert_lt(larva.place.y, 6.0, "they have brought all the others")
+	assert_almost_eq(nest.nursery.y, 5.4, 1.0, "and nobody moves them down again")
+
+
+func test_if_the_third_does_not_come_the_others_are_carried_back():
+	_brood(4)
+	_bring(TOP)
+	_bring(TOP + Vector2(0.6, 0.0))
+	_tick(Brood.LEFT_ALONE_FOR + 80.0)
+	for larva in world.colony.larvae:
+		assert_gt(larva.place.y, 12.0)
+
+
+func test_a_crumb_that_only_changes_its_place_leaves_no_trail():
+	_lay(3, TOP)
+	nest.forage_scent = PheromoneField.from_dict(Vector2i(nest.terrain.width_tiles(), nest.terrain.height_tiles()), nest.terrain.open_tiles, tuning["pheromone"], PheromoneField.Kind.FORAGE_IN_NEST)
+	_tick(30.0)
+	assert_gt(_crumbs(nest.stores[1]), 3)
+	assert_almost_eq(nest.forage_scent.total(), 0.0, 0.01)
+
+
+func test_it_is_kept_and_without_the_section_each_goes_to_the_nearest():
+	_lay(3, TOP)
+	_tick(2.0)
+	var kept := WorldState.give_back(WorldState.keep(world))
+	assert_eq(kept.nest.main_store, kept.nest.stores[1])
+	assert_eq(kept.nest.chosen_store, kept.nest.stores[1])
+	assert_false(Hoarding.is_tuning_valid({"movers": 1.0}))
+	assert_push_error("missing")
+	tuning.erase("hoarding")
+	_build()
+	_lay(3, TOP)
+	_tick(2.0)
+	assert_null(nest.main_store)

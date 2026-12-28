@@ -52,8 +52,10 @@ class Larva:
 	# For how long it has been under water, in seconds (Brood), and in the frost (Frost).
 	var under_water := 0.0
 	var frozen_for := 0.0
-	# Whether ants that float on the water have it on top of them (Swimming).
+	# Whether ants hold it up in the water (Swimming).
 	var afloat := false
+	# For how much longer nobody carries it back that the player has laid down away from the nursery, in seconds (Brood).
+	var yours_for := 0.0
 	# How much longer what a nurse has given it lasts, in seconds, and the nurse that is on her way
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0

@@ -18,6 +18,7 @@ func before_each():
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.
 	tuning.erase("roof")  # And nobody has a roof to lay.
+	tuning.erase("hoarding")  # Each goes to the nearest store. Which one it is with more of them: test_hoarding.gd.
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0
 	tuning["colony"]["starting_food"] = 1e4

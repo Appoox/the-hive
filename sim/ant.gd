@@ -42,6 +42,8 @@ enum State {
 	COMING_TO_DRINK,  # On its way to one that has brought something sweet home.
 	HERDING,          # Bringing aphids' eggs home, or young aphids out, or licking the eggs.
 	ROOFING,          # Bringing something for the roof of an entrance, or covering its hole.
+	MOVING_STORE,  # On its way to a heap, to carry a crumb from there to where everything goes (Hoarding).
+	ESCORTING,  # With the queen, who is moving to another chamber (Queen).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -319,6 +321,8 @@ var fled_rain := false
 # Whether it floats on water in the nest, and which way it paddles there: to the left, -1, or to the right, 1, or 0 for wherever it is nearer (Swimming).
 var afloat := false
 var paddles_to := 0.0
+# Whether the crumb that it carries comes from another store (Hoarding).
+var moves_store := false
 # Whether it is the queen that it is going to feed (Nursing).
 var serves_queen := false
 # How old it is, and how old it gets if nothing happens to it, both in seconds. 0 if it does not

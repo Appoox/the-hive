@@ -427,7 +427,8 @@ func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 	# The player may look for something else after a drink. That makes a trail only on the way home.
 	var strays := ant.is_steered and ant.carried == Ant.Carried.NOTHING and scene is SurfaceSim \
 		and ant.move_intent.dot((scene as SurfaceSim).nearest_entrance(ant.position).place - ant.position) <= 0.0
-	if (ant.has_food() or ant.has_drunk or ant.carried == Ant.Carried.RESIN) and not strays:
+	# Nor does a crumb that only goes from one store to another say that there is any food outside.
+	if (ant.has_food() or ant.has_drunk or ant.carried == Ant.Carried.RESIN) and not strays and not ant.moves_store:
 		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
 		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
 			strength *= calls_for_help

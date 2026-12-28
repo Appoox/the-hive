@@ -58,6 +58,8 @@ class Store:
 	var foot := Vector2.ZERO
 	var room := 0.0
 	var known_for := -1
+	# How many crumbs the player has laid here since this was no longer, or not yet, the store where everything goes (Hoarding).
+	var yours := 0
 
 	func _init(at: Vector2) -> void:
 		place = at
@@ -118,6 +120,9 @@ var terrain: Terrain
 # of its own. The first of `stores` is the granary.
 var granary := Vector2.ZERO
 var stores: Array[Store] = []
+# The one that everybody brings food to, or null for whichever is nearest. And the one that the player has chosen for that, or null (Hoarding).
+var main_store: Store
+var chosen_store: Store
 # Where meat lies, beside the brood (Foods): one place, and any that the brood has moved away from.
 var larders: Array[Store] = []
 var nursery := Vector2.ZERO
@@ -245,11 +250,12 @@ func build_ways(movement: Movement) -> void:
 	_ways_outdated = 0
 
 
-# The way to the nearest store.
+# The way to the store that everything goes to, or to the nearest if there is none like that.
 func way_to_store(movement: Movement) -> DistanceField:
 	var places := PackedVector2Array()
 	for store in stores:
-		places.append(store.place)
+		if main_store == null or store == main_store:
+			places.append(store.place)
 	return DistanceField.to_any(terrain, places, movement.step_across_reach, movement.step_cost())
 
 
@@ -782,7 +788,8 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 				ant.stride_left = 0.0
 				continue
 			var was_at := ant.position
-			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and (ant.carried == Ant.Carried.FOOD or ant.has_drunk) and is_at_heap(ant)):
+			if movement.follow(ant, terrain, way, dt) or (ant.state == Ant.State.RETURNING and (ant.carried == Ant.Carried.FOOD or ant.has_drunk) \
+					and (is_at_heap(ant) if main_store == null else is_at_store(ant, main_store))):
 				arrived.append(ant)
 			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(was_at))
 			continue

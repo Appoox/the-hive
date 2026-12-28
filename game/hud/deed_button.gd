@@ -13,6 +13,9 @@ const RING_WIDTH := 5.0
 # whether it is taken up or put down.
 const CRUMB_RADIUS := 23.0
 const LARVA_LENGTH := 34.0
+# Three crumbs or larvae that lie side by side: how far apart, and how large such a crumb is.
+const LAID_APART := 36.0
+const LAID_CRUMB_RADIUS := 13.0
 # The larva on the sign, with half its length as 1: how thick it is, how far it is bent like a comma, how much thinner its head end is than the other, and how many
 # points its outline has.
 const LARVA_THICKNESS := 0.5
@@ -80,6 +83,8 @@ var _kind := 0
 var _taker := Sharing.Taker.NOBODY
 # Whether the aphid that it is about is a black one.
 var _is_dark := false
+# How many of the player's crumbs or larvae lie here already that are to draw all the others, or -1 where that is not the point (Handling.laid_here).
+var _laid := -1
 # How far the ant has got with closing a tunnel, from 0 to 1. For a young queen it is how far she has got with mating, or what strength her wings have left.
 var _progress := 0.0
 # Whether she still has to wait until she can take off.
@@ -137,10 +142,12 @@ func _read() -> void:
 		var herd := driver.world.aphids().near(ant, driver.world)
 		var stray := Aphids.stray_near(ant.position, driver.world.surface, driver.world.handling().take_reach) if ant.scene_id == SceneSim.SceneId.SURFACE else null
 		is_dark = herd.is_dark if herd != null else (stray.is_dark if stray != null else false)
+	var laid := driver.world.handling().laid_here(deed, ant, driver.world)
 	var taker := driver.world.sharing().taker_for(ant, driver.world) if deed == Handling.Deed.GIVE_SIP else Sharing.Taker.NOBODY
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark) or _is_held:
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark and laid == _laid) or _is_held:
 		return
 	_taker = taker
+	_laid = laid
 	_is_dark = is_dark
 	_is_clay = is_clay
 	_piece = piece
@@ -189,16 +196,24 @@ func _draw() -> void:
 		Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE:
 			_draw_crumb(middle - Vector2(0.0, 40.0))
 			_draw_arrow(middle, 1.0)
-			# Where there is no store yet the heap is still to come.
-			var opacity := 1.0 if _deed == Handling.Deed.STORE_FOOD else 0.28
-			for crumb in HEAP:
-				FoodPictures.draw(self, _kind, roundi(crumb.x), middle + crumb, HEAP_CRUMB_RADIUS, Color(0.88, 0.88, 0.88, opacity))
+			if _laid >= 0:
+				# With the third the others begin to bring theirs. Those that are still to come are pale.
+				for i in range(_wanted()):
+					FoodPictures.draw(self, _kind, i, middle + Vector2((i - (_wanted() - 1) / 2.0) * LAID_APART, 40.0), LAID_CRUMB_RADIUS, Color(1.0, 1.0, 1.0, 1.0 if i < _laid else 0.3))
+			else:
+				# Where there is no store yet the heap is still to come.
+				var opacity := 1.0 if _deed == Handling.Deed.STORE_FOOD else 0.28
+				for crumb in HEAP:
+					FoodPictures.draw(self, _kind, roundi(crumb.x), middle + crumb, HEAP_CRUMB_RADIUS, Color(0.88, 0.88, 0.88, opacity))
 		Handling.Deed.TAKE_LARVA:
 			_draw_larva(middle + Vector2(0.0, 22.0))
 			_draw_arrow(middle - Vector2(0.0, 32.0), -1.0)
 		Handling.Deed.PUT_DOWN_LARVA:
-			_draw_larva(middle - Vector2(0.0, 22.0))
-			_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
+			if _laid >= 0:
+				_draw_laid_larvae(middle)
+			else:
+				_draw_larva(middle - Vector2(0.0, 22.0))
+				_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
 		Handling.Deed.CLOSE_GALLERY:
 			_draw_plug(middle)
 			_draw_thief(middle)
@@ -282,11 +297,7 @@ func _draw() -> void:
 		Handling.Deed.LAY_ROOF:
 			_draw_roof(middle)
 		Handling.Deed.FOUND_NURSERY:
-			# Where only its own larva lies so far the others are still to come.
-			_draw_larva(middle - Vector2(0.0, 40.0))
-			_draw_arrow(middle - Vector2(0.0, 4.0), 1.0)
-			for i in range(3):
-				_draw_larva(middle + Vector2((i - 1) * 36.0, 38.0), 0.62, Color(larva_colour, 0.34))
+			_draw_laid_larvae(middle)
 		Handling.Deed.TAKE_APHID:
 			AphidPictures.draw(self, AphidPictures.in_colour(AphidPictures.Cell.SIDE, _is_dark), middle + Vector2(0.0, 18.0), APHID_SIZE)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
@@ -373,6 +384,19 @@ func _draw_hole(middle: Vector2) -> void:
 		draw_colored_polygon(wall, soil_colour)
 		draw_circle(middle + Vector2(side * 27.0, 1.0), 9.0, soil_colour.lightened(0.12), true, -1.0, true)
 	_draw_arrow(middle - Vector2(0.0, 30.0), 1.0)
+
+
+# A larva that comes to those that lie there already. Those that are still to come, until the others bring theirs, are pale.
+func _draw_laid_larvae(middle: Vector2) -> void:
+	_draw_larva(middle - Vector2(0.0, 40.0))
+	_draw_arrow(middle - Vector2(0.0, 4.0), 1.0)
+	for i in range(_wanted()):
+		_draw_larva(middle + Vector2((i - (_wanted() - 1) / 2.0) * LAID_APART, 38.0), 0.62, Color(larva_colour, 1.0 if i < _laid else 0.34))
+
+
+# How many crumbs or larvae of the player's it takes until the others bring theirs (Hoarding).
+func _wanted() -> int:
+	return int(driver.world.hoarding().tips_from) if driver.world.hoarding().is_on else 3
 
 
 func _draw_egg(at: Vector2, large: float) -> void:

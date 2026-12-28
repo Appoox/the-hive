@@ -286,6 +286,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			larva.place = scene.nose_place(ant)
 			if scene == world.nest and Brood.is_in_nursery(larva.place, world.nest):
 				world.brood().put_to_bed(larva, world.colony, world.nest)
+			else:
+				world.brood().leave_yours(larva, world)
 		Deed.TAKE_FOOD:
 			_take_crumb(ant, world)
 			ant.carried = Ant.Carried.FOOD
@@ -386,12 +388,17 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			# Not right at a wall, so that there is room for a heap.
 			var middle := Vector2(clampf(ant.position.x, ends.x + STORE_FLOOR / 3.0, ends.y - STORE_FLOOR / 3.0), ant.position.y - 0.4)
 			world.nest.share_out(world.colony.food)
-			world.nest.stores.append(NestSim.Store.new(middle))
+			_make_room_for_store(world)
+			var begun := NestSim.Store.new(middle)
+			world.nest.stores.append(begun)
 			world.nest.way_in = world.nest.way_to_store(world.movement())
 			world.store_crumb(ant)
+			world.hoarding().lay_yours(begun, world)
 		Deed.STORE_FOOD:
 			ant.carried = Ant.Carried.NOTHING
+			var store := world.nest.store_near(ant.position)
 			world.store_crumb(ant)
+			world.hoarding().lay_yours(store, world)
 		Deed.FEED_QUEEN:
 			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or not world.foods().is_on, ant.load_kind)
 			ant.carried = Ant.Carried.NOTHING
@@ -485,14 +492,43 @@ func _where_meat_goes(ant: Ant, world: World) -> Deed:
 	return Deed.FEED_QUEEN if to_queen < to_larder else Deed.STORE_MEAT
 
 
+# How many of the three crumbs or larvae lie here already that the player has to lay in a chamber before the others bring theirs, if what the player's ant has in its
+# jaws now would be the next of them, or else -1. For the button's sign.
+func laid_here(deed: Deed, ant: Ant, world: World) -> int:
+	if ant == null or not world.hoarding().is_on:
+		return -1
+	match deed:
+		Deed.PUT_DOWN_LARVA, Deed.FOUND_NURSERY:
+			return world.brood().laid_here(ant, world) if ant.scene_id == SceneSim.SceneId.NEST else -1
+		Deed.FOUND_STORE:
+			return 0
+		Deed.STORE_FOOD:
+			var store := world.nest.store_near(ant.position)
+			return store.yours if world.hoarding().still_to_come(store, world.nest) > 0 else -1
+	return -1
+
+
 # Whether a crumb that the ant puts down here is the first of a new store.
 func _can_found_store(ant: Ant, nest: NestSim) -> bool:
-	if nest.stores.size() >= MOST_STORES or ant.is_in_dirt or ant.normal.y > -0.7:
+	if (nest.stores.size() >= MOST_STORES and _store_to_give_up(nest) == null) or ant.is_in_dirt or ant.normal.y > -0.7:
 		return false
 	if nest.store_near(ant.position).place.distance_to(ant.position) < STORES_APART or nest.nursery.distance_to(ant.position) < FROM_BROOD:
 		return false
 	var ends := nest.floor_ends(ant.position)
 	return ends.y - ends.x >= STORE_FLOOR
+
+
+# One that is empty, because everything has been carried over to another one (Hoarding), or null.
+func _store_to_give_up(nest: NestSim) -> NestSim.Store:
+	for store in nest.stores:
+		if nest.main_store != null and store != nest.main_store and store != nest.chosen_store and store.food < nest.crumb_size:
+			return store
+	return null
+
+
+func _make_room_for_store(world: World) -> void:
+	if world.nest.stores.size() >= MOST_STORES:
+		world.nest.stores.erase(_store_to_give_up(world.nest))
 
 
 # What the button does at a herd of aphids: the ant drinks until its crop is full, or until none has a drop left. Then it takes up some of their

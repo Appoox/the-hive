@@ -283,6 +283,9 @@ func test_the_worm_tears_it_open():
 
 
 func test_you_choose_another_chamber_for_the_brood():
+	# With one larva, as it was before v0.11. Since then it takes three, and not only below a roof: test_hoarding.gd.
+	tuning.erase("hoarding")
+	_build()
 	var top: Digging.Chamber = nest.layout.chambers[0]
 	for chamber in nest.layout.chambers:
 		if chamber.floor_y < top.floor_y:

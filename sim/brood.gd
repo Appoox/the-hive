@@ -27,6 +27,8 @@ const BEDS_TO_MOVE := 6
 const BEDS_TO_SPARE := 4
 # The player can choose a chamber for it that has so many beds, no closer to where the brood lies now than this, in tiles.
 const BEDS_TO_FOUND := 4
+# So long nobody carries a larva back that the player has laid down somewhere else, in seconds, so that there is time to fetch the next.
+const LEFT_ALONE_FOR := 150.0
 const APART := 3.0
 const LOOKS_DEEPER_EVERY := 5.0
 # How much of the floor is left free at the queen's own place, from the middle of it, in tiles.
@@ -211,22 +213,40 @@ static func _above_floor(place: Vector2, nest: NestSim) -> Vector2:
 	return best
 
 
-# Whether a larva that the player's ant lays down here could be the first of a new nursery: on the floor of a chamber with some beds, right below a roof,
-# where it is warm (Roof), while all is quiet. Anywhere else it is only one larva that lies there. But whoever has done that can take the brood down again.
+# Whether the larva that the player's ant lays down here is one too many for the balance, so that all the others are brought here from then on: in a chamber that could
+# be a nursery, where so many of the player's lie already (Hoarding.tips_from). Until v0.11 one was enough, but only right below a roof, where it is warm (Roof).
 func can_found_nursery(ant: Ant, world: World) -> bool:
+	if world.hoarding().is_on:
+		return laid_here(ant, world) >= int(world.hoarding().tips_from) - 1
+	return (world.roof().is_warm(ant.position, world.nest) or (world.nest.is_nursery_yours and ant.position.y > world.nest.nursery.y + APART)) and laid_here(ant, world) >= 0
+
+
+# How many larvae lie here that the player has laid down and that nobody has carried back yet, or -1 where there can be no nursery: that needs the floor of a chamber
+# with some beds, away from where the brood is now, while all is quiet.
+func laid_here(ant: Ant, world: World) -> int:
 	var nest := world.nest
-	if not world.roof().is_warm(ant.position, nest) and not (nest.is_nursery_yours and ant.position.y > nest.nursery.y + APART):
-		return false
 	if nest.is_alarmed or world.raids().is_about() or ant.normal.y > -0.7 or ant.is_in_dirt or ant.position.distance_to(nest.nursery) < APART or is_in_nursery(ant.position, nest) \
 			or nest.is_unfit(ant.position) or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
-		return false
-	return _look_for_beds(nest, _middle_of_chamber(ant.position, nest)).size() >= BEDS_TO_FOUND
+		return -1
+	if _look_for_beds(nest, _middle_of_chamber(ant.position, nest)).size() < BEDS_TO_FOUND:
+		return -1
+	var ends := nest.floor_ends(nest.floor_below(ant.position - Vector2(0.0, 0.3)))
+	return world.colony.larvae.filter(func(larva: Colony.Larva) -> bool:
+		return larva.yours_for > 0.0 and larva.is_at_home() and absf(larva.place.y - ant.position.y) <= ON_THE_FLOOR and larva.place.x >= ends.x and larva.place.x <= ends.y).size()
+
+
+# The player's ant has laid a larva down somewhere in the nest. For a while the others leave it there.
+func leave_yours(larva: Colony.Larva, world: World) -> void:
+	if world.hoarding().is_on and larva.is_at_home() and not is_in_nursery(larva.place, world.nest):
+		larva.yours_for = LEFT_ALONE_FOR
 
 
 # From now on this is where the brood lies. The workers bring the others.
 func found_nursery(ant: Ant, world: World) -> void:
-	# Deeper down the workers know themselves where it is best.
-	world.nest.is_nursery_yours = world.roof().is_warm(ant.position, world.nest)
+	# Without that rule: deeper down the workers know themselves where it is best.
+	world.nest.is_nursery_yours = world.hoarding().is_on or world.roof().is_warm(ant.position, world.nest)
+	for larva in world.colony.larvae:
+		larva.yours_for = 0.0
 	_flooded = Vector2.INF
 	_move_nursery(_middle_of_chamber(ant.position, world.nest), world)
 
@@ -372,6 +392,7 @@ func take(ant: Ant, larva: Colony.Larva) -> void:
 	larva.carrier_id = ant.id
 	larva.is_carried = true
 	larva.bed = -1
+	larva.yours_for = 0.0
 
 
 # An ant lets go of the larva that it has, or was going to fetch. One that it had lies where
@@ -427,6 +448,7 @@ func update(world: World, dt: float) -> void:
 		if ant.state == Ant.State.CARRYING_BROOD and not ant.is_steered:
 			_bring_home(ant, world, dt)
 	for larva in world.colony.larvae:
+		larva.yours_for = maxf(larva.yours_for - dt, 0.0)
 		if larva.is_carried:
 			_go_along(larva, world)
 
@@ -442,6 +464,8 @@ func _look_after(world: World) -> void:
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
 			var is_drowning := is_in_water(larva, world.nest.terrain)
+			if larva.yours_for > 0.0 and not is_unsafe and not world.nest.is_unfit(larva.place):
+				continue
 			if _is_without_dry_bed and not is_drowning and not is_unsafe:
 				continue  # It lies as well there as anywhere.
 			var is_sent := send_for(larva, world, func(ant: Ant) -> bool:
