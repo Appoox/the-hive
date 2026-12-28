@@ -33,6 +33,7 @@ static func _classes() -> Dictionary:
 		"Brawl": [Brawl, []],
 		"Visits": [Visits, []],
 		"Plugging": [Plugging, []],
+		"Leading": [Leading, []],
 		"World": [World, []],
 		"NestSim": [NestSim, [null]],
 		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],

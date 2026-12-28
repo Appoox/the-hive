@@ -431,6 +431,15 @@
     "queens": 1,
     "founding_time": 90.0
   },
+  "leading": {
+    "_comment": "Ants that walk behind yours (DESIGN.md \u00a79.2). At home you touch one that has nothing to do with the button, from touch_reach tiles away, and it comes along. Two of the row walk gap tiles apart, and one that has fallen behind goes catches_up times as fast. In the nest of the rivals a worker goes for a larva that is within grabs_from tiles and takes it home, and a soldier for their queen if she is within fights_from. One that is hungrier than leaves_from goes home to eat.",
+    "touch_reach": 1.3,
+    "gap": 1.15,
+    "catches_up": 1.25,
+    "grabs_from": 5.0,
+    "fights_from": 4.0,
+    "leaves_from": 0.8
+  },
   "rivals": {
     "_comment": "Another colony on the same land (DESIGN.md §15.10), and how its ants and yours fight. The land is land_wider times as wide then, and its nest is distance tiles from yours. What it brings home is worth yields_least to yields_most times as much to it, by chance: that decides how fast it grows. An ant smells that another one is a stranger from smelled_from tiles, and calls whoever is within calls_from. A worker hurts by worker_bite in a second and a soldier by soldier_bite, and an ant can take combat.soldier_health. One attacks if there are brawls_from friends for every stranger: a soldier counts for soldier_counts workers, and at home one is bolder_at_home times as bold, and far from it that much shyer. Below runs_below of all it can take it runs from a stronger lot, and it gets over all of it in heals_in seconds. An ant that is held goes at held_speed of its speed, or at a share of that if several hold it. It takes tugs_to_free tugs to get rid of one, which does nothing for dazed_for seconds then. A thumb that is rubbed to and fro makes about eight in a second. Workers turn round keeps_off tiles from the nest of the others. A queen can take queen_lasts: one soldier needs 15 seconds for that. ONE WORM visits both nests. It comes out of the ground somewhere on the edge and goes to the one that it smells more from there: that goes by the ants, with trails_smell for every unit of forage scent outside, and by how far away it is. As it has two nests to go to it is due after worms_sooner of the time that worm.spawn_interval says. OTHERS SETTLE THERE when the queen is dead: a young queen lands at the beginning of the next summer, and settles_in seconds later her first workers come out (see settlers_start). In a game without seasons that is settles_without_seasons seconds after the old queen has died. FILLING THEIR HOLE: an ant that scrapes the earth around the hole of the others down into it needs fill_time seconds until it is closed. A square tile of earth that it brings is fill_by_tile of that. What does not close it is gone after fill_slides_in seconds. Workers dig fill_holds times as long there as at a tunnel that has been closed from inside.",
     "land_wider": 1.5,

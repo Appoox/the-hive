@@ -335,6 +335,8 @@ func _values():
 		users[name] = func(): return float(_driver.kin._tuning["founding"][name])
 	for name in ["yields_least", "yields_most", "trails_smell"]:
 		users[name] = func(): return float(_driver.rivals().get(name))
+	for name in Leading.ABOVE_ZERO + Leading.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.leading().get(name))
 	for name in ["worms_sooner", "settles_in", "settles_without_seasons"]:
 		users[name] = func(): return float(_driver.rivals()._tuning["rivals"][name])
 	for name in [["fill_time", "fill_time"], ["fill_by_tile", "by_tile"], ["fill_slides_in", "slides_in"], ["fill_holds", "holds"]]:

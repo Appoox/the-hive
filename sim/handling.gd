@@ -63,6 +63,8 @@ enum Deed {
 	RAISE_QUEEN,     # A whole piece of meat for one larva (Rearing).
 	BUILD_WALL,      # Laying earth along the wall that it runs on, for as long as the button is held (Walling). A tap puts the load down.
 	FILL_HOLE,       # The hole of another colony, with the earth around it for as long as the button is held, or with a load at a tap (Plugging).
+	TAKE_ALONG,      # An ant that has nothing to do: it walks behind yours from now on (Leading). As long as the button is held every other one that yours comes past as well.
+	SEND_HOME,       # Those that walk behind it, if the button is held for a while.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -124,7 +126,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 			return Deed.THROW_OFF
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
-		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else Deed.NONE
+		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else _deed_for_row(ant, world)
 	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
 		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
@@ -208,7 +210,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		var litter := world.surface.litter
 		if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position):
 			return Deed.TAKE_LITTER
-		return Deed.TAKE_NEEDLES if world.roof().has_needles_at(ant.position, world.surface) else Deed.NONE
+		return Deed.TAKE_NEEDLES if world.roof().has_needles_at(ant.position, world.surface) else _deed_for_row(ant, world)
 	var store := world.nest.store_near(ant.position)
 	var is_at_food := ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)
 	# What nobody needs lies mostly around the heap. Right at the heap it is the food that counts.
@@ -228,11 +230,20 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	# While there is danger, closing the tunnel is what matters.
 	if is_at_dirt and not world.nest.is_alarmed and not world.raids().is_about():
 		return Deed.TAKE_DIRT
+	if world.leading().who_could_come(ant, world) != null:
+		return Deed.TAKE_ALONG
 	if world.closing().plug_behind(ant, world) != null:
 		return Deed.CLOSE_TUNNEL
 	if is_at_dirt:
 		return Deed.TAKE_DIRT
-	return Deed.NONE
+	return _deed_for_row(ant, world)
+
+
+# Where there is nothing else to do it takes others along, or sends them home.
+func _deed_for_row(ant: Ant, world: World) -> Deed:
+	if world.leading().who_could_come(ant, world) != null:
+		return Deed.TAKE_ALONG
+	return Deed.SEND_HOME if world.leading().has_leader(ant) else Deed.NONE
 
 
 # One tick with the button held or not. Whatever is done in one go is done as the finger
@@ -249,6 +260,7 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 	if not is_held:
 		ant.closing_time = 0.0
 		ant.is_pressing = false
+		ant.is_calling = false
 		if ant.is_building:
 			ant.is_building = false
 			ant.wall_path.clear()
@@ -256,7 +268,9 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 				_do(Deed.PUT_DOWN_DIRT, ant, world)
 	elif not ant.was_acting:
 		var deed := deed_for(ant, world)
-		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND or (deed == Deed.FILL_HOLE and ant.carried == Ant.Carried.NOTHING):
+		if deed == Deed.TAKE_ALONG:
+			ant.is_calling = true
+		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND or deed == Deed.SEND_HOME or (deed == Deed.FILL_HOLE and ant.carried == Ant.Carried.NOTHING):
 			ant.closing_time = 1e-6
 		elif deed == Deed.FILL_HOLE:
 			world.plugging.drop_in(ant, Plugging.hole_for(ant, world), world.hauling())
@@ -273,6 +287,15 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 			world.founding.close_shaft(ant, world, world.tick_seconds)
 		elif deed_for(ant, world) == Deed.BREAK_GROUND:
 			world.founding.break_ground(ant, world, world.tick_seconds)
+	elif ant.is_calling:
+		var other := world.leading().who_could_come(ant, world)
+		if other != null:
+			_do(Deed.TAKE_ALONG, ant, world)
+	elif ant.closing_time > 0.0 and deed_for(ant, world) == Deed.SEND_HOME:
+		ant.closing_time += world.tick_seconds
+		if ant.closing_time >= world.closing().close_time:
+			ant.closing_time = 0.0
+			world.leading().disband(world)
 	elif ant.closing_time > 0.0 and ant.scene_id == SceneSim.SceneId.SURFACE:
 		var hole := Plugging.hole_for(ant, world) if world.plugging != null and ant.move_intent == Vector2.ZERO else null
 		if hole != null:
@@ -290,6 +313,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.swarming().take_off(ant, world)
 		Deed.LAND:
 			world.swarming().land(ant)
+		Deed.TAKE_ALONG:
+			var other := world.leading().who_could_come(ant, world)
+			world.leading().take_along(other, ant)
+			world.report(SimEvent.Type.ANT_CALLED, ant.scene_id, other.position, other.id)
 		Deed.SHED_WINGS:
 			world.founding.shed_wings(ant, world)
 		Deed.LAY_EGG:

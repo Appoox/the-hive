@@ -1136,6 +1136,7 @@ func _build_hud() -> void:
 	_deed_button.clay_colour = clay_load_colour
 	_deed_button.leaf_colour = fallen_leaf_colour
 	_deed_button.frosty_colour = frosty_colour
+	_deed_button.mark_colour = possessed_colour
 	_deed_button.stick_colour = stick_colour.lightened(0.35)
 	_deed_button.thief_colour = thief_colour.lightened(0.35)
 	_thumb_buttons = Control.new()

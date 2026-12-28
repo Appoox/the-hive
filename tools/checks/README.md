@@ -59,6 +59,8 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh walls` (`out=<dir>`) | walls of earth: a wide tunnel that is made narrower while the button is held and one runs along it, workers that go on, and a place that three loads fill up from wall to wall | 11 |
 | `touch.sh rivals` (`out=<dir>`) | a stranger outside: the haze from close by, who is held and rubs the thumb to get loose, biting with the button, the hand that shows how, and the trails of the others | 18 |
 | `touch.sh visits` (`out=<dir>`) | in the nest of the rivals: walking in, the view that tips over into it, a larva taken with the button, the app that is left in there and opened again, being held and rubbing oneself loose, coming out with the larva, and one's own nest that looks as before | 19 |
+| `touch.sh plugging` (`out=<dir>`) | at the hole of the rivals: filling it with earth while the button is held, workers that dig it open again, a worm that goes to them, and others who settle there when their queen is dead | 14 |
+| `touch.sh leading` (`out=<dir>`) | ants that walk behind yours: touching them at home with the button held, the row through the shaft and over the land, into the nest of the rivals, a worker that brings a larva home by itself, and sending them home | 12 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 11 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |

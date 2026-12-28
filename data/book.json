@@ -25,6 +25,7 @@
     {"id": "rivals", "text": "Another colony lives far out on your land. Its ants look like yours: only close by you smell that they are strangers."},
     {"id": "held", "text": "When a stranger has hold of you, rub your thumb to and fro to get loose. Hold the button to bite back."},
     {"id": "theft", "text": "You can walk into their nest. Keep away from its ants, take a larva with the button, and run. Outside it is one of yours."},
+    {"id": "row", "text": "Hold the button and run past idle ants at home: they come along, even into the others' nest, to steal larvae and to fight."},
     {"id": "shut", "text": "Hold the button at a hole of the others: you fill it with earth, and nobody gets out until they have dug it open again."},
     {"id": "faint", "text": "When your ant gets pale it is hungry and slow. Take it to food, or home to the heap: it eats by itself."},
     {"id": "fresh", "text": "Berries, mushrooms and bread fill an ant more, but go bad after some minutes. Seeds and nuts keep."},

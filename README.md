@@ -104,6 +104,9 @@ is a use for a stroke, a small hand shows it.
 - **Their nest is open to you.** Walk into any of its holes. They notice you only from close by, so keep away
   from them, take up a larva with the button, and run: outside it is one of yours. You can take crumbs and
   meat from their stores as well.
+- **Take others along.** Hold the button at home and run past ants that have nothing to do: they walk behind
+  you, out and even into the nest of the others. There workers carry larvae home by themselves, and soldiers
+  bite whoever attacks, and their queen. To send them home hold the button where there is nothing else to do.
 - **Shut them in.** Hold the button at one of their holes: you fill it with the earth that lies around it,
   and nobody gets out for food until they have dug it open again.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not

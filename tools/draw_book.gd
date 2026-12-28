@@ -714,6 +714,22 @@ func _theft() -> void:
 	await _photograph("theft", nest.id, there + Vector2(0.0, -0.9), 7.4)
 
 
+# Five of yours behind it, on their way over the meadow.
+func _row() -> void:
+	var there := home + Vector2(9.0, 7.0)
+	_clear(there, 7.0)
+	_away()
+	_put_out(yours, there + Vector2(2.6, -0.9), -0.32)
+	yours.digging = false
+	for i in range(5):
+		var one := world._add_colony_ant(Ant.Caste.SOLDIER if i in [1, 3] else Ant.Caste.WORKER, nest.granary)
+		one.age = one.life * 0.3
+		world.leading().take_along(one, yours)
+		_put_out(one, there + Vector2(1.45 - i * 1.15, -0.62 + 0.13 * i * i * 0.55), -0.32 + 0.12 * i)
+	await _frames(4)
+	await _photograph("row", surface.id, there + Vector2(-0.2, -0.1), 6.4)
+
+
 # At their hole, which is half full of earth already.
 func _shut() -> void:
 	var theirs: World = view._driver.rivals().world

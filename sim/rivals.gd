@@ -181,10 +181,16 @@ func tick(yours: World, input: TickInput) -> void:
 	told.send_season = input.send_season
 	world.tick(told)
 	if is_player_there(yours):
+		var before := Leading.find(yours.possessed_id, yours)
+		var after := Leading.find(world.possessed_id, yours)
+		if before != after and before != null and after != null:
+			yours.leading().hand_over(before, after)
 		yours.possessed_id = world.possessed_id  # The player may go on as another one that has come along.
 	visits.update(yours, world, 0, brawl)
 	visits.update(world, yours, 1, brawl)
 	brawl.update(yours, world, world.tick_seconds)
+	yours.leading().go_on_abroad(yours, world, brawl, world.tick_seconds)
+	world.leading().go_on_abroad(world, yours, brawl, world.tick_seconds)
 	plugging.update(yours, world.tick_seconds)
 	plugging.update(world, world.tick_seconds)
 	_lead_worm(yours)

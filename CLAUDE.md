@@ -291,8 +291,8 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 
 - [x] Item 13 — the rivals' first part: a second colony on a land that is half as large again, that you see, smell from close by, meet outside and fight with, and that a sign on the choice page leaves out (`sim/rivals.gd`, `sim/brawl.gd`, `sim/land.gd`). And your ant alone in their nest, to steal larvae (`sim/visits.gd`, `game/nest_view/nest_layer.gd`)
 - [x] Item 14 — walls of earth: a tunnel that is too wide is made narrower or filled up, and workers go on where you began (`sim/walling.gd`, `DESIGN.md` §4.6)
-- [ ] Item 15 — the rivals' second part: ants that you fetch at home and that walk behind you, into their nest too, and killing their queen with them
-- [ ] Item 16 — the rivals' third part: their scout and their raids, holes that either side fills with earth, a worm that visits both, and others who settle there in summer
+- [x] Item 15 — the rivals' second part: ants that you fetch at home and that walk behind you, into their nest too, and killing their queen with them (`sim/leading.gd`, `DESIGN.md` §9.2). Their hole that you fill with earth (`sim/plugging.gd`), a worm that visits both, and others who settle there in the next summer (`sim/rivals.gd`)
+- [ ] Item 16 — the rivals' third part: their scout and their raids on you, by what she sees, by the right moment and by what they lack, one who fills your hole with earth, and a border that moves
 
 After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 

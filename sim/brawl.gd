@@ -28,6 +28,10 @@ const WAYS_EVERY := 0.4
 const GIVES_UP_INSIDE := 9.0
 # From how close one bites the queen, in tiles. And several that have hold of the same ant cling to it so far apart.
 const REACHES_QUEEN := 1.5
+# From so many strangers in the nest on whoever notices them raises the alarm.
+const ALARMS_FROM := 3
+# Below this share of all that it can take an ant drops what it is carrying off.
+const LETS_GO_BELOW := 0.8
 const CLINGS_APART := 0.28
 
 # From how far off one smells that an ant is a stranger, and from how far nestmates hear that somebody fights, in tiles.
@@ -91,6 +95,8 @@ func update(one: World, two: World, dt: float) -> void:
 		_begin(world.surface.ants, dt)
 	_go_on(first[0], first[1], dt, looks)
 	_go_on(first[1], first[0], dt, looks)
+	for i in range(2):
+		_let_them_drop(first[i].surface.ants, first[i], first[1 - i])
 	for world: World in first:
 		_end(world.surface.ants, world)
 	for i in range(2):
@@ -100,6 +106,7 @@ func update(one: World, two: World, dt: float) -> void:
 		_begin(host.nest.ants, dt)
 		_begin(host.nest.visitors, dt)
 		_go_on_inside(host, first[1 - i], dt, looks, ways)
+		_let_them_drop(host.nest.visitors, first[1 - i], host)
 		_end(host.nest.ants, host)
 		_end(host.nest.visitors, host)
 		host.nest.is_disturbed = not host.nest.visitors.is_empty() or host.nest.ants.any(func(ant: Ant) -> bool: return ant.state == Ant.State.BRAWLING)
@@ -111,6 +118,24 @@ func _begin(ants: Array[Ant], dt: float) -> void:
 	for ant in ants:
 		ant.holders = 0
 		ant.dazed_left = maxf(ant.dazed_left - dt, 0.0)
+
+
+# Whoever is bitten hard enough lets go of what it is carrying off, and runs. A larva that it drops outside goes home with those who have bitten it. Only a thumb holds on.
+func _let_them_drop(ants: Array[Ant], own: World, other: World) -> void:
+	for ant in ants:
+		if ant.holders == 0 or ant.is_steered or ant.carried == Ant.Carried.NOTHING or ant.health > own.raids().soldier_health * LETS_GO_BELOW:
+			continue
+		var larva := ant.larva if ant.carried == Ant.Carried.LARVA else null
+		if larva != null:
+			own.brood().let_go(ant)
+			larva.place = other.nest.floor_below(ant.position + ant.normal * 0.2) if ant.is_abroad else ant.position
+			if not ant.is_abroad:
+				own.colony.larvae.erase(larva)
+				other.colony.adopt(larva)
+		else:
+			(other.nest if ant.is_abroad else own.scenes[ant.scene_id]).let_fall(ant)
+		if not ant.is_abroad:
+			_start_to_run(ant, ant)
 
 
 # How fast each of them is on the next tick, and whether the player's has just been caught.
@@ -155,7 +180,7 @@ static func can_be_bitten(ant: Ant) -> bool:
 
 # Whether an ant does something about a stranger that it smells.
 func _look_around(ant: Ant, own: World, other: World) -> void:
-	if ant.state > Ant.State.PULLING and not ant.state in [Ant.State.ATTACKING, Ant.State.PAVING, Ant.State.ROOFING, Ant.State.TIDYING]:
+	if ant.state > Ant.State.PULLING and not ant.state in [Ant.State.ATTACKING, Ant.State.PAVING, Ant.State.ROOFING, Ant.State.TIDYING, Ant.State.FOLLOWING]:
 		return  # It has something more important to do.
 	var foe := SpatialIndex.nearest_of(other.surface.ants, ant.position, smelled_from, can_be_bitten)
 	if foe == null:
@@ -166,7 +191,7 @@ func _look_around(ant: Ant, own: World, other: World) -> void:
 		return
 	_attack(ant, foe)
 	for friend in SpatialIndex.all_near(own.surface.ants, ant.position, calls_from):
-		if friend != ant and friend.state <= Ant.State.HAULING_SPOIL and friend.carried == Ant.Carried.NOTHING and not friend.is_steered and can_be_bitten(friend):
+		if friend != ant and (friend.state <= Ant.State.HAULING_SPOIL or friend.state == Ant.State.FOLLOWING) and friend.carried == Ant.Carried.NOTHING and not friend.is_steered and can_be_bitten(friend):
 			_attack(friend, foe)
 
 
@@ -221,7 +246,7 @@ func _bite(ant: Ant, foe: Ant, dt: float) -> void:
 	foe.holders += 1
 	var hard := soldier_bite if ant.caste == Ant.Caste.SOLDIER else worker_bite
 	foe.health -= hard * (1.0 + BITES_DIFFER * sin(ant.id * 2.39 + foe.id)) * dt
-	if not foe.is_steered and foe.state <= Ant.State.PULLING and foe.carried == Ant.Carried.NOTHING:
+	if not foe.is_steered and not foe.is_abroad and (foe.state <= Ant.State.PULLING or foe.state == Ant.State.FOLLOWING) and foe.carried == Ant.Carried.NOTHING:
 		_attack(foe, ant)  # Whoever is bitten bites back.
 
 
@@ -268,6 +293,9 @@ func _calm_down(ant: Ant, own: World) -> void:
 	ant.runs_for = 0.0
 	ant.loosened = 0.0
 	ant.is_biting = false
+	if own.leading().has(ant):
+		ant.state = Ant.State.FOLLOWING  # Back into the row.
+		return
 	own.foraging().take_over(ant)
 
 
@@ -352,7 +380,7 @@ func _go_on_inside(host: World, guests: World, dt: float, looks: bool, ways: boo
 		if ant.is_steered:
 			_obey(ant, host, nest.ants, dt)
 			if ant.bites_strangers and ant.foe_id < 0:
-				_bite_queen(ant, host, dt)
+				bite_queen(ant, host, dt)
 		elif ant.dazed_left <= 0.0:
 			_fight_back(ant, host, guests, dt)
 
@@ -366,7 +394,7 @@ static func is_in_sight(one: Ant, other: Ant, terrain: Terrain) -> bool:
 
 # Whoever lives there and smells a stranger goes for it, and calls the others who are near. With its jaws full an ant has other things to do, and so has one that is after the worm.
 func _look_around_inside(ant: Ant, host: World) -> void:
-	if not _is_free(ant):
+	if not _is_free(ant, host):
 		return
 	var nest := host.nest
 	var foe := SpatialIndex.nearest_of(nest.visitors, ant.position, smelled_from, func(one: Ant) -> bool: return can_be_bitten(one) and is_in_sight(ant, one, nest.terrain))
@@ -377,12 +405,14 @@ func _look_around_inside(ant: Ant, host: World) -> void:
 		return
 	_attack(ant, foe)
 	for friend in SpatialIndex.all_near(nest.ants, ant.position, calls_from):
-		if friend != ant and not friend.is_steered and _is_free(friend):
+		if friend != ant and not friend.is_steered and _is_free(friend, host):
 			_attack(friend, foe)
+	if nest.visitors.size() >= ALARMS_FROM and not nest.is_alarmed:
+		host.alarm().raise(ant, host)  # That is more than a single thief.
 
 
-static func _is_free(ant: Ant) -> bool:
-	return ant.carried == Ant.Carried.NOTHING and (ant.state <= Ant.State.DIGGING or ant.state == Ant.State.HAULING_SPOIL)
+static func _is_free(ant: Ant, host: World) -> bool:
+	return ant.carried == Ant.Carried.NOTHING and (ant.state <= Ant.State.DIGGING or ant.state == Ant.State.HAULING_SPOIL or (ant.state == Ant.State.ATTACKING and not host.raids().is_about()))
 
 
 # After the stranger, along whatever leads there, until it has hold of it. It gives up if that has got too far away.
@@ -446,7 +476,7 @@ func _fight_back(ant: Ant, host: World, _guests: World, dt: float) -> void:
 
 
 # A queen can take more than any other ant, and does not fight back.
-func _bite_queen(ant: Ant, host: World, dt: float) -> void:
+func bite_queen(ant: Ant, host: World, dt: float) -> void:
 	var queen := host.nest.queen
 	if not can_bite_queen(ant, host):
 		return

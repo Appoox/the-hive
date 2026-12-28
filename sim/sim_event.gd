@@ -73,6 +73,7 @@ enum Type {
 	ANT_HELD,       # A stranger has taken hold of the player's ant.
 	ANT_TUGGED,     # And that has tugged, to get loose.
 	EARTH_LAID,     # An ant has pressed loose earth against a wall.
+	ANT_CALLED,     # The player has touched an ant, and it comes along.
 }
 
 var type: Type

@@ -117,6 +117,7 @@ var _cutting: Cutting
 var _nectar: Nectar
 var _aphids: Aphids
 var _roof: Roof
+var _leading: Leading
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
@@ -217,7 +218,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._nectar = Nectar.from_dict(tuning.get("nectar", {}))
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null or world._fat == null \
+	world._leading = Leading.from_dict(tuning.get("leading", {}))
+	if world._leading == null or world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null or world._fat == null \
 			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._walling == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
 		return null
 
@@ -558,6 +560,7 @@ func tick(input: TickInput) -> void:
 			surface.plants.update(self, tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
+	_leading.update(self, tick_seconds)
 	_climbing.update(self, tick_seconds, _rng)
 	_cutting.update(self, tick_seconds)
 	_nectar.update(self, tick_seconds)
@@ -612,7 +615,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Rearing.is_tuning_valid(tuning.get("rearing", {})) or not Fat.is_tuning_valid(tuning.get("fat", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
-			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Leading.is_tuning_valid(tuning.get("leading", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -715,6 +718,9 @@ func retune(tuning: Dictionary) -> bool:
 	if _roof == null:
 		_roof = Roof.new()
 	_roof.retune(tuning.get("roof", {}))
+	if _leading == null:
+		_leading = Leading.new()
+	_leading.retune(tuning.get("leading", {}))
 	_take_trees(tuning)
 	_take_litter(tuning, surface.litter == null)
 	_take_plants(tuning)
@@ -816,15 +822,23 @@ func closing_share() -> float:
 	var ant := find_ant(possessed_id)
 	if ant != null and founding != null:
 		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
+	if ant != null and ant.scene_id == surface.id and not ant.is_abroad and Plugging.hole_for(ant, self) != null:
+		return Plugging.hole_for(ant, self).filled
+	if ant != null and _leading.has_leader(ant) and deed() == Handling.Deed.SEND_HOME:
+		return clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
 	if ant != null and ant.scene_id == surface.id and not ant.is_abroad:
-		var hole := Plugging.hole_for(ant, self)
-		return hole.filled if hole != null else 0.0
+		return 0.0
 	return _closing.share_done(ant, self) if ant != null else 0.0
 
 
 # How ants move and how larvae are carried, for the other rules (Brood, Defence, Handling).
 func movement() -> Movement:
 	return _movement
+
+
+# The ants that walk behind the player's, or behind a scout of the rivals.
+func leading() -> Leading:
+	return _leading
 
 
 func brood() -> Brood:
@@ -1454,6 +1468,7 @@ func go_on_as(other: Ant) -> void:
 	before.was_acting = false
 	_foraging.take_over(before)
 	possessed_id = other.id
+	_leading.hand_over(before, other)
 	# The button is still held.
 	other.was_acting = true
 	report(SimEvent.Type.POSSESSED_ANT_CHANGED, other.scene_id, other.position, other.id)
@@ -1467,6 +1482,12 @@ func go_on_as(other: Ant) -> void:
 # If the worm has killed it, the nearest is likely to be next. So those that see the worm
 # are only taken when there are no others.
 func _possess_another(dead: Ant) -> void:
+	var companion := _leading.next_after(dead) if _leading.has_leader(dead) else null
+	if companion != null:
+		# One of those that have come along goes on, and the others behind it.
+		possessed_id = companion.id
+		_leading.pass_to(companion)
+		return
 	var others := living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_abroad \
 		and not _raids.is_seen_from(ant.position, ant.scene_id))
 	if not others.is_empty():

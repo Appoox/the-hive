@@ -11,7 +11,7 @@ extends RefCounted
 # counting them.
 func update(guests: World, host: World, which: int, brawl: Brawl) -> void:
 	for ant: Ant in guests.surface.ants.duplicate():
-		if _wants_in(ant) and guests.surface.is_going_in_there(ant):
+		if (_wants_in(ant) or guests.leading().goes_in(ant, guests)) and guests.surface.is_going_in_there(ant):
 			_let_in(ant, guests, host)
 	for ant in host.leaving:
 		if ant.is_abroad and ant.health > 0.0:
@@ -61,12 +61,20 @@ func _let_out(ant: Ant, guests: World, host: World) -> void:
 		ant.larva.carrier_id = ant.id
 		ant.larva.scene_id = SceneSim.SceneId.SURFACE
 		host.report(SimEvent.Type.LARVA_STOLEN, SceneSim.SceneId.SURFACE, ant.position, ant.larva.id)
+	if not ant.is_steered and not (guests.leading().has(ant) and ant.carried == Ant.Carried.NOTHING):
+		# It takes home what it has.
+		guests.leading().leave_row(ant)
+		guests.foraging().take_over(ant)
+		if ant.carried == Ant.Carried.NOTHING:
+			ant.state = Ant.State.RETURNING
 
 
 # It lies in there, and is food for them.
 func _bury(ant: Ant, guests: World, host: World) -> void:
 	host.brood().let_go(ant)
-	_forget(ant, guests, host)
+	host.nest.visitors.erase(ant)
+	if host.possessed_id == ant.id:
+		host.possessed_id = -1
 	var colony := host.colony
 	if colony.crumbs_per_dead_ant > 0 and not ant.was_eaten:
 		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id, host.nest.floor_below(ant.position + ant.normal * 0.2), colony.crumbs_per_dead_ant, colony.remains_last)
@@ -76,6 +84,11 @@ func _bury(ant: Ant, guests: World, host: World) -> void:
 		host.nest.way_to_remains = null
 	host.report(SimEvent.Type.ANT_DIED, SceneSim.SceneId.NEST, ant.position, ant.id)
 	guests.go_on_after(ant)
+	guests.leading().leave_row(ant)
+	ant.is_abroad = false
+	if host.nest.visitors.any(func(other: Ant) -> bool: return other.id == guests.possessed_id):
+		# The player goes on in there, as another one that has come along.
+		host.possessed_id = guests.possessed_id
 
 
 # It is no visitor any more.

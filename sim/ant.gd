@@ -46,6 +46,7 @@ enum State {
 	ESCORTING,  # With the queen, who is moving to another chamber (Queen).
 	BRAWLING,  # At a stranger of another colony, or running from one (Brawl).
 	WALLING,  # Bringing earth to where something is being built or filled up (Walling).
+	FOLLOWING,  # Walking behind another ant, with others (Leading).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -218,6 +219,8 @@ var goes_into := -1
 var left_by := 0
 # Whether the worm of the others has swallowed it, so that nothing is left of it.
 var was_eaten := false
+# Whether the player takes others along now, as long as the button is held (Leading).
+var is_calling := false
 # What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.
 var bites_strangers := false
 var tugs_due := 0

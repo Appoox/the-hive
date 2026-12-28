@@ -663,6 +663,16 @@ const SLIDERS := {
 			["rivals", "tugs_to_free", 1.0, 30.0, 1.0, ""],
 			["rivals", "dazed_for", 0.0, 10.0, 0.5, " s"],
 		],
+		"in a row": [
+			["leading", "touch_reach", 0.5, 4.0, 0.1, " tiles"],
+			["leading", "gap", 0.7, 3.0, 0.05, " tiles"],
+			["leading", "catches_up", 1.0, 2.0, 0.05, "x"],
+			["leading", "leaves_from", 0.1, 1.0, 0.05, ""],
+		],
+		"your raid": [
+			["leading", "grabs_from", 1.0, 15.0, 0.5, " tiles"],
+			["leading", "fights_from", 1.0, 15.0, 0.5, " tiles"],
+		],
 		"one worm": [
 			["rivals", "worms_sooner", 0.1, 2.0, 0.1, "x"],
 			["rivals", "trails_smell", 0.0, 0.2, 0.01, ""],

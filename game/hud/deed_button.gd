@@ -68,6 +68,7 @@ var drop_colour := Color.WHITE
 var leaf_colour := Color.WHITE
 var stick_colour := Color.WHITE
 var frosty_colour := Color.WHITE
+var mark_colour := Color.WHITE
 
 var _deed := Handling.Deed.NONE
 # Whether it is meat that the ant has in its jaws, and not a crumb.
@@ -90,11 +91,14 @@ var _progress := 0.0
 # Whether she still has to wait until she can take off.
 var _is_waiting := false
 var _is_flying := false
+# How many ants walk behind the player's now (Leading).
+var _row := 0
 var _signs := Signs.new()
 var _queen_sign: ArrayMesh
 var _thief_sign: ArrayMesh
 var _beetle_sign: ArrayMesh
 var _stiff_sign: ArrayMesh
+var _small_sign: ArrayMesh
 
 
 func _init() -> void:
@@ -109,6 +113,7 @@ func _ready() -> void:
 	_thief_sign = AntShape.sign_from_above(ANT_LENGTH * 0.5)
 	_beetle_sign = _beetle()
 	_stiff_sign = AntShape.sign_from_above(ANT_LENGTH * 0.85)
+	_small_sign = AntShape.sign_from_above(ANT_LENGTH * 0.62)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -130,6 +135,10 @@ func _read() -> void:
 		_progress = progress
 		_is_waiting = is_waiting
 		queue_redraw()
+	var row := driver.world.leading().row.size() if ant != null and not ant.is_abroad else 0
+	if row != _row:
+		_row = row
+		queue_redraw()  # Also while a finger is on it: then every ant that it comes past comes along.
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
 	var kind := driver.world.crumb_kind_here(deed)
 	var is_stick := ant != null and (ant.carried == Ant.Carried.STICK or (deed == Handling.Deed.TAKE_LITTER and driver.world.surface.litter.has_stick_at(ant.position)))
@@ -336,6 +345,16 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_WASTE:
 			_draw_waste(middle - Vector2(0.0, 22.0))
 			_draw_arrow(middle + Vector2(0.0, 34.0), 1.0)
+		Handling.Deed.TAKE_ALONG:
+			# One that walks behind yours, and how many do.
+			draw_mesh(_small_sign, null, Transform2D(0.0, middle + Vector2(30.0, -14.0)), mark_colour)
+			draw_mesh(_small_sign, null, Transform2D(0.0, middle + Vector2(-28.0, -14.0)), TEXT_COLOUR)
+			_draw_row(middle + Vector2(0.0, 40.0))
+		Handling.Deed.SEND_HOME:
+			draw_circle(middle + Vector2(-42.0, -14.0), 21.0, soil_colour, true, -1.0, true)
+			draw_circle(middle + Vector2(-42.0, -14.0), 13.0, Color(0.03, 0.02, 0.02), true, -1.0, true)
+			draw_mesh(_small_sign, null, Transform2D(PI, middle + Vector2(20.0, -14.0)), TEXT_COLOUR)
+			_draw_row(middle + Vector2(0.0, 40.0))
 		Handling.Deed.TAKE_ANT:
 			draw_mesh(_stiff_sign, null, Transform2D(0.0, middle + Vector2(0.0, 24.0)), frosty_colour)
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
@@ -432,6 +451,13 @@ func _draw_rearing(middle: Vector2) -> void:
 	for i in range(needed):
 		var piece_colour := meat_colour if i < _laid else Color(meat_colour, 0.3)
 		_draw_piece(middle + Vector2((i - (needed - 1) / 2.0) * minf(22.0, 100.0 / needed), 34.0), 9.0, piece_colour)
+
+
+# A dot for every ant that walks behind the player's. From so many on they are closer together.
+func _draw_row(middle: Vector2) -> void:
+	var apart := minf(17.0, 104.0 / maxi(_row, 1))
+	for i in range(_row):
+		draw_circle(middle + Vector2((i - (_row - 1) / 2.0) * apart, 0.0), minf(5.5, apart * 0.45), TEXT_COLOUR, true, -1.0, true)
 
 
 func _draw_arrow_ahead(at: Vector2) -> void:
