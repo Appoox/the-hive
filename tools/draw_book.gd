@@ -714,6 +714,22 @@ func _theft() -> void:
 	await _photograph("theft", nest.id, there + Vector2(0.0, -0.9), 7.4)
 
 
+# At their hole, which is half full of earth already.
+func _shut() -> void:
+	var theirs: World = view._driver.rivals().world
+	var entrance := theirs.surface.entrances[0]
+	entrance.roof.clear()
+	entrance.lid = 0.0
+	theirs._foraging.scout_chance = 0.0
+	theirs.surface.ants.clear()
+	_away()
+	_put_out(yours, entrance.place + Vector2(-entrance.radius - 0.55, 0.0), 0.0)
+	entrance.filled = 0.42
+	await _frames(12)
+	yours.digging = true
+	await _photograph("shut", surface.id, entrance.place + Vector2(-0.5, 0.1), 7.4)
+
+
 func _held() -> void:
 	var there := home + Vector2(14.0, 3.0)
 	_clear(there, 6.0)

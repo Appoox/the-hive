@@ -26,6 +26,7 @@ var load_colour := Color.WHITE
 var _material := ShaderMaterial.new()
 # The entrances as they are drawn now, as the shader takes them.
 var _drawn: Array[Vector3] = []
+var _full := PackedFloat32Array()
 # The heights of the earth, one texel for every cell of theirs. And whether some has been moved since
 # they were taken.
 var _earth: ImageTexture
@@ -89,12 +90,19 @@ func _process(delta: float) -> void:
 	_take_puddles(delta)
 	# An entrance may have been opened or dug wider.
 	var now: Array[Vector3] = []
+	var full := PackedFloat32Array()
 	for entrance: Entrance in scene_sim.land.holes.slice(0, MOST_ENTRANCES):
 		if not entrance.is_fallen_in:
 			# One that is falling in gets narrower.
 			now.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius * (1.0 - 0.45 * snappedf(entrance.fallen, 0.05))) * tile_render_size)
+			full.append(snappedf(entrance.filled, 0.02))
 	if _has_earth_moved or now != _drawn:
 		_take_heights()
+	if full != _full:
+		_full = full
+		var all := full.duplicate()
+		all.resize(MOST_ENTRANCES)
+		_material.set_shader_parameter("filled_up", all)
 	if now == _drawn:
 		return
 	_drawn = now

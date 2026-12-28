@@ -247,6 +247,8 @@ func _draw() -> void:
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
 		Handling.Deed.BUILD_WALL:
 			_draw_wall(middle)
+		Handling.Deed.FILL_HOLE:
+			_draw_filling(middle)
 		Handling.Deed.DRINK:
 			Signs.draw_drop(self, middle + Vector2(0.0, 26.0), DROP_RADIUS, drop_colour)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
@@ -398,6 +400,19 @@ func _draw_hole(middle: Vector2) -> void:
 		draw_colored_polygon(wall, soil_colour)
 		draw_circle(middle + Vector2(side * 27.0, 1.0), 9.0, soil_colour.lightened(0.12), true, -1.0, true)
 	_draw_arrow(middle - Vector2(0.0, 30.0), 1.0)
+
+
+# The hole of the others from the side, and how full of earth it is already.
+func _draw_filling(middle: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		var wall := PackedVector2Array([Vector2(62.0, 2.0), Vector2(15.0, 2.0), Vector2(13.0, 24.0), Vector2(15.0, 52.0), Vector2(42.0, 52.0), Vector2(56.0, 32.0)])
+		for i in range(wall.size()):
+			wall[i] = middle + Vector2(wall[i].x * side, wall[i].y)
+		draw_colored_polygon(wall, soil_colour)
+	var high := lerpf(8.0, 48.0, _progress)
+	draw_rect(Rect2(middle + Vector2(-13.0, 52.0 - high), Vector2(26.0, high)), soil_colour.lightened(0.22))
+	_draw_dirt(middle - Vector2(0.0, 44.0))
+	_draw_arrow(middle - Vector2(0.0, 12.0), 1.0)
 
 
 # A larva that comes to those that lie there already. Those that are still to come, until the others bring theirs, are pale.

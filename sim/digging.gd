@@ -272,7 +272,7 @@ func work(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> Array[Vecto
 	var bite := nest.bites[0]
 	# A closed tunnel can be opened from either side.
 	var way := bite.direction if bite.plug == null else (bite.centre - ant.position).normalized()
-	var opened := movement.dig_at(ant, nest.terrain, bite.centre, bite.radius, way, dt * worker_dig_speed,
+	var opened := movement.dig_at(ant, nest.terrain, bite.centre, bite.radius, way, dt * worker_dig_speed / (bite.plug.packed if bite.plug != null else 1.0),
 		bite.half_height)
 	if not opened.is_empty():
 		nest.plugs.erase(bite.plug)

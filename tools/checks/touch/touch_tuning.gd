@@ -337,6 +337,8 @@ func _values():
 		users[name] = func(): return float(_driver.rivals().get(name))
 	for name in ["worms_sooner", "settles_in", "settles_without_seasons"]:
 		users[name] = func(): return float(_driver.rivals()._tuning["rivals"][name])
+	for name in [["fill_time", "fill_time"], ["fill_by_tile", "by_tile"], ["fill_slides_in", "slides_in"], ["fill_holds", "holds"]]:
+		users[name[0]] = func(): return float(_driver.rivals().plugging.get(name[1]))
 	for name in ["smelled_from", "calls_from", "keeps_off", "brawls_from", "soldier_counts", "bolder_at_home", "runs_below", "worker_bite", "soldier_bite", "heals_in", "held_speed", "tugs_to_free", "dazed_for", "queen_lasts"]:
 		users[name] = func(): return float(_driver.rivals().brawl.get(name))
 	for name in Frost.ABOVE_ZERO + Frost.ZERO_OR_MORE:

@@ -16,7 +16,7 @@ extends RefCounted
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # What WorldState leaves out: whoever shows the world has been told of these.
-const NOT_KEPT: Array[String] = ["_events", "_heard", "abroad", "leaving"]
+const NOT_KEPT: Array[String] = ["_events", "_heard", "abroad", "leaving", "plugging"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
@@ -54,6 +54,8 @@ var surface: SurfaceSim
 var is_guest := false
 # The ants of this colony that are in the nest of the other one on this land. It is their very list of visitors (Rivals). And visitors here that have just got to an entrance and want to get out.
 var abroad: Array[Ant] = []
+# How ants fill the holes of the other colony on this land with earth, or null if there is none (Rivals).
+var plugging: Plugging
 var leaving: Array[Ant] = []
 # The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
@@ -814,6 +816,9 @@ func closing_share() -> float:
 	var ant := find_ant(possessed_id)
 	if ant != null and founding != null:
 		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
+	if ant != null and ant.scene_id == surface.id and not ant.is_abroad:
+		var hole := Plugging.hole_for(ant, self)
+		return hole.filled if hole != null else 0.0
 	return _closing.share_done(ant, self) if ant != null else 0.0
 
 

@@ -9,6 +9,8 @@ shader_type canvas_item;
 // 1x zoom.
 uniform vec3 entrances[16];
 uniform int entrance_count = 0;
+// How full of earth each is that ants of another colony have thrown in, from 0 to 1 (Plugging).
+uniform float filled_up[16];
 // How high the soil is that has been carried out, in tiles, over the whole ground. How large that
 // is, and a tile, in pixels.
 uniform sampler2D earth : filter_linear, repeat_disable;
@@ -190,15 +192,20 @@ vec3 with_puddles(vec2 p, vec3 colour) {
 }
 
 // The hole of an entrance, darkest where it is deepest. `out_from` is how far this is from its middle,
-// in radii.
-vec3 with_hole(vec2 p, vec3 colour, float out_from, float edge) {
+// in radii. Earth that somebody has thrown in lies along its edge first.
+vec3 with_hole(vec2 p, vec3 colour, float out_from, float edge, float full) {
 	float crumbs = value_noise(p / 5.0) * 0.6 + value_noise(p / 2.3 + 9.1) * 0.4;
 	// Crumbs that they lose on the way lie all around it.
 	float lost = smoothstep(TRODDEN, 1.05, out_from + (value_noise(p / 9.0) - 0.5) * 0.5);
 	colour = mix(colour, soil_colour.rgb * (0.62 + 0.3 * crumbs), smoothstep(0.62, 0.42, crumbs - lost * 0.42) * lost * 0.9);
 	float rim = 1.0 + (crumbs - 0.5) * 0.22;
 	float hole = 1.0 - smoothstep(rim - edge, rim + edge, out_from);
-	return mix(colour, mix(hole_colour.rgb, soil_colour.rgb * 0.45, smoothstep(0.55, 1.0, out_from)), hole);
+	vec3 inside = mix(hole_colour.rgb, soil_colour.rgb * 0.45, smoothstep(0.55, 1.0, out_from));
+	if (full > 0.0) {
+		float lies = smoothstep(0.86 - full, 1.04 - full, out_from + (crumbs - 0.5) * 0.3);
+		inside = mix(inside, soil_colour.rgb * (0.36 + 0.24 * crumbs + 0.26 * smoothstep(0.0, 1.0, out_from)), lies);
+	}
+	return mix(colour, inside, hole);
 }
 
 // A fallen leaf that lies here, with its edge in a: at most one for every square of so many pixels.
@@ -308,7 +315,7 @@ void fragment() {
 	for (int i = 0; i < entrance_count; i++) {
 		float out_from = distance(p, entrances[i].xy) / entrances[i].z;
 		if (out_from < TRODDEN + 0.3) {
-			colour = with_hole(p, colour, out_from, max(pixel_size / entrances[i].z, 1e-4));
+			colour = with_hole(p, colour, out_from, max(pixel_size / entrances[i].z, 1e-4), filled_up[i]);
 		}
 	}
 	if (wet > 0.0) {

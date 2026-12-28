@@ -671,6 +671,12 @@ const SLIDERS := {
 			["rivals", "settles_in", 10.0, 1200.0, 10.0, " s"],
 			["rivals", "settles_without_seasons", 60.0, 3600.0, 60.0, " s"],
 		],
+		"their hole": [
+			["rivals", "fill_time", 1.0, 30.0, 1.0, " s"],
+			["rivals", "fill_by_tile", 0.0, 1.0, 0.02, ""],
+			["rivals", "fill_slides_in", 5.0, 300.0, 5.0, " s"],
+			["rivals", "fill_holds", 1.0, 40.0, 1.0, "x"],
+		],
 	},
 }
 

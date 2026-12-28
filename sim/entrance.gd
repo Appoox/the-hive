@@ -32,6 +32,10 @@ var is_worms := false
 var passages := 0
 var fallen := 0.0
 var is_fallen_in := false
+# How full of earth its shaft is that ants of another colony have thrown in, from 0 to 1, whether any has come on this tick, and what closes it once it is full (Plugging).
+var filled := 0.0
+var filled_lately := false
+var stoppers: Array[Closing.Plug] = []
 # How wide its hole was, from the middle to the edge, when earth was last cleared out of it.
 var cleared := 0.0
 # The roof that ants have laid around it (Roof): of what each of its pieces is (Roof.Of), or nothing at all before there are any, and how much of its time

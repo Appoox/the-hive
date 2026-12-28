@@ -104,6 +104,8 @@ is a use for a stroke, a small hand shows it.
 - **Their nest is open to you.** Walk into any of its holes. They notice you only from close by, so keep away
   from them, take up a larva with the button, and run: outside it is one of yours. You can take crumbs and
   meat from their stores as well.
+- **Shut them in.** Hold the button at one of their holes: you fill it with the earth that lies around it,
+  and nobody gets out for food until they have dug it open again.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take something up, put it down, drink, take hold of an insect, or close the

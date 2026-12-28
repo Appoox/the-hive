@@ -62,6 +62,7 @@ enum Deed {
 	LAY_EGG,
 	RAISE_QUEEN,     # A whole piece of meat for one larva (Rearing).
 	BUILD_WALL,      # Laying earth along the wall that it runs on, for as long as the button is held (Walling). A tap puts the load down.
+	FILL_HOLE,       # The hole of another colony, with the earth around it for as long as the button is held, or with a load at a tap (Plugging).
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -115,6 +116,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.BITE
 	if ant.is_abroad:
 		return _deed_abroad(ant, world)
+	if world.plugging != null and Plugging.hole_for(ant, world) != null:
+		return Deed.FILL_HOLE
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.aphids().larva_near(ant, world) != null:
@@ -253,8 +256,11 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 				_do(Deed.PUT_DOWN_DIRT, ant, world)
 	elif not ant.was_acting:
 		var deed := deed_for(ant, world)
-		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND:
+		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND or (deed == Deed.FILL_HOLE and ant.carried == Ant.Carried.NOTHING):
 			ant.closing_time = 1e-6
+		elif deed == Deed.FILL_HOLE:
+			world.plugging.drop_in(ant, Plugging.hole_for(ant, world), world.hauling())
+			world.report(SimEvent.Type.SPOIL_DROPPED, ant.scene_id, world.surface.nose_place(ant), ant.id)
 		elif deed == Deed.BUILD_WALL:
 			ant.is_building = true
 			ant.has_built = false
@@ -267,6 +273,11 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 			world.founding.close_shaft(ant, world, world.tick_seconds)
 		elif deed_for(ant, world) == Deed.BREAK_GROUND:
 			world.founding.break_ground(ant, world, world.tick_seconds)
+	elif ant.closing_time > 0.0 and ant.scene_id == SceneSim.SceneId.SURFACE:
+		var hole := Plugging.hole_for(ant, world) if world.plugging != null and ant.move_intent == Vector2.ZERO else null
+		if hole != null:
+			ant.digging = true
+			world.plugging.scrape(hole, world.tick_seconds)
 	elif ant.closing_time > 0.0:
 		world.closing().press(ant, world, world.tick_seconds)
 	ant.was_acting = is_held

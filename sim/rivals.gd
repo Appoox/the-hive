@@ -12,8 +12,8 @@ extends RefCounted
 
 # The keys this class reads from the "rivals" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["land_wider", "distance", "yields_least", "yields_most", "smelled_from", "calls_from", "worker_bite", "soldier_bite", "soldier_counts", "bolder_at_home", "heals_in",
-	"held_speed", "tugs_to_free", "queen_lasts", "worms_sooner", "settles_in", "settles_without_seasons"]
-const ZERO_OR_MORE: Array[String] = ["keeps_off", "runs_below", "brawls_from", "dazed_for", "trails_smell"]
+	"held_speed", "tugs_to_free", "queen_lasts", "worms_sooner", "settles_in", "settles_without_seasons", "fill_time", "fill_slides_in", "fill_holds"]
+const ZERO_OR_MORE: Array[String] = ["keeps_off", "runs_below", "brawls_from", "dazed_for", "trails_smell", "fill_by_tile"]
 # Their seed comes from that of your colony, by this.
 const NEXT_SEED := 313_007
 # What there is more of on wider land: the section, the key, and whether it is a whole number.
@@ -40,6 +40,7 @@ const MOST_TRIES := 60
 var world: World
 var brawl := Brawl.new()
 var visits := Visits.new()
+var plugging := Plugging.new()
 # How well they do: 0 is the weakest that a rival colony can be, and 1 the strongest. What they bring home is worth more or less to them by that.
 var luck := 0.5
 var yields_least := 1.0
@@ -121,6 +122,7 @@ func introduce(yours: World) -> void:
 		own.surface.others_entrances = other.nest.entrances
 		own.nest.others = own.nest.visitors
 		own.abroad = other.nest.visitors
+		own.plugging = plugging
 
 
 # Whether the player's ant is in their nest now.
@@ -142,6 +144,7 @@ func retune(tuning: Dictionary) -> bool:
 
 func _take(own: Dictionary) -> void:
 	brawl.take(own)
+	plugging.take(own)
 	yields_least = float(own["yields_least"])
 	yields_most = float(own["yields_most"])
 	trails_smell = float(own["trails_smell"])
@@ -182,6 +185,8 @@ func tick(yours: World, input: TickInput) -> void:
 	visits.update(yours, world, 0, brawl)
 	visits.update(world, yours, 1, brawl)
 	brawl.update(yours, world, world.tick_seconds)
+	plugging.update(yours, world.tick_seconds)
+	plugging.update(world, world.tick_seconds)
 	_lead_worm(yours)
 	_look_for_settlers(yours)
 

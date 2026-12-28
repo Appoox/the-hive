@@ -67,6 +67,8 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return is_outside and surface.others.any(func(other: Ant) -> bool: return other.position.distance_to(at) <= NEAR)
 		"held":
 			return ant.was_held
+		"shut":
+			return deed == Handling.Deed.FILL_HOLE
 		"theft":
 			return ant.is_abroad or (is_outside and surface.others_entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(at) < SEES))
 		"messenger":

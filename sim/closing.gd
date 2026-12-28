@@ -38,6 +38,8 @@ class Plug:
 	# Which way the tunnel goes there, and how wide it is, in tiles.
 	var way: Vector2
 	var width := 0.0
+	# How many times as long a worker digs there as through a tunnel that has been closed from inside.
+	var packed := 1.0
 	# The way there from everywhere, to whichever side of it is nearer, and for which Terrain.changes() that is
 	# (NestSim). It can be worked out again.
 	const NOT_KEPT: Array[String] = ["way_there", "known_for"]

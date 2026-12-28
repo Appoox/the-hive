@@ -183,8 +183,8 @@ func is_far_enough(ant: Ant, surface: SurfaceSim) -> bool:
 # gather one again.
 func drop(ant: Ant, surface: SurfaceSim) -> void:
 	ant.work_left = spoil_haul_time
-	heap_up(surface.entrance_of(ant), _area_of_load(ant))
-	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share, Clay.share_of(ant))
+	heap_up(surface.entrance_of(ant), load_of(ant))
+	surface.pour(surface.jaws_place(ant), load_of(ant) * heap_share, Clay.share_of(ant))
 	ant.carried = Ant.Carried.NOTHING
 
 
@@ -192,8 +192,8 @@ func drop(ant: Ant, surface: SurfaceSim) -> void:
 func drop_by_hand(ant: Ant, surface: SurfaceSim) -> void:
 	var entrance := surface.nearest_entrance(ant.position)
 	if ant.position.distance_to(entrance.place) <= entrance.heap_reach + CLEAR_OF_HOLE:
-		heap_up(entrance, _area_of_load(ant))
-	surface.pour(surface.jaws_place(ant), _area_of_load(ant) * heap_share, Clay.share_of(ant))
+		heap_up(entrance, load_of(ant))
+	surface.pour(surface.jaws_place(ant), load_of(ant) * heap_share, Clay.share_of(ant))
 
 
 # Pours out all that the heap at an entrance has in it, load by load, as if ants had just carried it
@@ -213,7 +213,7 @@ func throw_out(entrance: Entrance, area: float, surface: SurfaceSim) -> void:
 
 
 # How much ground an ant carries, in square tiles.
-func _area_of_load(ant: Ant) -> float:
+func load_of(ant: Ant) -> float:
 	return ant.load_cells / float(cells_in_tile)
 
 
