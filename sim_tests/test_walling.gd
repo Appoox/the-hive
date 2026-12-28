@@ -329,4 +329,4 @@ func _until_done(seconds: float, gives := true) -> void:
 				one.load_clay = 0
 		world.tick(TickInput.new())
 		i += 1
-	assert_true(nest.sites.is_empty(), "after %d s" % (i / 20))
+	assert_true(nest.sites.is_empty(), "after %.0f s" % (i / 20.0))

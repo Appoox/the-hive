@@ -1,5 +1,5 @@
 # sim/brawl.gd
-# What happens outside when ants of two colonies meet (DESIGN.md §15.10). They behave as black garden ants do: whoever smells a stranger close by attacks it and calls the nestmates who are near, and
+# What happens when ants of two colonies meet (DESIGN.md §9.2), outside and in the nest of one of them (Visits). They behave as black garden ants do: whoever smells a stranger close by attacks it and calls the nestmates who are near, and
 # the nest sends nobody (https://difusion.ulb.ac.be/vufind/Record/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/127955/TOC). So it counts who has more friends there. Whoever is too weak runs.
 #
 # Whoever bites has hold of the other. That one can hardly walk any more, and has to tear itself loose, tug by tug. Then the one that had hold of it stands there for a moment and does nothing.
@@ -23,6 +23,12 @@ const RUNS_FASTER := 1.25
 const TUGS_EVERY := 0.3
 # No two bite alike: by up to this share harder or softer.
 const BITES_DIFFER := 0.25
+# IN A NEST. How often the way to the strangers is worked out again, in seconds, and how far off along that way whoever lives there gives them up, in tiles.
+const WAYS_EVERY := 0.4
+const GIVES_UP_INSIDE := 9.0
+# From how close one bites the queen, in tiles. And several that have hold of the same ant cling to it so far apart.
+const REACHES_QUEEN := 1.5
+const CLINGS_APART := 0.28
 
 # From how far off one smells that an ant is a stranger, and from how far nestmates hear that somebody fights, in tiles.
 var smelled_from := 0.0
@@ -44,10 +50,13 @@ var tugs_to_free := 1.0
 var dazed_for := 0.0
 # How close workers get to the nest of the others before they turn round, in tiles.
 var keeps_off := 0.0
+# How much a queen can take.
+var queen_lasts := 1.0
 # How many have died in brawls so far, of the first colony and of the second.
 var lost := PackedInt32Array([0, 0])
 
 var _until_look := 0.0
+var _until_way := 0.0
 
 
 func take(own: Dictionary) -> void:
@@ -64,6 +73,7 @@ func take(own: Dictionary) -> void:
 	tugs_to_free = float(own["tugs_to_free"])
 	dazed_for = float(own["dazed_for"])
 	keeps_off = float(own["keeps_off"])
+	queen_lasts = float(own["queen_lasts"])
 
 
 # One tick of `dt` seconds. The two take turns in being first.
@@ -72,22 +82,44 @@ func update(one: World, two: World, dt: float) -> void:
 	var looks := _until_look <= 0.0
 	if looks:
 		_until_look += LOOKS_EVERY
-	for world: World in [one, two]:
-		for ant in world.surface.ants:
-			ant.holders = 0
-			ant.dazed_left = maxf(ant.dazed_left - dt, 0.0)
+	_until_way -= dt
+	var ways := _until_way <= 0.0
+	if ways:
+		_until_way += WAYS_EVERY
 	var first := [one, two] if one.tick_count % 2 == 0 else [two, one]
+	for world: World in first:
+		_begin(world.surface.ants, dt)
 	_go_on(first[0], first[1], dt, looks)
 	_go_on(first[1], first[0], dt, looks)
-	for world: World in [one, two]:
-		for ant in world.surface.ants:
-			# How fast it is on the next tick, and whether it has just been caught.
-			ant.held_share = held_speed / ant.holders if ant.holders > 0 else 1.0
-			if ant.is_steered and ant.holders > 0 and not ant.was_held:
-				world.report(SimEvent.Type.ANT_HELD, ant.scene_id, ant.position, ant.id)
-			ant.was_held = ant.holders > 0
+	for world: World in first:
+		_end(world.surface.ants, world)
+	for i in range(2):
+		var host: World = first[i]
+		if host.nest.visitors.is_empty() and not host.nest.is_disturbed:
+			continue
+		_begin(host.nest.ants, dt)
+		_begin(host.nest.visitors, dt)
+		_go_on_inside(host, first[1 - i], dt, looks, ways)
+		_end(host.nest.ants, host)
+		_end(host.nest.visitors, host)
+		host.nest.is_disturbed = not host.nest.visitors.is_empty() or host.nest.ants.any(func(ant: Ant) -> bool: return ant.state == Ant.State.BRAWLING)
 	_take_away_dead(one, 0)
 	_take_away_dead(two, 1)
+
+
+func _begin(ants: Array[Ant], dt: float) -> void:
+	for ant in ants:
+		ant.holders = 0
+		ant.dazed_left = maxf(ant.dazed_left - dt, 0.0)
+
+
+# How fast each of them is on the next tick, and whether the player's has just been caught.
+func _end(ants: Array[Ant], world: World) -> void:
+	for ant in ants:
+		ant.held_share = held_speed / ant.holders if ant.holders > 0 else 1.0
+		if ant.is_steered and ant.holders > 0 and not ant.was_held:
+			world.report(SimEvent.Type.ANT_HELD, ant.scene_id, ant.position, ant.id)
+		ant.was_held = ant.holders > 0
 
 
 # Everybody of one colony who is outside.
@@ -240,7 +272,7 @@ func _calm_down(ant: Ant, own: World) -> void:
 
 
 func _walk(ant: Ant, own: World, dt: float, share := 1.0) -> void:
-	own.movement().walk(ant, share * ant.held_share, dt, own.surface)
+	own.movement().walk(ant, share, dt, own.surface)
 	ant.position = own.surface.beside_trunks(ant.position.clamp(Vector2.ZERO, own.surface.size), ant.bearing)
 
 
@@ -285,7 +317,145 @@ func _foe_of(ant: Ant, strangers: Array[Ant]) -> Ant:
 	return null
 
 
+# Visitors that have died are up to Visits.
 func _take_away_dead(own: World, which: int) -> void:
-	for ant: Ant in own.surface.ants.filter(func(one: Ant) -> bool: return one.health <= 0.0):
+	var are_inside := own.nest.is_disturbed
+	for ant: Ant in (own.surface.ants + own.nest.ants if are_inside else own.surface.ants).filter(func(one: Ant) -> bool: return one.health <= 0.0):
 		lost[which] += 1
 		own.kill(ant)
+
+
+# --- In a nest ----------------------------------------------------------------------------------------
+
+# Everybody in the nest of `host`, where some of `guests` are on a visit. Those who live there go after a stranger along the walls, and those who are on a visit fight back.
+func _go_on_inside(host: World, guests: World, dt: float, looks: bool, ways: bool) -> void:
+	var nest := host.nest
+	var visitors := nest.visitors
+	if visitors.is_empty():
+		nest.way_to_visitors = null
+	elif ways and nest.ants.any(func(ant: Ant) -> bool: return ant.state == Ant.State.BRAWLING):
+		var places := PackedVector2Array()
+		for ant in visitors:
+			places.append(ant.position)
+		nest.way_to_visitors = DistanceField.to_any(nest.terrain, places, host.movement().step_across_reach, host.movement().step_cost())
+	for ant in nest.ants:
+		if ant.is_steered:
+			_obey(ant, host, visitors, dt)
+			continue
+		if ant.state != Ant.State.BRAWLING:
+			ant.health = minf(ant.health + host.raids().soldier_health / heals_in * dt, host.raids().soldier_health)
+			if looks and not visitors.is_empty():
+				_look_around_inside(ant, host)
+		if ant.state == Ant.State.BRAWLING:
+			_chase(ant, host, dt)
+	for ant in visitors:
+		if ant.is_steered:
+			_obey(ant, host, nest.ants, dt)
+			if ant.bites_strangers and ant.foe_id < 0:
+				_bite_queen(ant, host, dt)
+		elif ant.dazed_left <= 0.0:
+			_fight_back(ant, host, guests, dt)
+
+
+# Whether nothing but air is between two ants in a nest.
+static func is_in_sight(one: Ant, other: Ant, terrain: Terrain) -> bool:
+	var from := NestSim.nose_of(one)
+	var to := NestSim.nose_of(other)
+	return from.distance_to(to) < 0.05 or Surface.first_hit(terrain, from, from.direction_to(to), from.distance_to(to)).is_empty()
+
+
+# Whoever lives there and smells a stranger goes for it, and calls the others who are near. With its jaws full an ant has other things to do.
+func _look_around_inside(ant: Ant, host: World) -> void:
+	if not _is_free(ant):
+		return
+	var nest := host.nest
+	var foe := SpatialIndex.nearest_of(nest.visitors, ant.position, smelled_from, func(one: Ant) -> bool: return can_be_bitten(one) and is_in_sight(ant, one, nest.terrain))
+	if foe == null:
+		return
+	if _strength_near(ant.position, nest.ants) * bolder_at_home < _strength_near(ant.position, nest.visitors) * brawls_from:
+		_start_to_run(ant, foe)
+		return
+	_attack(ant, foe)
+	for friend in SpatialIndex.all_near(nest.ants, ant.position, calls_from):
+		if friend != ant and not friend.is_steered and _is_free(friend):
+			_attack(friend, foe)
+
+
+static func _is_free(ant: Ant) -> bool:
+	return ant.carried == Ant.Carried.NOTHING and (ant.state <= Ant.State.DIGGING or ant.state == Ant.State.HAULING_SPOIL or ant.state == Ant.State.ATTACKING)
+
+
+# After the stranger, along whatever leads there, until it has hold of it. It gives up if that has got too far away.
+func _chase(ant: Ant, host: World, dt: float) -> void:
+	var nest := host.nest
+	if ant.dazed_left > 0.0:
+		ant.is_biting = false
+		return
+	var way := nest.way_to_visitors
+	var is_lost := way == null or not ant.is_on_surface() or way.distance_from(ant.square, ant.segment_index) > GIVES_UP_INSIDE
+	if ant.runs_for > 0.0:
+		ant.is_biting = false
+		ant.runs_for -= dt
+		if ant.was_held:
+			tug(ant, dt / TUGS_EVERY, nest.visitors)
+		if ant.runs_for <= 0.0 or is_lost:
+			_calm_down(ant, host)
+		else:
+			host.movement().flee(ant, nest.terrain, way, dt)
+		return
+	var foe := _foe_of(ant, nest.visitors)
+	if foe == null or (foe.position.distance_to(ant.position) > smelled_from * 2.0 and not ant.is_biting):
+		foe = SpatialIndex.nearest_of(nest.visitors, ant.position, INF, can_be_bitten)
+		ant.foe_id = foe.id if foe != null else -1
+		ant.loosened = 0.0
+	if foe == null or (is_lost and way != null and ant.is_on_surface()):
+		_calm_down(ant, host)
+		return
+	var gap := ant.position.distance_to(foe.position)
+	ant.is_biting = gap <= LOSES_HOLD_FROM if ant.is_biting else gap <= BITES_FROM and is_in_sight(ant, foe, nest.terrain)
+	if ant.is_biting:
+		_cling(ant, foe, host)
+		_bite(ant, foe, dt)
+	elif way != null:
+		host.movement().follow(ant, nest.terrain, way, dt)
+
+
+# It is dragged along by whoever it has hold of, on whatever that one walks on.
+func _cling(ant: Ant, foe: Ant, host: World) -> void:
+	if not foe.is_on_surface() or foe.crossing:
+		return
+	var there := {"square": foe.square, "index": foe.segment_index, "point": foe.position}
+	var off := BITES_FROM * 0.85 + CLINGS_APART * maxi(foe.holders - 1, 0)
+	var ahead := Surface.along(host.nest.terrain, there, off, true)
+	var behind := Surface.along(host.nest.terrain, there, off, false)
+	var is_ahead: bool = not ahead.is_empty() and (behind.is_empty() or ahead["point"].distance_to(ant.position) <= behind["point"].distance_to(ant.position))
+	if ahead.is_empty() and behind.is_empty():
+		return
+	host.movement().take_place(ant, host.nest.terrain, ahead if is_ahead else behind, not is_ahead)
+
+
+# A visitor that nobody steers bites whoever is closest, or tears itself loose.
+func _fight_back(ant: Ant, host: World, _guests: World, dt: float) -> void:
+	var foe := SpatialIndex.nearest_of(host.nest.ants, ant.position, BITES_FROM, can_be_bitten)
+	ant.is_biting = foe != null and ant.carried == Ant.Carried.NOTHING
+	ant.foe_id = foe.id if foe != null else -1
+	if ant.is_biting:
+		_bite(ant, foe, dt)
+	elif ant.was_held:
+		tug(ant, dt / TUGS_EVERY, host.nest.ants)
+
+
+# A queen can take more than any other ant, and does not fight back.
+func _bite_queen(ant: Ant, host: World, dt: float) -> void:
+	var queen := host.nest.queen
+	if not can_bite_queen(ant, host):
+		return
+	ant.is_biting = true
+	queen.health -= (soldier_bite if ant.caste == Ant.Caste.SOLDIER else worker_bite) / queen_lasts * dt
+	if queen.health <= 0.0:
+		host.colony.lose_queen()
+		host.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
+
+
+static func can_bite_queen(ant: Ant, host: World) -> bool:
+	return ant.is_abroad and ant.carried == Ant.Carried.NOTHING and not host.colony.is_queen_dead and host.nest.queen.place.distance_to(ant.position) <= REACHES_QUEEN

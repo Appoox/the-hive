@@ -111,8 +111,10 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.LET_GO
 	if ant.caste == Ant.Caste.WINGED:
 		return world.swarming().deed_for(ant, world)
-	if Brawl.stranger_in_reach(ant, world.scenes[ant.scene_id].others) != null:
+	if Brawl.stranger_in_reach(ant, _strangers_of(ant, world)) != null or Brawl.can_bite_queen(ant, world):
 		return Deed.BITE
+	if ant.is_abroad:
+		return _deed_abroad(ant, world)
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.aphids().larva_near(ant, world) != null:
@@ -239,7 +241,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 # Closing a tunnel takes a while, so that nobody does it by mistake. While the button is held
 # for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
-	ant.bites_strangers = is_held and Brawl.stranger_in_reach(ant, world.scenes[ant.scene_id].others) != null
+	ant.bites_strangers = is_held and (Brawl.stranger_in_reach(ant, _strangers_of(ant, world)) != null or Brawl.can_bite_queen(ant, world))
 	ant.is_biting = is_held and (ant.bites_strangers or (ant.caste == Ant.Caste.SOLDIER and world.raids().is_in_bite(ant)))
 	if not is_held:
 		ant.closing_time = 0.0
@@ -432,6 +434,35 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
 
 
+# The ants of the other colony that are where this one is (Rivals): in their nest everybody who lives there.
+static func _strangers_of(ant: Ant, world: World) -> Array[Ant]:
+	return world.nest.ants if ant.is_abroad else world.scenes[ant.scene_id].others
+
+
+# In the nest of another colony one takes what there is, and puts down what one has. Nobody helps there with the brood or with the stores.
+func _deed_abroad(ant: Ant, world: World) -> Deed:
+	match ant.carried:
+		Ant.Carried.LARVA:
+			return Deed.PUT_DOWN_LARVA
+		Ant.Carried.FOOD:
+			return Deed.PUT_DOWN_FOOD
+		Ant.Carried.MEAT:
+			return Deed.PUT_DOWN_MEAT
+		Ant.Carried.SPOIL:
+			return Deed.PUT_DOWN_DIRT
+		Ant.Carried.NOTHING when ant.caste == Ant.Caste.WORKER:
+			if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
+				return Deed.TAKE_LARVA
+			if _meat_near(ant, world):
+				return Deed.TAKE_MEAT
+			var store := world.nest.store_near(ant.position)
+			if world.nest.loose_crumb_near(ant.position, take_reach) >= 0 or (ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)):
+				return Deed.TAKE_FOOD
+			if world.closing().plug_behind(ant, world) != null:
+				return Deed.CLOSE_TUNNEL
+	return Deed.NONE
+
+
 # The ant that the player could go on as now, or null: for a worker the nearest soldier that is close
 # enough, and for a soldier the nearest worker. That has a button of its own (CasteButton). Whoever
 # has something in its jaws is left alone, the player's ant as well.
@@ -439,7 +470,7 @@ func other_to_go_on_as(ant: Ant, world: World) -> Ant:
 	if ant.carried != Ant.Carried.NOTHING or ant.altitude > 0.0:
 		return null
 	var caste := Ant.Caste.SOLDIER if ant.caste == Ant.Caste.WORKER else Ant.Caste.WORKER
-	return SpatialIndex.nearest_of(world.scenes[ant.scene_id].ants, ant.position, go_on_reach,
+	return SpatialIndex.nearest_of(world.nest.visitors if ant.is_abroad else world.scenes[ant.scene_id].ants, ant.position, go_on_reach,
 		func(other: Ant) -> bool: return other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING)
 
 

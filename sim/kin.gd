@@ -113,6 +113,16 @@ static func _with_seed_of(one: World, tuning: Dictionary) -> Dictionary:
 
 # The one where the player is.
 func world() -> World:
+	return rivals.world if is_abroad() else worlds[here]
+
+
+# Whether the player's ant is in the nest of the rivals now.
+func is_abroad() -> bool:
+	return rivals != null and here == 0 and rivals.is_player_there(worlds[0])
+
+
+# The colony that the player belongs to, wherever the ant is.
+func home() -> World:
 	return worlds[here]
 
 
@@ -147,6 +157,11 @@ func go_on() -> bool:
 	return not _to_do.is_empty()
 
 
+# Whether a tick has been begun and there is something left to do in it.
+func is_in_tick() -> bool:
+	return not _to_do.is_empty()
+
+
 func finish_tick() -> void:
 	while go_on():
 		pass
@@ -157,7 +172,7 @@ func _tick_one(i: int, input: TickInput) -> void:
 		return  # She has flown back. Nobody lives there.
 	if i > 0:
 		worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
-	var told := input if i == here else TickInput.away()
+	var told := input if i == here and not is_abroad() else TickInput.away()
 	told.send_rain = input.send_rain
 	told.send_season = input.send_season
 	told.send_queen = input.send_queen and worlds.size() == 1 and int(_tuning.get("kin", {}).get("queens", 0)) > 0
@@ -165,10 +180,10 @@ func _tick_one(i: int, input: TickInput) -> void:
 
 
 func _end_tick(input: TickInput) -> void:
-	for i in range(worlds.size()):
-		if i != here:
-			worlds[i].drain_events()  # Nobody is there to see it.
-	if rivals != null:
+	for one in worlds:
+		if one != world():
+			one.drain_events()  # Nobody is there to see it.
+	if rivals != null and rivals.world != world():
 		for event in rivals.world.drain_events():
 			# What happens on the ground that both share can be seen, too.
 			if event.scene_id == SceneSim.SceneId.SURFACE and event.type in SEEN_BY_ALL:

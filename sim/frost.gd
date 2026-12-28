@@ -115,7 +115,7 @@ func update(world: World, dt: float) -> void:
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
 		_spread(world.nest, outside)
-	for ant in world.nest.ants:
+	for ant in world.nest.everybody():
 		ant.chill = smoothstep(STIFF_FROM, STIFF_AT, at(ant.position)) if is_any else 0.0
 
 

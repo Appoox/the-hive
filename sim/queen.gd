@@ -110,6 +110,8 @@ var crumb_kind := Crumb.Kind.GRASS_SEED
 # again, in seconds (Eating). Where she lives off the store neither of them matters.
 var eggs := 0
 var reserve := 600.0
+# How much more she can take from strangers of another colony that bite her, from 1 to 0 (Brawl).
+var health := 1.0
 var lasts := 600.0
 var eggs_per_crumb := 0
 # The larva that she has laid last: its id.

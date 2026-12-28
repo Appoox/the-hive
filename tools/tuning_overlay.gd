@@ -656,6 +656,7 @@ const SLIDERS := {
 			["rivals", "worker_bite", 0.5, 20.0, 0.5, " a second"],
 			["rivals", "soldier_bite", 0.5, 20.0, 0.5, " a second"],
 			["rivals", "heals_in", 10.0, 600.0, 10.0, " s"],
+			["rivals", "queen_lasts", 10.0, 600.0, 10.0, ""],
 		],
 		"being held": [
 			["rivals", "held_speed", 0.05, 1.0, 0.05, "x"],

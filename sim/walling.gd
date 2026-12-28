@@ -389,7 +389,8 @@ func _free_what_lies_there(cells: Array[Vector2i], world: World) -> void:
 		if wall.is_empty():
 			return place
 		var segment: Surface.Segment = Surface.segments_in(terrain, wall["square"])[wall["index"]]
-		return nest.floor_below(wall["point"] + segment.normal() * 0.3)
+		var point: Vector2 = wall["point"]
+		return nest.floor_below(point + segment.normal() * 0.3)
 	var lying := nest.lying
 	for i in range(lying.crumbs.size()):
 		if is_buried.call(lying.crumbs[i]):
@@ -431,7 +432,7 @@ func _finish(site: Site, world: World) -> void:
 		return
 	if not site.is_needed:
 		var is_anybody_there := false
-		for ant in nest.ants:
+		for ant in nest.everybody():
 			var nose := NestSim.nose_of(ant)
 			if site.behind.has(floori(nose.y) * nest.terrain.width_tiles() + floori(nose.x)):
 				is_anybody_there = true

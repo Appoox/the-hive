@@ -330,7 +330,7 @@ func _values():
 		users[name] = func(): return float(_driver.kin._tuning["founding"][name])
 	for name in ["yields_least", "yields_most"]:
 		users[name] = func(): return float(_driver.rivals().get(name))
-	for name in ["smelled_from", "calls_from", "keeps_off", "brawls_from", "soldier_counts", "bolder_at_home", "runs_below", "worker_bite", "soldier_bite", "heals_in", "held_speed", "tugs_to_free", "dazed_for"]:
+	for name in ["smelled_from", "calls_from", "keeps_off", "brawls_from", "soldier_counts", "bolder_at_home", "runs_below", "worker_bite", "soldier_bite", "heals_in", "held_speed", "tugs_to_free", "dazed_for", "queen_lasts"]:
 		users[name] = func(): return float(_driver.rivals().brawl.get(name))
 	for name in Frost.ABOVE_ZERO + Frost.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.frost().get(name))

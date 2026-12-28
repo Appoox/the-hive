@@ -227,6 +227,16 @@ func place(ant: Ant, terrain: Terrain, pos: Vector2) -> bool:
 	return true
 
 
+# Puts an ant on this place on the outline, one of those that Surface.along() gives, facing on along it or back.
+func take_place(ant: Ant, terrain: Terrain, found: Dictionary, faces_forward: bool) -> void:
+	ant.digging = false
+	ant.crossing = false
+	ant.hole_distance = 0.0
+	_attach(ant, terrain, found)
+	ant.facing_sign = 1 if faces_forward else -1
+	ant.heading = 0.0 if faces_forward else PI
+
+
 # Turns an ant that has just come in over the rim of an opening to face inward.
 func face_in(ant: Ant, terrain: Terrain) -> void:
 	var goes_in_forward := not Surface.next_segment(terrain, ant.square, _segment(ant, terrain), true).is_empty()
@@ -479,7 +489,7 @@ func quickness(ant: Ant) -> float:
 func full_speed(ant: Ant) -> float:
 	return crawl_speed * (carry_speed_share if ant.carried != Ant.Carried.NOTHING else 1.0) \
 		* (loose_dirt_share if ant.is_in_dirt else 1.0) * (in_water_share if ant.is_in_water else 1.0) * ant.vigour \
-		* quickness(ant) * (burden_share if ant.burden != null else 1.0)
+		* quickness(ant) * (burden_share if ant.burden != null else 1.0) * ant.held_share
 
 
 # Whether loose dirt fills the way where the ant is now, or water.

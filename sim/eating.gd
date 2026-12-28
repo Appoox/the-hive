@@ -119,6 +119,12 @@ func update(world: World, dt: float) -> void:
 			ant.drinks_left = maxf(ant.drinks_left - dt, 0.0)
 			if is_on:
 				_digest(ant, world.colony)
+	for ant in world.abroad:
+		# In the nest of others it digests, but finds nothing to eat but what it has with it.
+		ant.busy_left = maxf(ant.busy_left - dt, 0.0)
+		ant.meal_left = maxf(ant.meal_left - dt, 0.0)
+		if is_on:
+			_digest(ant, world.colony)
 	if not is_on:
 		return
 	var nest := world.nest

@@ -10,7 +10,7 @@ extends RefCounted
 
 # The keys this class reads from the "rivals" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["land_wider", "distance", "yields_least", "yields_most", "smelled_from", "calls_from", "worker_bite", "soldier_bite", "soldier_counts", "bolder_at_home", "heals_in",
-	"held_speed", "tugs_to_free"]
+	"held_speed", "tugs_to_free", "queen_lasts"]
 const ZERO_OR_MORE: Array[String] = ["keeps_off", "runs_below", "brawls_from", "dazed_for"]
 # Their seed comes from that of your colony, by this.
 const NEXT_SEED := 313_007
@@ -29,6 +29,7 @@ const MOST_TRIES := 60
 # Their colony.
 var world: World
 var brawl := Brawl.new()
+var visits := Visits.new()
 # How well they do: 0 is the weakest that a rival colony can be, and 1 the strongest. What they bring home is worth more or less to them by that.
 var luck := 0.5
 var yields_least := 1.0
@@ -87,8 +88,18 @@ static func settle(host: World, tuning: Dictionary, is_small := false) -> Rivals
 
 # Each colony knows which ants of the other are where its own are.
 func introduce(yours: World) -> void:
-	yours.surface.others = world.surface.ants
-	world.surface.others = yours.surface.ants
+	for pair: Array in [[yours, world], [world, yours]]:
+		var own: World = pair[0]
+		var other: World = pair[1]
+		own.surface.others = other.surface.ants
+		own.surface.others_entrances = other.nest.entrances
+		own.nest.others = own.nest.visitors
+		own.abroad = other.nest.visitors
+
+
+# Whether the player's ant is in their nest now.
+func is_player_there(yours: World) -> bool:
+	return world.nest.visitors.any(func(ant: Ant) -> bool: return ant.id == yours.possessed_id)
 
 
 # Takes new values between ticks, for both (Kin). Returns whether they were taken.
@@ -130,10 +141,14 @@ static func _place_for_nest(host: World, distance: float, chance: Rng) -> Vector
 	return place
 
 
-# One tick of theirs, after yours has had its own, and then what happens between both.
+# One tick of theirs, after yours has had its own, and then what happens between both. While the player's ant is in their nest `input` is for theirs.
 func tick(yours: World, input: TickInput) -> void:
 	world.weather().follow(yours.weather())  # It is the same sky.
-	var told := TickInput.away()
+	var told := input if is_player_there(yours) else TickInput.away()
 	told.send_season = input.send_season
 	world.tick(told)
+	if is_player_there(yours):
+		yours.possessed_id = world.possessed_id  # The player may go on as another one that has come along.
+	visits.update(yours, world, 0, brawl)
+	visits.update(world, yours, 1, brawl)
 	brawl.update(yours, world, world.tick_seconds)

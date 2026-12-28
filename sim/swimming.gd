@@ -87,7 +87,7 @@ func update(world: World, dt: float) -> void:
 		return
 	_is_any = false
 	var pools: Array[Pool] = []
-	for ant in nest.ants:
+	for ant in nest.everybody():
 		if not ant.afloat and is_wet and _is_in_deep_water(ant, nest.terrain):
 			_begin(ant)
 		if not ant.afloat:

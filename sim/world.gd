@@ -16,7 +16,7 @@ extends RefCounted
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # What WorldState leaves out: whoever shows the world has been told of these.
-const NOT_KEPT: Array[String] = ["_events"]
+const NOT_KEPT: Array[String] = ["_events", "abroad", "leaving"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
@@ -52,6 +52,9 @@ var nest: NestSim
 var surface: SurfaceSim
 # Whether this colony lives on the land of another World (Rivals). That one lets everything outside grow and wither then, and this one only has its own ants there.
 var is_guest := false
+# The ants of this colony that are in the nest of the other one on this land. It is their very list of visitors (Rivals). And visitors here that have just got to an entrance and want to get out.
+var abroad: Array[Ant] = []
+var leaving: Array[Ant] = []
 # The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
 # The colony: its food, its brood and what the queen does.
@@ -748,14 +751,19 @@ func find_ant(ant_id: int) -> Ant:
 		var ant := scene.find_ant(ant_id)
 		if ant != null:
 			return ant
+	# The player may steer one here that is only on a visit.
+	for ant in nest.visitors:
+		if ant.id == ant_id:
+			return ant
 	return null
 
 
-# Every ant alive: those in the nest, in id order, and then those on the surface.
+# Every ant of this colony alive: those in the nest, in id order, then those on the surface, and those that are in the nest of the other colony.
 func living_ants() -> Array[Ant]:
 	var ants: Array[Ant] = []
 	for scene in scenes:
 		ants.append_array(scene.ants)
+	ants.append_array(abroad)
 	return ants
 
 
@@ -974,6 +982,9 @@ func hauling() -> Hauling:
 #
 # Nothing is left of one that it has swallowed.
 func kill(ant: Ant, is_eaten := false) -> void:
+	if ant.is_abroad:
+		ant.health = 0.0  # Rivals sees to it.
+		return
 	var scene := scenes[ant.scene_id]
 	_alarm.burst(self, scene, scene.nose_place(ant))
 	_die(ant, is_eaten)
@@ -1024,7 +1035,7 @@ func _apply_input(input: TickInput) -> void:
 	if input.fly and _swarming.offered(self) != null:
 		go_on_as(_swarming.offered(self))
 		return
-	if input.alarm:
+	if input.alarm and not ant.is_abroad:
 		_alarm.raise(ant, self)
 
 
@@ -1075,6 +1086,10 @@ func _send_young_queen() -> void:
 # player's ant goes wherever the player takes it next.
 func _arrive(ant: Ant) -> void:
 	var entrance := nest.entrance_at(ant)
+	if ant.is_abroad:
+		ant.entrance_id = entrance.id
+		leaving.append(ant)  # It is up to Rivals where it comes out.
+		return
 	if entrance != null:
 		ant.entrance_id = entrance.id
 		go_out(ant)
@@ -1347,6 +1362,9 @@ func take_anybody() -> void:
 # Takes an ant that has died out of the world. A crumb or a load of spoil is lost with it. A
 # larva lies where it was. What is left of the ant itself is food (Remains).
 func _die(ant: Ant, is_eaten := false) -> void:
+	if ant.is_abroad:
+		ant.health = 0.0  # Rivals sees to it.
+		return
 	_brood.let_go(ant)
 	_snow.let_go(ant, self)
 	_waste.let_go(ant, self)
@@ -1426,7 +1444,7 @@ func go_on_as(other: Ant) -> void:
 # If the worm has killed it, the nearest is likely to be next. So those that see the worm
 # are only taken when there are no others.
 func _possess_another(dead: Ant) -> void:
-	var others := living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER \
+	var others := living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_abroad \
 		and not _raids.is_seen_from(ant.position, ant.scene_id))
 	if not others.is_empty():
 		var here := others.filter(func(ant: Ant) -> bool: return ant.scene_id == dead.scene_id)

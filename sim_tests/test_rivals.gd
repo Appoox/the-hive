@@ -149,18 +149,18 @@ func test_bad_numbers_are_refused():
 	assert_true(Rivals.is_tuning_valid({}), "but without any there are just none")
 
 
-func test_nobody_walks_into_the_hole_of_the_others():
+func test_only_the_players_ant_walks_into_the_hole_of_the_others():
 	_begin()
-	kin.tick(TickInput.new())
-	var ant := yours.find_ant(yours.possessed_id)
-	ant.entrance_id = 0
-	yours.go_out(ant)
-	var hole := theirs.surface.entrances[0].place
-	ant.position = hole + Vector2(-1.5, 0.0)
-	for i in range(30):
-		kin.tick(TickInput.new(Vector2.RIGHT))
+	var ant := _outside(yours, Vector2.ZERO)
+	var entrance := theirs.surface.entrances[0]
+	entrance.lid = 0.0
+	ant.position = entrance.place
+	ant.bearing = 0.0
+	ant.state = Ant.State.RETURNING
+	assert_true(yours.surface.is_going_in_there(ant) or ant.position == entrance.place)
+	kin.rivals.visits.update(yours, theirs, 0, kin.rivals.brawl)
 	assert_eq(ant.scene_id, SceneSim.SceneId.SURFACE)
-	assert_false(ant in theirs.living_ants())
+	assert_true(theirs.nest.visitors.is_empty())
 
 
 func test_each_colony_has_trails_of_its_own():

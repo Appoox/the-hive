@@ -39,7 +39,7 @@ func look(world: World, is_resting := false) -> Matter:
 		return Matter.NOT_WINTER
 	if nest.is_alarmed or world.raids().is_about() or not world.thieves().thieves.is_empty():
 		return Matter.DANGER
-	for ant in world.surface.ants:
+	for ant in world.surface.ants + world.abroad:
 		place = ant.position
 		scene_id = world.surface.id
 		return Matter.OUTSIDE

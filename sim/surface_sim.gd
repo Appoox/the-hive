@@ -20,6 +20,8 @@ const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 # What a surface is built with and keeps.
 const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "stone_count", "stone_radius_min",
 	"stone_radius_max", "twig_count", "twig_length_min", "twig_length_max", "twig_radius"]
+# What WorldState leaves out besides. It is told anew on every tick (Rivals).
+const NOT_KEPT_OF_THEIRS: Array[String] = ["others_entrances"]
 # What the Land keeps for this surface. Until v0.11 a surface had all of it itself, so a colony that was kept then has it here (WorldState).
 const KEPT_BY_LAND: Array[String] = [
 	"size", "obstacles", "earth", "sources", "drops", "snippets", "snippet_changes", "insects", "has_kinds", "wind", "puddles", "_puddles_for",
@@ -140,6 +142,8 @@ var food_smell_near: float
 var wind: float:
 	get: return land.wind
 	set(to): land.wind = to
+# The holes of the other colony on this land, if there is one (Rivals). It is their very list.
+var others_entrances: Array[Entrance] = []
 # How long it takes to push through what lies over a hole (Roof), and how long a tick is, both in seconds. And goes up whenever a roof has changed.
 var pushes_through := 0.0
 var seconds_a_tick := 0.05
@@ -518,7 +522,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			ant.position = ant.position.clamp(Vector2.ZERO, size)
 			continue
 		if ant.is_steered:
-			var strength := minf(ant.move_intent.length(), 1.0) * ant.held_share if ant.insect_id < 0 else 0.0
+			var strength := minf(ant.move_intent.length(), 1.0) if ant.insect_id < 0 else 0.0
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
 				movement.walk(ant, strength, dt, self)
@@ -724,7 +728,25 @@ func is_going_in(ant: Ant) -> bool:
 			ant.pushes_for = 0.0
 			ant.entrance_id = entrance.id
 			return true
-	ant.pushes_for = 0.0
+	if not others_entrances.any(func(entrance: Entrance) -> bool: return entrance.place.distance_to(ant.position) <= entrance.radius):
+		ant.pushes_for = 0.0
+	return false
+
+
+# The same for a hole of the other colony on this land. It is up to Rivals what comes of that.
+func is_going_in_there(ant: Ant) -> bool:
+	for entrance in others_entrances:
+		var to_middle := entrance.place - ant.position
+		if entrance.is_fallen_in or to_middle.length() > entrance.radius or Vector2.from_angle(ant.bearing).dot(to_middle) <= 0.0:
+			continue
+		if entrance.lid >= Roof.COVERED and ant.pushes_for < pushes_through:
+			ant.pushes_at = ant.position if ant.pushes_for <= 0.0 else ant.pushes_at
+			ant.pushes_for += seconds_a_tick
+			ant.position = ant.pushes_at
+			return false
+		ant.pushes_for = 0.0
+		ant.goes_into = entrance.id
+		return true
 	return false
 
 

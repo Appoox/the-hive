@@ -212,6 +212,10 @@ var holders := 0
 var was_held := false
 var held_share := 1.0
 var runs_for := 0.0
+# Whether it is in the nest of the other colony now, which of the entrances there it is just going into, or -1, and by which it left its own nest (Rivals).
+var is_abroad := false
+var goes_into := -1
+var left_by := 0
 # What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.
 var bites_strangers := false
 var tugs_due := 0

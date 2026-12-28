@@ -10,7 +10,7 @@ extends SceneSim
 # An entrance that falls in is full of earth from here to here, in tiles from the top.
 const FALLS_IN_FROM := 1.0
 const FALLS_IN_TO := 3.0
-const NOT_KEPT: Array[String] = ["beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
+const NOT_KEPT: Array[String] = ["way_to_visitors", "beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).
@@ -146,6 +146,11 @@ var alarm_entrance: Entrance
 var way_to_alarm: DistanceField
 # The way to the head of a worm that is in here, and away from it (Raids). Else null.
 var way_to_worm: DistanceField
+# Ants of the other colony that are in here, in the order in which they came (Rivals). They are none of `ants`, because they do not live here. And the way to the nearest of them that somebody is after.
+var visitors: Array[Ant] = []
+var way_to_visitors: DistanceField
+# Whether there are any, or anybody is still after them (Brawl).
+var is_disturbed := false
 # The spoil that lies about, by the bites it was dug in, the oldest first (§4.3), and the
 # way to the first of those. Null if there is none, and until the next time that ways are
 # built.
@@ -475,9 +480,14 @@ func cave_in(entrance: Entrance) -> void:
 		depth += 0.5
 
 
+# Every ant that is in here, whether it lives here or not.
+func everybody() -> Array[Ant]:
+	return ants if visitors.is_empty() else ants + visitors
+
+
 # Whether an ant is where the earth would fall.
 func is_anybody_in_shaft(entrance: Entrance) -> bool:
-	return ants.any(func(ant: Ant) -> bool: return ant.position.y <= FALLS_IN_TO + 1.0 and absf(ant.position.x - entrance.x) <= FALLS_IN_TO)
+	return everybody().any(func(ant: Ant) -> bool: return ant.position.y <= FALLS_IN_TO + 1.0 and absf(ant.position.x - entrance.x) <= FALLS_IN_TO)
 
 
 # Whether one that has fallen in has been dug open again.
@@ -824,13 +834,23 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 			foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(was_at))
 			continue
 		var before := ant.position
-		var dug := movement.step(ant, terrain, dt)
-		if not dug.is_empty():
-			_dug(ant, dug["centre"], dug["cells"], events)
+		_steer(ant, movement, dt, events)
 		foraging.lay_trail(ant, self, nose_of(ant), ant.position.distance_to(before))
 		if entrance_at(ant) != null and movement.is_going_out(ant, terrain):
 			arrived.append(ant)
+	for ant in visitors:
+		if ant.is_steered:
+			_steer(ant, movement, dt, events)
+			if entrance_at(ant) != null and movement.is_going_out(ant, terrain):
+				arrived.append(ant)
 	return arrived
+
+
+# One tick of the ant that a thumb steers.
+func _steer(ant: Ant, movement: Movement, dt: float, events: Array[SimEvent]) -> void:
+	var dug := movement.step(ant, terrain, dt)
+	if not dug.is_empty():
+		_dug(ant, dug["centre"], dug["cells"], events)
 
 
 # One tick in the life of an ant that carries spoil out: on its way to the entrance with a
