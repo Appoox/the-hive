@@ -16,8 +16,8 @@ class_name Raiding
 extends RefCounted
 
 # The keys this class reads from the "raiding" section of data/tuning.json. Without it they never come.
-const ABOVE_ZERO: Array[String] = ["raids_from", "raid_share", "counts_for", "counts_as", "soldier_seen_as", "scared_after", "gathers_for", "stays_for", "if_nothing_lacks", "at_moment", "for_revenge", "seen_from"]
-const ZERO_OR_MORE: Array[String] = ["from_day", "fills_from", "fills_chance", "food_low", "brood_low"]
+const ABOVE_ZERO: Array[String] = ["raids_from", "raid_share", "counts_for", "counts_as", "soldier_seen_as", "scared_after", "gathers_for", "stays_for", "gives_up_at", "if_nothing_lacks", "at_moment", "for_revenge", "seen_from"]
+const ZERO_OR_MORE: Array[String] = ["from_day", "bites_queen_for", "fills_from", "fills_chance", "food_low", "brood_low"]
 # What they are doing now.
 enum Stage { NOTHING, SCOUT_GOES, SCOUT_COUNTS, SCOUT_RETURNS, GATHERS, MARCHES, RAIDS, FILL_GOES, FILLS }
 # What they come for: nothing in particular, food, larvae, or what you have taken from them.
@@ -43,14 +43,12 @@ const ROUND_SPEED := 0.45
 const WAITS_BEFORE := 9.0
 const TOGETHER := 4.5
 const WAITS := 9.0
-# In your nest she stays with the brood for so long at most, with the queen, and at the store, all in seconds. And gives up if there is no way for so long.
+# In your nest she stays with the brood for so long at most, and at the store, all in seconds. And gives up if there is no way for so long.
 const AT_BROOD := 20.0
-const AT_QUEEN := 10.0
 const AT_STORE := 14.0
 const PATIENCE := 14.0
-# When fewer than this share of them are left they go, and when so many of them have fallen, as a share of those who set out.
+# When fewer than this share of them are left they go.
 const TOO_FEW := 0.34
-const GIVES_UP := 0.3
 # How long they think of you as weak after that is over, in seconds. You are weak when there are fewer than this share of what there were in the last minutes, or so many of yours are at their nest.
 const MOMENT := 90.0
 const FORGETS := 240.0
@@ -74,6 +72,9 @@ var soldier_seen_as := 1.0
 # How long they gather, and how long they stay in your nest at most, in seconds.
 var gathers_for := 0.0
 var stays_for := 0.0
+# How long they stay with your queen in all, in seconds, and what share of those who set out has to have fallen for the others to go home.
+var bites_queen_for := 0.0
+var gives_up_at := 1.0
 # How much more or less they dare: raids_from is multiplied by these if they have all they need, if you are weak at that moment, and if you have robbed them.
 var if_nothing_lacks := 1.0
 var at_moment := 1.0
@@ -473,19 +474,19 @@ func _raid(scout: Ant, yours: World, theirs: World, dt: float) -> void:
 	var leading := theirs.leading()
 	var nest := yours.nest
 	var is_for_food := want == Want.FOOD and _at_store < AT_STORE
-	var is_at_end := _at_brood >= AT_BROOD and _at_queen >= AT_QUEEN and _at_store >= AT_STORE
-	leading.takes_food = is_for_food or (_at_brood >= AT_BROOD and _at_queen >= AT_QUEEN)
-	if is_at_end or _for > stays_for or leading.row.size() < _set_out * TOO_FEW * 0.5 or _were - theirs.living_ants().size() >= maxf(_set_out * GIVES_UP, 2.0) or _stuck_for > PATIENCE:
+	var is_at_end := _at_brood >= AT_BROOD and _at_queen >= bites_queen_for and _at_store >= AT_STORE
+	leading.takes_food = is_for_food or (_at_brood >= AT_BROOD and _at_queen >= bites_queen_for)
+	if is_at_end or _for > stays_for or leading.row.size() < _set_out * TOO_FEW * 0.5 or _were - theirs.living_ants().size() >= maxf(_set_out * gives_up_at, 2.0) or _stuck_for > PATIENCE:
 		_leave(scout, yours, theirs, dt)
 		return
 	var way: DistanceField
-	if is_for_food or (_at_brood >= AT_BROOD and _at_queen >= AT_QUEEN):
+	if is_for_food or (_at_brood >= AT_BROOD and _at_queen >= bites_queen_for):
 		way = nest.way_to_food
 	elif _at_brood < AT_BROOD:
 		way = nest.way_to_brood
 	else:
 		if yours.colony.is_queen_dead or not leading.row.any(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER):
-			_at_queen = AT_QUEEN
+			_at_queen = bites_queen_for
 			return
 		# She strolls. The way to her is only worked out again when she has got far enough for it.
 		_queen_at = nest.queen.place if _queen_at == Vector2.INF or _queen_at.distance_to(nest.queen.place) > leading.fights_from * 0.6 else _queen_at

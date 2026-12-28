@@ -694,7 +694,9 @@ const SLIDERS := {
 			["raiding", "food_low", 0.0, 6.0, 0.25, ""],
 			["raiding", "brood_low", 0.0, 1.0, 0.05, ""],
 		],
-		"your hole": [
+		"in your nest": [
+			["raiding", "gives_up_at", 0.05, 1.0, 0.05, "x"],
+			["raiding", "bites_queen_for", 0.0, 60.0, 1.0, " s"],
 			["raiding", "fills_from", 0.0, 5.0, 0.1, "x"],
 			["raiding", "fills_chance", 0.0, 1.0, 0.05, ""],
 		],

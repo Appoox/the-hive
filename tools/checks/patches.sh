@@ -11,5 +11,6 @@ make() { # <file> <from> <where it is tried>
   git format-patch --stdout "$2"..HEAD > "$to/$1"; echo "$1: $(grep -c '^From [0-9a-f]\{40\}' "$to/$1") commits"
   for way in "" "-3"; do git -C "$try" checkout -q -f --detach "$3"; git -C "$try" clean -qfd; git -C "$try" am -q $way "$to/$1" > /dev/null 2>&1 || { echo "  git am $way FAILED on $3"; git -C "$try" am --abort 2> /dev/null; wrong=1; continue; }
     lines=$(git -C "$try" diff new | wc -l); echo "  git am $way on $3: $lines lines differ from what was built"; [ "$lines" = 0 ] || wrong=1; done; }
-make "v$version.patch" "$last" last; [ -n "$same" ] && make "v$version-everything.patch" "$same" theirs
+of() { git show "$1:export_presets.cfg" | sed -n 's/^version\/name="\(.*\)"$/\1/p' | head -n 1; }   # which version a commit is
+make "v$version-after-$(of "$last").patch" "$last" last; [ -n "$same" ] && make "v$version-everything-since-$(of "$same").patch" "$same" theirs
 echo "files that were deleted or renamed: $(git diff --name-status "$last"..HEAD | grep -vc '^[AM]')"; git diff "$last"..HEAD -- export_presets.cfg project.godot | grep '^[+-][^+-]'; rm -rf "$try"; exit $wrong
