@@ -74,6 +74,10 @@ func run() -> void:
 	var at := world.tick_count
 	await frames(120)
 	ok(absi(world.tick_count - at - 40) <= 4, "in 2 seconds it ticks about 40 times: %d" % (world.tick_count - at))
+	var takes := []
+	for i in range(41): var started := Time.get_ticks_usec(); view._driver.kin.tick(TickInput.away()); takes.append((Time.get_ticks_usec() - started) / 1000.0)
+	takes.sort()
+	ok(view._driver.tick_msec > takes[20] * 0.4 and view._driver.tick_msec < takes[20] * 4.0, "and says how long all of a tick takes, with every colony in it: %.2f ms, and by itself %.2f" % [view._driver.tick_msec, takes[20]])
 	await tap(overlay._speed_buttons[0])
 	at = world.tick_count
 	await frames(60)

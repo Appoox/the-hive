@@ -278,8 +278,12 @@ func drawn_pose(ant: Ant) -> AntPose:
 func _physics_process(_delta: float) -> void:
 	if not ticking or speed == 0:
 		return
-	# There were too few frames for all of the last tick.
-	kin.finish_tick()
+	if kin.is_in_tick():
+		# There were too few frames for all of the last tick.
+		var from := Time.get_ticks_usec()
+		kin.finish_tick()
+		_spent += Time.get_ticks_usec() - from
+		_count_tick()
 	_look_where_they_are()
 	if not ticking:
 		return
@@ -321,13 +325,19 @@ func _go_on_with_tick() -> void:
 	if _has_just_begun:
 		_has_just_begun = false
 		return
-	var started := Time.get_ticks_usec()
-	var is_more := kin.go_on()
-	_spent += Time.get_ticks_usec() - started
-	if not is_more and _spent > 0:
-		tick_msec = lerpf(tick_msec, _spent / 1000.0, 0.1)
-		_spent = 0
+	if kin.is_in_tick():
+		var started := Time.get_ticks_usec()
+		var is_more := kin.go_on()
+		_spent += Time.get_ticks_usec() - started
+		if not is_more:
+			_count_tick()
 	_look_where_they_are()
+
+
+# A tick is done that was spread over several frames.
+func _count_tick() -> void:
+	tick_msec = lerpf(tick_msec, _spent / 1000.0, 0.1)
+	_spent = 0
 
 
 # The player's ant may have gone into the nest of the rivals or come out of it, or over to other land. For that whoever shows it takes the family up anew.
