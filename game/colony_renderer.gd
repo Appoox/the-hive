@@ -63,6 +63,7 @@ var tile_render_size: float = 0.0
 var meat_colour := Color.WHITE
 
 var _looks_again_in := 0.0
+var _flatness := 1.0  # of the nest, when the heaps were drawn (FoodPictures)
 
 # How many crumbs are drawn now in each store.
 var _crumbs := PackedInt32Array()
@@ -128,6 +129,11 @@ func _process(delta: float) -> void:
 	_looks_again_in -= delta * driver.speed
 	if _looks_again_in <= 0.0:
 		_looks_again_in = AGES_EVERY
+		queue_redraw()
+	# A crumb that is drawn while the view tips over is as tall as it would be from there.
+	var flatness := FoodPictures.flatness_of(self)
+	if flatness != _flatness:
+		_flatness = flatness
 		queue_redraw()
 	if _flights.is_empty():
 		return

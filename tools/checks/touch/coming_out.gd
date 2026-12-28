@@ -51,4 +51,15 @@ func run() -> void:
 	ok(ant.scene_id == SceneSim.SceneId.SURFACE and view._tipping == null, "and out again"); view._driver.speed = 0; view._camera.is_following = false  # Nothing may jump here: that would draw everything anew, and hide what is missing.
 	var before := await picture("right_after"); for shown: CanvasItem in view._layers[SceneSim.SceneId.SURFACE].get_children(): shown.queue_redraw()
 	ok(redrawn[0] == 0, "with a roof that has not been drawn anew on the way", redrawn[0]); await drawn(); var after := await picture("drawn_anew"); var wrong := differs(before, after); ok(wrong < 4.0, "nothing outside is missing: so many of 1000 places differ", snappedf(wrong, 0.1))
+	# And into the nest for good. The heap in a store looks the same as when it is drawn anew: until v0.11.3 it had spikes for up to a second and a half.
+	var heaps: ColonyRenderer = view._colony_renderer; world.colony.food = 1200.0; view._camera.is_following = true; view._driver.speed = 1; await frames(60); heaps._looks_again_in = 1e9
+	world.come_in(ant); view._driver.input = TickInput.new(Vector2.DOWN); var is_seen := false
+	for i in range(400):
+		await process_frame
+		# Once on the way it is drawn, as when somebody takes a crumb just then.
+		if not is_seen and view._tipping != null and FoodPictures.flatness_of(heaps) > 0.1 and FoodPictures.flatness_of(heaps) < 0.6: is_seen = true; heaps.queue_redraw(); await drawn()
+		if ant.scene_id == SceneSim.SceneId.NEST and view._tipping == null: break
+	ok(ant.scene_id == SceneSim.SceneId.NEST and view._tipping == null, "in the nest"); ok(is_seen, "the heap was drawn on the way"); view._driver.speed = 0; view._driver.input = TickInput.new(); view._camera.is_following = false
+	view._camera.position = (world.nest.stores[0].place + Vector2(0.0, -1.2)) * view._tile_renderer.tile_render_size if "_tile_renderer" in view else world.nest.stores[0].place * 32.0; await frames(2)
+	before = await picture("heap_right_after"); heaps.queue_redraw(); await drawn(); after = await picture("heap_drawn_anew"); wrong = differs(before, after); ok(wrong < 4.0, "the heap in the store is no taller than otherwise: so many of 1000 places differ", snappedf(wrong, 0.1))
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)
