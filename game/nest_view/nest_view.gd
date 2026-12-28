@@ -158,7 +158,7 @@ const KEEPS_EVERY := 60.0
 # Workers of other colonies, which hunt a young queen on the ground.
 @export var stranger_colour := Color(0.42, 0.13, 0.06)
 # The haze around an ant of another colony, close by, and the trails of that colony, while scent is shown plainly.
-@export var rival_colour := Color(0.62, 0.2, 0.95, 0.3)
+@export var rival_colour := Color(0.42, 0.22, 1.0, 0.36)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.

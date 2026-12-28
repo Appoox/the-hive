@@ -93,6 +93,14 @@ is a use for a stroke, a small hand shows it.
 - **Resin** drips from the pine at the edge of the map, where a branch has broken off or beetles have
   bored holes. Take a drop to a store, and berries, mushrooms and bread stay good there four times
   as long. The others go on along your trail. After a season a wound closes, and another opens.
+- **Walls and plugs of earth.** With loose dirt in the jaws hold the button and run along a wall: the
+  earth sticks there, layer by layer. Where a tunnel is too wide the workers go on until it is as narrow
+  as others. To close one of any width, or a chamber, tap three loads down in one place: they fill it up
+  from wall to wall. A tap puts a load down as before.
+- **Another colony** lives far out on your land, on the side where there is more of it. Its ants are as black
+  as yours: only from two body lengths away a violet haze shows that they are strangers. They bite at
+  once and call others who are close by, and so do yours. Hold the button to bite. If one has hold of you,
+  **rub your thumb to and fro** until you are loose, and run. How strong they are is different in every game.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take something up, put it down, drink, take hold of an insect, or close the

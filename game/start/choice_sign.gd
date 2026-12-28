@@ -31,7 +31,7 @@ const CROWN_COLOUR := Color(0.36, 0.56, 0.24)
 const PINE_COLOUR := Color(0.2, 0.42, 0.29)
 const OLD_COLOUR := Color(0.78, 0.76, 0.72)
 # The haze of an ant that smells wrong, plainer than on the ground.
-const RIVAL_COLOUR := Color(0.66, 0.3, 0.98, 0.62)
+const RIVAL_COLOUR := Color(0.52, 0.34, 1.0, 0.66)
 
 var of := Choice.Of.WORM
 # Whether it is in the game.

@@ -26,7 +26,7 @@ func run() -> void:
 	for season in range(4):
 		world.daytime.days = season; world.daytime.hour = 0.4; world.seasons().snow = 1.0 if season == 3 else 0.0; ant.position = place; ant.reserve = ant.full_reserve; await frames(6); view._camera.jump(); await frames(3); seen.append(await looks()); await shot("season_%d" % season)
 		ok(view._colony_numbers._said[13] == season and view._colony_numbers._said[14] == (season == 3), "the sign says which season it is", season)
-	ok(seen[1].r / seen[1].g > seen[0].r / seen[0].g + 0.05, "summer is yellower than spring", [seen[0], seen[1]]); ok(seen[2].r > seen[2].g * 1.02, "autumn is brown", seen[2]); ok(seen[3].get_luminance() > 0.75, "and winter white", seen[3].get_luminance())
+	ok(seen[1].r / seen[1].g > seen[0].r / seen[0].g + 0.05, "summer is yellower than spring", [seen[0], seen[1]]); ok(seen[2].r / seen[2].g > seen[0].r / seen[0].g + 0.12 and seen[2].r > seen[2].g * 0.97, "autumn is brown", [seen[2], seen[0]]); ok(seen[3].get_luminance() > 0.75, "and winter white", seen[3].get_luminance())
 	# Snow that falls, and melts
 	world.weather().next_in = 0.01; await seconds(0.3); world.weather().left = 1e4; await seconds(6.0); var drops: Node2D = view._layers[1].get_children().filter(func(shown): return shown is RainRenderer and shown.are_drops)[0]
 	ok(drops.visible and world.weather().snows and drops._rain.get_shader_parameter("snows") and world.weather().wet == 0.0, "flakes fall, and nothing gets wet"); await shot("flakes"); world.weather().left = 0.1; await seconds(6.0)

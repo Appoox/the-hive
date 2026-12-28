@@ -922,6 +922,22 @@ A second danger, since 25 December 2026 (`sim/thieves.gd`), and a quiet one. The
 - **The button closes the hole** where the gallery comes out. Then they are gone until the next time.
 - **Nobody raises the alarm.** Real thief ants give off [something that keeps workers from tending and guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/). So it is worth having a look at the larvae now and then. They stay away while there is alarm.
 
+### 9.2 The rival colony
+
+Since v0.11 another colony lives on your land (`sim/rivals.gd`). What was decided about it, and why, is in §15.10. Built so far is that it lives there and that its ants and yours meet. Going into its nest, and its raids on yours, come next.
+
+- **It is a whole colony.** It has a nest of its own, a queen, brood, stores, trails, a hill with a roof and a waste heap, begins on the same day as yours with as many ants, and grows as it gets on. No worm and no thief ants come to it so far.
+- **The land is half as wide again** (`rivals.land_wider`), with as much on every piece of it as otherwise, and food comes back twice as fast, because two colonies live on it. Your nest is as far from one edge as before, on the side where the land of a daughter begins (§8.7). Theirs is about 78 tiles away (`distance`), which your ant walks in 15 seconds.
+- **How strong it is is up to chance** in every game: what its ants bring home is worth 0.6 to 1.7 times as much to it as to yours, mostly somewhere in between. So one stays small and another outgrows you.
+- **Its ants are black like yours.** From two body lengths away (`smelled_from`) a violet haze shows that one is a stranger. While you show scent plainly you see its trails as well, in the same violet.
+- **When two meet they bite at once** and call those who are within six tiles (`sim/brawl.gd`). A soldier counts for two and a half workers, and near home everybody is bolder. Whoever has too few friends there runs, and so does everybody who has its jaws full or is badly hurt and outnumbered. Workers turn round twelve tiles from the hill of the others.
+- **Whoever bites has hold of the other,** by a leg. That one can hardly walk any more, and drags the biter along. It has to tear itself loose, tug by tug. For your ant that is **rubbing the thumb to and fro**, anywhere on the screen, about six times. Then the other one stands there for a second and a half and does nothing. A hand shows that the first time, and the phone buzzes with every tug.
+- **With the button your ant bites** whoever is in reach, a worker too, for as long as it is held. The more it is hurt, the redder its edge gets. It gets over all of it in two minutes. If it dies you go on as another one.
+- **An insect belongs to whoever has hold of it.** Ants of the other colony have to drive those away first.
+- **It can be left out** on the page where one chooses what is in the game (§15.9). Then the land is as wide as it always was. Colonies from before v0.11.4 have no rivals.
+
+Both colonies live by the same rules, and nothing in them knows which one is steered by a thumb (§17). Each is a `World`. What is on the ground outside is in a class of its own, `Land`, that both share, and only yours lets things grow and wither there. A tick of one colony after the other is spread over several frames, so that two or three of them do not take longer in any one frame than a single one.
+
 ---
 
 ## 10. Scenes
@@ -1660,7 +1676,7 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 - **After that** come the young queen's flight and the rival colony (v0.11), a new look (v0.12) and the fungus (v0.13), with a choice at the beginning which ants one plays: harvester ants, leaf-cutting ants, or both together.
 - **A roof for the hill** (§4.10): "workers by themselves". Stones and roof "both on one hill". It keeps rain and cold out, and "warms the larvae": those right below grow a quarter faster, so a nursery near the top pays off, but a worm gets there sooner. The hole is "closed at night and in rain". Workers take "the nearest, needles last": a year, where leaves last a season.
 - **A third way to begin,** where you choose what is in the game (`game/start/choice_page.gd`, `sim/choice.gd`). A fourth sign on the start picture opens a page of twelve large signs that one taps on and off, each "with a word" below it. What is lit is in the game. Below them are the signs for a large and a small nest, which begin it, and an arrow that goes back. One can leave out:
-  - **dangers:** the worm, thief ants, and later the rival colony;
+  - **dangers:** the worm, thief ants, and since v0.11.4 the rival colony (§9.2), the thirteenth sign;
   - **the weather and the year:** rain, the night, and the seasons with their winter. Without the night the days still go by, so there are seasons without one. Without seasons it always stays as it is: every plant bears seeds as soon as it is full-grown, and then again;
   - **plants and small animals:** plants, trees, aphids, and leaves that lie in the way. Aphids live on plants, so they go with them, and bring them back. Without trees there is no resin, and roofs are made of leaves;
   - **one's own colony:** that ants grow old, that the queen can starve (she still gets hungry, and lays for what she eats), and a second nest.

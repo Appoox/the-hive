@@ -152,7 +152,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | The hands that show strokes | `game/hud/hands.gd` | In the file |
 | The small book: its paper, its signs, and the little one that flies | `game/book/book_view.gd`, `game/book/book_button.gd` | In the files |
 | The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |
-| The twelve signs on the page where one chooses what is in the game | `game/start/choice_sign.gd`. The sunflower, the aphids and the leaves are from `plants.png`, `aphids.png` and `thatch.png` | In the file. The words are there too, in `WORDS` |
+| The thirteen signs on the page where one chooses what is in the game | `game/start/choice_sign.gd`. The sunflower, the aphids and the leaves are from `plants.png`, `aphids.png` and `thatch.png` | In the file. The words are there too, in `WORDS` |
 
 ### Putting a picture in the place of code
 

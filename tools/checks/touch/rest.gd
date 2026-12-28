@@ -31,7 +31,11 @@ func run() -> void:
 	await frames(120); ok(view._moon_button.visible, "there is the moon"); ok(matter() == Rest.Matter.OPEN_SHAFT, "it is pale, because a shaft is open", matter())
 	await tap(view._moon_button); ok(not view._is_resting, "so a tap lets nobody rest"); ok(view._ant_renderers[0]._matter_for > 0.0, "but a notch points there"); await shot("2_open_shaft")
 	for entrance in nest.entrances:
-		var plug: Closing.Plug = world.wintering()._place_in(entrance, world); if plug != null: world.closing().close(plug, world)
+		var plug: Closing.Plug = world.wintering()._place_in(entrance, world)
+		if plug != null:
+			# Whoever is above it when it closes would dig itself in, and rightly so.
+			for one in nest.ants: if one.position.y < plug.middle.y + 1.0: world.movement().place(one, nest.terrain, nest.floor_below(nest.nursery))
+			world.closing().close(plug, world)
 	ok(await until(func() -> bool: return matter() == Rest.Matter.NONE, 600), "with the shaft closed all is well", matter()); await shot("3_all_is_well")
 	print("--- resting"); var before := world.tick_count; var born := world.living_ants().size(); await tap(view._moon_button)
 	ok(view._is_resting and view._driver.speed == view._rest_speed, "one tap, and the time goes by quickly", view._driver.speed); ok(not view._thumb_buttons.visible, "no other button is in the way"); await frames(120); await shot("4_resting")
@@ -43,7 +47,11 @@ func run() -> void:
 	ok(await until(func() -> bool: return not view._is_resting, 60), "somebody is outside, and they wake up at once"); await frames(6); ok(matter() == Rest.Matter.OUTSIDE, "the moon says what it was", matter()); await shot("5_woken")
 	ok(await until(func() -> bool: return world.surface.ants.is_empty(), 60 * 60), "it comes home by itself"); ok(await until(func() -> bool: return matter() == Rest.Matter.OPEN_SHAFT, 60 * 40), "and digs its way through the closed shaft, so that is open again", matter())
 	for entrance in nest.entrances:
-		var plug: Closing.Plug = world.wintering()._place_in(entrance, world); if plug != null: world.closing().close(plug, world)
+		var plug: Closing.Plug = world.wintering()._place_in(entrance, world)
+		if plug != null:
+			# Whoever is above it when it closes would dig itself in, and rightly so.
+			for one in nest.ants: if one.position.y < plug.middle.y + 1.0: world.movement().place(one, nest.terrain, nest.floor_below(nest.nursery))
+			world.closing().close(plug, world)
 	ok(await until(func() -> bool: return matter() == Rest.Matter.NONE, 600), "closed once more", matter())
 	print("--- until spring"); await tap(view._moon_button); await frames(5); ok(view._is_resting, "to sleep"); var from := Time.get_ticks_msec(); var asleep := 0
 	while view._is_resting and asleep < 60 * 120: await process_frame; asleep += 1
