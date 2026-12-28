@@ -20,6 +20,11 @@ const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 # What a surface is built with and keeps.
 const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "stone_count", "stone_radius_min",
 	"stone_radius_max", "twig_count", "twig_length_min", "twig_length_max", "twig_radius"]
+# What the Land keeps for this surface. Until v0.11 a surface had all of it itself, so a colony that was kept then has it here (WorldState).
+const KEPT_BY_LAND: Array[String] = [
+	"size", "obstacles", "earth", "sources", "drops", "snippets", "snippet_changes", "insects", "has_kinds", "wind", "puddles", "_puddles_for",
+	"puddle_level", "puddle_pace", "pace", "is_winter", "pulls", "regrowth", "_wind_goal", "_wind_left", "_obstacle_near", "obstacle_changes", "_twigs",
+	"wounds", "wounds_opened", "herds", "hunters", "strays", "trunks", "crown", "falls_near", "shade", "leaves_far", "litter", "plants", "fewer"]
 # Food lies at least this far from the edge, in tiles, so that it is never half
 # hidden there.
 const EDGE_MARGIN := 3.0
@@ -82,27 +87,47 @@ class FoodSource:
 		return source
 
 
-var size := Vector2.ZERO
+# The ground itself, and all that is on it and belongs to nobody. A rival colony has the same one.
+var land := Land.new()
+var size: Vector2:
+	get: return land.size
+	set(to): land.size = to
 # Where the first entrance of the nest is: in the middle, unless a young queen has chosen another place (Founding). As long as nobody lives here it is
 # nowhere, and so are all the others.
 var nest_at := Vector2.ZERO
 var is_wild := false
-var obstacles: Array[Obstacle] = []
+var obstacles: Array[Obstacle]:
+	get: return land.obstacles
+	set(to): land.obstacles = to
 # What has been carried out of the nest, where it lies.
-var earth: EarthField
-var sources: Array[FoodSource] = []
+var earth: EarthField:
+	get: return land.earth
+	set(to): land.earth = to
+var sources: Array[FoodSource]:
+	get: return land.sources
+	set(to): land.sources = to
 # Where there is something sweet to drink, and the dead insects that lie about (Foods).
-var drops: Array[FoodSource] = []
+var drops: Array[FoodSource]:
+	get: return land.drops
+	set(to): land.drops = to
 # Pieces of plants that have been cut off and lie about (Cutting), the oldest first, and how often that has changed.
-var snippets: Array[Cutting.Snippet] = []
-var snippet_changes := 0
-var insects: Array[Insect] = []
+var snippets: Array[Cutting.Snippet]:
+	get: return land.snippets
+	set(to): land.snippets = to
+var snippet_changes: int:
+	get: return land.snippet_changes
+	set(to): land.snippet_changes = to
+var insects: Array[Insect]:
+	get: return land.insects
+	set(to): land.insects = to
 # Whether the workers look for meat now, and with how much in its crop an ant still wants to drink.
 # Foods says so. What they have no use for does not draw them.
 var is_meat_wanted := true
 var thirsty_below := 0.0
 # Whether the food that grows here is of different kinds (Crumb). Foods sees to that.
-var has_kinds := false
+var has_kinds: bool:
+	get: return land.has_kinds
+	set(to): land.has_kinds = to
 # How far the wind carries the smell of a source, in tiles, by how much it gets wider on
 # every tile of the way, to either side, and how far it can be smelled all round, wherever
 # the wind goes.
@@ -110,7 +135,9 @@ var food_smell_reach: float
 var food_smell_widening: float
 var food_smell_near: float
 # Where the wind blows to, in radians clockwise from the right.
-var wind := 0.0
+var wind: float:
+	get: return land.wind
+	set(to): land.wind = to
 # How long it takes to push through what lies over a hole (Roof), and how long a tick is, both in seconds. And goes up whenever a roof has changed.
 var pushes_through := 0.0
 var seconds_a_tick := 0.05
@@ -118,16 +145,32 @@ var roof_changes := 0
 # How long the next empty source has been growing back, in seconds.
 # Hollows in which water stands after a rain: where, and how far each reaches when it is full (z), in tiles. How full
 # they are, from 0 to 1, and how fast one walks through them, as a share (Weather).
-var puddles: Array[Vector3] = []
-var _puddles_for := -1
-var puddle_level := 0.0
-var puddle_pace := 1.0
+var puddles: Array[Vector3]:
+	get: return land.puddles
+	set(to): land.puddles = to
+var _puddles_for: int:
+	get: return land.puddles_for
+	set(to): land.puddles_for = to
+var puddle_level: float:
+	get: return land.puddle_level
+	set(to): land.puddle_level = to
+var puddle_pace: float:
+	get: return land.puddle_pace
+	set(to): land.puddle_pace = to
 # How fast one walks on it now, as a share of the usual, and how much likelier each kind of food is to be what grows
 # next (Seasons).
-var pace := 1.0
-var is_winter := false
-var pulls := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
-var regrowth := 0.0
+var pace: float:
+	get: return land.pace
+	set(to): land.pace = to
+var is_winter: bool:
+	get: return land.is_winter
+	set(to): land.is_winter = to
+var pulls: PackedFloat32Array:
+	get: return land.pulls
+	set(to): land.pulls = to
+var regrowth: float:
+	get: return land.regrowth
+	set(to): land.regrowth = to
 
 var _food_per_source: int
 var _food_per_source_far: int
@@ -136,37 +179,73 @@ var _food_distance_min: float
 var _wind_turn_interval: float
 var _wind_turn: float
 # Where the wind is turning to, and how long until it turns again, in seconds.
-var _wind_goal := 0.0
-var _wind_left := 0.0
+var _wind_goal: float:
+	get: return land.wind_goal
+	set(to): land.wind_goal = to
+var _wind_left: float:
+	get: return land.wind_left
+	set(to): land.wind_left = to
 # The values of FIXED it was built with.
 var _built_with := {}
 # For each tile, indexed y * width + x, which of the obstacles is near it, or -1.
-var _obstacle_near := PackedInt32Array()
+var _obstacle_near: PackedInt32Array:
+	get: return land.obstacle_near
+	set(to): land.obstacle_near = to
 # Goes up whenever one has come or gone, or got thinner, so that whoever draws them can tell. And how large new twigs
 # are, from the tuning.
-var obstacle_changes := 0
-var _twigs := {}
+var obstacle_changes: int:
+	get: return land.obstacle_changes
+	set(to): land.obstacle_changes = to
+var _twigs: Dictionary:
+	get: return land.twigs
+	set(to): land.twigs = to
 # Where the bark of the pine is hurt, and resin comes out (Resin), and how many such wounds there have been so far.
-var wounds: Array[Resin.Wound] = []
-var wounds_opened := 0
+var wounds: Array[Resin.Wound]:
+	get: return land.wounds
+	set(to): land.wounds = to
+var wounds_opened: int:
+	get: return land.wounds_opened
+	set(to): land.wounds_opened = to
 # The aphids on its plants, those who have come to eat them, and those that crawl over the ground to a plant (Aphids).
-var herds: Array[Aphids.Herd] = []
-var hunters: Array[Aphids.Hunter] = []
-var strays: Array[Aphids.Stray] = []
+var herds: Array[Aphids.Herd]:
+	get: return land.herds
+	set(to): land.herds = to
+var hunters: Array[Aphids.Hunter]:
+	get: return land.hunters
+	set(to): land.hunters = to
+var strays: Array[Aphids.Stray]:
+	get: return land.strays
+	set(to): land.strays = to
 # The trees at the edge of the map, or none, and what the "trees" section of data/tuning.json says about them: how far from the bark their
 # leaves reach, in tiles, how much of what may come from a tree lies under one, as a share, and how much of the light they take there.
-var trunks: Array[Trunk] = []
-var crown := 0.0
-var falls_near := 0.0
-var shade := 0.0
+var trunks: Array[Trunk]:
+	get: return land.trunks
+	set(to): land.trunks = to
+var crown: float:
+	get: return land.crown
+	set(to): land.crown = to
+var falls_near: float:
+	get: return land.falls_near
+	set(to): land.falls_near = to
+var shade: float:
+	get: return land.shade
+	set(to): land.shade = to
 # How many leaves fall far from the oak, as a share of the usual.
-var leaves_far := 1.0
+var leaves_far: float:
+	get: return land.leaves_far
+	set(to): land.leaves_far = to
 # Leaves and small sticks, or null if there are none in this game (Litter).
-var litter: Litter
+var litter: Litter:
+	get: return land.litter
+	set(to): land.litter = to
 # The plants that stand here, or null if there are none in this game. And how much more seldom each kind of food comes from nowhere
 # because of them, as a share of the usual, by Crumb.Kind.
-var plants: Plants
-var fewer := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+var plants: Plants:
+	get: return land.plants
+	set(to): land.plants = to
+var fewer: PackedFloat32Array:
+	get: return land.fewer
+	set(to): land.fewer = to
 
 
 # Builds the surface from the "surface" tuning section, with the first of the nest's

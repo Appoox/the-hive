@@ -11,6 +11,9 @@
 # What can be worked out again is left out, because it is large: the outline of the nest, for
 # one, and the ways through it. Each class names that in a constant, NOT_KEPT, and
 # World.take_up_again() works it out.
+#
+# If something moves from one class to another it stays there by its old name, asks the new one, and is named in a constant that begins with KEPT_BY_. Then it is
+# noted only once, and a file from before that still says where it belongs.
 class_name WorldState
 extends RefCounted
 
@@ -29,6 +32,8 @@ static func _classes() -> Dictionary:
 		"World": [World, []],
 		"NestSim": [NestSim, [null]],
 		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],
+		"Land": [Land, []],
+		"Lying": [Lying, []],
 		"FoodSource": [SurfaceSim.FoodSource, []],
 		"EarthField": [EarthField, []],
 		"Obstacle": [Obstacle, [Obstacle.Kind.STONE, Vector2.ZERO, Vector2.ONE, 1.0]],
@@ -176,15 +181,24 @@ class _Notes:
 # that are not kept.
 static func _variables_of(object: Object) -> PackedStringArray:
 	var variables := PackedStringArray()
-	var not_kept: Array = []
-	var script: Script = object.get_script()
-	while script != null:
-		not_kept.append_array(script.get_script_constant_map().get("NOT_KEPT", []))
-		script = script.get_base_script()
+	var not_kept := _named_in(object, "NOT_KEPT") + _named_in(object, "KEPT_BY_")
 	for property in object.get_property_list():
 		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and not property["name"] in not_kept:
 			variables.append(property["name"])
 	return variables
+
+
+# All names in the constants of an object's script, and of those it extends, that are called this or begin with it.
+static func _named_in(object: Object, constant: String) -> Array:
+	var names := []
+	var script: Script = object.get_script()
+	while script != null:
+		var constants := script.get_script_constant_map()
+		for own: String in constants:
+			if own.begins_with(constant):
+				names.append_array(constants[own])
+		script = script.get_base_script()
+	return names
 
 
 # --- Giving it back ---------------------------------------------------------------------------
@@ -223,8 +237,10 @@ static func _whole_of(bytes: PackedByteArray) -> Object:
 		var class_id: String = kept["objects"][i][0]
 		var variables: PackedStringArray = kept["names"][class_id]
 		var known := _variables_of(objects[i])
+		# What another object keeps for it by now, but it had itself when this file was written.
+		var once := _named_in(objects[i], "KEPT_BY_")
 		for k in range(variables.size()):
-			if variables[k] in known:
+			if variables[k] in known or variables[k] in once:
 				_fill(objects[i], variables[k], _made_of(kept["objects"][i][1][k], objects))
 	return objects[0] if not objects.is_empty() else null
 

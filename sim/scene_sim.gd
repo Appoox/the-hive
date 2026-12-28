@@ -15,8 +15,12 @@ extends RefCounted
 enum SceneId { NEST, SURFACE }
 # How far ahead of its middle an ant holds what it carries, in tiles.
 const JAWS_AHEAD := 0.4
+# What Lying keeps for this scene. Until v0.11 a scene had all of it itself, so a colony that was kept then has it here (WorldState).
+const KEPT_BY_LYING: Array[String] = ["loose_crumbs", "loose_kinds", "loose_ages", "loose_yours", "loose_meat", "remains", "pebbles", "pebble_changes", "lumps"]
 
 var id: SceneId
+# What lies about here and is anybody's.
+var lying := Lying.new()
 # Every ant in this scene, in increasing id order. Ants update in this order
 # (DESIGN.md §3.3 step 6), so keeping it sorted keeps the outcome stable.
 var ants: Array[Ant] = []
@@ -30,16 +34,28 @@ var alarm_scent: PheromoneField
 var worm_scent: PheromoneField
 # Crumbs that somebody has put down here on the way, in tiles, the oldest first. The food
 # that lies in sources and in the granary is not among them.
-var loose_crumbs := PackedVector2Array()
+var loose_crumbs: PackedVector2Array:
+	get: return lying.crumbs
+	set(to): lying.crumbs = to
 # What each of them is of (Crumb.Kind).
-var loose_kinds := PackedByteArray()
+var loose_kinds: PackedByteArray:
+	get: return lying.kinds
+	set(to): lying.kinds = to
 # For how long each has lain there, in seconds, and whether the player has put it down (Plants). Only outside that matters.
-var loose_ages := PackedFloat32Array()
-var loose_yours := PackedByteArray()
+var loose_ages: PackedFloat32Array:
+	get: return lying.ages
+	set(to): lying.ages = to
+var loose_yours: PackedByteArray:
+	get: return lying.yours
+	set(to): lying.yours = to
 # The same with pieces of meat.
-var loose_meat := PackedVector2Array()
+var loose_meat: PackedVector2Array:
+	get: return lying.meat
+	set(to): lying.meat = to
 # What has died here and has neither been carried off nor withered, the oldest first.
-var remains: Array[Remains] = []
+var remains: Array[Remains]:
+	get: return lying.remains
+	set(to): lying.remains = to
 # Ants that are stiff from the cold (Snow). They are not among `ants`, because they do nothing.
 var stiff: Array[Ant] = []
 # Ants of other colonies: males that have come for a young queen (Swarming), and workers that hunt one (Founding). Their ids are below -1.
@@ -47,10 +63,16 @@ var strangers: Array[Ant] = []
 # Husks and the like that nobody has any use for (Waste).
 var waste: Array[Waste.Piece] = []
 # Where small stones lie about that ants can lay on a hill (Paving). Goes up whenever one has come or gone.
-var pebbles: Array[Vector2] = []
-var pebble_changes := 0
+var pebbles: Array[Vector2]:
+	get: return lying.pebbles
+	set(to): lying.pebbles = to
+var pebble_changes: int:
+	get: return lying.pebble_changes
+	set(to): lying.pebble_changes = to
 # And where drops of resin lie that somebody has let go of (Resin).
-var lumps: Array[Vector2] = []
+var lumps: Array[Vector2]:
+	get: return lying.lumps
+	set(to): lying.lumps = to
 
 
 func _init(scene_id: SceneId) -> void:
