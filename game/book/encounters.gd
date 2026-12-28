@@ -59,6 +59,10 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 		"soldier":
 			var other := world.other_to_go_on_as()
 			return other != null and other.caste == Ant.Caste.SOLDIER
+		"rivals":
+			return is_outside and surface.others.any(func(other: Ant) -> bool: return other.position.distance_to(at) <= NEAR)
+		"held":
+			return ant.was_held
 		"messenger":
 			return world.messenger().ant_id >= 0 and is_outside and _is_near(world.find_ant(world.messenger().ant_id), ant)
 		"thieves":

@@ -66,7 +66,7 @@ func set_look(look: Dictionary) -> void:
 func go_on(seconds: float) -> void:
 	_wait -= seconds
 	var lids := 0.0
-	for entrance in scene_sim.entrances:
+	for entrance in _holes():
 		lids += entrance.lid * (entrance.id + 1.0)
 	if scene_sim.roof_changes == _changes and lids == _lids and _wait > 0.0:
 		return
@@ -76,11 +76,16 @@ func go_on(seconds: float) -> void:
 	queue_redraw()
 
 
+# From above those of every colony that lives there, and along the cut through a nest only its own.
+func _holes() -> Array[Entrance]:
+	return scene_sim.land.holes if nest == null else scene_sim.entrances
+
+
 func _draw() -> void:
 	_points.clear()
 	_colours.clear()
 	_uvs.clear()
-	for entrance in scene_sim.entrances:
+	for entrance in _holes():
 		if entrance.roof.is_empty() or entrance.is_fallen_in:
 			continue
 		# From the edge of the roof inward, so that each ring lies over the one below it.

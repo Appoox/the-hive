@@ -1,5 +1,5 @@
 # game/buzz.gd
-# What one feels in the hand while one's own ant cuts a plant (Cutting, DESIGN.md §10.11). The jaw of a leaf-cutting ant trembles as it cuts, about
+# What one feels in the hand while one's own ant cuts a plant (Cutting, DESIGN.md §10.11), or is held by a stranger (Brawl). The jaw of a leaf-cutting ant trembles as it cuts, about
 # a thousand times a second, so the phone buzzes softly with every bit that it gets through, and more when something gives way.
 #
 # Android asks for a permission for that, in export_presets.cfg. Without a motor in it nothing happens.
@@ -12,6 +12,9 @@ const GNAWS := Vector2(30.0, 0.4)
 const COMES_OFF := Vector2(45.0, 0.6)
 const BREAKS := Vector2(70.0, 0.8)
 const HITS_GROUND := Vector2(120.0, 1.0)
+# A stranger takes hold of one's ant (Brawl), and one tugs.
+const IS_HELD := Vector2(90.0, 0.7)
+const TUGS := Vector2(22.0, 0.35)
 # From how far one feels a plant fall, in tiles.
 const FELT_FROM := 9.0
 
@@ -36,6 +39,10 @@ func feel(event: SimEvent) -> void:
 			_buzz(GNAWS)
 		SimEvent.Type.LEAF_CUT when is_its_own:
 			_buzz(COMES_OFF)
+		SimEvent.Type.ANT_HELD when is_its_own:
+			_buzz(IS_HELD)
+		SimEvent.Type.ANT_TUGGED when is_its_own:
+			_buzz(TUGS)
 		SimEvent.Type.STEM_BROKE, SimEvent.Type.STEM_LIES:
 			if ant.scene_id == event.scene_id and ant.position.distance_to(event.position) <= FELT_FROM:
 				_buzz(BREAKS if event.type == SimEvent.Type.STEM_BROKE else HITS_GROUND)

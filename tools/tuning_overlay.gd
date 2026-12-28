@@ -626,6 +626,33 @@ const SLIDERS := {
 			["founding", "settled_brood", 0, 12, 1, ""],
 		],
 	},
+	"rivals": {
+		"how strong": [
+			["rivals", "yields_least", 0.1, 3.0, 0.1, "x"],
+			["rivals", "yields_most", 0.1, 3.0, 0.1, "x"],
+		],
+		"meeting": [
+			["rivals", "smelled_from", 0.5, 6.0, 0.1, " tiles"],
+			["rivals", "calls_from", 1.0, 20.0, 1.0, " tiles"],
+			["rivals", "keeps_off", 0.0, 40.0, 1.0, " tiles"],
+		],
+		"daring": [
+			["rivals", "brawls_from", 0.0, 3.0, 0.1, ""],
+			["rivals", "soldier_counts", 0.5, 8.0, 0.5, "x"],
+			["rivals", "bolder_at_home", 0.5, 4.0, 0.1, "x"],
+			["rivals", "runs_below", 0.0, 1.0, 0.05, ""],
+		],
+		"biting": [
+			["rivals", "worker_bite", 0.5, 20.0, 0.5, " a second"],
+			["rivals", "soldier_bite", 0.5, 20.0, 0.5, " a second"],
+			["rivals", "heals_in", 10.0, 600.0, 10.0, " s"],
+		],
+		"being held": [
+			["rivals", "held_speed", 0.05, 1.0, 0.05, "x"],
+			["rivals", "tugs_to_free", 1.0, 30.0, 1.0, ""],
+			["rivals", "dazed_for", 0.0, 10.0, 0.5, " s"],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with

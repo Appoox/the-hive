@@ -15,7 +15,7 @@ const PATH := "user://choice.save"
 # Which signs stand together, by what they are about: dangers, the weather and the year, plants and small animals, and one's own
 # colony. The first two are in one row, and the others in the next.
 const GROUPS: Array[Array] = [
-	[Choice.Of.WORM, Choice.Of.THIEVES], [Choice.Of.RAIN, Choice.Of.NIGHT, Choice.Of.SEASONS],
+	[Choice.Of.WORM, Choice.Of.THIEVES, Choice.Of.RIVALS], [Choice.Of.RAIN, Choice.Of.NIGHT, Choice.Of.SEASONS],
 	[Choice.Of.PLANTS, Choice.Of.TREES, Choice.Of.APHIDS, Choice.Of.LEAVES], [Choice.Of.OLD_AGE, Choice.Of.HUNGRY_QUEEN, Choice.Of.SECOND_NEST]]
 const ROWS := 2
 # In design pixels: how far two signs are apart, two groups, two rows, and how much room there is around a group.

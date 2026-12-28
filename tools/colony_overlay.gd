@@ -207,6 +207,9 @@ func _reading() -> String:
 		"seed %d    %.2f ms a tick    %d fps%s" % [world.world_seed, driver.tick_msec, Engine.get_frames_per_second(),
 			"    only %dx" % roundi(_reached_speed) if _reached_speed < driver.speed * 0.9 else ""],
 	]
+	if driver.kin.rivals != null:
+		var rivals := driver.kin.rivals
+		lines.append("rivals: %d ants    strength %d of 10    fallen: %d of yours, %d of theirs" % [rivals.world.living_ants().size(), roundi(rivals.luck * 10.0), rivals.brawl.lost[0], rivals.brawl.lost[1]])
 	return "\n".join(lines)
 
 

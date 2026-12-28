@@ -18,7 +18,7 @@ const WIDTH := 258.0
 const WORDS: Dictionary[Choice.Of, String] = {
 	Choice.Of.WORM: "Worm", Choice.Of.THIEVES: "Thief ants", Choice.Of.RAIN: "Rain", Choice.Of.NIGHT: "Night", Choice.Of.SEASONS: "Seasons",
 	Choice.Of.PLANTS: "Plants", Choice.Of.TREES: "Trees", Choice.Of.APHIDS: "Aphids", Choice.Of.LEAVES: "Leaves", Choice.Of.OLD_AGE: "Old age",
-	Choice.Of.HUNGRY_QUEEN: "Hungry queen", Choice.Of.SECOND_NEST: "Second nest"}
+	Choice.Of.HUNGRY_QUEEN: "Hungry queen", Choice.Of.SECOND_NEST: "Second nest", Choice.Of.RIVALS: "Rivals"}
 # How long it takes to light up or to go dark, in seconds, and how dark it is then.
 const TURNS_IN := 0.18
 const DARK := Color(0.4, 0.38, 0.36, 0.5)
@@ -30,6 +30,8 @@ const BARK_COLOUR := Color(0.42, 0.29, 0.19)
 const CROWN_COLOUR := Color(0.36, 0.56, 0.24)
 const PINE_COLOUR := Color(0.2, 0.42, 0.29)
 const OLD_COLOUR := Color(0.78, 0.76, 0.72)
+# The haze of an ant that smells wrong, plainer than on the ground.
+const RIVAL_COLOUR := Color(0.66, 0.3, 0.98, 0.62)
 
 var of := Choice.Of.WORM
 # Whether it is in the game.
@@ -131,6 +133,8 @@ func _draw_picture() -> void:
 			_draw_hungry_queen()
 		Choice.Of.SECOND_NEST:
 			_draw_second_nest()
+		Choice.Of.RIVALS:
+			_draw_rivals()
 
 
 # It winds, gets thicker toward its head, and flicks its tongue.
@@ -233,6 +237,17 @@ func _draw_hungry_queen() -> void:
 	_picture.draw_set_transform_matrix(Transform2D.IDENTITY)
 	for i in range(10):
 		_picture.draw_arc(Vector2(34.0, -29.0), 11.0, TAU * i / 10.0, TAU * (i + 0.55) / 10.0, 5, TEXT_COLOUR, 3.0, true)
+
+
+# Two ants of the same kind, jaw to jaw. Around one of them there is a haze.
+func _draw_rivals() -> void:
+	var ahead := Vector2.from_angle(-PI / 5.0)
+	for puff: Vector3 in [Vector3(26.0, 0.0, 28.0), Vector3(14.0, -9.0, 20.0), Vector3(38.0, 9.0, 21.0), Vector3(33.0, -11.0, 18.0), Vector3(17.0, 11.0, 19.0)]:
+		var middle := ahead * puff.x + ahead.orthogonal() * puff.y
+		_picture.draw_texture_rect(HazeTexture.get_texture(), Rect2(middle - Vector2.ONE * puff.z, Vector2.ONE * puff.z * 2.0), false, RIVAL_COLOUR)
+	_ant = AntShape.sign_from_above(58.0)
+	_picture.draw_mesh(_ant, null, Transform2D(ahead.angle(), -ahead * 25.0), TEXT_COLOUR)
+	_picture.draw_mesh(_ant, null, Transform2D(ahead.angle() + PI, ahead * 25.0), TEXT_COLOUR)
 
 
 # Two nests from the side, and the way that a young queen flies from one to the other.

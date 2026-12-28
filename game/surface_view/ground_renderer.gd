@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 	_take_puddles(delta)
 	# An entrance may have been opened or dug wider.
 	var now: Array[Vector3] = []
-	for entrance: Entrance in scene_sim.entrances.slice(0, MOST_ENTRANCES):
+	for entrance: Entrance in scene_sim.land.holes.slice(0, MOST_ENTRANCES):
 		if not entrance.is_fallen_in:
 			# One that is falling in gets narrower.
 			now.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius * (1.0 - 0.45 * snappedf(entrance.fallen, 0.05))) * tile_render_size)

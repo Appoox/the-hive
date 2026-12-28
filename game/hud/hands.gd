@@ -6,12 +6,12 @@
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK, REST }
-# How the hand moves: along with a finger on the glass, straight or in an arc, a tap, or a finger that stays.
-enum Motion { SLIDE, TAP, HOLD, ARC }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK, REST, TUG }
+# How the hand moves: along with a finger on the glass, straight or in an arc, a tap, a finger that stays, or one that rubs to and fro.
+enum Motion { SLIDE, TAP, HOLD, ARC, RUB }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG, Lesson.REST]
+const ORDER: Array[Lesson] = [Lesson.TUG, Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG, Lesson.REST]
 # What the large button can do besides, and what is not easy to guess: for each of these a hand shows once that it can be pressed (since v0.11). Those lessons have a number of
 # their own, which begins here, and are remembered by the name of the deed.
 const DEEDS: Array[Handling.Deed] = [Handling.Deed.RAISE_QUEEN, Handling.Deed.FOUND_STORE, Handling.Deed.FOUND_NURSERY, Handling.Deed.PUT_DOWN_LARVA, Handling.Deed.TAKE_LARVA,
@@ -43,6 +43,11 @@ const DIGS := 170.0
 # The arc that it draws on a leaf: how large, in design pixels, and how far round, in radians.
 const ARC_RADIUS := 95.0
 const ARC_TURNS := PI * 1.1
+# To get loose from a stranger (Brawl) it rubs so far to and fro, in design pixels, and so often in a round. There is no time to wait for it, so it comes at once.
+const RUBS := 130.0
+const RUBS_OFTEN := 3.0
+# One has understood it after so many tugs.
+const TUGGED_OFTEN := 5
 # Walking has been done once the thumb has steered for so long, in seconds, and dragging an insect too.
 const WALKED_FOR := 0.8
 # The hand, with the tip of its finger at the origin, as pieces with two round ends: from, to and
@@ -76,6 +81,7 @@ var _played_for := 0.0
 var _steered_for := 0.0
 var _pulled_for := 0.0
 var _was_held := false
+var _tugged := 0
 
 
 func _ready() -> void:
@@ -131,7 +137,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if _lesson < 0:
 		return
-	_useful_for += delta
+	_useful_for += delta if _lesson != Lesson.TUG else COMES_AFTER
 	if _useful_for >= COMES_AFTER:
 		_shown_for += delta
 		queue_redraw()
@@ -184,6 +190,10 @@ func _hear(events: Array[SimEvent]) -> void:
 			_learn(Lesson.CLOSE)
 		elif event.type == SimEvent.Type.GROUND_BROKEN:
 			_learn(Lesson.BREAK)
+		elif event.type == SimEvent.Type.ANT_TUGGED:
+			_tugged += 1
+			if _tugged >= TUGGED_OFTEN:
+				_learn(Lesson.TUG)
 
 
 func _next_lesson() -> int:
@@ -205,6 +215,8 @@ func _is_useful(lesson: Lesson) -> bool:
 	var is_worm_about := world.raids().is_about() and not worm.is_in_ground() and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING
 	var deed := world.deed()
 	match lesson:
+		Lesson.TUG:
+			return ant.was_held
 		Lesson.WALK:
 			return driver.input.move == Vector2.ZERO
 		Lesson.TAKE:
@@ -251,6 +263,10 @@ func _draw() -> void:
 	var from := Vector2.ZERO
 	var way := Vector2.ZERO
 	match _lesson:
+		Lesson.TUG:
+			motion = Motion.RUB
+			from = size * WALKS_AT
+			way = Vector2.RIGHT * RUBS
 		Lesson.WALK:
 			motion = Motion.SLIDE
 			from = size * WALKS_AT
@@ -307,10 +323,12 @@ func _draw_round(at: float, motion: Motion, from: Vector2, way: Vector2) -> void
 	var is_down := at >= LANDS and at < lifts
 	var gone := smoothstep(LANDS + 0.1, ARRIVES, at)
 	var tip := from + way * gone if motion != Motion.ARC else _on_arc(from, gone)
+	if motion == Motion.RUB:
+		tip = from + way * (0.5 - 0.5 * cos(gone * TAU * RUBS_OFTEN))
 	# It comes down onto the glass, and goes up from it again.
 	var above := 26.0 * (1.0 - smoothstep(LANDS - 0.2, LANDS, at) + smoothstep(lifts, lifts + 0.2, at))
-	if motion == Motion.SLIDE and at >= LANDS:
-		_draw_capsule(from, tip, 11.0, Color(TouchControl.TEXT_COLOUR, 0.4 * opacity))
+	if (motion == Motion.SLIDE or motion == Motion.RUB) and at >= LANDS:
+		_draw_capsule(from, tip if motion == Motion.SLIDE else from + way, 11.0, Color(TouchControl.TEXT_COLOUR, 0.4 * opacity))
 	if motion == Motion.ARC and gone > 0.02:
 		var trail := PackedVector2Array()
 		for i in range(25):

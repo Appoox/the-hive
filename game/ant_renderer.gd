@@ -115,6 +115,17 @@ const MALE_SMALLER := 0.8
 # Her wings where she has thrown them off, as [where, which way, how long], and the lumps around the hole that she breaks open.
 const FALLEN_WINGS: Array[Array] = [[Vector2(-0.1, 0.34), 0.7, 0.98], [Vector2(-0.35, -0.26), -2.2, 0.98], [Vector2(-0.55, 0.3), 2.5, 0.72], [Vector2(0.12, -0.34), -0.5, 0.72]]
 const LOOSE_LUMPS := 40
+# STRANGERS. The haze around an ant that smells wrong: so many puffs, how large, how far they get from its middle, along it and across, in body lengths, how fast they
+# drift, and in how many seconds it is there.
+const HAZE_PUFFS := 5
+const HAZE_RADIUS := 0.62
+const HAZE_REACHES := Vector2(0.42, 0.26)
+const HAZE_DRIFTS := 0.9
+const HAZE_COMES_IN := 0.25
+# Ants that have hold of each other shake and swing about: so far, in tiles, and in radians, and how fast, in radians a second.
+const WRESTLES_FAR := 0.055
+const WRESTLES_TURNED := 0.16
+const WRESTLES_FAST := Vector2(23.0, 17.0)
 # How far she bends down behind to lay an egg, in radians, and for how long, in seconds.
 const DIP := 0.3
 const DIPS_FOR := 0.7
@@ -229,6 +240,11 @@ var kin_colour := Color.WHITE
 # What young queens have something of, and what ants of other colonies look like (Founding).
 var queen_colour := Color.BLACK
 var stranger_colour := Color.BLACK
+# The same scene as another colony has it that lives on the same land, or null: its ants are drawn as well (Rivals). They are as black as yours, but there is a haze of this
+# colour around those that the player's ant can smell, which is from so close, in tiles.
+var others: SceneSim
+var haze_colour := Color.MAGENTA
+var smelled_from := 0.0
 var loose_earth_colour := Color.BLACK
 # How often the front feet of an ant go round that goes on digging, in rounds a second.
 # Another export.
@@ -261,6 +277,8 @@ class Gait:
 	var pose: AntPose
 	# How round it is as drawn (Fat), from 0 to 1, or -1 before the first time.
 	var fat := -1.0
+	# How plain it is that it smells wrong, from 0 to 1.
+	var strange := 0.0
 	# Which way it faces as drawn: from 0, along the outline, to PI, against it.
 	var yaw := 0.0
 	# How far it has walked, in tiles, with the steps that it makes when it turns. And how long
@@ -356,6 +374,7 @@ class DrawnAnt:
 	var is_dark := false
 	# How far it swings to its side, in radians.
 	var sways := 0.0
+	var strange := 0.0  # How much haze there is around it.
 
 	func _init(ant_pose: AntPose, ant_look: Vector3i, in_its_jaws: Ant.Carried, is_possessed: bool) -> void:
 		pose = ant_pose
@@ -393,12 +412,16 @@ func _process(delta: float) -> void:
 	var gaits: Dictionary[int, Gait] = {}
 	var view := _view().grow(OUT_OF_VIEW)
 	# Those of other colonies first, so that they are below the player's in a crowd.
-	for ant in scene_sim.strangers + scene_sim.ants:
+	var yours := driver.possessed_ant()
+	for ant in scene_sim.strangers + (others.ants if others != null else [] as Array[Ant]) + scene_sim.ants:
 		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
 		if shows != Shows.ALL and (ant.altitude > 0.0 or (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant)))) != (shows == Shows.UP):
 			continue
 		var pose := driver.drawn_pose(ant)
+		if ant.was_held or (ant.is_biting and ant.foe_id >= 0):
+			pose.position += Vector2(sin(_seconds * WRESTLES_FAST.x + ant.id), cos(_seconds * WRESTLES_FAST.y + ant.id * 1.7)) * WRESTLES_FAR
+			pose.bearing += sin(_seconds * WRESTLES_FAST.y + ant.id * 2.3) * WRESTLES_TURNED
 		var drop := _step_up_to_the_other(ant, pose)
 		if ant.afloat:
 			pose.position.y += WaterRenderer.bobs(pose.position.x, _seconds)
@@ -432,6 +455,10 @@ func _process(delta: float) -> void:
 			drawn.perched = _ease_over(gait, pose, delta)
 		drawn.is_calling = ant.state == Ant.State.CALLING and not drawn.is_marked
 		drawn.tint = _tint(ant)
+		if ant.id >= World.FIRST_OF_GUESTS:
+			var is_smelled := yours != null and yours.scene_id == scene_sim.id and yours.altitude <= 0.0 and yours.position.distance_to(ant.position) <= smelled_from
+			gait.strange = move_toward(gait.strange, 1.0 if is_smelled else 0.0, delta / HAZE_COMES_IN)
+			drawn.strange = gait.strange
 		drawn.load_share = smoothstep(TAKES_IN.x, TAKES_IN.y, gait.carried_for)
 		if ant.carried == Ant.Carried.SPOIL:
 			drawn.clay_share = Clay.share_of(ant)
@@ -458,9 +485,9 @@ func _process(delta: float) -> void:
 		drawn.size = _size_of(ant)
 		if drawn.is_marked:
 			marked = drawn
-			# The more a soldier is hurt, the more its edge has the colour of alarm. It has no other bar.
+			# The more it is hurt, by the worm or by strangers, the more its edge has the colour of alarm. It has no other bar.
 			var full := driver.world.raids().soldier_health
-			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste == Ant.Caste.SOLDIER else mark_colour
+			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste != Ant.Caste.WINGED else mark_colour
 			if driver.world.founding != null and ant.caste == Ant.Caste.WINGED:
 				drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - driver.world.founding.health, 0.0, 1.0))
 			drawn.mark.a *= lerpf(1.0, FAINT_MARK, driver.world.eating().faintness(ant))
@@ -606,7 +633,7 @@ func _draw_all() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and scene_sim.waste.is_empty() and driver.world.founding == null):
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and (others == null or others.stiff.is_empty()) and scene_sim.waste.is_empty() and driver.world.founding == null):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
@@ -636,6 +663,10 @@ func _draw_all() -> void:
 			if view.grow(body_length).has_point(drawn.pose.position) and drawn.pose.altitude <= 0.0 and not drawn.pose.is_up:
 				_place(drawn, zoom)
 				_draw_shadow(drawn, length_px, zoom)
+	for drawn in _drawn:
+		if drawn.strange > 0.0:
+			_place(drawn, zoom)
+			_draw_haze(drawn, length_px)
 	for drawn in _drawn:
 		if not view.grow(body_length).has_point(drawn.pose.position):
 			continue
@@ -722,6 +753,8 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 		if drawn.is_winged:
 			_draw_winged(drawn, length_px * drawn.size, edge_px, zoom)
 			continue
+		if drawn.strange > 0.0:
+			_draw_haze(drawn, length_px)
 		if drawn.is_marked:
 			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
 		_shape.draw_from(self, drawn.look, drawn.seen, tint)
@@ -733,6 +766,15 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			_draw_load(drawn, length_px, edge_px)
 		elif drawn.meal > 0.0:
 			_draw_meal(drawn, length_px)
+
+
+# What an ant that smells wrong gives off, for whoever is close enough to smell it: puffs that drift around it, slowly and never twice the same way.
+func _draw_haze(drawn: DrawnAnt, length_px: float) -> void:
+	for i in range(HAZE_PUFFS):
+		var turn := _seconds * HAZE_DRIFTS * (1.0 + 0.17 * i) + drawn.number * 1.7 + i * 2.4
+		var middle := Vector2(cos(turn) * HAZE_REACHES.x, sin(turn * 1.3 + i) * HAZE_REACHES.y) * length_px
+		var half := length_px * HAZE_RADIUS * (1.0 + 0.2 * sin(turn * 0.7 + i))
+		draw_texture_rect(HazeTexture.get_texture(), Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0), false, Color(haze_colour, haze_colour.a * drawn.strange))
 
 
 # How an ant up on a plant is turned in space, and where it is. Where it goes over to another leaf, or round to the other side of one, that takes
@@ -870,7 +912,7 @@ func _draw_dead(piece: Waste.Piece, is_from_above: bool, there: Transform2D) -> 
 func _draw_the_stiff(zoom: float, length_px: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
-	for ant in scene_sim.stiff:
+	for ant in scene_sim.stiff + (others.stiff if others != null else [] as Array[Ant]):
 		if not view.has_point(ant.position):
 			continue
 		var trembles := sin(_seconds * 61.0 + ant.id) * 0.035 if ant.wakes_for > 0.0 else 0.0

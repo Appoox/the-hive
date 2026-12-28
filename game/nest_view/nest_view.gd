@@ -155,6 +155,8 @@ const KEEPS_EVERY := 60.0
 @export var kin_colour := Color(1.0, 0.72, 0.3)
 # Workers of other colonies, which hunt a young queen on the ground.
 @export var stranger_colour := Color(0.42, 0.13, 0.06)
+# The haze around an ant of another colony, close by, and the trails of that colony, while scent is shown plainly.
+@export var rival_colour := Color(0.62, 0.2, 0.95, 0.3)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
@@ -212,6 +214,9 @@ var _pebbles_on_cut: PebbleRenderer
 var _roof_renderer: RoofRenderer
 var _roofs_on_cut: RoofRenderer
 var _scent_overlays: Array[ScentOverlay] = []
+var _rival_scent: ScentOverlay
+# Whether a new colony begins with a small nest. Rivals begin as yours does.
+var _is_small := false
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
 var _worm_smell_renderer: WormSmellRenderer
@@ -464,6 +469,7 @@ func _nest_extent() -> Rect2:
 
 # Begins another colony in place of the old one.
 func _begin_anew(is_small: bool, whats_in: Choice = null) -> void:
+	_is_small = is_small
 	var tuning := _load_json(TUNING_PATH)
 	# The nest that is behind the signs is the one that you get, unless somebody lives there.
 	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.world.world_seed
@@ -553,6 +559,7 @@ func _show_other_nest() -> void:
 func _clear() -> void:
 	_layers.clear()
 	_scent_overlays.clear()
+	_rival_scent = null
 	_alarm_overlays.clear()
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
@@ -586,7 +593,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in
 	_buzz = Buzz.new()
 	_buzz.driver = _driver
 	add_child(_driver)
-	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning, whats_in)):
+	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning, whats_in, _is_small)):
 		return  # The World has already reported why.
 	terrain = _driver.world.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
@@ -1155,6 +1162,8 @@ func _place_thumb_buttons() -> void:
 
 
 func _show_scent_plainly(is_plain: bool) -> void:
+	if _rival_scent != null:
+		_rival_scent.is_plain = is_plain
 	for overlay in _scent_overlays + _alarm_overlays + _worm_scent_overlays:
 		overlay.is_plain = is_plain
 
@@ -1255,6 +1264,8 @@ func _build_surface() -> void:
 	_ground_renderer.load_colour = heap_colour.lightened(0.12)
 	layer.add_child(_ground_renderer)
 	_add_scent(layer, surface)
+	if _driver.rivals() != null:
+		_add_rival_scent(layer)
 	_add_alarm(layer, surface)
 	_add_worm_scent(layer, surface)
 	_glow_renderer = GlowRenderer.new()
@@ -1333,6 +1344,8 @@ func _build_surface() -> void:
 	_snippet_renderer.tile_render_size = _tile_size
 	layer.add_child(_snippet_renderer)
 	_add_waste(layer, surface)
+	if _driver.rivals() != null:
+		_add_waste(layer, _driver.rivals().world.surface, _driver.rivals().world)
 	_add_finds(layer, surface)
 	_fall_renderer = FallRenderer.new()
 	_fall_renderer.driver = _driver
@@ -1428,6 +1441,14 @@ func _add_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	return overlay
 
 
+# The trails of the other colony. One sees them only while scent is shown plainly.
+func _add_rival_scent(layer: Node2D) -> void:
+	_rival_scent = _add_scent(layer, _driver.rivals().world.surface)
+	_scent_overlays.erase(_rival_scent)
+	var plain := Color(rival_colour, 1.0)
+	_rival_scent.set_look({"wisp_colour": plain, "weak_colour": plain.lightened(0.35), "strong_colour": plain})
+
+
 func _add_alarm(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	var overlay := ScentOverlay.new()
 	overlay.driver = _driver
@@ -1479,10 +1500,10 @@ func _add_finds(layer: Node2D, scene_sim: SceneSim) -> void:
 	layer.add_child(renderer)
 
 
-func _add_waste(layer: Node2D, scene_sim: SceneSim) -> void:
+func _add_waste(layer: Node2D, scene_sim: SceneSim, world: World = null) -> void:
 	var renderer := WasteRenderer.new()
 	renderer.scene_sim = scene_sim
-	renderer.world = _driver.world
+	renderer.world = world if world != null else _driver.world
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 
@@ -1525,6 +1546,9 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.kin_colour = kin_colour
 	renderer.queen_colour = queen_colour
 	renderer.stranger_colour = stranger_colour
+	if _driver.rivals() != null and scene_sim == _driver.world.surface:
+		renderer.others = _driver.rivals().world.surface
+	renderer.haze_colour = rival_colour
 	renderer.loose_earth_colour = heap_colour
 	renderer.rakes_per_second = rakes_per_second
 	layer.add_child(renderer)
@@ -1573,6 +1597,9 @@ func _use_tuning(tuning: Dictionary) -> void:
 	for overlay in _scent_overlays:
 		overlay.wisp_opacity = float(presentation["scent_wisp_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
+	if _rival_scent != null:
+		_rival_scent.wisp_opacity = 0.0
+		_rival_scent.plain_opacity = float(presentation["scent_heatmap_opacity"])
 	for overlay in _alarm_overlays:
 		overlay.wisp_opacity = float(presentation["alarm_wisp_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
@@ -1587,6 +1614,8 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_night_renderer.opacity = float(presentation["night_opacity"])
 	_buzz.strength = float(presentation["buzz"])
 	_rest_speed = maxi(roundi(float(presentation["rest_speed"])), 1)
+	for renderer: AntRenderer in _ant_renderers.values() + [_climber_renderer]:
+		renderer.smelled_from = float(tuning.get("rivals", {}).get("smelled_from", 0.0))
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:

@@ -20,6 +20,8 @@
     {"id": "soldier", "text": "Beside a soldier the smaller button lets you go on as that one. A soldier bites the worm while you hold the large button."},
     {"id": "messenger", "text": "This ant has come to fetch you, because there is danger at home. Run after her."},
     {"id": "thieves", "text": "Thief ants steal larvae through a tiny tunnel. Run at them so that they drop them, and close their hole with the button."},
+    {"id": "rivals", "text": "Another colony lives far out on your land. Its ants look like yours: only close by you smell that they are strangers."},
+    {"id": "held", "text": "When a stranger has hold of you, rub your thumb to and fro to get loose. Hold the button to bite back."},
     {"id": "faint", "text": "When your ant gets pale it is hungry and slow. Take it to food, or home to the heap: it eats by itself."},
     {"id": "fresh", "text": "Berries, mushrooms and bread fill an ant more, but go bad after some minutes. Seeds and nuts keep."},
     {"id": "buried", "text": "There are seeds in the ground too. Dig toward them and take them."},

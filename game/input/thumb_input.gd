@@ -14,6 +14,8 @@
 # - Strokes into a stem or a twig gnaw at it. But a thumb that stays out there instead of coming back wants to get round it, and steers.
 # - On a leaf a thumb that sets off in an arc cuts: the ant turns with it.
 #
+# And while strangers have hold of the ant (Brawl) the thumb still steers, but each time that it is jerked to or fro the ant tugs as well, to get loose.
+#
 # Which one is settled once and then kept until the thumb lifts. So a drag brought back to
 # its centre stops the ant without starting a dig, and a thumb that strays while it rubs
 # does not make the ant run off.
@@ -95,6 +97,9 @@ var _arc_length := 0.0
 var _arc_turned := 0.0
 var _stroke_from := Vector2.ZERO
 var _is_stroke_made := false
+# Where on the screen the last jerk ended or the next one begins, and which way that went, or zero before the first.
+var _jerk_from := Vector2.ZERO
+var _jerk_way := Vector2.ZERO
 
 
 # The thumb that has been steering stays down while everything that is shown is built anew (NestView._show_other_nest). This one goes on where that one was.
@@ -172,6 +177,8 @@ func _land(pointer: int, at: Vector2) -> void:
 	_arc_way = INF
 	_arc_length = 0.0
 	_arc_turned = 0.0
+	_jerk_from = at
+	_jerk_way = Vector2.ZERO
 	landed.emit(at)
 	_tell_driver()
 
@@ -191,6 +198,7 @@ func _move(pointer: int, to: Vector2) -> void:
 		_go_on_stroking(to)
 	if _gesture in [Gesture.LANDED, Gesture.DRAG, Gesture.ARC]:
 		_may_draw_arc(to)
+	_may_jerk(to)
 	_tell_driver()
 
 
@@ -213,7 +221,7 @@ func _is_into_ground(drag: Vector2) -> bool:
 	if _is_stroking() and absf(_aim.angle_to(drag)) <= SAME_WAY:
 		return true
 	var ant := driver.possessed_ant()
-	if ant == null:
+	if ant == null or ant.was_held:
 		return false
 	if ant.plant_id >= 0:
 		var into := driver.world.cutting().way_to_gnaw(ant, driver.world)
@@ -253,6 +261,22 @@ func _go_on_stroking(to: Vector2) -> void:
 		_stroke_from = to  # It is still coming back.
 	elif to.distance_to(_stroke_from) >= stroke_length:
 		_make_stroke(to)
+
+
+# A stroke any way at all while the ant is held. The next one has to go back again, or a long one would be many.
+func _may_jerk(to: Vector2) -> void:
+	var ant := driver.possessed_ant()
+	if ant == null or not ant.was_held:
+		_jerk_from = to
+		_jerk_way = Vector2.ZERO
+		return
+	var way := to - _jerk_from
+	if way.dot(_jerk_way) > 0.0:
+		_jerk_from = to
+	elif way.length() >= stroke_length:
+		_jerk_way = way.normalized()
+		_jerk_from = to
+		driver.tug()
 
 
 func _is_on_plant() -> bool:

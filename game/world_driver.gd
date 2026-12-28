@@ -55,6 +55,7 @@ var _is_queen_due := false
 var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
+var _tugs := 0
 # And how far it has gone round in an arc on a leaf, in radians.
 var _arc := 0.0
 # Whether the world ticks at all. False when the engine's physics tick rate is
@@ -95,8 +96,13 @@ var _is_held := false
 # sim knows nothing of the engine.
 #
 # `whats_in` is what the player has chosen to be in this game (Choice), or null for everything.
-func start(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> bool:
-	return _run(Kin.of(World.from_dict(nest_map, tuning, whats_in), tuning))
+func start(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, is_small := false) -> bool:
+	return _run(Kin.begin(nest_map, tuning, whats_in, is_small))
+
+
+# The other colony on the land where the player is, or null.
+func rivals() -> Rivals:
+	return kin.rivals if kin != null and kin.here == 0 else null
 
 
 # Goes on with a family that was kept (ColonyFile), with the numbers of today's tuning.json.
@@ -154,6 +160,11 @@ func stroke() -> void:
 	_strokes += 1
 
 
+# It has been jerked to or fro while strangers have hold of the ant.
+func tug() -> void:
+	_tugs += 1
+
+
 # It has gone so much further round on a leaf, in radians.
 func arc(turned: float) -> void:
 	_arc += turned
@@ -196,6 +207,8 @@ func _next_input() -> TickInput:
 	next.is_away = input.is_away
 	next.strokes = input.strokes if input.strokes == TickInput.STEADILY else _strokes
 	_strokes = 0
+	next.tugs = _tugs
+	_tugs = 0
 	next.arc = _arc
 	_arc = 0.0
 	next.act = _is_acting or _has_acted
@@ -261,6 +274,9 @@ func _physics_process(_delta: float) -> void:
 			for ant in scene_sim.ants:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 			for ant in scene_sim.strangers:
+				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
+		if kin.rivals != null and kin.here == 0:
+			for ant in kin.rivals.world.surface.ants:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 	_previous_poses = poses
 	_is_held = false
