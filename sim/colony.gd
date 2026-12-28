@@ -19,6 +19,8 @@ const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_de
 
 # A larva that becomes a queen eats so many times as much.
 const ROYAL_EATS := 3.0
+# A larva that is not to pupate yet stays so many seconds before that.
+const LAST_MOMENT := 0.5
 # Where eggs cost meat, the queen lays as fast as she can when the ants are no hungrier than the first of
 # these on average, and not at all from the second on. And there has to be food at home for all of
 # them for so long, in seconds.
@@ -65,8 +67,12 @@ class Larva:
 	var grows_for := 0.0
 	# How much faster it grows where it lies because that is warm, as a share (Roof).
 	var warmth := 0.0
-	# Whether it becomes a queen. Then it eats more.
+	# Whether it becomes a queen. Then it eats more, unless the player has raised it.
 	var is_royal := false
+	# How many whole pieces of meat the player has given it, and for how much longer it does not pupate yet, so that there is time to fetch the next, in seconds
+	# (Rearing).
+	var pieces := 0
+	var digests := 0.0
 	# For how long it has gone hungry in all, in seconds, if a young queen raises it (Founding).
 	var went_without := 0.0
 
@@ -408,7 +414,18 @@ func feed_meat(eaters: Array[Larva], amount: float) -> float:
 
 # How much meat a larva eats in a second.
 func _meat_ration(larva: Larva) -> float:
-	return (ROYAL_EATS if larva.is_royal else 1.0) * meat_per_larva * _food_per_crumb / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+	return _eats(larva) * meat_per_larva * _food_per_crumb / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+
+
+# How many times as much as others it eats. One that the player has raised to be a queen has had that already.
+func _eats(larva: Larva) -> float:
+	return ROYAL_EATS if larva != null and larva.is_royal and larva.pieces == 0 else 1.0
+
+
+# It has got all that it can eat now, of meat.
+func fill_up(larva: Larva) -> void:
+	larva.fed_for = _fed_lasts
+	larva.grows_for = _fed_lasts
 
 
 # How much food fills a larva that has nothing left.
@@ -418,7 +435,7 @@ func meal_of(larva: Larva) -> float:
 
 # How much a larva eats in a second.
 func _ration(larva: Larva = null) -> float:
-	return (ROYAL_EATS if larva != null and larva.is_royal else 1.0) * _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
+	return _eats(larva) * _food_per_larva / (_larva_maturation_time * maxf(1.0 - _egg_share - _pupa_share, 0.05))
 
 
 # One tick in the life of a larva that a young queen raises on what her own body gives (Founding). It is an egg, a larva and a pupa for so many seconds
@@ -600,6 +617,9 @@ func _feed_larvae(dt: float) -> void:
 			larva.hunger = maxf(larva.hunger - dt, 0.0)
 		else:
 			larva.hunger += dt
+		if larva.digests > 0.0:
+			larva.digests -= dt
+			larva.growth = minf(larva.growth, (1.0 - _pupa_share) * _larva_maturation_time - LAST_MOMENT)
 	if eaters.is_empty():
 		return
 	var ration := _ration() * dt

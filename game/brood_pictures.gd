@@ -54,12 +54,13 @@ class Look:
 	var frost := 0.0
 
 
-	static func of(larva: Colony.Larva, colony: Colony) -> Look:
+	# `fattened` is how much of what makes it a queen it has had already, from 0 to 1 (Rearing).
+	static func of(larva: Colony.Larva, colony: Colony, fattened := 0.0) -> Look:
 		var look := Look.new()
 		look.number = larva.id
 		look.stage = colony.stage_of(larva)
 		look.size = colony.size_share(larva)
-		look.half = lerpf(SMALLEST, LARGEST, look.size) * (lerpf(1.0, ROYAL_LARGER, look.size) if larva.is_royal else 1.0)
+		look.half = lerpf(SMALLEST, LARGEST, look.size) * lerpf(1.0, ROYAL_LARGER, look.size * (1.0 if larva.is_royal and larva.pieces == 0 else fattened))
 		look.pupa_share = colony.pupa_share(larva)
 		look.hunger = colony.hunger_share(larva)
 		look.fed = 1.0 - smoothstep(0.0, 0.5, look.hunger)

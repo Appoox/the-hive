@@ -400,7 +400,7 @@ func _process(delta: float) -> void:
 		gaits[ant.id] = gait
 		var drawn := DrawnAnt.new(pose, _look(gait, ant), ant.carried, ant.id == driver.world.possessed_id)
 		if ant.carried == Ant.Carried.LARVA:
-			drawn.brood = BroodPictures.Look.of(ant.larva, driver.world.colony)
+			drawn.brood = BroodPictures.Look.of(ant.larva, driver.world.colony, driver.world.rearing().share_of(ant.larva))
 		drawn.wet = ant.wet if drawn.is_marked else 0.0
 		drawn.kind = ant.meal_kind if ant.meal_left > 0.0 else ant.load_kind as int
 		drawn.number = ant.id

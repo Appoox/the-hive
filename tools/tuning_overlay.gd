@@ -274,6 +274,11 @@ const SLIDERS := {
 			["queen", "sees_worm_from", 0.0, 12.0, 0.5, " tiles"],
 			["queen", "sees_crumb_from", 0.0, 10.0, 0.5, " tiles"],
 		],
+		"raise a queen": [
+			["rearing", "pieces", 1, 20, 1, ""],
+			["rearing", "piece_lasts", 10.0, 300.0, 10.0, " s"],
+			["rearing", "larger_by", 0.0, 0.2, 0.01, ""],
+		],
 		"chambers": [
 			["hoarding", "tips_from", 1, 10, 1, ""],
 			["hoarding", "likes_top", 0.0, 100.0, 5.0, ""],

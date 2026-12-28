@@ -143,6 +143,8 @@ func _read() -> void:
 		var stray := Aphids.stray_near(ant.position, driver.world.surface, driver.world.handling().take_reach) if ant.scene_id == SceneSim.SceneId.SURFACE else null
 		is_dark = herd.is_dark if herd != null else (stray.is_dark if stray != null else false)
 	var laid := driver.world.handling().laid_here(deed, ant, driver.world)
+	if deed == Handling.Deed.RAISE_QUEEN:
+		laid = driver.world.rearing().larva_for(ant, driver.world).pieces
 	var taker := driver.world.sharing().taker_for(ant, driver.world) if deed == Handling.Deed.GIVE_SIP else Sharing.Taker.NOBODY
 	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark and laid == _laid) or _is_held:
 		return
@@ -214,6 +216,8 @@ func _draw() -> void:
 			else:
 				_draw_larva(middle - Vector2(0.0, 22.0))
 				_draw_arrow(middle + Vector2(0.0, 30.0), 1.0)
+		Handling.Deed.RAISE_QUEEN:
+			_draw_rearing(middle)
 		Handling.Deed.CLOSE_GALLERY:
 			_draw_plug(middle)
 			_draw_thief(middle)
@@ -392,6 +396,21 @@ func _draw_laid_larvae(middle: Vector2) -> void:
 	_draw_arrow(middle - Vector2(0.0, 4.0), 1.0)
 	for i in range(_wanted()):
 		_draw_larva(middle + Vector2((i - (_wanted() - 1) / 2.0) * LAID_APART, 38.0), 0.62, Color(larva_colour, 1.0 if i < _laid else 0.34))
+
+
+# A larva, what becomes of it, and how many pieces of meat that takes. Those that it has had already are bright, and the more there are the better one sees the queen.
+func _draw_rearing(middle: Vector2) -> void:
+	var needed := int(driver.world.rearing().pieces)
+	_draw_larva(middle + Vector2(-38.0, -20.0), 0.8)
+	_draw_arrow_ahead(middle + Vector2(-2.0, -20.0))
+	_signs.draw_young_queen(self, middle + Vector2(36.0, -18.0), 44.0, Color(TEXT_COLOUR, lerpf(0.4, 1.0, _laid / float(needed))), lerpf(0.3, 0.9, _laid / float(needed)))
+	for i in range(needed):
+		var piece_colour := meat_colour if i < _laid else Color(meat_colour, 0.3)
+		_draw_piece(middle + Vector2((i - (needed - 1) / 2.0) * minf(22.0, 100.0 / needed), 34.0), 9.0, piece_colour)
+
+
+func _draw_arrow_ahead(at: Vector2) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-5.0, -8.0), at + Vector2(-5.0, 8.0), at + Vector2(8.0, 0.0)]), TEXT_COLOUR)
 
 
 # How many crumbs or larvae of the player's it takes until the others bring theirs (Hoarding).

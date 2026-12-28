@@ -410,10 +410,16 @@
     "takes_most": 2
   },
   "kin": {
-    "_comment": "A second nest (DESIGN.md §8.7). From queens_from ants on the queen raises so many young queens with wings, and if one dies on her flight another one in the next year. If you do not fly as her (see flight and founding) it takes founding_time seconds after she has flown off until she has a nest that one can go to, over the edge of the ground.",
-    "queens_from": 30,
+    "_comment": "A second nest (DESIGN.md §8.7). There can be so many young queens with wings at a time. You raise them (see rearing). If queens_from is above 0 the colony does it by itself as well from so many ants on, and if one dies on her flight it raises another one in the next year. If you do not fly as her (see flight and founding) it takes founding_time seconds after she has flown off until she has a nest that one can go to, over the edge of the ground.",
+    "queens_from": 0,
     "queens": 1,
     "founding_time": 90.0
+  },
+  "rearing": {
+    "_comment": "How you raise a young queen (DESIGN.md §8.7). A larva becomes a queen when you have given it so many whole pieces of meat. After each of them it stays a larva for piece_lasts seconds at least, so that there is time to fetch the next. If you stop before that it becomes an ant like the others, but larger by larger_by for each piece.",
+    "pieces": 5,
+    "piece_lasts": 60.0,
+    "larger_by": 0.05
   },
   "flight": {
     "_comment": "How a young queen flies off (DESIGN.md §8.7). She comes out of the nest when a rain has stopped no more than after_rain seconds ago. On the hill as many winged males as `males` says have gathered, and she mates there: that takes mates_in seconds. Your button for going on as her is there for waits_for seconds, and then she flies by herself. By your thumb she flies flies_at tiles a second, turns flight_turns radians a second at most, and has to land after flies_for seconds. A BIRD comes for her bird_every seconds after she has taken off, more or less, and again as long after it has gone. Its shadow glides over the land at bird_speed tiles a second and turns bird_turns radians a second at most. From bird_stoops tiles away it stoops, straight to where she will be if she does not turn. If it gets as close to her as bird_catches tiles she is dead.",

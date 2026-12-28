@@ -137,9 +137,9 @@ is a use for a stroke, a small hand shows it.
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
 - **Thief ants** come after 25 minutes: tiny, golden, through a narrow gallery to
   the larvae. Run at them and they drop what they carry. The button closes their hole.
-- **From 30 ants on** the colony raises a young queen with wings. After a rain, or on any
-  quiet warm day if there is no rain in your game, she comes out on the hill, and a button with
-  wings appears. Tap it within two minutes and you go on as her. If you don't, she flies off
+- **Raise a young queen:** give one larva five pieces of meat, one after the other. The button
+  shows how many it has had. After a rain in spring or summer, or on any quiet warm day if there
+  is no rain in your game, she comes out on the hill, and a button with wings appears. Tap it within two minutes and you go on as her. If you don't, she flies off
   alone and founds a second nest without you.
 - **As the young queen:** stay among the winged males until the ring on the button is full, then
   press it and fly. The thumb steers. The ring is your strength now, enough for about a minute.

@@ -87,7 +87,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
 | The bird's shadow, and the mark at the edge of the screen | `game/surface_view/bird_renderer.gd` | `shadow_colour`, `alarm_colour` | It beats its wings now and then, and folds them when it goes for you |
 | The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
-| Eggs, larvae, pupae | `brood.png`. How they are bent: `game/brood_pictures.gd` | In the picture. On signs `larva_colour` | They grow, lift their heads, breathe and nibble. One that starves gets thin and grey, one in the frost blue |
+| Eggs, larvae, pupae | `brood.png`. How they are bent: `game/brood_pictures.gd` | In the picture. On signs `larva_colour` | They grow, lift their heads, breathe and nibble. One that you raise to be a queen swells with every piece of meat, a ring goes out from it when that is enough, and her pupa has wing buds (`game/brood_renderer.gd`). One that starves gets thin and grey, one in the frost blue |
 | Beetle, caterpillar, fly | `game/finds.gdshader` | In the file | They get smaller as they are cut up |
 
 ### Food and what goes with it

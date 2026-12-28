@@ -69,6 +69,7 @@ enum Type {
 	QUEEN_CAUGHT,   # And it has got her.
 	WINGS_SHED,     # She has thrown them off.
 	GROUND_BROKEN,  # She has opened the ground for a nest of her own.
+	LARVA_ROYAL,    # The player has given a larva enough meat: it becomes a queen.
 }
 
 var type: Type

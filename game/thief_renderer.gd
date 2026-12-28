@@ -81,7 +81,7 @@ func _draw() -> void:
 		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, colour)
 		if thief.larva != null and thief.is_leaving:
 			var held := _shape.held_at(look)
-			var its := BroodPictures.Look.of(thief.larva, driver.world.colony)
+			var its := BroodPictures.Look.of(thief.larva, driver.world.colony, driver.world.rearing().share_of(thief.larva))
 			var half := its.half * tile_render_size * zoom
 			_brood.add(its, held, Vector2(-half if held.x < 0.0 else half, 0.0), Vector2(0.0, half), 0.0, 0.0, false)
 			_brood.put(self)

@@ -60,6 +60,7 @@ enum Deed {
 	SHED_WINGS,      # And on land of her own (Founding).
 	BREAK_GROUND,    # For as long as the button is held.
 	LAY_EGG,
+	RAISE_QUEEN,     # A whole piece of meat for one larva (Rearing).
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -382,6 +383,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.thieves().close(world)
 		Deed.FEED_LARVAE:
 			world.nursing().feed(ant, ant.position, world)
+		Deed.RAISE_QUEEN:
+			world.rearing().give(ant, world.rearing().larva_for(ant, world), world)
 		Deed.FOUND_STORE:
 			ant.carried = Ant.Carried.NOTHING
 			var ends := world.nest.floor_ends(ant.position)
@@ -485,6 +488,10 @@ func _where_meat_goes(ant: Ant, world: World) -> Deed:
 	var to_larva := _to_hungry_larva(ant, world)
 	var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
 	var to_larder := ant.position.distance_to(world.foods().larder_of(world.nest).place)
+	var raised := world.rearing().larva_for(ant, world)
+	# She who has had some already gets the next, even if the queen strolls by.
+	if raised != null and (raised.pieces > 0 or raised.place.distance_to(ant.position) < minf(to_larder, to_queen)):
+		return Deed.RAISE_QUEEN
 	if to_larva <= take_reach and to_larva < minf(to_larder, to_queen):
 		return Deed.FEED_LARVAE
 	if minf(to_larder, to_queen) > granary_reach:

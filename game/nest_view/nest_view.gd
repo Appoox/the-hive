@@ -1546,6 +1546,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_show_larva_fed(event)
 			if _driver.world.founding != null:
 				_ant_renderers[event.scene_id].show_deed(_driver.world.founding.queen_id, false)
+		elif event.type == SimEvent.Type.LARVA_ROYAL:
+			_brood_renderers[event.scene_id].show_royal(event.position)
 		elif event.type == SimEvent.Type.ANT_DIED:
 			_worm_renderers[event.scene_id].show_death(event.position)
 		elif event.type == SimEvent.Type.POSSESSED_ANT_DIED and not _is_watching:

@@ -869,7 +869,7 @@ func _draw_under() -> void:
 	var larva: BroodPictures.Look = null
 	if worm.state == Worm.State.EATING and worm.prey == Worm.Prey.LARVA and worm.larva != null:
 		food = WormHead.Food.LARVA
-		larva = BroodPictures.Look.of(worm.larva, driver.world.colony)
+		larva = BroodPictures.Look.of(worm.larva, driver.world.colony, driver.world.rearing().share_of(worm.larva))
 	elif worm.state == Worm.State.EATING and worm.prey == Worm.Prey.STORE:
 		_head_shape.crumb_kinds = driver.world.nest.store_near(worm.mouth()).kinds
 		food = WormHead.Food.CRUMBS

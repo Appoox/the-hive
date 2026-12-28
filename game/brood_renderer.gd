@@ -43,6 +43,21 @@ const DROP_RADIUS := 0.055
 const HANDED_OVER_IN := 0.25
 const NIBBLES_FOR := 2.2
 const BITES := 5
+# One that the player gives whole pieces of meat (Rearing) swells: that takes so long from nothing to all that makes a queen of it, in seconds. When it has got enough a
+# ring of light goes out from it, so far, in tiles, and for so many seconds.
+const SWELLS_IN := 4.0
+const RING_REACHES := Vector2(0.4, 1.5)
+const RING_LASTS := 1.4
+const RING_WIDTH := 0.07
+# The pupa of a queen has buds where her wings will be: where they grow, measured as half her length ahead of her middle and down from there, which way they go, how
+# long they are and how wide.
+const WING_BUD := Vector2(0.36, -0.1)
+const BUD_GOES := Vector2(-0.98, 0.2)
+const BUD_LENGTH := 0.6
+const BUD_WIDTH := 0.17
+# They have the colour of the pupa, a little lighter: when it is new, and when the ant is about to come out.
+const BUD_COLOURS: Array[Color] = [Color("f6ecd6"), Color("c98a4c")]
+const BUD_POINTS := 9
 
 
 # What a larva has just been given: where from, in tiles, and how long ago, in seconds.
@@ -85,6 +100,11 @@ var _mouths: Dictionary[int, Vector2] = {}
 var _floors: Dictionary[int, Vector3] = {}
 var _heights: Dictionary[int, float] = {}
 var _since_drawn := 0.0
+# How far each of them has swollen, by their ids, if the player has given it whole pieces of meat. The wing buds that are to be drawn, as [middle, ahead, down], in
+# pixels, and how far through its last stage the pupa is. And the rings of light: where, in tiles, and for how long each has been there, in seconds.
+var _swollen: Dictionary[int, float] = {}
+var _buds: Array[Array] = []
+var _rings: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -102,6 +122,9 @@ func _process(delta: float) -> void:
 		_meals[id].since += delta * driver.speed
 		if _meals[id].since > HANDED_OVER_IN + NIBBLES_FOR:
 			_meals.erase(id)
+	for i in range(_rings.size()):
+		_rings[i].z += delta * driver.speed
+	_rings = _rings.filter(func(ring: Vector3) -> bool: return ring.z < RING_LASTS)
 	queue_redraw()
 
 
@@ -109,6 +132,12 @@ func _process(delta: float) -> void:
 # her jaws, in tiles.
 func show_meal(larva_id: int, from: Vector2, is_from_crop: bool, is_meat: bool, kind: int) -> void:
 	_meals[larva_id] = Meal.new(from, is_from_crop, is_meat, kind)
+
+
+# The player has given a larva all the meat that it needs to become a queen. It lies there, in tiles.
+func show_royal(at: Vector2) -> void:
+	var middle := at - _lift(BroodPictures.LARGEST * BroodPictures.ROYAL_LARGER * BroodPictures.THICKNESS)
+	_rings.append(Vector3(middle.x, middle.y, 0.0))
 
 
 # An ant has let go of a crumb: `from` is where its jaws are, in tiles. The sim has it on the floor
@@ -155,8 +184,17 @@ func _draw() -> void:
 				_lay_out(larva, out)
 	_since_drawn = 0.0
 	_pictures.put(self)
+	for bud in _buds:
+		var ahead: Vector2 = bud[1]
+		var down: Vector2 = bud[2]
+		_draw_bud(bud[0] + ahead * WING_BUD.x + down * WING_BUD.y, (ahead * BUD_GOES.x + down * BUD_GOES.y) * BUD_LENGTH, BUD_COLOURS[0].lerp(BUD_COLOURS[1], bud[3]))
+	_buds.clear()
 	for id: int in _mouths:
 		_draw_piece(_meals[id], _mouths[id])
+	for ring in _rings:
+		var gone := ring.z / RING_LASTS
+		draw_arc(Vector2(ring.x, ring.y) * tile_render_size, lerpf(RING_REACHES.x, RING_REACHES.y, 1.0 - pow(1.0 - gone, 2.0)) * tile_render_size, 0.0, TAU, 40,
+			Color(drop_colour, 0.8 * (1.0 - gone)), RING_WIDTH * tile_render_size, true)
 
 
 # A handful of seeds, laid out as they are in the head of a sunflower, so that they lie close.
@@ -193,7 +231,7 @@ func _lift(half_height: float) -> Vector2:
 
 # `out` is how much of it is out of the queen, from 0 to 1: she is drawn over it.
 func _lay_out(larva: Colony.Larva, out: float) -> void:
-	var look := BroodPictures.Look.of(larva, world.colony)
+	var look := BroodPictures.Look.of(larva, world.colony, _swollen_to(larva))
 	var begs := 1.0 if world.colony.is_due(larva, 0.0) else 0.0
 	# Each has a rhythm of its own, and starving ones lie still. So do those that are stiff with cold.
 	var lively := 1.0 - maxf(look.hunger, look.frost)
@@ -214,6 +252,28 @@ func _lay_out(larva: Colony.Larva, out: float) -> void:
 	var mouth := _pictures.add(look, place * tile_render_size, ahead * half, down * half, lifts, rhythm * lively, is_from_side and out >= 1.0)
 	if larva.id in _meals:
 		_mouths[larva.id] = mouth
+	if larva.is_royal and look.stage == Colony.Stage.PUPA:
+		_buds.append([place * tile_render_size - (down * half * look.thickness() if is_from_side and out >= 1.0 else Vector2.ZERO), ahead * half, down * half, look.pupa_share])
+
+
+# One bud of a wing, from where it grows and as far as it goes, in pixels. It gets wider towards its round end.
+func _draw_bud(from: Vector2, goes: Vector2, colour: Color) -> void:
+	var outline := PackedVector2Array()
+	for i in range(BUD_POINTS * 2):
+		var share := i / float(BUD_POINTS) if i <= BUD_POINTS else 2.0 - i / float(BUD_POINTS)
+		outline.append(from + goes * share + goes.orthogonal() * (1.0 if i <= BUD_POINTS else -1.0) * (BUD_WIDTH / BUD_LENGTH) * sqrt(share) * sqrt(maxf(1.0 - pow(share, 4.0), 0.0)))
+	draw_colored_polygon(outline, colour)
+	outline.append(outline[0])
+	draw_polyline(outline, colour.darkened(0.4), maxf(goes.length() * 0.05, 0.5), true)
+
+
+# How much of what makes a queen of it one sees on it by now, from 0 to 1. It swells little by little.
+func _swollen_to(larva: Colony.Larva) -> float:
+	if larva.pieces == 0:
+		return 1.0 if larva.is_royal else 0.0
+	var goal := world.rearing().share_of(larva)
+	_swollen[larva.id] = move_toward(_swollen.get(larva.id, goal - 1.0 / world.rearing().pieces), goal, _since_drawn / SWELLS_IN)
+	return _swollen[larva.id]
 
 
 # At which height one of them lies, seen from the side: where the rules have it if that is on the floor, or on top of another one, and nowhere in the air.

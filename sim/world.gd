@@ -87,6 +87,7 @@ var _weather: Weather
 var _shower: Shower
 var _swimming: Swimming
 var _hoarding: Hoarding
+var _rearing: Rearing
 var _seasons: Seasons
 var _frost: Frost
 var _snow: Snow
@@ -178,6 +179,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._shower = Shower.from_dict(tuning.get("shower", {}))
 	world._swimming = Swimming.from_dict(tuning.get("swimming", {}))
 	world._hoarding = Hoarding.from_dict(tuning.get("hoarding", {}))
+	world._rearing = Rearing.from_dict(tuning.get("rearing", {}))
 	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	world._frost = Frost.from_dict(tuning.get("frost", {}))
 	world._snow = Snow.from_dict(tuning.get("snow", {}))
@@ -191,7 +193,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._nectar = Nectar.from_dict(tuning.get("nectar", {}))
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null \
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null \
 			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
 		return null
 
@@ -575,7 +577,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Rearing.is_tuning_valid(tuning.get("rearing", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
 			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -622,6 +624,9 @@ func retune(tuning: Dictionary) -> bool:
 	if _hoarding == null:
 		_hoarding = Hoarding.new()
 	_hoarding.retune(tuning.get("hoarding", {}))
+	if _rearing == null:
+		_rearing = Rearing.new()
+	_rearing.retune(tuning.get("rearing", {}))
 	if _seasons == null:
 		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	_seasons.retune(tuning.get("seasons", {}))
@@ -791,6 +796,10 @@ func swimming() -> Swimming:
 
 func hoarding() -> Hoarding:
 	return _hoarding
+
+
+func rearing() -> Rearing:
+	return _rearing
 
 
 func seasons() -> Seasons:
@@ -1101,6 +1110,7 @@ func _update_colony() -> void:
 	for larva in colony.take_grown():
 		report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, larva.place, larva.id)
 		var ant := _add_colony_ant(Ant.Caste.WINGED if larva.is_royal else colony.next_caste(_rng), larva.place)
+		_rearing.let_be_born(larva, ant)
 		report(SimEvent.Type.ANT_BORN, SceneSim.SceneId.NEST, ant.position, ant.id)
 	for larva in colony.take_starved():
 		var carrier := find_ant(larva.carrier_id) if larva.is_carried else null
@@ -1205,13 +1215,17 @@ func _take_plants(tuning: Dictionary) -> void:
 
 
 # Whether the next egg is one for a queen: the colony is large enough, and there are not as many
-# young queens yet as there are to be.
+# young queens yet as there are to be. Since v0.11 the player raises them (Rearing), and with `queens_from` at 0 nobody else does.
 func _is_queen_due(ants: Array[Ant]) -> bool:
-	if queens_wanted <= 0 or ants.size() < queens_from or daytime.days + daytime.hour < queens_from_day:
+	if queens_wanted <= 0 or queens_from <= 0 or ants.size() < queens_from or daytime.days + daytime.hour < queens_from_day:
 		return false
-	var there := colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_royal).size() \
-		+ ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED).size()
-	return there + flown < queens_wanted
+	return young_queens() < queens_wanted
+
+
+# How many young queens there are: in the brood, with wings already, and those that have flown off.
+func young_queens() -> int:
+	return colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_royal).size() \
+		+ living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED).size() + flown
 
 
 # --- To the other nest and back (Kin) ---------------------------------------------------------------
