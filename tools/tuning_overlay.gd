@@ -637,7 +637,7 @@ const SLIDERS := {
 		],
 	},
 	"rivals": {
-		"how strong": [
+		"their luck": [
 			["rivals", "yields_least", 0.1, 3.0, 0.1, "x"],
 			["rivals", "yields_most", 0.1, 3.0, 0.1, "x"],
 		],
@@ -783,6 +783,9 @@ func _build_panel() -> void:
 		if is_full:
 			_tab_rows[group].add_theme_constant_override("separation", GROUP_GAP)
 		for page_name: String in SLIDERS[group]:
+			if _tabs.has(page_name):
+				# The first of the two would be shown all the time, on top of every other.
+				push_error("TuningOverlay: two pages are called \"%s\"." % page_name)
 			_tabs[page_name] = _add_tab(_tab_rows[group], page_name, _show_page.bind(group, page_name), NARROWEST_GROUP if is_full else NARROWEST_TAB)
 			if is_full:
 				_tabs[page_name].padding = GROUP_PADDING

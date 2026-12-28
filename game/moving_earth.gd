@@ -277,15 +277,17 @@ func _draw_crack(canvas: CanvasItem, crack: PackedVector2Array, tile: float, ope
 	var there := clampf(_cracked_for / CRACK_OPENS, 0.0, 1.0) * (crack.size() - 1)
 	if there <= 0.2:
 		return
-	var left := PackedVector2Array()
-	var right := PackedVector2Array()
+	# As a strip of triangles. As one polygon it could not always be drawn: where a crack is thin and bends, its two edges may cross.
+	var edges := PackedVector2Array()
+	var corners := PackedInt32Array()
 	for i in range(ceili(there) + 1):
 		var at := minf(i, there)
 		var k := mini(floori(at), crack.size() - 2)
 		var place := crack[k].lerp(crack[k + 1], at - k)
 		var across := (crack[k + 1] - crack[k]).normalized().orthogonal() * CRACK_WIDTH * 0.5 * open * maxf(1.0 - at / there, 0.04)
-		left.append((place + across) * tile)
-		right.append((place - across) * tile)
-	right.reverse()
-	left.append_array(right)
-	canvas.draw_colored_polygon(left, Color(hole_colour, 0.85 * open))
+		if i > 0:
+			var last := edges.size() - 2
+			corners.append_array([last, last + 1, last + 2, last + 1, last + 3, last + 2])
+		edges.append((place + across) * tile)
+		edges.append((place - across) * tile)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), corners, edges, PackedColorArray([Color(hole_colour, 0.85 * open)]))
