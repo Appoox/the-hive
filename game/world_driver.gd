@@ -56,6 +56,9 @@ var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
 var _tugs := 0
+# Whether a tick has been begun in this very frame, and how long all of it has taken so far, in microseconds.
+var _has_just_begun := false
+var _spent := 0
 # And how far it has gone round in an arc on a leaf, in radians.
 var _arc := 0.0
 # Whether the world ticks at all. False when the engine's physics tick rate is
@@ -265,6 +268,11 @@ func drawn_pose(ant: Ant) -> AntPose:
 func _physics_process(_delta: float) -> void:
 	if not ticking or speed == 0:
 		return
+	# There were too few frames for all of the last tick.
+	kin.finish_tick()
+	_look_where_they_are()
+	if not ticking:
+		return
 	# Copied before the tick, so drawn_pose can blend from the tick before. After a pause
 	# that is from where the ants have been drawn all the while, or they would jump.
 	# Rebuilt each time, so an ant that has gone leaves nothing behind.
@@ -281,6 +289,13 @@ func _physics_process(_delta: float) -> void:
 	_previous_poses = poses
 	_is_held = false
 	var started := Time.get_ticks_usec()
+	if speed == 1:
+		# One colony now, and the others in the frames that follow.
+		kin.begin_tick(_next_input())
+		_spent = Time.get_ticks_usec() - started
+		_has_just_begun = true
+		ticked.emit()
+		return
 	var spent := 0
 	var made := 0
 	while made < speed and spent < LONGEST_STEP_USEC and kin.world() == world:
@@ -289,6 +304,24 @@ func _physics_process(_delta: float) -> void:
 		spent = Time.get_ticks_usec() - started
 	tick_msec = lerpf(tick_msec, spent / 1000.0 / made, 0.1)
 	ticked.emit()
+	_look_where_they_are()
+
+
+# The next colony has its turn in the tick that has been begun. Not in the same frame as the one before, as long as there is time.
+func _go_on_with_tick() -> void:
+	if _has_just_begun:
+		_has_just_begun = false
+		return
+	var started := Time.get_ticks_usec()
+	var is_more := kin.go_on()
+	_spent += Time.get_ticks_usec() - started
+	if not is_more and _spent > 0:
+		tick_msec = lerpf(tick_msec, _spent / 1000.0, 0.1)
+		_spent = 0
+		_look_where_they_are()
+
+
+func _look_where_they_are() -> void:
 	if kin.world() != world:
 		ticking = false  # Whoever shows it takes the family up anew.
 		gone_over.emit()
@@ -299,6 +332,8 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if world == null:
 		return
+	if ticking and kin.world() == world:
+		_go_on_with_tick()
 	_hand_on_events()
 
 

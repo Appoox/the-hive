@@ -117,11 +117,15 @@ func test_both_are_kept_and_go_on_as_they_would_have():
 	assert_not_null(again.rivals)
 	assert_same(again.rivals.world.surface.land, again.worlds[0].surface.land, "still one land")
 	assert_eq(again.rivals.luck, kin.rivals.luck)
-	assert_true(again.retune(tuning))
-	_tick(5.0)
-	for i in range(100):
+	for entrance in again.rivals.world.nest.entrances:
+		assert_not_null(entrance.way, "they know the ways through their nest")
+	assert_not_null(again.rivals.world.nest.way_in)
+	_tick(20.0)
+	for i in range(400):
 		again.tick(TickInput.away())
-	assert_eq(again.rivals.world.living_ants().size(), theirs.living_ants().size())
+	for which: Array in [[again.rivals.world, theirs], [again.worlds[0], yours]]:
+		assert_eq(which[0].living_ants().map(func(ant: Ant) -> Vector2: return ant.position), which[1].living_ants().map(func(ant: Ant) -> Vector2: return ant.position), "and everybody does the same")
+	assert_true(again.retune(tuning))
 	assert_eq(again.worlds[0].surface.size, Vector2(180.0, 80.0))
 
 

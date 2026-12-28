@@ -20,6 +20,8 @@ const NEXT_SEED := 777_001
 const AT_EDGE := 0.7
 const COMES_OUT_AT := 1.6
 
+# What WorldState leaves out. Whoever keeps a family finishes the tick first.
+const NOT_KEPT: Array[String] = ["_to_do"]
 # What the rivals do outside that whoever is there sees.
 const SEEN_BY_ALL: Array[SimEvent.Type] = [SimEvent.Type.SPOIL_DROPPED, SimEvent.Type.SEED_FELL, SimEvent.Type.CRUMB_DROPPED, SimEvent.Type.ANT_DIED]
 
@@ -36,6 +38,8 @@ var founds_in := -1.0
 var rivals: Rivals
 
 var _tuning := {}
+# What is still to be done in the tick that has been begun, one colony after the other.
+var _to_do: Array[Callable] = []
 # How many young queens of the first colony have died so far that this knows of.
 var _lost := 0
 
@@ -119,20 +123,48 @@ func side_from(which: int) -> int:
 
 # One tick of all of them. Where the player is not, everybody lives by themselves.
 func tick(input: TickInput) -> void:
+	begin_tick(input)
+	finish_tick()
+
+
+# The same in pieces, one for each colony: this does the first of them, and go_on() the next. So whoever shows it can spread a tick over several frames. What comes of it is the same.
+func begin_tick(input: TickInput) -> void:
+	finish_tick()
 	if rivals != null:
 		rivals.introduce(worlds[0])
 	for i in range(worlds.size()):
-		if worlds[i].founding != null and i != here:
-			continue  # She has flown back. Nobody lives there.
-		if i > 0:
-			worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
-		var told := input if i == here else TickInput.away()
-		told.send_rain = input.send_rain
-		told.send_season = input.send_season
-		told.send_queen = input.send_queen and worlds.size() == 1 and int(_tuning.get("kin", {}).get("queens", 0)) > 0
-		worlds[i].tick(told)
+		_to_do.append(_tick_one.bind(i, input))
 		if i == 0 and rivals != null:
-			rivals.tick(worlds[0], input)
+			_to_do.append(rivals.tick.bind(worlds[0], input))
+	_to_do.append(_end_tick.bind(input))
+	go_on()
+
+
+# Does the next piece. Returns whether there is another.
+func go_on() -> bool:
+	if not _to_do.is_empty():
+		(_to_do.pop_front() as Callable).call()
+	return not _to_do.is_empty()
+
+
+func finish_tick() -> void:
+	while go_on():
+		pass
+
+
+func _tick_one(i: int, input: TickInput) -> void:
+	if worlds[i].founding != null and i != here:
+		return  # She has flown back. Nobody lives there.
+	if i > 0:
+		worlds[i].weather().follow(worlds[0].weather())  # It is the same sky.
+	var told := input if i == here else TickInput.away()
+	told.send_rain = input.send_rain
+	told.send_season = input.send_season
+	told.send_queen = input.send_queen and worlds.size() == 1 and int(_tuning.get("kin", {}).get("queens", 0)) > 0
+	worlds[i].tick(told)
+
+
+func _end_tick(input: TickInput) -> void:
 	for i in range(worlds.size()):
 		if i != here:
 			worlds[i].drain_events()  # Nobody is there to see it.

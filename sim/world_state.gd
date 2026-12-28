@@ -125,6 +125,8 @@ static func _classes() -> Dictionary:
 # Everything there is to know about a World, or about a Kin with all of its Worlds, as bytes. Call
 # it between ticks.
 static func keep(whole: RefCounted) -> PackedByteArray:
+	if whole is Kin:
+		(whole as Kin).finish_tick()
 	var notes := _Notes.new()
 	notes.note(whole)
 	return var_to_bytes({"version": VERSION, "names": notes.names, "objects": notes.objects})
@@ -223,6 +225,9 @@ static func give_back_kin(bytes: PackedByteArray) -> Kin:
 		return null
 	for world in kin.worlds:
 		world.take_up_again()
+	if kin.rivals != null:
+		kin.rivals.world.take_up_again()
+		kin.rivals.introduce(kin.worlds[0])
 	return kin
 
 
