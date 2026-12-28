@@ -274,7 +274,7 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 1 — a young queen that you fly: she comes out after a rain, mates on the hill, and is steered by the thumb over land and stones, with a bird after her (`sim/swarming.gd`, `game/surface_view/bird_renderer.gd`, `DESIGN.md` §8.7)
 - [x] Item 2 — founding a nest: strangers on the ground, a hole that you break open, a chamber by strokes, eggs and meals out of her own body, and the first worker (`sim/founding.gd`, `sim/kin.gd`)
 - [ ] Item 3 — play it
-- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10)
+- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10). Its details were decided by cards on 28 December 2026: far out on your own land, from the beginning, as strong as chance has it
 
 **After playing 0.10.13** (`DESIGN.md` §15.10, a table of all fourteen points), before the rivals:
 
@@ -292,6 +292,8 @@ After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 
 What is drawn, by what, and how to replace it, is in `ART.md`. Whoever draws something new adds a line there.
+
+What has been tested, how it came out and what the tests have found is in `TESTS.md`, with screenshots in `docs/tests/`. Asked for on 28 December 2026. Every patch brings it up to date: its last chapter says how.
 
 ### v0.4 — done
 

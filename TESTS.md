@@ -1,0 +1,327 @@
+# The Hive — what has been tested, and how it came out
+
+Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
+
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.11.3 (28 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+
+**Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
+
+- [In short](#in-short)
+- [What nobody has tested yet](#what-nobody-has-tested-yet)
+- [What the tests have found](#what-the-tests-have-found)
+- [Every screen, by touch](#every-screen-by-touch), with screenshots
+- [The rules](#the-rules)
+- [Whole colonies](#whole-colonies)
+- [Single dangers](#single-dangers)
+- [How long a step takes](#how-long-a-step-takes)
+- [Colonies from older versions](#colonies-from-older-versions)
+- [The app](#the-app)
+- [Version by version](#version-by-version)
+- [Keeping this up to date](#keeping-this-up-to-date)
+
+## In short
+
+| What | How much | Last result |
+|---|---|---|
+| **The rules** of the colony | 1,090 unit tests in 66 files, which look at 99,624 things | All pass |
+| **Every screen,** by touch | 41 checks, which look at 665 things | All pass |
+| **Whole colonies,** played without a screen | 924 different games since v0.5, 642 hours of colony life | In the last eight games no colony died within an hour. With a player there were 22, 29 and 33 ants after 20, 40 and 60 minutes |
+| **One step** of the simulation with 50 ants (there are 20 in a second) | Timed over some minutes | 2 to 2.5 ms on average, 16 to 19 ms at worst |
+| **Colonies that older versions have kept** | 8, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13 and 0.11.1 | All go on without an error |
+| **The app** as the phone gets it | Packed and started. The Android app is built, 48 MB | Starts without an error |
+| **Warnings** of the engine | All 234 scripts | None |
+
+## What nobody has tested yet
+
+- **Speed on a real phone.** The Colony panel shows "ms a tick" and "fps". What counts is what they say on the OnePlus 12 with about 50 ants.
+- **Hours on end on a phone:** whether it gets warm, and how long the battery lasts.
+- **The buzz** while a plant is cut. The tests only see that the app asks the phone for it.
+- **Phones with another shape of screen.** All checks run at the shape of the OnePlus 12.
+- **Colonies older than 100 minutes.** The longest games since v0.5 were that long.
+- **A player who uses everything.** The scripted player scouts, digs, eats and raises the alarm. It does not found stores, raise queens, look after aphids or sleep through the winter.
+
+## What the tests have found
+
+"You" is the person who designs and plays the game. The version is the one that had the fault. Where it says "not handed over" the fault was gone before anybody got to play it.
+
+### It would have stopped the game
+
+| Version | What was wrong | How it came out | Now |
+|---|---|---|---|
+| 0.10.1 to 0.10.5 | The app would not have started on a phone. The picture of all food lay in a folder that the export leaves out, and in the editor all was well | A look into the finished app | Before every handover `exported.sh` runs what the phone gets, and `tools/check.sh` looks for files like that |
+| 0.11.1 | The game froze when a store lay below a shaft that is open at the top. The heap looked for the ceiling for ever | The check of the flight hung | Check `heap` |
+| 0.11.1 | The game froze when one carried a crumb to the very rim of an entrance | The check of the hands hung | Mended in 0.11.2, with a unit test |
+| up to 0.10.5 | An error when an ant wanted to step across to a wall that had just been dug away | Once in 24 games of 80 minutes | The ant waits until it knows a new way |
+
+### Ants that starved or stood still
+
+| Version | What was wrong | How it came out | Now |
+|---|---|---|---|
+| 0.6 | The worm stood still in front of a closed tunnel | You, while playing. Measured after that: in 6 of 48 raids, for up to 104 seconds | In 76 more raids never for longer than about a second |
+| 0.8 | Loose dirt cut workers off from the food, and they waited there for ever | You: "the other worker ants are not moving the loose dirt" | Whoever is cut off clears the way first, however hungry it is |
+| 0.8 | An ant whose larva starved in its jaws never did anything again | An error while a second nest was played | It lets go, and goes on with its life |
+| 0.9, not handed over | An insect that was dropped into the nest got stuck in the wall of the shaft | A film strip of a falling insect | It tumbles down to a floor |
+| 0.9, not handed over | With a small drag of the thumb nothing heavy moved | One of six scripted players pulled for nine minutes | Your ant always pulls with all it has |
+| 0.10.6, not handed over | An ant that walked straight at the stem of a plant got stuck | The check of the plants | It goes round, and since 0.10.9 it climbs up |
+| 0.10.5 to 0.10.11 | After a winter 43 ants starved beside 131 seeds. A worker had closed the shaft between the brood and the store | One of eight long games | No shaft is closed that would cut a store off |
+| 0.10.5 to 0.10.12 | The queen starved beside a full store, because her nurse was stiff with cold and gave up on the way | In 146 long games 11 queens had died, most of them right after a winter | An ant's patience runs as slowly as it does |
+| 0.10.5 to 0.10.12 | Up to ten workers starved, each with a larva in its jaws, because there was a hole in the nursery or water | The measuring tool warns when ants go hungry beside a full store | The brood lies beside such a hole, or in another chamber |
+| up to 0.10.13 | All workers waited with a larva in their jaws, because the way to the new nursery was still full of earth. And two more old faults of this kind | Games in nests that the young queen had founded | Nobody waits for a way that is blocked |
+| up to 0.11.1 | In 13 of 40 new nests the empty chamber could not become a store | 40 nests, looked through one by one | It can in all 40 |
+| 0.11.2, not handed over | Ants that were cut off from their store began a new, empty one, and nobody cleared the way any more | Two older unit tests | They only begin one when all stores are under water |
+
+### Too hard, too easy, or of no use
+
+| Version | What was wrong | How it came out | Now |
+|---|---|---|---|
+| 0.5, its first part | No worm ever got a larva, and raising the alarm did more harm than good | Single raids, ten of each kind | The worm is slower and soldiers hold it back. Being far out costs about 2 larvae, and being at home with the alarm raised 0.3 |
+| 0.8, not handed over | Everything new together was too much: 11 ants after half an hour, where it had been 18 | Games in which one new thing at a time was switched off | 24 ants |
+| 0.9, not handed over | 200 seeds lay unused while meat ran out, so nobody would have looked for seeds | Games of half an hour | Fewer seeds, and insects more often |
+| 0.10.6, not handed over | Worms that get 1.4 times as strong each time were too strong: 12 to 31 ants were left after 80 minutes | Four nests each with 1.2, 1.3 and 1.4 | 1.3 it was, with 17 to 49 ants |
+| 0.10.6, not handed over | Poppies died out within three years, and berry bushes never got more | Years of plants without any ants | Poppies have more seeds, and bushes send out runners |
+| 0.10.12, not handed over | The roof over the hill cost 8 of 41 ants. The workers who built it would have followed the next trail | The same eight nests with a roof and without | Only workers to spare build it, and it costs nothing that one could measure |
+| 0.10.12 | Worms of random strength wore every colony down in the end: 23 ants after 100 minutes | Eight nests for 100 minutes | How strong a worm can be goes by how many ants there are. 30 ants |
+
+### Slow
+
+| Version | What was wrong | How it came out | Now |
+|---|---|---|---|
+| 0.8, not handed over | One step took up to 53 ms while workers planned a chamber | Timing every step | None took longer than 14 ms |
+| 0.10.5, not handed over | Leaves and sticks took a third of every step | Switching off one thing at a time | 0.29 ms instead of 0.45 in a small colony |
+| 0.10.6, not handed over | 700 plants took 18 ms of a step | Timing a meadow | 1.1 ms |
+
+### Looks
+
+| Version | What was wrong | How it came out | Now |
+|---|---|---|---|
+| 0.10.2 to 0.10.13 | Stones, twigs and later the roof were gone for up to eight seconds when an ant turned round at the entrance | You: "graphics around the entrance disappears randomely" | The check `coming_out` compares two pictures place by place |
+| until 0.10.13 | Tunnels that you dug looked like worm bites | You: "currently workers can build good looking chambers while ours look like worm bites" | Level to the side, and smooth every other way |
+| until 0.10.13 | Eggs and larvae were flat shapes | You: "improve the grsphics of the eggs and larvae" | Painted anew |
+| 0.10.9 to 0.11.2 | After coming in, the heap in a store was as tall as spikes for up to a second and a half | Two of the screenshots for this record | Mended in 0.11.3, and `coming_out` looks at the heap too |
+
+| Before | Now |
+|---|---|
+| ![Tunnels with wavy walls, dug by strokes](docs/tests/digging-before.jpg) | ![The same tunnels, level and smooth](docs/tests/digging-now.jpg) |
+| Tunnels dug by the same strokes, 0.10.13 | and since 0.11.1 |
+| ![Flat shapes of eggs, larvae and pupae](docs/tests/brood-before.jpg) | ![Painted eggs, larvae and pupae](docs/tests/brood-now.jpg) |
+| Eggs, larvae and pupae, 0.10.13 | and since 0.11.1. The grey one is starving |
+| ![A heap of seeds as tall as spikes](docs/tests/heap-before.jpg) | ![The same heap as it should be](docs/tests/heap-now.jpg) |
+| The heap right after coming in, until 0.11.2 | and since 0.11.3 |
+
+| One moment | A little later |
+|---|---|
+| ![A hill with a roof of needles](docs/tests/roof-gone-1.jpg) | ![The same hill without its roof](docs/tests/roof-gone-2.jpg) |
+| Two pictures of the film that showed why the roof was gone, 0.10.13 | |
+
+### Tests that were wrong themselves
+
+- **0.10.10:** the check of the sliders broke off in the middle, and its last line still said "0 failed". It took a whole part until that was noticed. `touch.sh` says BROKEN now when a check breaks off.
+- **0.10.12:** the check of the view that tips over waited for ever, because nothing was drawn any more to save time.
+- **Again and again:** a new test for a fault passed on the version that still had the fault. Such a test proves nothing, so it was written anew until it failed there. For the roof that vanished it took three tries.
+- **0.11.2:** Claude said that nine colonies from older versions go on. For this record the files were compared, and three were copies of others. It had been six. Now it is eight, all different.
+
+## Every screen, by touch
+
+A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. All pictures are from 0.11.2.
+
+**Beginning, end and help**
+
+| ![The start picture](docs/tests/start.jpg) | ![The page of twelve signs](docs/tests/choose.jpg) |
+|---|---|
+| `start` (26): the four signs, a colony that is kept when the app is left, and tools that are hidden at first | `choose` (21): what is in the game, a colony without some of it, and a page that remembers what was chosen |
+| ![A page of the book](docs/tests/book.jpg) | ![A hand that shows a stroke](docs/tests/hands.jpg) |
+| `book` (25): pages that come by themselves, turning them, the overview, and what it remembers | `hands` (25): when each hand comes, and that it goes for good |
+| ![The end of a colony](docs/tests/end.jpg) | ![The tools for tuning](docs/tests/tools.jpg) |
+| `end` (11): a colony without its queen, and what is shown when its last ant is gone | `colony_view` (40) and `touch_tuning` (52): the Colony panel, time, and that every slider arrives in the game |
+
+**Digging and building**
+
+| ![Loose dirt that is carried](docs/tests/loose-dirt.jpg) | ![A hill of dirt outside](docs/tests/hill.jpg) |
+|---|---|
+| `dirt` (11): loose dirt that is taken up and put down, closing a wide tunnel. Also `strokes` (12), `touch_nest` (34) and `touch_through` (3) | and a hill of dirt outside, which ants climb over |
+| ![Clay from deep down](docs/tests/clay.jpg) | ![Resin that drips from the pine](docs/tests/resin.jpg) |
+| `build` (19): clay from deep ground, and pressing it into a wall | and resin from a wound of the pine, for the store |
+| ![A roof of needles](docs/tests/roof.jpg) | ![The view tips over](docs/tests/tipping.jpg) |
+| `roof` (14): needles laid on the hill, a hole that is covered at night, and a warm chamber below | `tip` (11): the view that tips over between nest and surface, without a jump. Also `camera` (8) |
+
+**Brood and queens**
+
+| ![Eggs, larvae, pupae and nurses](docs/tests/brood.jpg) | ![Three larvae make a nursery](docs/tests/nursery.jpg) |
+|---|---|
+| `brood` (3): eggs, larvae and pupae, nurses, and feeding | and three larvae that make a new nursery |
+| ![A young queen in the nest](docs/tests/young-queen.jpg) | ![Winged males on the hill](docs/tests/flight-males.jpg) |
+| `kin` (9): young queens, and walking over to the second nest and back | `flight` (29): the males on the hill, flying, the bird, landing, |
+| ![The young queen in her chamber](docs/tests/flight-chamber.jpg) | |
+| the first chamber, eggs and meals, until the first worker is there | |
+
+**Food**
+
+| ![Ants that drag a beetle](docs/tests/drag.jpg) | ![A piece of an acorn](docs/tests/acorn.jpg) |
+|---|---|
+| `foods` (21): drinking, biting pieces off an insect, and dragging it home with others. Also `eating` (9) and `heap` (9) | `trees` (8): climbing over a root, the bark, and a piece of an acorn |
+| ![Up on a sunflower](docs/tests/on-plants.jpg) | ![A stem that leans over](docs/tests/cutting.jpg) |
+| `on_plants` (28): up the stem, onto a leaf and below it, seeds, nectar, and falling | `cutting` (37): a half-moon out of a leaf, and gnawing through a stem until the plant falls |
+| ![A ladybird that flies off](docs/tests/aphids.jpg) | ![A plant that gets see-through](docs/tests/plants.jpg) |
+| `aphids` (31): drinking, carrying one to another plant, a ladybird that flies off, eggs, guards | `plants` (13): a seed that takes root, and leaves that turn see-through over your ant |
+
+**Dangers**
+
+| ![Alarm in the nest](docs/tests/alarm.jpg) | ![A soldier bites the worm](docs/tests/soldier.jpg) |
+|---|---|
+| `worm` (23): the two buttons, larvae, closing a tunnel, a worm that comes. Also `thumb_buttons` (10) | `soldier` (5): going on as a soldier, and biting |
+| ![A worm that digs in](docs/tests/worm-digs.jpg) | ![A worm under a fallen plant](docs/tests/worm-under-plant.jpg) |
+| `digger` (11): a worm that comes through the ground, the dead as food, and an ant that fetches you | A plant that falls on the worm hurts it and holds it |
+| ![Thief ants carry the brood off](docs/tests/thieves.jpg) | ![Ants on a stone](docs/tests/stone.jpg) |
+| `thieves` (4): their gallery, how they carry larvae off, and closing it | `climb` (4): over a stone and a twig, slowly up and faster on top |
+
+**Weather and the year**
+
+| ![Rain runs into the entrance](docs/tests/rain.jpg) | ![Ants swim in the nest](docs/tests/swimming.jpg) |
+|---|---|
+| `rain` (10): clouds, rain, and water that runs in where the wall has a gap | and water in the nest, in which ants float |
+| ![The four seasons at one place](docs/tests/seasons.jpg) | ![Night outside](docs/tests/night.jpg) |
+| `year` (10): the four seasons at the same place | `night` (4): the sky, and the dark outside, in which scents shine |
+| ![Frost in the nest](docs/tests/frost.jpg) | ![A stiff ant is carried home](docs/tests/snow.jpg) |
+| `winter` (17): frost that comes down the shaft | and an ant that has gone stiff in the snow and is carried home |
+| ![The colony rests](docs/tests/rest.jpg) | ![The waste heap](docs/tests/waste.jpg) |
+| `rest` (26): the moon, what it says is wrong, sleeping until spring, and waking up when something happens | `waste` (7): husks that are carried out to a heap |
+
+And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether everything looks right after going in and out, and `touch_dig` whether the ground that is redrawn around a bite is the same as when all of it is.
+
+## The rules
+
+1,090 tests in `sim_tests/` try each rule by itself, without a screen, in about ten minutes. The project's own check (`tools/check.sh`) runs all of them.
+
+| About | Tests | In (`sim_tests/test_….gd`) |
+|---|---|---|
+| The ground, and how ants find their way | 174 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
+| Digging and building | 152 | digging, further_digging, hauling, loose_dirt, closing, entrances, earth_field, paving, clay, resin, roof |
+| Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
+| Food | 125 | colony, foods, crumbs, eating, sharing, hoarding, waste |
+| Brood, queens and new nests | 119 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
+| Your ant, and the game as a whole | 104 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
+| Weather and the year | 98 | daytime, weather, shower, swimming, seasons, winter, rest |
+| Worms, alarm and thieves | 95 | alarm, defence, raids, digging_worm, worm_scent, thieves |
+| Scouts and trails | 77 | pheromone_field, foraging, surface_sim, obstacles, litter |
+
+Three of them matter most. **The same seed gives the same game,** byte for byte, also with worms and rain in it. **A colony that is kept and taken up again** goes on as if nothing had been. And **nothing in `sim/` knows about the screen,** which `tools/check.sh` looks for before it runs the tests.
+
+## Whole colonies
+
+A scripted player goes out to scout, lays trails, digs when it gets crowded, and runs home to raise the alarm. "Left alone" means that nobody steers. Each game is another nest, and the same nests are played with a new rule and without it.
+
+How many ants there were, on average. The numbers are as they were measured then, so versions were not all played in the same nests:
+
+| Version | Games | 20 min | 30 min | 40 min | 60 min | Remarks |
+|---|---|---|---|---|---|---|
+| 0.5 | 4 | 20 | 32 | 44 | | Without worms 60 after 40 minutes. Left alone two of four died |
+| 0.5, second round | 7, 4 | 21 | 32 | 36 | | Any worm can kill the queen now. Left alone three of four died |
+| 0.6 | 8 | 20 | 28 | | | A nest of its own for every game. In a small nest 15 and 23 |
+| 0.8 | | | 24 | | | 11 before the numbers were made softer |
+| 0.8, second round | 6 | 14 | 21 | 25 | | Food is really eaten, and the queen is fed |
+| 0.8, third round | 6 | 20 | 27 | 34 | | More soldiers from the beginning |
+| 0.9 | 6, 4 | 27 | 38 | 44 | 55 | Three kinds of food. Left alone 28 after half an hour, and after an hour too |
+| 0.10.1 | 4 | 27 | 35 | | | Food goes bad |
+| 0.10.3 | 4 | 26 | 39 | | | Rain. Left alone 29, with rain and without |
+| 0.10.4 | 3 | 26 | 40 | 43 | | Seasons |
+| 0.10.6 | 4 | 27 | 39 | 39 | 38 | Plants, and worms that get 1.3 times as strong each time |
+| 0.10.7 | 4 | 29 | 39 | 38 | 39 | Trees. Without them 47 after an hour, in the same four nests |
+| 0.10.8 | 8 | | 36 | | 39 | Stones, clay and resin. Without them 35 and 33 |
+| 0.10.9 | 8 | | 34 | | 34 | Climbing plants |
+| 0.10.11 | 8 | | 38 | | 41 | Aphids |
+| 0.10.12 | 8 | 24 | | 36 | 37 | A roof, and worms of random strength. 23 after 100 minutes |
+| 0.10.13 | 8 | 24 | | 35 | 37 | Worms by the number of ants. 30 after 100 minutes |
+| 0.11.1 | 8 | 23 | | 32 | 25 | Workers dig much faster, trails fade sooner |
+| 0.11.2 | 8 | 22 | | 29 | 33 | Chambers, winter, rain |
+
+**How sure is that?** Not very. In 0.11.2 single games ended with anything from 15 to 50 ants. With eight games a difference of five or six ants on average can be chance.
+
+**Second nests** (0.11.1): one that a player founds with six eggs had 34 ants after half an hour, and one that the young queen founds alone 37. Eight nests of each kind.
+
+**Doing anything at all:** a player whose thumb moves by chance, with worms, thieves and nights coming thick and fast, and a colony that is kept and taken up again and again. In v0.8 that was 72 minutes with about 575 walks between the two nests, without an error.
+
+## Single dangers
+
+- **Raids** (0.5): a ready-made colony of 11 ants and the second worm, ten times each. Far out it cost 2.1 larvae, at home with the alarm raised 0.3, and none if the shaft was closed as well. The whole table is in `DESIGN.md` §15.4.
+- **The bird** (0.11.1): it catches a young queen in 7 of 100 passes if she turns aside in time, and in about half if she never does. 200 passes each.
+- **Landing** (0.11.1): in 300 landings nobody died who took a second or two for each press of the button. On poor ground she is bitten more, because it takes longer to get in.
+- **New nests** (0.6): in 240 of them every chamber could be reached from every entrance.
+- **Trails** (0.5): 83 of 100 ants that come across a fresh trail of yours get to the food. Before there was wind it was 93.
+- **Alarm** (0.5): one press rouses 84 of 100 ants within six seconds if you run down to the brood, and 18 if you stay where you are.
+
+## How long a step takes
+
+The simulation takes 20 steps in a second, so there are 50 ms for each, together with everything that is drawn. These are times on the computer in the cloud. A phone may take longer.
+
+| Version | Ants | On average | At worst | Remarks |
+|---|---|---|---|---|
+| 0.5 | 58 | 0.9 to 1.3 ms | 1.7 to 4 ms | In a raid 1.7 to 2.3 ms, and 7 at worst |
+| 0.9 | 51 | 1.8 to 2.3 ms | 14 to 26 ms | While somebody digs 2.1 to 3 ms, and 18 at worst |
+| 0.10.5 | 62 | 1.9 ms | 16 ms | In winter 2.5 ms, and 19 at worst |
+| 0.10.8 | 62 | 2.5 ms | 27 ms | |
+| 0.11.1 | 50 | 2.0 to 2.4 ms | 19 to 21 ms | From here on by another script |
+| 0.11.2 | 50 | 2.2 to 2.4 ms | 16 to 19 ms | |
+
+**What is drawn** (0.11.1): about 80 draw calls in the nest and 160 outside. In the air, where one sees more of the land, it is about 510, and 650 for the whole surface at once, as the Colony view shows it.
+
+## Colonies from older versions
+
+`tools/checks/old_colony.sh` takes an older version out of git, lets it play and keep a colony, and lets the present one go on with it for a quarter of an hour. A colony that a player has begun must not be lost with an update.
+
+| Kept by | Ants then | A quarter of an hour later, in 0.11.2 |
+|---|---|---|
+| 0.10.6 | 16 | 23 |
+| 0.10.7 | 16 | 25 |
+| 0.10.8, with a second nest | 19 and 12 | 30 and 14 |
+| 0.10.9, with a second nest | 19 and 12 | 22 and 17 |
+| 0.10.10 | 19 | 28 |
+| 0.10.12, with a second nest | 21 and 19 | 21 and 21 |
+| 0.10.13, with a second nest | 25 and 15 | 28 and 17 |
+| 0.11.1, with a second nest | 25 and 19 | 27 and 23 |
+
+## The app
+
+Before every handover, on a fresh copy of the repository:
+
+- `tools/check.sh`: nothing in `sim/` reaches out to the screen, nothing that the game loads is left out of the app, and all unit tests pass.
+- `tools/checks/exported.sh`: the game starts from what the phone gets, and not from the project.
+- The Android app is built, and the number of its version is raised.
+- All scripts are loaded once to see whether the engine has any warnings.
+- The patch is applied with `git am` and with `git am -3` on a copy of GitHub's `master`, and what comes out is compared with what was built. It must not differ in a single line.
+
+## Version by version
+
+| Version | December | Unit tests | Scripts by touch | New in it |
+|---|---|---|---|---|
+| 0.5 | 24 | 438 | 12 | The worm, alarm, soldiers, wind |
+| 0.5, second round | 25 | 471 | 12 | A queen who walks, the worm's scent, digging by strokes |
+| 0.6 | 25 | 493 | 15 | Keeping a colony, the start picture, the end, nests of their own |
+| 0.7 and 0.8 | 25 | 567 | 22 | Loose dirt, digging worms, nurses, night, thief ants, a second nest |
+| 0.8, second round | 25 | 589 | 25 | Food that is really eaten |
+| 0.8, third round | 25 | 610 | 26 | Climbing over stones, a hungry worm, earth outside |
+| 0.9 | 26 | 641 | 27 | Seeds, sweet drops and insects |
+| 0.10.1 to 0.10.4 | 26 | 685 | 30 | Six kinds of food, a view that tips over, rain, seasons |
+| 0.10.5 | 26 | 736 | 32 | Ground that changes, winter in the nest, the waste heap |
+| 0.10.6 | 26 | 781 | 33 | Plants |
+| 0.10.7 | 26 | 800 | 34 | An oak and a pine |
+| 0.10.8 | 26 | 845 | 35 | Stones, clay and resin |
+| 0.10.9 | 26 | 885 | 36 | Climbing plants, falling |
+| 0.10.10 | 27 | 911 | 37 | Cutting plants |
+| 0.10.11 | 27 | 944 | 38 | Nectar and aphids |
+| 0.10.12 | 27 | 974 | 40 | A roof, and choosing what is in the game |
+| 0.10.13 | 27 | 977 | 40 | Worms by the number of ants |
+| 0.11.1 | 27 | 1,032 | 42 | The young queen's flight |
+| 0.11.2 | 28 | 1,090 | 44 | The book, chambers, winter, rain, raising a queen |
+| 0.11.3 | 28 | 1,090 | 44 | This record, and the heap without spikes |
+
+What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
+
+## Keeping this up to date
+
+With every patch:
+
+1. Bring *In short* up to date, and add a line to *Version by version*.
+2. When colonies were played or steps were timed, add a line to those tables, with how many games it were.
+3. Every fault that was found goes into *What the tests have found*: the version that had it, how it came out, and what guards against it now. That goes for faults in the tests too.
+4. A new screen gets a check and a picture. `tools/checks/touch_all.sh out=/some/dir` runs all checks and takes their pictures. The ones that are shown here lie in `docs/tests/`, 900 pixels wide, as JPG. `docs/.gdignore` hides that folder from Godot, so it does not get into the app.
+5. Take something off *What nobody has tested yet* only when it really has been tested.

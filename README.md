@@ -4,8 +4,8 @@ A game about an ant colony, in which the player inhabits a single worker ant.
 Android, landscape, developed desktop-first on Linux.
 
 Read `DESIGN.md` for the specification, `REAL_ANTS.md` for which real ant each
-behaviour comes from, `NOT_IN_V1.md` for what is deferred,
-and `CLAUDE.md` for the working agreement.
+behaviour comes from, `NOT_IN_V1.md` for what is deferred, `TESTS.md` for what
+has been tested and how it came out, and `CLAUDE.md` for the working agreement.
 
 ## Pinned environment
 
@@ -49,7 +49,8 @@ runner unchanged.
 `tools/checks/` holds Claude's own checks: the game tried by touch on a screen
 that nobody sees, colonies with a scripted player, and what things cost. They
 are run by hand, and its README says how. The local check does not run them, and
-Godot does not see that folder.
+Godot does not see that folder. What came out of all of it, with screenshots, is
+in `TESTS.md`.
 
 ## Playing, and watching the colony
 

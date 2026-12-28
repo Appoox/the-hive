@@ -11,14 +11,15 @@ goes into the Android build, and they need no `.uid` files.
 A script that opens `nest_view.tscn` sets `begins_at_once` on it before it enters the tree.
 Otherwise it gets the start picture, and writes a colony to `user://`.
 
-Most of the balance numbers in `DESIGN.md` §15.2 to §15.4 were measured with these, so later
+What came out of them, for each version and with screenshots, is in `TESTS.md`. Most of the balance
+numbers in `DESIGN.md` §15.2 to §15.4 were measured with these, so later
 ones can only be compared if they come from here too. When a change to the game breaks one
 of the scripts, mend it along with the change. A touch check that breaks off in the middle has
 "0 failed" as well, so `touch.sh` says "BROKEN" then, and shows the script error.
 
 Drawing takes nine tenths of the time without a graphics card. So `touch.sh` draws nothing
 unless pictures are asked for (`out=<dir>`), or a check looks at them itself. All the checks by
-touch together take three to four minutes that way, three side by side.
+touch together (`touch_all.sh`) take about six minutes that way, three side by side, and twenty with pictures.
 
 ## Setting up
 
@@ -36,12 +37,14 @@ And then from the repository:
 `xvfb-run` has to be there for the touch checks. Everything they write goes to `out/`, which
 git ignores. To try another copy of the project, set `PROJECT` to its folder.
 
-## What is there, and what it gave on v0.5 with Godot 4.8
+## What is there, and what it gave when it was last changed
 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 493 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,090 pass |
+| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "42 of 42 passed" |
+| `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
 | `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
@@ -53,7 +56,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
 | `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, that it goes for good, and those for new things: a store, a queen, the moon | 25 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
-| `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 8 |
+| `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 11 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |
 | `touch.sh night` (`out=<dir>`) | the sun and the moon among the numbers, the sky over the nest, and the dark outside | 4 |
@@ -62,7 +65,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh flight` (`out=<dir>`) | the young queen by the thumb: the button with the wings, the males, taking off, the wide view, the bird, over the edge through the mist, landing, her wings, breaking the ground, the chamber, eggs, meals, and the first worker | 29 |
 | `touch.sh book` (`out=<dir>`) | the small book: pages that come by themselves, the disc on the pause button, turning, the overview, and what it remembers | 25 |
 | `touch.sh rest` (`out=<dir>`) | the button with the moon: round ants in autumn, what is the matter, the notch that points there, resting, waking up when somebody is outside, and spring | 26 |
-| `touch.sh coming_out` (`out=<dir>`) | that the roof, stones, twigs, food and the waste heap look as before when your ant goes in and turns round at the entrance: two pictures that must be the same | 4 |
+| `touch.sh coming_out` (`out=<dir>`) | that the roof, stones, twigs, food and the waste heap look as before when your ant goes in and turns round at the entrance: two pictures that must be the same, and the same for the heap in a store after coming in | 7 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
 | `touch.sh waste` (`out=<dir>`) | a husk taken up and dropped outside with the button, and workers that bring theirs there | 7 |
@@ -73,7 +76,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh on_plants` (`out=<dir>`) | your ant up on a sunflower: the view that leans over without a jump, out onto a leaf and round to its lower side, a ripe seed taken with the button and let fall, and down again; letting go from below a leaf and from a ceiling, and a drop of nectar | 28 |
 | `touch.sh cutting` (`out=<dir>`) | an arc of the thumb that takes a half-moon out of a leaf, the view that comes closer meanwhile and goes back, a straight drag that still walks, strokes that gnaw through a stem until the sunflower falls over, a thumb that stays out there and goes round the stem, the buzz, the hands that show how, a plant that falls on the worm, and pieces taken up and put down | 37 |
 | `touch.sh choose` (`out=<dir>`) | the page of signs where one chooses what is in the game, a colony without some of it, one that is kept and goes on so, and a page that remembers what was chosen last | 21 |
-| `touch.sh roof` (`out=<dir>`) | needles taken from under the pine and laid on the hill, a hole that a worker covers at night and that your ant pushes through, one that is open in the morning, and a larva that founds a nursery in the warm chamber below | 13 |
+| `touch.sh roof` (`out=<dir>`) | needles taken from under the pine and laid on the hill, a hole that a worker covers at night and that your ant pushes through, one that is open in the morning, and three larvae that make a nursery in the warm chamber below | 14 |
 | `touch.sh aphids` (`out=<dir>`) | a herd on a sunflower: drinking drop by drop with the button, taking an aphid to a hazel and setting it down there, a ladybird that flies off when your ant gets to it, its larva that the button throws off the plant, eggs that are taken into the nest, and two workers who stay as guards | 31 |
 | `touch.sh build` (`out=<dir>`) | what ants build with: a stone laid on the hill, clay from deep ground that is pressed into a wall while the button is held, and resin from the pine for the store | 19 |
 | `touch.sh heap` (`out=<dir>`) | crumbs that are laid on the heap, taken from it and dropped, each of its kind, and fresh ones that go bad. And a heap under a shaft that is open at the top, which once froze the game | 9 |

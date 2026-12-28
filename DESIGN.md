@@ -1303,7 +1303,7 @@ The reason this comes first: game design demands a tuning loop measured in secon
 
 ## 13. Testing
 
-GUT, from day one, targeting `sim/` **only**. Presentation is not tested, with one exception: `tools/checks/` holds the scripts with which Claude tries the game by touch on a screen that nobody sees, and measures the balance. They are run by hand, not by `tools/check.sh`, and are not in the Android build.
+GUT, from day one, targeting `sim/` **only**. Presentation is not tested, with one exception: `tools/checks/` holds the scripts with which Claude tries the game by touch on a screen that nobody sees, and measures the balance. They are run by hand, not by `tools/check.sh`, and are not in the Android build. What has been tested in each version, how it came out and what it has found is in `TESTS.md`, with screenshots.
 
 Representative tests:
 
