@@ -405,7 +405,7 @@ func test_a_poppy_dies_in_winter_and_its_seeds_come_up():
 	_tick(60.0)
 	_in(4)
 	_tick(3.0)
-	assert_eq(plants.all.size(), Plants.ANNUALS_NEED)
+	assert_between(plants.all.size(), Plants.ANNUALS_NEED - 1, Plants.ANNUALS_NEED, "one may have come down where nothing grows")
 	for poppy in plants.all:
 		assert_lt(poppy.grown, 0.3)
 	assert_true(surface.litter.lying.is_empty(), "its thin stalk is no stick")

@@ -115,11 +115,13 @@ func test_workers_clear_the_paths_that_they_use():
 				ant.position = from
 				break
 	var on_path := 0.0
+	var pace := 0.0
 	for x in range(3, 12):
 		on_path += litter.leaves[litter._tile(home + Vector2(x, 0.3))] / 9.0
+		pace += surface.pace_at(home + Vector2(x, 0.3)) / 9.0
 	assert_lt(on_path, 0.45, "there are hardly any on it")
 	assert_gt(litter.leaves[litter._tile(beside)], 0.8, "and beside it as many as before")
-	assert_gt(surface.pace_at(home + Vector2(7.0, 0.3)), surface.pace_at(beside))
+	assert_gt(pace, surface.pace_at(beside) + 0.05, "so one gets on faster there")
 
 
 func test_a_stick_is_dragged_off_a_path():

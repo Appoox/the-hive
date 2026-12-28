@@ -110,6 +110,9 @@ func _choose(world: World) -> void:
 			most = pull
 			best = store
 	if best == null:
+		# If there is only dirt in the way they have to clear that, and not begin anew: whoever is cut off from the food is the first to do so (Hauling).
+		if not nest.stores.all(func(store: NestSim.Store) -> bool: return _is_flooded(store, nest)):
+			return
 		best = _begin_one(world)
 	if best != null:
 		_go_for(best, world)
@@ -125,14 +128,18 @@ func _go_for(store: NestSim.Store, world: World) -> void:
 # Whether food can be kept there now: nobody stands in the water, and there is a way there from outside.
 func _is_fit(store: NestSim.Store, nest: NestSim) -> bool:
 	var foot := nest.floor_below(store.place)
-	if nest.terrain.is_under_water(foot):
+	if _is_flooded(store, nest):
 		return false
 	var there := Surface.nearest(nest.terrain, foot)
 	return not there.is_empty() and nest.entrances.any(func(entrance: Entrance) -> bool:
 		return entrance.way != null and entrance.way.distance_from(there["square"], there["index"]) < INF)
 
 
-# There is no store left that is any good. So they begin one in the highest chamber that is dry, away from the brood.
+func _is_flooded(store: NestSim.Store, nest: NestSim) -> bool:
+	return nest.terrain.is_under_water(nest.floor_below(store.place))
+
+
+# There is no store left that is dry. So they begin one in the highest chamber that is, away from the brood.
 func _begin_one(world: World) -> NestSim.Store:
 	var nest := world.nest
 	if nest.layout == null or nest.is_winter or nest.stores.size() >= Handling.MOST_STORES:

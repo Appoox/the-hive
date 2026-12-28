@@ -407,6 +407,7 @@ func test_somebody_licks_the_eggs_and_without_that_they_get_mouldy():
 	for one in world.nest.ants:
 		one.state = Ant.State.DIGGING if one.caste == Ant.Caste.WORKER else one.state
 		one.is_steered = one.caste == Ant.Caste.WORKER  # Nobody has any time.
+	world.colony.larvae.clear()  # Nor does anybody come out of a pupa who would.
 	heap.licked_ago = Aphids.MOULD_AFTER
 	_wait(61.0)
 	assert_between(heap.eggs, 6, 7)

@@ -241,6 +241,20 @@ func test_if_the_third_does_not_come_the_others_are_carried_back():
 		assert_gt(larva.place.y, 12.0)
 
 
+func test_when_dirt_blocks_the_way_to_it_they_clear_that_and_begin_no_other():
+	tuning["nestwork"]["haul_chance"] = 0.0
+	_build()
+	nest.put_dirt(Vector2(30.1, 8.0), 180)
+	_tick(0.5)
+	assert_eq(nest.stores.size(), 1)
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id)[0]
+	world.movement().place(other, nest.terrain, TOP)
+	assert_true(nest.is_cut_off(other))
+	_tick(60.0)
+	assert_eq(nest.stores.size(), 1)
+	assert_false(nest.is_cut_off(other), "they have got through")
+
+
 func test_a_crumb_that_only_changes_its_place_leaves_no_trail():
 	_lay(3, TOP)
 	nest.forage_scent = PheromoneField.from_dict(Vector2i(nest.terrain.width_tiles(), nest.terrain.height_tiles()), nest.terrain.open_tiles, tuning["pheromone"], PheromoneField.Kind.FORAGE_IN_NEST)
