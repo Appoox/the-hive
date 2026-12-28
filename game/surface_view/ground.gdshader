@@ -79,7 +79,7 @@ const float LOOKS_AHEAD = 6.0;
 // How far down from the horizon the haze reaches, in tiles of the picture.
 const float HAZE_REACHES = 1.3;
 // Around a hole the ground is trodden bare and full of crumbs, out to so many of its radii.
-const float TRODDEN = 2.1;
+const float TRODDEN = 3.2;
 
 varying vec2 local_px;
 
