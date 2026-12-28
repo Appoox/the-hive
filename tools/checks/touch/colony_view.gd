@@ -189,13 +189,14 @@ func sliders() -> void:
 	var world: World = view._driver.world
 	await pull("food_respawn_interval", -60.0)
 	var food: float = slider("food_respawn_interval").value
-	ok(food < 270.0 and world.surface._food_respawn_interval == food, "pulling a slider changes the living colony: food every %s s" % food)
+	# Two colonies live on this land, so food comes back twice as fast (Rivals).
+	ok(food < 270.0 and world.surface._food_respawn_interval == food / 2.0, "pulling a slider changes the living colony: food every %s s" % food)
 	await pull("ant_starve_time_min", 520.0)
 	ok(world.colony._ant_starve_time_min == 450.0 and slider("ant_starve_time_min").value == 450.0, "the shortest time without food stops at the longest: %s" % slider("ant_starve_time_min").value)
 	ok(remembered()["surface"].has("food_respawn_interval"), "they are remembered")
 	await tap(child(ColonyOverlay)._restart_button); await tap(child(ColonyOverlay)._restart_button); await frames(4)
 	world = view._driver.world
-	ok(world.world_seed == 3 and world.surface._food_respawn_interval == food, "and in force in the next colony")
+	ok(world.world_seed == 3 and world.surface._food_respawn_interval == food / 2.0, "and in force in the next colony")
 	tune = child(TuningOverlay)
 	await tap(tune._corner_button); await tap(tune._reset_button); await tap(tune._reset_button)
-	ok(world.surface._food_respawn_interval == 270.0 and world.colony._ant_starve_time_min == 150.0 and not tune._corner_button.is_marked, "Reset puts the file's back")
+	ok(world.surface._food_respawn_interval == 135.0 and world.colony._ant_starve_time_min == 150.0 and not tune._corner_button.is_marked, "Reset puts the file's back")

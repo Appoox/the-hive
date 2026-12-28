@@ -17,6 +17,11 @@ func _ok(what: String, passed: bool, seen = "") -> void:
 	_checks += 1
 	if not passed: _fails += 1
 	print("%s  %s%s" % ["ok  " if passed else "FAIL", what, "" if str(seen) == "" else "   [%s]" % str(seen)])
+# What the value of a slider comes to in the game. On the wider land of the rivals there is more of some things, and some come back sooner (Rivals).
+func _meant(slider: TouchSlider, value: float) -> float:
+	if _driver.rivals() == null: return value
+	var all: Dictionary = _overlay._tuning.duplicate(true); all[slider.section][slider.value_name] = value
+	return float(Rivals.widened(all)[slider.section][slider.value_name])
 func _frames(n: int):
 	for i in range(n): await process_frame
 func _touch(index: int, pressed: bool, pos: Vector2, canceled := false) -> void:
@@ -396,12 +401,12 @@ func _values():
 		for slider in _overlay._sliders[section]:
 			n += 1
 			var was: float = users[slider.value_name].call()
-			if absf(was - slider.file_value) > 1e-3: wrong.append("%s started at %s" % [slider.value_name, was])
+			if absf(was - _meant(slider, slider.file_value)) > 1e-3: wrong.append("%s started at %s" % [slider.value_name, was])
 			# At least one step, and the other way if it is at its end already.
 			var way := -1.0 if slider.file_value >= slider.highest else 1.0
 			await _pull(slider, way * maxf(90.0, slider.step / (slider.highest - slider.lowest) * slider._track_length() * 1.2))
 			var now: float = users[slider.value_name].call()
-			if (slider.value - slider.file_value) * way <= 0.0 or absf(now - slider.value) > 1e-3 * maxf(1.0, slider.value): wrong.append("%s shows %s, in force %s" % [slider.value_name, slider.value, now])
+			if (slider.value - slider.file_value) * way <= 0.0 or absf(now - _meant(slider, slider.value)) > 1e-3 * maxf(1.0, slider.value): wrong.append("%s shows %s, in force %s" % [slider.value_name, slider.value, now])
 			if float(JSON.stringify(slider.value)) != slider.value: wrong.append("%s is %s" % [slider.value_name, var_to_str(slider.value)])
 	_ok("all %d of them" % n, wrong.is_empty() and n == users.size() and n > 45, wrong)
 	var text := JSON.stringify(_overlay._changes(), "  ", false)
@@ -415,7 +420,7 @@ func _values():
 	wrong = []
 	for section in _overlay._sliders:
 		for slider in _overlay._sliders[section]:
-			if absf(users[slider.value_name].call() - slider.value) > 1e-3 * maxf(1.0, slider.value): wrong.append(slider.value_name)
+			if absf(users[slider.value_name].call() - _meant(slider, slider.value)) > 1e-3 * maxf(1.0, slider.value): wrong.append(slider.value_name)
 	_ok("and in force", wrong.is_empty(), wrong)
 	_write(JSON.stringify({"movement": {"crawl_speed": {"value": 6.0, "file_value": 3.0}, "turn_rate": {"value": 12.0, "file_value": _turn}, "corner_ease": {"value": 9.0, "file_value": 0.15}, "gone": {"value": 1.0, "file_value": 1.0}}, "nowhere": {"x": 1}}))
 	await _start()
