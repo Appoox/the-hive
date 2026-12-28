@@ -241,9 +241,18 @@ func _photograph(id: String, scene_id := SceneSim.SceneId.NEST, at := Vector2.ZE
 	await _frames(3)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TO.get_base_dir()))
 	root.get_texture().get_image().save_webp(ProjectSettings.globalize_path(TO % id), true, QUALITY)
+	_say_how_to_import(TO % id)
 	_rings.clear()
 	_marks.queue_redraw()
 	root.content_scale_factor = 1.0
+
+
+# Small in the app, and with smaller copies of itself so that it does not flicker when it is drawn small. A picture that the editor has imported before keeps what is set there.
+func _say_how_to_import(path: String) -> void:
+	if FileAccess.file_exists(path + ".import"):
+		return
+	var file := FileAccess.open(path + ".import", FileAccess.WRITE)
+	file.store_string("[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[deps]\n\nsource_file=\"%s\"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=%s\nmipmaps/generate=true\n" % [path, QUALITY])
 
 
 func _draw_marks() -> void:
