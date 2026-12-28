@@ -1158,8 +1158,7 @@ func _draw_brood(drawn: DrawnAnt, centre: Vector2, length_px: float, edge_px: fl
 	var ahead := Vector2.DOWN if is_from_above else Vector2(-1.0 if centre.x < 0.0 else 1.0, 0.0)
 	var down := Vector2.LEFT if is_from_above else Vector2.DOWN
 	if drawn.is_marked:
-		var edge := Vector2.ONE * edge_px + (ahead.abs() + down.abs() * look.thickness() * 1.15) * half
-		draw_texture_rect(CrumbTexture.get_texture(), Rect2(centre - edge, edge * 2.0), false, Color(mark_colour, drawn.mark.a))
+		_brood.draw_edge(self, look, centre, ahead * half, down * half, CARRIED_BENT, edge_px, Color(mark_colour, drawn.mark.a))
 	_brood.add(look, centre, ahead * half, down * half, CARRIED_BENT, 0.0, false)
 	_brood.put(self)
 

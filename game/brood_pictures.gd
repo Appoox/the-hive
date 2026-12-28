@@ -35,6 +35,12 @@ const TAIL_UP := 0.22
 const BENDS_AT := -0.15
 # It is laid out in so many pieces along its length.
 const PIECES := 9
+# How high a pupa is in the picture above its middle line, and below it, at places that are as far apart from its tail to its head, all as shares of half its length. That
+# is for the edge around one in the jaws of the player's ant (draw_edge).
+const PUPA_ABOVE: Array[float] = [0.0, 0.22, 0.29, 0.33, 0.34, 0.32, 0.27, 0.2, 0.2, 0.23, 0.24, 0.24, 0.2, 0.2, 0.2, 0.15, 0.0]
+const PUPA_BELOW: Array[float] = [0.0, 0.21, 0.28, 0.32, 0.33, 0.31, 0.27, 0.28, 0.27, 0.29, 0.28, 0.3, 0.28, 0.29, 0.28, 0.24, 0.0]
+# That edge is laid out in so many steps along it.
+const EDGE_STEPS := 24
 # What a hungry one looks like (DESIGN.md §11.2): paler and thinner, by up to this much when it starves. And one in the frost.
 const STARVED := Color(0.76, 0.76, 0.76)
 const STARVED_THINNER := 0.45
@@ -118,6 +124,43 @@ func add(look: Look, middle: Vector2, ahead: Vector2, down: Vector2, lifts := 0.
 		_add_bent(Cell.FED, middle, ahead, down, thick, breathes, Color(look.tint(), look.fed), from)
 	var mouth := _line[PIECES - 1].lerp(_line[PIECES], ((1.0 + REACH) * PIECES / (2.0 * REACH)) - (PIECES - 1))
 	return middle + ahead * mouth.x + down * mouth.y
+
+
+# Draws the shape of one of them in one colour, `edge` pixels further out than it is, for the same place and way as in add(). That is the edge around one that the player's
+# ant carries, so it does not lie on anything.
+func draw_edge(canvas: CanvasItem, look: Look, middle: Vector2, ahead: Vector2, down: Vector2, lifts: float, edge: float, colour: Color) -> void:
+	var thick := look.thickness() / THICKNESS
+	if look.stage == Colony.Stage.LARVA:
+		_bend(HEAD_UP + lifts, TAIL_UP, thick, false)
+	# In strips from side to side, from the tail to the head. An outline would cross itself as long as it is still tiny.
+	var corners := PackedVector2Array()
+	var order := PackedInt32Array()
+	for i in range(-1, EDGE_STEPS + 2):
+		var share := clampf(i / float(EDGE_STEPS), 0.0, 1.0)
+		var on := Vector2(share * 2.0 - 1.0, 0.0)
+		var up := Vector2.UP
+		var high := Vector2.ONE * EGG_THICKNESS * sqrt(maxf(1.0 - on.x * on.x, 0.0))  # above its middle line, and below
+		if look.stage == Colony.Stage.PUPA:
+			var at := share * (PUPA_ABOVE.size() - 1)
+			var first := mini(floori(at), PUPA_ABOVE.size() - 2)
+			high = Vector2(lerpf(PUPA_ABOVE[first], PUPA_ABOVE[first + 1], at - first), lerpf(PUPA_BELOW[first], PUPA_BELOW[first + 1], at - first))
+		elif look.stage == Colony.Stage.LARVA:
+			high = Vector2.ONE * _round_at(on.x) * thick
+			var along := (on.x + REACH) * PIECES / (2.0 * REACH)
+			var first := mini(floori(along), PIECES - 1)
+			up = _up[first].lerp(_up[first + 1], along - first).normalized()
+			on = _line[first].lerp(_line[first + 1], along - first)
+		var out := ahead * up.x + down * up.y
+		# The two steps beyond its ends are for the edge there.
+		var past := ahead.normalized() * edge * (-1.0 if i < 0 else (1.0 if i > EDGE_STEPS else 0.0))
+		var wide := edge * (0.45 if past != Vector2.ZERO else 1.0)
+		var there := middle + ahead * on.x + down * on.y + past
+		corners.append(there + out * high.x + out.normalized() * wide)
+		corners.append(there - out * high.y - out.normalized() * wide)
+		var last := corners.size() - 1
+		if last >= 3:
+			order.append_array([last - 3, last - 1, last - 2, last - 2, last - 1, last])
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, corners, PackedColorArray([colour]))
 
 
 # Draws all that have been laid out, and forgets them.
