@@ -30,7 +30,7 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame
 	for path in [ColonyFile.PATH, Hands.MEMORY_PATH, "user://tuning_overlay.json"]: if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
-	await launch(); world.raids().next_in = 1e9; world.colony.food = 300.0; var ant := world.find_ant(world.possessed_id)
+	await launch(); world.raids().next_in = 1e9; world.colony.food = 300.0; world._foraging.scout_chance = 0.0; var ant := world.find_ant(world.possessed_id)
 	ok(shows() == "none", "at first there is none")
 	await frames(140); ok(shows() == "WALK", "then a hand walks", shows()); await shot("hand_walk")
 	await swipe(Vector2(200, 0), 70); await frames(20); ok(view._hands.is_done(Hands.Lesson.WALK) and shows() == "none", "after walking it is gone", shows())
@@ -45,25 +45,16 @@ func run() -> void:
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.FOOD and view._hands.is_done(Hands.Lesson.TAKE), "taken")
 	world.come_in(ant); ant.is_steered = true; put(ant, world.nest.granary); await frames(120); ok(shows() == "GIVE", "at the store: how to put it down", shows())
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and shows() == "none", "stored", shows())
-	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; var beetle := Insect.new(90, Insect.Kind.BEETLE, world.surface.entrances[0].place + Vector2(9, 0), 8, 0.0); world.surface.insects.append(beetle); ant.position = beetle.position + Vector2(0.0, 0.9); await frames(120)
+	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; world.surface.obstacles.clear(); world.surface._note_all_tiles(); world.surface.plants.all.clear(); world.surface.plants.changes += 1  # Nothing is in the way.
+	var there := Vector2.ZERO; var hole: Vector2 = world.surface.entrances[0].place
+	for i in range(24):  # Where neither a root nor a puddle is in the way home.
+		there = hole + Vector2.from_angle(i * 0.7) * 9.0
+		if Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(there) and range(9).all(func(k: int) -> bool: return not world.surface.has_root_at(there.lerp(hole, k / 10.0)) and world.surface.pace_at(there.lerp(hole, k / 10.0)) > 0.7): break
+	var beetle := Insect.new(90, Insect.Kind.BEETLE, there, 8, 0.0); world.surface.insects.append(beetle); ant.position = beetle.position + Vector2(0.0, 0.9); await frames(120)
 	ok(shows() == "PULL", "at an insect that one can drag: how to take hold", shows()); await tap(view._deed_button); await frames(110); ok(ant.insect_id == 90 and shows() == "PULL", "and then how to drag it home", shows()); await shot("hand_pull")
-	var at := beetle.position; var c := Vector2(700, 700); touch(true, c); await frames(1); var steps := 0; var until := world.tick_count + 50  # Two and a half seconds: when frames come slowly it takes a while until the thumb has gone far enough to pull.
-	while world.tick_count < until: steps += 1; slide(c + Vector2(-minf(steps * 4.0, 160.0), 0.0)); await frames(1)
-	touch(false, c); await frames(8); ok(view._hands.is_done(Hands.Lesson.PULL) and shows() == "none" and beetle.position.x < at.x - 0.2, "dragged", [shows(), beetle.position - at]); ant.insect_id = -1; world.surface.insects.erase(beetle)
-	print("--- new things, each once"); world.come_in(ant); ant.is_steered = true; ant.carried = Ant.Carried.FOOD
-	for chamber in world.nest.layout.chambers:
-		var its: Vector2 = world.nest.floor_ends(world.nest.floor_below(chamber.middle()))
-		for share: float in [0.5, 0.3, 0.7]:
-			if world.deed() != Handling.Deed.FOUND_STORE: put(ant, Vector2(lerpf(its.x, its.y, share), chamber.middle().y)); await frames(6)
-	await frames(120); ok(world.deed() == Handling.Deed.FOUND_STORE and shows() == "FOUND_STORE", "with a crumb in an empty chamber: that it can begin a store", shows()); await tap(view._deed_button); await frames(10); ok(view._hands.is_deed_done(Handling.Deed.FOUND_STORE) and shows() == "none", "done", shows())
-	var larva := Colony.Larva.new(990); larva.growth = 120.0; larva.fed_for = 40.0; world.colony.larvae.append(larva); world.brood().put_to_bed(larva, world.colony, world.nest); put(ant, larva.place); ant.carried = Ant.Carried.MEAT; world.queens_wanted = 1; await frames(120)
-	ok(shows() == "RAISE_QUEEN", "with meat beside a larva: that it can become a queen", [shows(), world.deed()]); await tap(view._deed_button); await frames(10); ok(larva.pieces == 1 and view._hands.is_deed_done(Handling.Deed.RAISE_QUEEN), "one piece of five"); world.colony.larvae.erase(larva)
-	world.seasons().skipped += 3; world.daytime.hour = 0.3; await frames(60); for entrance in world.nest.entrances: var plug: Closing.Plug = world.wintering()._place_in(entrance, world); if plug != null: world.closing().close(plug, world)
-	for i in range(900):
-		await process_frame
-		if shows() == "REST": break
-	ok(shows() == "REST", "in winter, when all is well: the bright moon", [shows(), view._moon_button.shown_matter()]); await tap(view._moon_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.REST) and view._is_resting, "pressed"); await tap(view._moon_button); await frames(6); world.seasons().skipped -= 3; await frames(60)
-	print("--- a worm"); world.go_out(ant); ant.is_steered = true; ant.carried = Ant.Carried.NOTHING
+	var at := beetle.position; var homeward := at.direction_to(hole); var c := Vector2(700, 700); touch(true, c); await frames(1); var steps := 0; var until := world.tick_count + 50  # Two and a half seconds: when frames come slowly it takes a while until the thumb has gone far enough to pull.
+	while world.tick_count < until: steps += 1; slide(c + homeward * minf(steps * 4.0, 160.0)); await frames(1)
+	touch(false, c); await frames(8); ok(view._hands.is_done(Hands.Lesson.PULL) and shows() == "none" and (beetle.position - at).dot(homeward) > 0.2, "dragged", [shows(), beetle.position - at]); ant.insect_id = -1; world.surface.insects.erase(beetle)
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.head.position = world.surface.entrances[0].place + Vector2(2, 0); worm.entrance_id = 0; worm.path.clear(); worm.path_scenes.clear()
 	world.come_in(ant); ant.is_steered = true; put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
 	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")
@@ -76,4 +67,19 @@ func run() -> void:
 	ok(shows() == "FLY", "a young queen waits: which button that is", shows()); await frames(60); await shot("hand_fly")
 	await tap(view._wings_button); await frames(6); ok(view._hands.is_done(Hands.Lesson.FLY) and world.find_ant(world.possessed_id).caste == Ant.Caste.WINGED, "pressed")
 	print("--- the next time"); await launch(); world.raids().next_in = 1e9; await frames(200); ok(shows() == "none", "nobody is shown again how to walk", shows())
+	print("--- new things, each once"); ant = world.find_ant(world.possessed_id); world.weather().next_in = 1e9; world.thieves().next_in = 1e9; ant.carried = Ant.Carried.FOOD
+	for chamber in world.nest.layout.chambers:
+		var its: Vector2 = world.nest.floor_ends(world.nest.floor_below(chamber.middle()))
+		for share: float in [0.5, 0.3, 0.7]:
+			if world.deed() != Handling.Deed.FOUND_STORE: put(ant, Vector2(lerpf(its.x, its.y, share), chamber.middle().y)); await frames(6)
+	await frames(120); ok(world.deed() == Handling.Deed.FOUND_STORE and shows() == "FOUND_STORE", "with a crumb in an empty chamber: that it can begin a store", [shows(), world.deed(), "seed", world.world_seed, "ant at", ant.position, "scene", ant.scene_id, "dirt", ant.is_in_dirt, "stores", world.nest.stores.map(func(store): return store.place), "brood", world.nest.nursery, "chambers", world.nest.layout.chambers.map(func(one): return one.middle())]); await tap(view._deed_button); await frames(10); ok(view._hands.is_deed_done(Handling.Deed.FOUND_STORE) and shows() == "none", "done", shows())
+	var larva := Colony.Larva.new(990); larva.growth = 120.0; larva.fed_for = 40.0; world.colony.larvae.append(larva); world.brood().put_to_bed(larva, world.colony, world.nest); put(ant, larva.place); ant.carried = Ant.Carried.MEAT; world.queens_wanted = 1; await frames(120)
+	ok(shows() == "RAISE_QUEEN", "with meat beside a larva: that it can become a queen", [shows(), world.deed()]); await tap(view._deed_button); await frames(10); ok(larva.pieces == 1 and view._hands.is_deed_done(Handling.Deed.RAISE_QUEEN), "one piece of five"); world.colony.larvae.erase(larva)
+	world.seasons().skipped += 3; world.daytime.hour = 0.3; await frames(60); for entrance in world.nest.entrances: var plug: Closing.Plug = world.wintering()._place_in(entrance, world); if plug != null: world.closing().close(plug, world)
+	for i in range(1500):
+		await process_frame
+		# A nest with two shafts takes two of them.
+		if i % 200 == 199 and view._moon_button.shown_matter() == Rest.Matter.OPEN_SHAFT: for entrance in world.nest.entrances: var plug: Closing.Plug = world.wintering()._place_in(entrance, world); if plug != null: world.closing().close(plug, world); break
+		if shows() == "REST": break
+	ok(shows() == "REST", "in winter, when all is well: the bright moon", [shows(), view._moon_button.shown_matter()]); await tap(view._moon_button); await frames(10); ok(view._hands.is_done(Hands.Lesson.REST) and view._is_resting, "pressed"); await tap(view._moon_button); await frames(6); world.seasons().skipped -= 3; await frames(60)
 	print("%d checks, %d failed" % [checks, failed]); ColonyFile.erase(); DirAccess.remove_absolute(Hands.MEMORY_PATH); quit(failed)

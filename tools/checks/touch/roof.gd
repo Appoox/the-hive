@@ -50,6 +50,8 @@ func run() -> void:
 	print("--- the warm chamber"); world.daytime.days = 1; world.daytime.hour = 0.3; var nest := world.nest; var top: Digging.Chamber = nest.layout.chambers[0]
 	for chamber in nest.layout.chambers: if chamber.floor_y < top.floor_y: top = chamber
 	var larva: Colony.Larva = world.colony.larvae[0]; world.movement().place(ant, nest.terrain, nest.floor_below(top.middle())); world.brood().take(ant, larva); view._camera.jump(); await frames(20)
-	ok(says() == "FOUND_NURSERY", "below the roof the brood could move in", [says(), top.floor_y]); await shot("larva"); await press_button(); ok(absf(nest.nursery.y - top.floor_y) < 1.5 and ant.carried == Ant.Carried.NOTHING, "and now it does", nest.nursery); await frames(90)
+	ok(says() == "PUT_DOWN_LARVA" and view._deed_button._laid == 0, "below the roof the brood could move in, and the sign counts them", [says(), view._deed_button._laid])
+	for i in range(2): var other := Colony.Larva.new(960 + i); other.growth = 120.0; other.fed_for = 40.0; other.yours_for = 60.0; other.place = nest.floor_below(ant.position + Vector2(0.7 * (i + 1), -0.3)); world.colony.larvae.append(other)
+	await frames(8); ok(says() == "FOUND_NURSERY", "with two that lie there already this is the third", [says(), top.floor_y]); await shot("larva"); await press_button(); ok(absf(nest.nursery.y - top.floor_y) < 1.5 and ant.carried == Ant.Carried.NOTHING, "and now it does", nest.nursery); await frames(90)
 	ok(larva.warmth > 0.1, "where it is warm", larva.warmth); await shot("nursery")
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)
