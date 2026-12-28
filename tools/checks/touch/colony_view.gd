@@ -164,7 +164,9 @@ func open_page(tab: String) -> void:
 	for group in TuningOverlay.SLIDERS:
 		if TuningOverlay.SLIDERS[group].has(tab):
 			while not tune._group_tabs[group].visible: await tap(tune._next_tab)
-			await tap(tune._group_tabs[group]); await tap(tune._tabs[tab])
+			await tap(tune._group_tabs[group])
+			while not tune._tabs[tab].visible: await tap(tune._next_pages[group])
+			await tap(tune._tabs[tab])
 func remembered() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("user://tuning_overlay.json"))
 func sliders() -> void:
@@ -184,6 +186,10 @@ func sliders() -> void:
 			if absf(on_grid - roundf(on_grid)) > 1e-6: ok(false, "%s cannot be set back to %s by hand" % [s.value_name, s.file_value])
 		if tab in ["movement", "go out"]: await shot("3_" + tab.replace(" ", "_"))
 	ok(fits and count > 45, "all %d sliders are on screen with the file's values" % count)
+	var widest := 0.0
+	for group: String in tune.SLIDERS:
+		for page: String in [tune.SLIDERS[group].keys()[0], tune.SLIDERS[group].keys()[-1]]: await open_page(page); widest = maxf(widest, tune._panel.size.x)
+	ok(widest <= TuningOverlay.PANEL_WIDTH, "no group makes the panel wider: %.0f" % widest)
 	var button: TouchButton = child(ColonyOverlay)._scene_button
 	ok(not button.get_global_rect().intersects(tune._copy_button.get_global_rect()) and not child(ColonyOverlay)._panel.get_global_rect().intersects(tune._panel.get_global_rect()), "nothing lies on top of anything else")
 	var world: World = view._driver.world

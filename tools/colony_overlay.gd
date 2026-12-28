@@ -227,10 +227,10 @@ func _reading() -> String:
 	return "\n".join(lines)
 
 
-# What the rivals are up to, and what they have seen of you.
+# What the rivals are up to, and what they have seen of you. In two lines, or the panel would get wider than its buttons and reach under the other one.
 func _reading_of_raids(raiding: Raiding) -> String:
-	return "%s, for %s    reckoned with %d of yours    raids %d, scouts back %d, lost %d%s" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
-		roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost, "    you are weak" if raiding.weak_for > 0.0 else ""]
+	return "%s, for %s%s\nreckoned with %d of yours    raids %d    scouts %d back, %d lost" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
+		"    you are weak" if raiding.weak_for > 0.0 else "", roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost]
 
 
 func _worm_reading(world: World) -> String:

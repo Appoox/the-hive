@@ -97,6 +97,7 @@ func run() -> void:
 	while not world.nest.is_crowded: feed(world); world.tick(TickInput.new())
 	await frames(8)
 	ok(numbers._said[5] or not world.nest.is_crowded, "and it says when it is crowded: %d ants, room for %d" % [world.living_ants().size(), world.room()])
+	ant = driver.possessed_ant()  # The first one may have died meanwhile, of a worm or of old age.
 	world.colony.food = 0.0; world.colony.intake = 0.0; ant.carried = Ant.Carried.FOOD
 	await frames(6)
 	ok(numbers._said[4] and numbers._said[3], "that there is no food left, and that your ant has a crumb: %s" % [numbers._said])

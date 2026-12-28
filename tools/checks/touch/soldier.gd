@@ -18,7 +18,7 @@ func run() -> void:
 	world = view._driver.world; var nest := world.nest; world.raids().next_in = 1e9; world.colony.food = 900.0; var ant := world.find_ant(world.possessed_id)
 	var soldier: Ant = nest.ants.filter(func(a: Ant) -> bool: return a.caste == Ant.Caste.SOLDIER)[0]
 	put(ant, Vector2(34.0, 5.3)); put(soldier, Vector2(34.7, 5.3)); soldier.rest_left = 100.0; soldier.state = Ant.State.IDLE; view._camera.jump(); await frames(12)
-	ok(view._caste_button.visible and view._caste_button.shows_soldier() and not view._deed_button.visible, "near a soldier there is a button to go on as it"); await shot("offered")
+	ok(view._caste_button.visible and view._caste_button.shows_soldier() and view._deed_button.shown_deed() == Handling.Deed.TAKE_ALONG, "near a soldier there is a button to go on as it, and the other one takes it along"); await shot("offered")
 	touch(true, true); await frames(5); touch(false, true); await frames(12); ok(world.possessed_id == soldier.id and soldier.is_steered and view._caste_button.visible and not view._caste_button.shows_soldier(), "a tap, and you are the soldier, and can go back"); await shot("soldier")
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.entrance_id = 0; world.raids()._go_in(world, nest.entrances[0]); for i in range(140): world.tick(view._driver.input)
 	put(soldier, worm.mouth() + Vector2(0.0, -0.6)); view._camera.jump(); await frames(6); ok(world.deed() == Handling.Deed.BITE, "at the worm: bite", world.deed())

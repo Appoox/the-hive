@@ -479,4 +479,6 @@ func _open(page: String) -> void:
 	for group in TuningOverlay.SLIDERS:
 		if TuningOverlay.SLIDERS[group].has(page):
 			while not _overlay._group_tabs[group].visible: await _tap(_overlay._next_tab)
-			await _tap(_overlay._group_tabs[group]); await _tap(_overlay._tabs[page])
+			await _tap(_overlay._group_tabs[group])
+			while not _overlay._tabs[page].visible: await _tap(_overlay._next_pages[group])
+			await _tap(_overlay._tabs[page])

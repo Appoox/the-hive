@@ -673,6 +673,8 @@ const SLIDERS := {
 			["border", "turns_from", 0.0, 1.0, 0.05, ""],
 			["border", "leaves_trail_from", 0.0, 1.0, 0.05, ""],
 		],
+	},
+	"raids": {
 		"their raids": [
 			["raiding", "from_day", 0.0, 12.0, 1.0, ""],
 			["raiding", "raids_from", 0.5, 5.0, 0.1, "x"],
@@ -710,6 +712,8 @@ const SLIDERS := {
 			["leading", "grabs_from", 1.0, 15.0, 0.5, " tiles"],
 			["leading", "fights_from", 1.0, 15.0, 0.5, " tiles"],
 		],
+	},
+	"nests": {
 		"one worm": [
 			["rivals", "worms_sooner", 0.1, 2.0, 0.1, "x"],
 			["rivals", "trails_smell", 0.0, 0.2, 0.01, ""],
@@ -773,6 +777,9 @@ var _tabs: Dictionary[String, TouchButton] = {}
 var _tab_rows: Dictionary[String, HBoxContainer] = {}
 var _group_tabs: Dictionary[String, TouchButton] = {}
 var _next_tab: TouchButton
+# In a group with more pages than there is room for tabs: which of them are shown together, by a number, and the tab that goes on to the others.
+var _part_of: Dictionary[String, int] = {}
+var _next_pages: Dictionary[String, TouchButton] = {}
 var _shown_group := ""
 var _last_page: Dictionary[String, String] = {}
 var _corner_button: TouchButton
@@ -859,6 +866,28 @@ func _build_panel() -> void:
 				var slider := _new_slider(spec)
 				page.add_child(slider)
 				_sliders[page_name].append(slider)
+		_share_out_tabs(group)
+
+
+# There is only room for so many tabs in a row. A group with more pages than that shows a part of them at once, and has a tab at the end that goes on to the others, as the groups have.
+func _share_out_tabs(group: String) -> void:
+	var gap := _tab_rows[group].get_theme_constant("separation") as int
+	var wide := func(page_name: String) -> float: return _tabs[page_name].get_combined_minimum_size().x + gap
+	var room := PANEL_WIDTH - MARGIN * 2.0 + gap
+	var needed: float = SLIDERS[group].keys().reduce(func(sum: float, page_name: String) -> float: return sum + wide.call(page_name), 0.0)
+	if needed > room:
+		_next_pages[group] = _add_tab(_tab_rows[group], ">", _show_next_pages.bind(group), NARROWEST_GROUP / 2.0)
+		_next_pages[group].padding = GROUP_PADDING
+		room -= _next_pages[group].get_combined_minimum_size().x + gap
+	var part := 0
+	var at := 0.0
+	for page_name: String in SLIDERS[group]:
+		var more: float = wide.call(page_name)
+		if at > 0.0 and at + more > room:
+			part += 1
+			at = 0.0
+		at += more
+		_part_of[page_name] = part
 
 
 func _new_row(column: VBoxContainer) -> HBoxContainer:
@@ -943,8 +972,23 @@ func _show_group(group: String) -> void:
 	_show_page(group, _last_page[group])
 
 
+# To the first page that comes after those whose tabs are shown now, or back to the very first.
+func _show_next_pages(group: String) -> void:
+	var names: Array = SLIDERS[group].keys()
+	var next := names.filter(func(page_name: String) -> bool: return _part_of[page_name] == _part_of[_last_page[group]] + 1)
+	_show_page(group, next[0] if not next.is_empty() else names[0])
+
+
+func _mark_next_pages(group: String) -> void:
+	if _next_pages.has(group):
+		_next_pages[group].is_marked = SLIDERS[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked and not _tabs[page_name].visible)
+
+
 func _show_page(group: String, page_name: String) -> void:
 	_last_page[group] = page_name
+	for other: String in SLIDERS[group]:
+		_tabs[other].visible = _part_of[other] == _part_of[page_name]
+	_mark_next_pages(group)
 	for other in _pages:
 		_pages[other].visible = other == page_name
 		_tabs[other].is_chosen = other == page_name
@@ -973,6 +1017,8 @@ func _mark_changes() -> void:
 	for group in _group_tabs:
 		_group_tabs[group].is_marked = SLIDERS[group].keys().any(func(page_name: String) -> bool: return _tabs[page_name].is_marked)
 	_next_tab.is_marked = _group_tabs.values().any(func(tab: TouchButton) -> bool: return tab.is_marked and not tab.visible)
+	for group in _next_pages:
+		_mark_next_pages(group)
 	_corner_button.is_marked = not changes.is_empty()
 	_copy_button.is_enabled = not changes.is_empty()
 	_reset_button.is_enabled = not changes.is_empty()
