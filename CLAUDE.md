@@ -274,7 +274,7 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 1 — a young queen that you fly: she comes out after a rain, mates on the hill, and is steered by the thumb over land and stones, with a bird after her (`sim/swarming.gd`, `game/surface_view/bird_renderer.gd`, `DESIGN.md` §8.7)
 - [x] Item 2 — founding a nest: strangers on the ground, a hole that you break open, a chamber by strokes, eggs and meals out of her own body, and the first worker (`sim/founding.gd`, `sim/kin.gd`)
 - [ ] Item 3 — play it
-- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10). Its details were decided by cards on 28 December 2026: far out on your own land, from the beginning, as strong as chance has it
+- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10). Its details were decided by cards on 28 December 2026: far out on your own land, from the beginning, as strong as chance has it. It is built in three parts, items 13 to 16
 
 **After playing 0.10.13** (`DESIGN.md` §15.10, a table of all fourteen points), before the rivals:
 
@@ -286,6 +286,13 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 10 — rain that ants run from (`sim/shower.gd`), and water that they swim in, with the brood as the bottom of a raft (`sim/swimming.gd`, `DESIGN.md` §10.5)
 - [x] Item 11 — winter: a button with a moon that lets it pass when all is well, or says what is the matter (`sim/rest.gd`, `game/hud/moon_button.gd`), and ants that eat themselves fat in autumn (`sim/fat.gd`, `DESIGN.md` §10.6)
 - [x] Item 12 — a young queen that you raise yourself, with five pieces of meat for one larva (`sim/rearing.gd`, `DESIGN.md` §8.7)
+
+**The rivals** (`DESIGN.md` §9.2, §15.10), and what was said meanwhile:
+
+- [x] Item 13 — the rivals' first part: a second colony on a land that is half as large again, that you see, smell from close by, meet outside and fight with, and that a sign on the choice page leaves out (`sim/rivals.gd`, `sim/brawl.gd`, `sim/land.gd`). And your ant alone in their nest, to steal larvae (`sim/visits.gd`, `game/nest_view/nest_layer.gd`)
+- [x] Item 14 — walls of earth: a tunnel that is too wide is made narrower or filled up, and workers go on where you began (`sim/walling.gd`, `DESIGN.md` §4.6)
+- [ ] Item 15 — the rivals' second part: ants that you fetch at home and that walk behind you, into their nest too, and killing their queen with them
+- [ ] Item 16 — the rivals' third part: their scout and their raids, holes that either side fills with earth, a worm that visits both, and others who settle there in summer
 
 After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 

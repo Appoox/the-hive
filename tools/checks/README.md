@@ -42,13 +42,13 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,172 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,155 pass |
 | `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "45 of 45 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
 | `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
-| `touch.sh colony_view` | the Colony view, time, restart, both scenes | 40 |
+| `touch.sh colony_view` | the Colony view, time, restart, both scenes, all sliders | 41 |
 | `touch.sh hud` | the numbers and the pause | 18 |
 | `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |

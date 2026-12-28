@@ -924,7 +924,7 @@ A second danger, since 25 December 2026 (`sim/thieves.gd`), and a quiet one. The
 
 ### 9.2 The rival colony
 
-Since v0.11 another colony lives on your land (`sim/rivals.gd`). What was decided about it, and why, is in §15.10. Built so far is that it lives there and that its ants and yours meet. Going into its nest, and its raids on yours, come next.
+Since v0.11 another colony lives on your land (`sim/rivals.gd`). What was decided about it, and why, is in §15.10. Built so far is that it lives there, that its ants and yours meet, and that your ant can go into its nest alone. Ants that come along with you, and its raids on yours, come next.
 
 - **It is a whole colony.** It has a nest of its own, a queen, brood, stores, trails, a hill with a roof and a waste heap, begins on the same day as yours with as many ants, and grows as it gets on. No worm and no thief ants come to it so far.
 - **The land is half as wide again** (`rivals.land_wider`), with as much on every piece of it as otherwise, and food comes back twice as fast, because two colonies live on it. Your nest is as far from one edge as before, on the side where the land of a daughter begins (§8.7). Theirs is about 78 tiles away (`distance`), which your ant walks in 15 seconds.
@@ -934,6 +934,10 @@ Since v0.11 another colony lives on your land (`sim/rivals.gd`). What was decide
 - **Whoever bites has hold of the other,** by a leg. That one can hardly walk any more, and drags the biter along. It has to tear itself loose, tug by tug. For your ant that is **rubbing the thumb to and fro**, anywhere on the screen, about six times. Then the other one stands there for a second and a half and does nothing. A hand shows that the first time, and the phone buzzes with every tug.
 - **With the button your ant bites** whoever is in reach, a worker too, for as long as it is held. The more it is hurt, the redder its edge gets. It gets over all of it in two minutes. If it dies you go on as another one.
 - **An insect belongs to whoever has hold of it.** Ants of the other colony have to drive those away first.
+- **You can walk into its nest** (`sim/visits.gd`), through any of its holes, and the view tips over into it as into your own. In there your ant can do what it can do at home: dig, close a tunnel behind it, take up a larva, or a crumb or meat from their store. **Whatever you bring outside is yours.** A larva grows up with you and is one of your ants. Your ant lives on what your colony has given it meanwhile, and the numbers at the top are still those of your colony. The alarm button is gone in there, because nobody would come.
+- **They notice you as late as you notice them:** from two body lengths away, and only if there is no earth in between. So it pays to wait until nobody is near a larva. Whoever has noticed you comes after you along the walls, calls those who are within six tiles, and takes hold of you. They give up when you are nine tiles ahead. One that has a larva or a crumb in its jaws lets you be.
+- **Their queen can be bitten too,** by whoever gets close to her. It takes a soldier 15 seconds and a worker 36 (`queen_lasts`), and nobody of hers looks on for that long. Without her that colony dies out, as yours would (§8.5).
+- **If your ant dies in there** it lies there as food for them, and you go on as another one at home.
 - **It can be left out** on the page where one chooses what is in the game (§15.9). Then the land is as wide as it always was. Colonies from before v0.11.4 have no rivals.
 
 Both colonies live by the same rules, and nothing in them knows which one is steered by a thumb (§17). Each is a `World`. What is on the ground outside is in a class of its own, `Land`, that both share, and only yours lets things grow and wither there. A tick of one colony after the other is spread over several frames, so that two or three of them do not take longer in any one frame than a single one.
@@ -1749,6 +1753,8 @@ The details of it, by cards on 28 December 2026:
 - **In a raid they take all there is:** "Larvae, Queen and food". They carry off larvae, which grow up as theirs, and crumbs and meat, and they bite your queen if nobody guards her. So a raid can cost you the game, as the worm can. You can chase them and take back what they carry.
 - **The worm visits both colonies.** It goes to the nest that it smells more, the one with more trails and more ants. While it is at theirs is a good moment to raid them.
 - **When their queen is dead others settle there the next summer.** In nature young queens fly once a year. One of them lands there and begins alone, so there is peace for up to 40 minutes, and she is weak at first.
+
+**The numbers of 0.11.4,** which has the rivals outside and your ant in their nest, but no raids yet: with a player who scouts and digs there were 20 and 24 ants after 20 and 40 minutes in eight games with rivals, and 22 and 29 without them, on a land that is as wide as it always was. The rivals had anything from 13 to 25 then. Nobody died out. Left alone for half an hour your colony had 21 ants beside rivals with 23, and 24 alone. In that time one or two of each colony fell in fights.
 
 ### 15.11 v0.12 — a new look (later)
 
