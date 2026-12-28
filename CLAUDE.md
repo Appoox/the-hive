@@ -284,7 +284,7 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [ ] Item 8 — a small book in the pause, whose pages appear as one meets each thing, and a hand for each new thing
 - [x] Item 9 — chambers as in nature: three crumbs or three larvae of yours draw all the others, seeds like it near the top (`sim/hoarding.gd`, `sim/brood.gd`, `DESIGN.md` §8.1, §8.2), and a queen who follows the brood (`sim/queen.gd`, §7.2)
 - [x] Item 10 — rain that ants run from (`sim/shower.gd`), and water that they swim in, with the brood as the bottom of a raft (`sim/swimming.gd`, `DESIGN.md` §10.5)
-- [ ] Item 11 — winter: a button with a moon that lets it pass when all is well, and ants that eat themselves fat in autumn
+- [x] Item 11 — winter: a button with a moon that lets it pass when all is well, or says what is the matter (`sim/rest.gd`, `game/hud/moon_button.gd`), and ants that eat themselves fat in autumn (`sim/fat.gd`, `DESIGN.md` §10.6)
 - [x] Item 12 — a young queen that you raise yourself, with five pieces of meat for one larva (`sim/rearing.gd`, `DESIGN.md` §8.7)
 
 After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.

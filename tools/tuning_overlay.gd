@@ -393,6 +393,13 @@ const SLIDERS := {
 			["litter", "leaves_fall_in", 30.0, 1200.0, 30.0, " s"],
 			["litter", "leaves_rot_in", 30.0, 1200.0, 30.0, " s"],
 		],
+		"winter rest": [
+			["fat", "fat_crumbs", 0.1, 5.0, 0.1, " crumbs"],
+			["fat", "stay_in_store", 0.0, 2.0, 0.1, " crumbs"],
+			["seasons", "winter_growth", 0.0, 1.0, 0.05, "x"],
+			["seasons", "winter_ages", 0.0, 1.0, 0.05, "x"],
+			["presentation", "rest_speed", 1.0, 60.0, 1.0, "x"],
+		],
 		"cold": [
 			["weather", "washes_off", 0.0, 1.0, 0.02, "x"],
 			["weather", "overgrown_in", 0.0, 3600.0, 60.0, " s"],

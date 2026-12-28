@@ -160,8 +160,11 @@ const RESIN_RADIUS := 0.15
 const SHOWS_FROM := 0.12
 const PLATES := 4
 const SWELLS := 0.16
+const GETS_FAT := Vector2(0.24, 0.62)  # along its body and across it: it gets round rather than long
+const SHOWS_THE_MATTER_FOR := 6.0
 # In how many steps it fills, for the eye.
 const CROP_STEPS := 8
+const ROUND_IN := 12.0
 const SIPS := 1.6
 # EATING. An ant bites off its crumb in so many bites, and nods with each by so much, in radians.
 const BITES := 5
@@ -209,6 +212,11 @@ var drop_colour := Color.WHITE  # of food that goes from mouth to mouth
 var meat_colour := Color.WHITE
 var crop_colour := Color.WHITE
 var _crop_meshes: Dictionary[int, ArrayMesh] = {}
+# One that has put on fat for the winter (Fat) gets round behind as well, and is pale between its plates.
+var fat_colour := Color.WHITE
+var _fat_meshes: Dictionary[int, ArrayMesh] = {}
+# For how much longer the notch is there that points to what keeps the colony from resting (Rest), in seconds.
+var _matter_for := 0.0
 var spoil_colour := Color.WHITE
 var clay_colour := Color.WHITE
 var mark_colour := Color.WHITE
@@ -251,6 +259,8 @@ var _seconds := 0.0
 class Gait:
 	# As it was drawn in the last frame.
 	var pose: AntPose
+	# How round it is as drawn (Fat), from 0 to 1, or -1 before the first time.
+	var fat := -1.0
 	# Which way it faces as drawn: from 0, along the outline, to PI, against it.
 	var yaw := 0.0
 	# How far it has walked, in tiles, with the steps that it makes when it turns. And how long
@@ -330,8 +340,9 @@ class DrawnAnt:
 	# to another, as a share.
 	var meal := 0.0
 	var drop := 0.0
-	# How full its crop is, from 0 to 1.
+	# How full its crop is, from 0 to 1. And how round it is for the winter.
 	var full := 0.0
+	var fat := 0.0
 	var footing: Footing = null  # on the surface: how it stands there
 	var yaw := 0.0  # How far it has turned round, as Gait has it.
 	var seen: AntShape.Seen = null  # How it lies to whoever looks on, while the view tips over.
@@ -376,6 +387,7 @@ func _process(delta: float) -> void:
 	var is_paused := driver.speed == 0
 	if not is_paused:
 		_seconds += delta
+		_matter_for = maxf(_matter_for - delta, 0.0)
 	var marked: DrawnAnt = null
 	# Rebuilt each frame, so an ant that has gone, or that nobody sees, leaves nothing behind.
 	var gaits: Dictionary[int, Gait] = {}
@@ -427,6 +439,9 @@ func _process(delta: float) -> void:
 		drawn.bow = (BOW * sin(PI * gait.bows_for / BOWS_FOR) - DIP * sin(PI * gait.dips_for / DIPS_FOR)) * drawn.side
 		drawn.drop = drop
 		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
+		# It does not get round all at once.
+		gait.fat = move_toward(gait.fat, driver.world.fat().share(ant, driver.world.colony), delta * driver.speed / ROUND_IN) if gait.fat >= 0.0 else driver.world.fat().share(ant, driver.world.colony)
+		drawn.fat = gait.fat
 		if ant.drinks_left > 0.0:
 			drawn.bow += NODS * absf(sin(ant.drinks_left * SIPS * PI)) * drawn.side
 		if ant.pushes_for > 0.0:
@@ -636,8 +651,8 @@ func _draw_all() -> void:
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, Color(mark_colour, drawn.mark.a), RING_WIDTH_PX, true)
 		_draw_ant(drawn, length_px, drawn.tint)
-		if drawn.full > SHOWS_FROM:
-			_draw_crop(drawn, length_px)
+		if maxf(drawn.full, drawn.fat) > SHOWS_FROM:
+			_draw_crop(drawn, length_px, edge_px)
 		if drawn.wet > 0.0:
 			_draw_wet(drawn, length_px)
 		if drawn.is_raking:
@@ -654,6 +669,8 @@ func _draw_all() -> void:
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 			_draw_notch_to_kin(drawn, zoom, length_px)
+		if drawn.is_marked and _matter_for > 0.0:
+			_draw_notch_to_matter(drawn, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -710,8 +727,8 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 		_shape.draw_from(self, drawn.look, drawn.seen, tint)
 		if tint.a < 1.0:
 			continue
-		if drawn.full > SHOWS_FROM:
-			_draw_crop(drawn, length_px)
+		if maxf(drawn.full, drawn.fat) > SHOWS_FROM:
+			_draw_crop(drawn, length_px, edge_px)
 		if drawn.carried != Ant.Carried.NOTHING:
 			_draw_load(drawn, length_px, edge_px)
 		elif drawn.meal > 0.0:
@@ -972,6 +989,22 @@ func _notch_mesh(length_px: float) -> ArrayMesh:
 	return _notch
 
 
+# For a while a notch points to what keeps the colony from resting until spring (MoonButton).
+func show_the_matter(is_shown: bool) -> void:
+	_matter_for = SHOWS_THE_MATTER_FOR if is_shown else 0.0
+
+
+func _draw_notch_to_matter(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
+	var rest := driver.world.rest()
+	var to := rest.place
+	if rest.scene_id != scene_sim.id:
+		# One gets there through the nearest entrance.
+		var ant := driver.possessed_ant()
+		to = (scene_sim as SurfaceSim).nearest_entrance(ant.position).place if scene_sim is SurfaceSim else Vector2((scene_sim as NestSim).nearest_entrance(ant).x, 0.0)
+	draw_set_transform(drawn.pose.position * tile_render_size, (to - drawn.pose.position).angle(), Vector2.ONE * 1.3 / zoom)
+	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, Color(frosty_colour, minf(_matter_for, 1.0) * (0.75 + 0.25 * sin(_seconds * 7.0))))
+
+
 # If there is another nest, a second notch points to where one goes over to it: the edge of the
 # ground on that side. A young queen who has mated has one too: that is where she can found hers. Once she is there it would only lead her back.
 func _draw_notch_to_kin(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
@@ -1209,22 +1242,40 @@ func _draw_litter(drawn: DrawnAnt, centre: Vector2, length_px: float) -> void:
 
 # What it has drunk shines through its hind part, between the dark plates on that: in real ants these
 # come apart as it fills, and one sees through the skin in between.
-func _draw_crop(drawn: DrawnAnt, length_px: float) -> void:
+func _draw_crop(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	var there := _shape.hind_part(drawn.look) if drawn.seen == null else _shape.hind_part_from(drawn.look, drawn.seen)
 	if drawn.footing != null and drawn.seen == null:
 		there = drawn.footing.of_body(length_px) * there
+	# Fat goes on a scale of its own, and whatever is in the crop is seen through it.
+	var fat := roundi(smoothstep(SHOWS_FROM, 1.0, drawn.fat) * (CROP_STEPS - 1)) if drawn.fat > SHOWS_FROM else -1
+	var large := Vector2.ONE + GETS_FAT * maxf(fat, 0.0) / (CROP_STEPS - 1)
+	if fat >= 0 and drawn.is_marked:
+		# The edge of the player's ant has to go round all of it.
+		var half := Vector2(there.x.length(), there.y.length())
+		draw_mesh(_crop_mesh(CROP_STEPS, true), null, there * Transform2D(0.0, (half * large + Vector2.ONE * edge_px) / half, 0.0, Vector2.ZERO), drawn.mark)
+	if fat >= 0:
+		draw_mesh(_crop_mesh(fat, true), null, there * Transform2D(0.0, large, 0.0, Vector2.ZERO))
+	if drawn.full <= SHOWS_FROM:
+		return
 	var step := roundi(smoothstep(SHOWS_FROM, 1.0, drawn.full) * (CROP_STEPS - 1))
-	draw_mesh(_crop_mesh(step), null, there * Transform2D(0.0, Vector2.ONE * (1.0 + SWELLS * step / (CROP_STEPS - 1)), 0.0, Vector2.ZERO))
+	draw_mesh(_crop_mesh(step), null, there * Transform2D(0.0, large.max(Vector2.ONE * (1.0 + SWELLS * step / (CROP_STEPS - 1))), 0.0, Vector2.ZERO))
 
 
 # How that looks when it is so far full, as part of a circle with a radius of 1. It is one mesh and not
 # several pieces, because in a colony that has drunk there are dozens of them, and a phone minds that.
-func _crop_mesh(step: int) -> ArrayMesh:
-	if _crop_meshes.has(step):
-		return _crop_meshes[step]
+#
+# One step beyond the last there is only the shape, in white.
+func _crop_mesh(step: int, is_fat := false) -> ArrayMesh:
+	var meshes := _fat_meshes if is_fat else _crop_meshes
+	if meshes.has(step):
+		return meshes[step]
 	var share := step / float(CROP_STEPS - 1)
+	var light := fat_colour if is_fat else crop_colour
 	var points := PackedVector2Array([Vector2.ZERO])
-	var skin := Color(crop_colour.darkened(0.45), 0.35 + 0.5 * share)
+	# The plates of one that has got round are as dark as before, and lie apart now.
+	var skin := Color(light.darkened(0.88), 0.97) if is_fat else Color(light.darkened(0.45), 0.35 + 0.5 * share)
+	if step == CROP_STEPS:
+		skin = Color.WHITE
 	var colours := PackedColorArray([skin])
 	var corners := PackedInt32Array()
 	var rim := AntShape.ellipse(Vector2.ZERO, Vector2.ONE * 0.96)
@@ -1232,7 +1283,7 @@ func _crop_mesh(step: int) -> ArrayMesh:
 		points.append(rim[i])
 		colours.append(skin)
 		corners.append_array([0, i + 1, (i + 1) % rim.size() + 1])
-	for i in range(PLATES):
+	for i in range(PLATES if step < CROP_STEPS else 0):
 		var at := (i + 0.5) / PLATES * 2.0 - 1.0
 		var half := sqrt(1.0 - at * at) * 0.8
 		var wide := (0.4 + 0.45 * share) / PLATES * 0.7
@@ -1240,7 +1291,7 @@ func _crop_mesh(step: int) -> ArrayMesh:
 		for corner: Vector2 in [Vector2(at - wide, -half * 0.96), Vector2(at + wide, -half * 0.9), Vector2(at + wide * 1.5, 0.0), Vector2(at + wide, half * 0.9),
 				Vector2(at - wide, half * 0.96), Vector2(at - wide * 0.6, 0.0)]:
 			points.append(corner)
-			colours.append(Color(crop_colour, lerpf(0.25, 0.75, share)))
+			colours.append(Color(light, lerpf(0.25, 0.95 if is_fat else 0.75, share)))
 		for corner: int in [0, 1, 2, 0, 2, 5, 5, 2, 3, 5, 3, 4]:
 			corners.append(first + corner)
 	var arrays := []
@@ -1250,7 +1301,7 @@ func _crop_mesh(step: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = corners
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
-	_crop_meshes[step] = mesh
+	meshes[step] = mesh
 	return mesh
 
 

@@ -57,6 +57,8 @@ const YOUR_LOAD_SPREADS := 0.75
 const FROM_THE_AIR := 0.36
 # When her first worker is there it is dark for a while, as if some days went by: so many times as long as when the view changes to another ant.
 const DAYS_GO_BY := 3.0
+# So long it takes until it is dark when the colony goes to rest, in seconds.
+const REST_FADES_IN := 1.2
 # How much further toward the middle of the screen her button is than the one below it, in design pixels.
 const WINGS_ASIDE := 24.0
 # The colony is written to its file after every so many seconds, and whenever the app is left.
@@ -133,6 +135,10 @@ const KEEPS_EVERY := 60.0
 @export var drop_colour := Color(1.0, 0.82, 0.3, 0.95)
 # What shines through the hind part of an ant that has drunk its fill.
 @export var crop_colour := Color(1.0, 0.63, 0.2)
+# Between the plates of an ant that has put on fat for the winter. The button with the moon, and how dark it gets while the colony rests until spring.
+@export var fat_colour := Color(0.95, 0.88, 0.7)
+@export var moon_colour := Color(0.95, 0.93, 0.8)
+@export var rest_colour := Color(0.02, 0.03, 0.09, 0.42)
 @export var food_smell_colour := Color(1.0, 0.84, 0.36)
 @export var sweet_smell_colour := Color(0.76, 0.96, 0.5)
 @export var meat_smell_colour := Color(1.0, 0.55, 0.4)
@@ -184,6 +190,10 @@ const KEEPS_EVERY := 60.0
 var terrain: Terrain
 # Whether all of a scene is shown instead of the player's ant.
 var _is_watching := false
+# Whether the colony rests until spring, and the time goes by quickly (MoonButton). How fast, as so many times the usual, is in tuning.json. And how dark it has got meanwhile.
+var _is_resting := false
+var _rest_speed := 1
+var _shade: ColorRect
 # Which scene is on screen, and what shows each: a node with all its renderers.
 var _shown_scene := SceneSim.SceneId.NEST
 var _layers: Dictionary[SceneSim.SceneId, Node2D] = {}
@@ -237,6 +247,7 @@ var _deed_button: DeedButton
 var _alarm_button: AlarmButton
 var _caste_button: CasteButton
 var _wings_button: WingsButton
+var _moon_button: MoonButton
 var _again_button: AgainButton
 var _glow_renderer: GlowRenderer
 var _thumb_buttons: Control
@@ -548,6 +559,7 @@ func _clear() -> void:
 	_end_picture = null
 	_hands = null
 	_is_portrait = false
+	_is_resting = false
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -620,6 +632,7 @@ func _build_tools() -> void:
 
 # Shows all of a scene and leaves the player's ant to itself, or goes back to the ant.
 func _watch(is_watching: bool) -> void:
+	_rest(false)
 	_is_watching = is_watching
 	_night_renderer.is_watching = is_watching
 	_thumb_input.is_steering = not is_watching
@@ -634,6 +647,37 @@ func _watch(is_watching: bool) -> void:
 	_show_scene(_shown_scene if is_watching or ant == null else ant.scene_id)
 	if _colony_overlay != null:
 		_colony_overlay.show_watching(is_watching, _shown_scene)
+
+
+# Lets the winter go by quickly while all is well, with the player's ant among the others, or stops doing so.
+func _rest(is_resting: bool) -> void:
+	if is_resting == _is_resting or (is_resting and _is_watching):
+		return
+	_is_resting = is_resting
+	_moon_button.is_resting = is_resting
+	_thumb_input.is_steering = not is_resting
+	_thumb_buttons.visible = not is_resting
+	if _hands != null:
+		_hands.visible = not is_resting
+	_driver.input = TickInput.away() if is_resting else TickInput.new()
+	if is_resting:
+		_show_what_is_the_matter(false)
+		_driver.speed = _rest_speed
+	else:
+		_driver.go_at_game_speed()
+
+
+# It wakes up at once if something happens, or when spring has come. Meanwhile the screen is darker.
+func _look_after_rest(delta: float) -> void:
+	if _is_resting and _driver.speed > 0 and _driver.world.rest().look(_driver.world, true) != Rest.Matter.NONE:
+		_rest(false)
+	_shade.color.a = move_toward(_shade.color.a, rest_colour.a if _is_resting else 0.0, delta * rest_colour.a / REST_FADES_IN)
+
+
+# A notch beside the player's ant points for a while to where that is, or no longer.
+func _show_what_is_the_matter(is_shown := true) -> void:
+	for id in _ant_renderers:
+		_ant_renderers[id].show_the_matter(is_shown)
 
 
 # The view goes where the player's ant is. When that has gone through the entrance, or
@@ -886,6 +930,8 @@ func _process(delta: float) -> void:
 		_keep()
 	if is_instance_valid(_terrain_renderer) and is_instance_valid(_driver):
 		_show_weather(delta)
+	if is_instance_valid(_shade):
+		_look_after_rest(delta)
 	if is_instance_valid(_fade) and _fade.color.a > 0.0:
 		_fade.color.a = maxf(_fade.color.a - delta / fade_time, 0.0) if fade_time > 0.0 else 0.0
 
@@ -945,6 +991,11 @@ func _build_hud() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The thumb goes on steering through it.
 	fade_layer.add_child(_fade)
+	_shade = ColorRect.new()
+	_shade.color = Color(rest_colour, 0.0)
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_shade)
 	_haze = ColorRect.new()
 	_haze.color = Color(mist_colour, 0.0)
 	_haze.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -970,6 +1021,7 @@ func _build_hud() -> void:
 	_colony_numbers.clay_colour = clay_load_colour
 	_colony_numbers.leaf_colour = fallen_leaf_colour
 	_colony_numbers.frosty_colour = frosty_colour
+	_colony_numbers.fat_colour = fat_colour
 	_colony_numbers.stick_colour = stick_colour.lightened(0.35)
 	_colony_numbers.held_long.connect(_toggle_tools)
 	hud.add_child(_colony_numbers)
@@ -998,6 +1050,16 @@ func _build_hud() -> void:
 	_wings_button.queen_colour = ant_colour.lerp(queen_colour, 0.7).lightened(0.32)
 	_wings_button.mark_colour = possessed_colour
 	_thumb_buttons.add_child(_wings_button)
+	_moon_button = MoonButton.new()
+	_moon_button.driver = _driver
+	_moon_button.moon_colour = moon_colour
+	_moon_button.frosty_colour = frosty_colour
+	_moon_button.larva_colour = larva_colour
+	_moon_button.soil_colour = spoil_load_colour
+	_moon_button.rests.connect(_rest.bind(true))
+	_moon_button.wakes.connect(_rest.bind(false))
+	_moon_button.asks.connect(_show_what_is_the_matter)
+	hud.add_child(_moon_button)
 	_alarm_button = AlarmButton.new()
 	_alarm_button.driver = _driver
 	_alarm_button.colour = alarm_colour
@@ -1022,7 +1084,7 @@ func _build_hud() -> void:
 # They change over when the other one starts to, but not from under a finger.
 func _make_way_for_thumb(at: Vector2) -> void:
 	var is_on_right := at.x > get_viewport_rect().size.x / 2.0
-	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held() and not _caste_button.is_held() and not _wings_button.is_held():
+	if is_on_right != _is_steered_on_right and not _deed_button.is_held() and not _alarm_button.is_held() and not _caste_button.is_held() and not _wings_button.is_held() and not _moon_button.is_held():
 		_is_steered_on_right = is_on_right
 		_place_thumb_buttons()
 
@@ -1037,6 +1099,7 @@ func _place_thumb_buttons() -> void:
 	# Above that one, and as far from the alarm as from the edge of the screen.
 	_wings_button.position = Vector2(_caste_button.position.x + (WINGS_ASIDE if _is_steered_on_right else CasteButton.SIZE.x - WingsButton.SIZE.x - WINGS_ASIDE),
 		_caste_button.position.y - WingsButton.SIZE.y - alarm_button_gap)
+	_moon_button.position = _wings_button.position
 	_alarm_button.position = _deed_button.position + Vector2((DeedButton.SIZE.x - AlarmButton.SIZE.x) / 2.0, -AlarmButton.SIZE.y - alarm_button_gap)
 
 
@@ -1396,6 +1459,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.colour = ant_colour
 	renderer.meat_colour = meat_colour
 	renderer.crop_colour = crop_colour
+	renderer.fat_colour = fat_colour
 	renderer.drop_colour = drop_colour
 	renderer.spoil_colour = spoil_load_colour
 	renderer.clay_colour = clay_load_colour
@@ -1471,6 +1535,7 @@ func _use_tuning(tuning: Dictionary) -> void:
 	_wind_renderer.opacity = float(presentation["wind_opacity"])
 	_night_renderer.opacity = float(presentation["night_opacity"])
 	_buzz.strength = float(presentation["buzz"])
+	_rest_speed = maxi(roundi(float(presentation["rest_speed"])), 1)
 
 
 # Puts a whole new tuning in force while the game runs. Returns whether it is:

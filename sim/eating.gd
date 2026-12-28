@@ -63,6 +63,9 @@ var yours_lasts := 0.0
 var faint_from := 0.0
 var faint_speed := 1.0
 
+# How they put on fat for the winter. World says so.
+var fat := Fat.new()
+
 var _ticks := 0
 
 
@@ -126,7 +129,8 @@ func update(world: World, dt: float) -> void:
 			_feed_yours(ant, world)
 		elif ant.state == Ant.State.EATING:
 			_go_to_eat(ant, world, dt)
-		elif ant.hunger() >= eats_from and ant.crop <= 0.0 and _is_free(ant) and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null):
+		elif ant.crop <= 0.0 and (ant.hunger() >= eats_from or world.fat().wants_from_store(ant, world)) and _is_free(ant) \
+				and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null):
 			ant.state = Ant.State.EATING
 			ant.rest_left = 0.0
 	for ant in world.surface.ants:
@@ -139,7 +143,7 @@ func update(world: World, dt: float) -> void:
 
 # What an ant has eaten goes from its crop into itself.
 func _digest(ant: Ant, colony: Colony) -> void:
-	if ant.crop > 0.0 and ant.hunger() > TOPS_UP_FROM:
+	if ant.crop > 0.0 and (ant.hunger() > TOPS_UP_FROM or fat.wants(ant, colony)):
 		var amount := ant.crop
 		ant.crop = 0.0
 		swallow(ant, amount, colony)
@@ -182,7 +186,9 @@ func swallow(ant: Ant, amount: float, colony: Colony) -> void:
 	var need := (ant.full_reserve - ant.reserve) * colony.upkeep()
 	var own := minf(need, amount)
 	ant.reserve += own / colony.upkeep()
-	ant.crop = minf(ant.crop + amount - own, CROP_HOLDS * colony.food_per_crumb())
+	var put_on := minf(amount - own, fat.room(ant, colony))
+	ant.fat += put_on
+	ant.crop = minf(ant.crop + amount - own - put_on, CROP_HOLDS * colony.food_per_crumb())
 
 
 # An ant eats a crumb, which has just been taken from wherever it was.
@@ -249,7 +255,7 @@ func _take_from_store(ant: Ant, world: World) -> void:
 
 
 func _feed_yours(ant: Ant, world: World) -> void:
-	if ant.meal_left > 0.0 or ant.hunger() < YOURS_FROM or ant.carried != Ant.Carried.NOTHING:
+	if ant.meal_left > 0.0 or (ant.hunger() < YOURS_FROM and not world.fat().wants_from_store(ant, world)) or ant.carried != Ant.Carried.NOTHING:
 		return
 	var store := world.nest.store_near(ant.position)
 	if ant.position.distance_to(world.nest.floor_below(store.place)) <= world.nest.heap_edge(store) + YOURS_REACH:
@@ -262,7 +268,7 @@ func _eat_outside(ant: Ant, world: World) -> void:
 	if ant.busy_left > 0.0 or ant.meal_left > 0.0 or ant.carried != Ant.Carried.NOTHING \
 			or (not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD) or ant.plant_id >= 0:
 		return
-	if ant.hunger() >= (YOURS_FROM if ant.is_steered else begs_from):
+	if ant.hunger() >= (YOURS_FROM if ant.is_steered else begs_from) or world.fat().wants(ant, world.colony):
 		var source := world.surface.food_near(ant.position, world.food_reach())
 		var body := world.surface.remains_near(ant.position, world.food_reach()) if source == null else null
 		if source != null:
@@ -286,7 +292,8 @@ func _let_them_share(world: World) -> void:
 	if givers.is_empty():
 		return
 	for taker in nest.ants:
-		if taker.hunger() < begs_from or not _is_free(taker) or taker.crop > 0.0:
+		var is_thin := world.fat().wants(taker, world.colony)
+		if (taker.hunger() < begs_from and not is_thin) or not _is_free(taker) or taker.crop > 0.0:
 			continue
 		var giver := SpatialIndex.nearest_of(givers, taker.position, MEETS.y, func(other: Ant) -> bool: return _can_give(other, taker))
 		if giver != null:
@@ -304,10 +311,10 @@ func _can_give(giver: Ant, taker: Ant) -> bool:
 func _pass_on(giver: Ant, taker: Ant, world: World) -> void:
 	var upkeep := world.colony.upkeep()
 	if giver.crop >= LEAST:
-		var amount := minf(giver.crop, (taker.full_reserve - taker.reserve) * upkeep)
+		var amount := minf(giver.crop, (taker.full_reserve - taker.reserve) * upkeep + fat.room(taker, world.colony))
 		giver.crop -= amount
-		taker.reserve += amount / upkeep
-	else:
+		swallow(taker, amount, world.colony)
+	elif taker.hunger() >= begs_from:
 		# Nobody has any to spare. The one that has more in it gives the other so much that both can go
 		# on for equally long.
 		var time := minf((giver.reserve - taker.reserve) / 2.0, taker.full_reserve - taker.reserve)
@@ -315,6 +322,8 @@ func _pass_on(giver: Ant, taker: Ant, world: World) -> void:
 			return
 		giver.reserve -= time
 		taker.reserve += time
+	else:
+		return
 	stand_together(giver, taker)
 
 

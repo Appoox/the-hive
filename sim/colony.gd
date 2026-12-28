@@ -113,6 +113,9 @@ var alert := 0.0
 # until then, but there will be no more larvae.
 var is_dead := false
 var is_queen_dead := false
+# Whether ants live on their fat, as long as they have any (Fat). And how fast the brood gets on now, as a share of the usual (Seasons).
+var lives_on_fat := false
+var brood_pace := 1.0
 
 var _egg_interval: float
 var _intake_time: float
@@ -532,7 +535,12 @@ func lay(dt: float, ant_count: int, is_ready := true) -> Larva:
 # `at_home` and `outside` are how fast ants get hungry there, as shares of the usual (Seasons).
 func feed(ants: Array[Ant], dt: float, by_mouth := false, at_home := 1.0, outside := 1.0) -> void:
 	for ant in ants:
-		ant.reserve -= dt * (outside if ant.scene_id == SceneSim.SceneId.SURFACE else at_home)
+		var needs := dt * (outside if ant.scene_id == SceneSim.SceneId.SURFACE else at_home)
+		if ant.fat > 0.0 and lives_on_fat:
+			var of_fat := minf(needs, ant.fat / _food_upkeep_per_ant)
+			ant.fat -= of_fat * _food_upkeep_per_ant
+			needs -= of_fat
+		ant.reserve -= needs
 	if not by_mouth:
 		_feed_ants(ants)
 	_feed_larvae(dt)
@@ -597,6 +605,7 @@ func _feed_ants(ants: Array[Ant]) -> void:
 # grows only as far as it is fed. If there is too little for all, they share it
 # evenly. One that is being carried, or lies outside, gets nothing.
 func _feed_larvae(dt: float) -> void:
+	dt *= brood_pace
 	var eaters: Array[Larva] = []
 	for larva in larvae:
 		if larva.frozen_for > 0.0:

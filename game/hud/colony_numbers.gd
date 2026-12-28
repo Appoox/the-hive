@@ -32,6 +32,10 @@ const FOUNDER_NUMBERS := 2
 const SKY_GAP := 30.0
 # And between that and the sign for the season.
 const SEASON_GAP := 14.0
+# In autumn and winter there is a bar below the number of ants: how much of the fat that they need for the winter all of them have on them together. So far below the
+# middle, and so high.
+const FAT_BELOW := 27.0
+const FAT_HEIGHT := 6.0
 # The place for what the ant carries: a frame, and the crumb in it.
 const FRAME_WIDTH := 3
 const CARRIED_RADIUS := 14.0
@@ -52,6 +56,7 @@ var clay_colour := Color.WHITE
 var leaf_colour := Color.WHITE
 var stick_colour := Color.WHITE
 var frosty_colour := Color.WHITE
+var fat_colour := Color.WHITE
 
 # Whether there is any night at all.
 var has_days: bool:
@@ -159,7 +164,7 @@ func _read() -> void:
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
 		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false,
 		world.crumbs_in_crops(), floori(world.founding.body_left) if world.founding != null else 0,
-		world.founding != null and world.founding.is_short(world)]
+		world.founding != null and world.founding.is_short(world), _fat_to_show()]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -194,6 +199,8 @@ func _draw() -> void:
 		middle.x += step
 	_signs.draw_ant(self, middle)
 	_draw_number(middle, _said[1], _said[5])
+	if _said[19] >= 0.0:
+		_draw_fat(middle, _said[19])
 	middle.x += step
 	_signs.draw_larva(self, middle)
 	_draw_number(middle, _said[2], _said[6])
@@ -247,6 +254,25 @@ func _draw_time(middle: Vector2) -> void:
 		_signs.draw_clouds(self, middle, _said[11], _said[12], _said[14])
 	if has_seasons:
 		_signs.draw_season(self, middle + Vector2(SIGN_SIZE + SEASON_GAP, 0.0), _said[13])
+
+
+# How much fat all the ants have on them together, from 0 to 1, or -1 in spring and summer, when nobody needs any.
+func _fat_to_show() -> float:
+	var world := driver.world
+	if not world.fat().is_on or world.founding != null or not (world.seasons().is_winter() or world.fat().autumn >= 0.0):
+		return -1.0
+	return snappedf(world.fat().share_of(world.living_ants(), world.colony), 0.02)
+
+
+func _draw_fat(middle: Vector2, share: float) -> void:
+	var length := SIGN_SIZE + SIGN_GAP + _number_width() * 0.7
+	var from := middle + Vector2(-SIGN_SIZE / 2.0 + FAT_HEIGHT / 2.0, FAT_BELOW)
+	for part: Array in [[1.0, Color(fat_colour, 0.22)], [share, fat_colour]]:
+		var to := from + Vector2((length - FAT_HEIGHT) * part[0], 0.0)
+		if part[0] > 0.0:
+			draw_line(from, to, part[1], FAT_HEIGHT)
+			draw_circle(from, FAT_HEIGHT / 2.0, part[1], true, -1.0, true)
+			draw_circle(to, FAT_HEIGHT / 2.0, part[1], true, -1.0, true)
 
 
 func _draw_number(middle: Vector2, number: int, is_what_it_lacks: bool) -> void:

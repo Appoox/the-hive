@@ -163,6 +163,13 @@ is a use for a stroke, a small hand shows it.
   winter snow lies outside, nothing grows and nobody goes out: the colony lives on what you
   have stored, so fill the stores in autumn with what keeps. In spring the snow melts and runs
   into every hole without a wall.
+- **Autumn:** ants eat themselves fat, one after the other. The bar below the number of ants
+  says how far they have got. Yours eats when it stands at food. Fat ants need nothing more
+  until spring.
+- **Winter:** a button with a moon is there. When it is bright, tap it and the colony sleeps
+  until spring, in about half a minute. When it is pale, the small sign says what is wrong, and
+  a tap points there: somebody is outside, a shaft is open, the larvae are cold, or there is
+  nothing left to eat.
 - **In the ground** there are seeds too, for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.

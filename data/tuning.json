@@ -231,7 +231,7 @@
   },
 
   "seasons": {
-    "_comment": "The year (DESIGN.md §10.6). A season lasts `days` days with their nights and changes at sunrise, and a new colony begins in season number begins_in: 0 is spring, 1 summer, 2 autumn, 3 winter. It rains spring_rain, summer_rain and autumn_rain times as often as the weather section says, and in winter it snows winter_snow times as often. In spring food grows back spring_growth times as fast, because nothing is left after the winter, and in autumn autumn_growth times. In summer insects and drops come summer_insects times as fast. In winter nothing grows, nobody goes out, no worm and no thieves come, and the queen does not lay. Ants get hungry winter_hunger times as fast then, but outside in the snow cold_drains times as fast, and there they walk winter_speed times as fast.",
+    "_comment": "The year (DESIGN.md §10.6). A season lasts `days` days with their nights and changes at sunrise, and a new colony begins in season number begins_in: 0 is spring, 1 summer, 2 autumn, 3 winter. It rains spring_rain, summer_rain and autumn_rain times as often as the weather section says, and in winter it snows winter_snow times as often. In spring food grows back spring_growth times as fast, because nothing is left after the winter, and in autumn autumn_growth times. In summer insects and drops come summer_insects times as fast. In winter nothing grows, nobody goes out, no worm and no thieves come, and the queen does not lay. Ants get hungry winter_hunger times as fast then, but outside in the snow cold_drains times as fast, and there they walk winter_speed times as fast. The brood gets on winter_growth times as fast, and at 0 it neither grows nor eats until spring. Ants grow old winter_ages times as fast.",
     "days": 1.0,
     "begins_in": 0.0,
     "spring_rain": 1.3,
@@ -243,7 +243,14 @@
     "autumn_growth": 1.8,
     "winter_hunger": 0.7,
     "cold_drains": 1.5,
-    "winter_speed": 0.75
+    "winter_speed": 0.75,
+    "winter_growth": 0.0,
+    "winter_ages": 0.3
+  },
+  "fat": {
+    "_comment": "What ants live on in winter (DESIGN.md §10.6). In autumn each of them eats so much more than it needs that it has fat_crumbs crumbs on it, and gets round. In winter it lives on that. For each ant stay_in_store crumbs stay in the stores for those who are hungry.",
+    "fat_crumbs": 1.0,
+    "stay_in_store": 0.2
   },
   "frost": {
     "_comment": "Winter in the nest (DESIGN.md §10.6). The frost gets creeps_down tiles deeper into the ground every minute. Cold air comes in much faster through every shaft that is open: it takes draught_takes seconds for each tile of its way, and is draught_loses warmer after each, on a scale from 0 to 1 on which it is frozen from 0.5 on. Each ant makes the place around it ant_warms warmer. When it is cut off, a chamber is warm again after thaws_in seconds, more or less. In spring there is no frost left in the ground after gone_in seconds, however deep it was. A larva dies after larva_dies_in seconds in the frost, and ants get stiff there, down to stiff_speed times their speed. When it has been frozen inside for closes_after seconds workers begin to close the shafts that the player has left open. Each takes closes_in seconds.",
@@ -604,6 +611,7 @@
     "wind_opacity": 0.4,
     "night_opacity": 0.86,
     "entrance_glow_scale": 1.0,
-    "buzz": 1.0
+    "buzz": 1.0,
+    "rest_speed": 20.0
   }
 }

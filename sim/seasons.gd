@@ -12,7 +12,7 @@ enum Season { SPRING, SUMMER, AUTUMN, WINTER }
 # those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["days", "winter_speed"]
 const ZERO_OR_MORE: Array[String] = ["begins_in", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth",
-	"winter_hunger", "cold_drains"]
+	"winter_hunger", "cold_drains", "winter_growth", "winter_ages"]
 # How much of a season goes by while it turns into the next one.
 const GOES_OVER := 0.12
 # How long a day is if there is no day and night, in seconds.
@@ -55,7 +55,12 @@ var autumn_growth := 1.0
 var winter_hunger := 1.0
 var cold_drains := 1.0
 var winter_speed := 1.0
+# How fast the brood grows in winter, and gets hungry, and how fast ants grow old, as shares of the usual.
+var winter_growth := 1.0
+var winter_ages := 1.0
 
+# How long a day is now, in seconds.
+var day_length := DAY
 # How many seasons have been skipped, for trying things out.
 var skipped := 0
 # If there is no day and night: how many days have gone by.
@@ -92,6 +97,7 @@ func update(world: World, dt: float) -> void:
 		return
 	_clock += dt / DAY
 	var gone := world.daytime.days + world.daytime.hour if world.daytime.length > 0.0 else _clock
+	day_length = world.daytime.length if world.daytime.length > 0.0 else DAY
 	year = fposmod(begins_in + skipped + gone / days, 4.0)
 	var is_cold := is_winter()
 	snow = move_toward(snow, 1.0 if is_cold else 0.0, dt / (SNOWS_IN if is_cold else MELTS_IN))
@@ -154,6 +160,20 @@ func insects() -> float:
 # How fast an ant gets hungry, as a share of the usual, at home and outside.
 func hunger(is_outside: bool) -> float:
 	return lerpf(1.0, cold_drains if is_outside else winter_hunger, cold())
+
+
+# How fast the brood gets on, and how fast ants grow old, as shares of the usual.
+func brood_pace() -> float:
+	return lerpf(1.0, winter_growth, cold())
+
+
+func ages() -> float:
+	return lerpf(1.0, winter_ages, cold())
+
+
+# For how much longer it is this season, in seconds.
+func left() -> float:
+	return (floorf(year) + 1.0 - year) * days * day_length
 
 
 # How much water comes from the snow, as a share of what a hard rain brings.

@@ -307,6 +307,7 @@ func _values():
 		"alarm_wisp_opacity": func(): return _view._alarm_overlays[0].wisp_opacity,
 		"roused_time": func(): return _driver.world.defence().roused_time,
 		"buzz": func(): return _view._buzz.strength,
+		"rest_speed": func(): return float(_view._rest_speed),
 		"soldier_heal_time": func(): return _driver.world.defence().heal_time,
 		"soldier_ratio_most": func(): return _driver.world.colony.soldier_ratio_most,
 		"soldier_health": func(): return _driver.world.raids().soldier_health,
@@ -353,6 +354,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.nectar().get(name))
 	for name in Shower.ABOVE_ZERO + Shower.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.shower().get(name))
+	for name in Fat.ABOVE_ZERO + Fat.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.fat().get(name))
 	for name in Rearing.ABOVE_ZERO + Rearing.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.rearing().get(name))
 	for name in Hoarding.ABOVE_ZERO + Hoarding.ZERO_OR_MORE:
@@ -365,7 +368,7 @@ func _values():
 		users[name] = func(): return float(_driver.world.roof().get(name))
 	for name in ["crown", "falls_near", "shade", "leaves_far"]:
 		users[name] = func(): return float(_driver.world.surface.get(name))
-	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed"]:
+	for name in ["days", "spring_rain", "summer_rain", "autumn_rain", "winter_snow", "spring_growth", "summer_insects", "autumn_growth", "winter_hunger", "cold_drains", "winter_speed", "winter_growth", "winter_ages"]:
 		users[name] = func(): return float(_driver.world.seasons().get(name))
 	for name in ["close_time", "tunnel_width_max", "plug_radius"]:
 		users[name] = func(): return _driver.world.closing().get(name)

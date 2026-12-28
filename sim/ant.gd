@@ -301,6 +301,8 @@ var reserve := 0.0
 var full_reserve := 0.0
 # How much food it has in its crop, for others or for later (Eating).
 var crop := 0.0
+# How much food it has put on for the winter (Fat).
+var fat := 0.0
 # How much longer it stands still because it is eating, giving or taking food, or putting something
 # down. How much longer it has a crumb between its jaws that it eats, and how much longer it is
 # mouth to mouth with another: that one's id, and whether it is the one that gives. In seconds.

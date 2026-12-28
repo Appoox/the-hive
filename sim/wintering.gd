@@ -87,6 +87,11 @@ func _send(entrance: Entrance, world: World) -> void:
 	ant.work_left = world.frost().closes_in
 
 
+# Whether the shaft below an entrance could be closed anywhere (Rest).
+func can_close(entrance: Entrance, world: World) -> bool:
+	return _place_in(entrance, world) != null
+
+
 # Where in the shaft below an entrance it could be closed, as near to the top as that goes, or null. Never between the
 # brood and a store: there may be another way in, and then the cold still gets to one of them, but nobody starves.
 func _place_in(entrance: Entrance, world: World) -> Closing.Plug:

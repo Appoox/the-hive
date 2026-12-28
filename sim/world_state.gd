@@ -39,6 +39,8 @@ static func _classes() -> Dictionary:
 		"Shower": [Shower, []],
 		"Hoarding": [Hoarding, []],
 		"Rearing": [Rearing, []],
+		"Fat": [Fat, []],
+		"Rest": [Rest, []],
 		"Swimming": [Swimming, []],
 		"Seasons": [Seasons, []],
 		"Litter": [Litter, []],

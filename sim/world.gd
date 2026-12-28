@@ -88,6 +88,8 @@ var _shower: Shower
 var _swimming: Swimming
 var _hoarding: Hoarding
 var _rearing: Rearing
+var _fat: Fat
+var _rest := Rest.new()
 var _seasons: Seasons
 var _frost: Frost
 var _snow: Snow
@@ -180,6 +182,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._swimming = Swimming.from_dict(tuning.get("swimming", {}))
 	world._hoarding = Hoarding.from_dict(tuning.get("hoarding", {}))
 	world._rearing = Rearing.from_dict(tuning.get("rearing", {}))
+	world._fat = Fat.from_dict(tuning.get("fat", {}))
 	world._seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	world._frost = Frost.from_dict(tuning.get("frost", {}))
 	world._snow = Snow.from_dict(tuning.get("snow", {}))
@@ -193,7 +196,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._nectar = Nectar.from_dict(tuning.get("nectar", {}))
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
-	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null \
+	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null or world._fat == null \
 			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
 		return null
 
@@ -503,6 +506,7 @@ func tick(input: TickInput) -> void:
 	_swarming.update(self, tick_seconds, _rng)
 	if founding != null:
 		founding.update(self, tick_seconds, _rng)
+	_fat.update(self)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
 	_sharing.update(self, tick_seconds)
@@ -577,7 +581,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_messenger := Messenger.from_dict(tuning["combat"]) if new_defence != null else null
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
-			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Rearing.is_tuning_valid(tuning.get("rearing", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
+			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Rearing.is_tuning_valid(tuning.get("rearing", {})) or not Fat.is_tuning_valid(tuning.get("fat", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
 			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
@@ -627,6 +631,11 @@ func retune(tuning: Dictionary) -> bool:
 	if _rearing == null:
 		_rearing = Rearing.new()
 	_rearing.retune(tuning.get("rearing", {}))
+	if _fat == null:
+		_fat = Fat.new()
+	_fat.retune(tuning.get("fat", {}))
+	if _rest == null:
+		_rest = Rest.new()
 	if _seasons == null:
 		_seasons = Seasons.from_dict(tuning.get("seasons", {}))
 	_seasons.retune(tuning.get("seasons", {}))
@@ -800,6 +809,18 @@ func hoarding() -> Hoarding:
 
 func rearing() -> Rearing:
 	return _rearing
+
+
+func fat() -> Fat:
+	return _fat
+
+
+func rest() -> Rest:
+	return _rest
+
+
+func wintering() -> Wintering:
+	return _wintering
 
 
 func seasons() -> Seasons:
@@ -1105,6 +1126,7 @@ func _update_colony() -> void:
 		laid.is_royal = _is_queen_due(ants)
 		laid.place = Brood.birth_place(nest)
 		report(SimEvent.Type.LARVA_LAID, SceneSim.SceneId.NEST, laid.place, laid.id)
+	colony.brood_pace = _seasons.brood_pace()
 	colony.feed(ants, tick_seconds, _eating.is_on, _seasons.hunger(false), _seasons.hunger(true))
 	nest.share_out(colony.food)
 	for larva in colony.take_grown():
@@ -1125,7 +1147,7 @@ func _update_colony() -> void:
 			_brood.let_go(bearer)
 		report(SimEvent.Type.LARVA_FROZE, larva.scene_id, larva.place, larva.id)
 	for ant in ants:
-		ant.age += tick_seconds
+		ant.age += tick_seconds * _seasons.ages()
 		# The player's ant lives on for as long as the player is at it, and nobody drops a larva.
 		var is_too_old := ant.life > 0.0 and ant.age >= ant.life and not ant.is_steered and ant.carried != Ant.Carried.LARVA
 		if ant.reserve <= 0.0 or is_too_old:
@@ -1170,6 +1192,7 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 func _tell_how_to_eat() -> void:
 	nest.crumb_size = colony.food_per_crumb() if _eating.is_on else 0.0
 	_eating.fresh_fills = _foods.fresh_fills if _foods.is_on else 1.0
+	_eating.fat = _fat
 	nest.queen.eggs_per_crumb = _eating.eggs_per_crumb if _eating.is_on else 0
 	if _foods.is_on:
 		nest.queen.eggs_per_crumb = _foods.eggs_per_piece

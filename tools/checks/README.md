@@ -60,6 +60,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
 | `touch.sh flight` (`out=<dir>`) | the young queen by the thumb: the button with the wings, the males, taking off, the wide view, the bird, over the edge through the mist, landing, her wings, breaking the ground, the chamber, eggs, meals, and the first worker | 29 |
+| `touch.sh rest` (`out=<dir>`) | the button with the moon: round ants in autumn, what is the matter, the notch that points there, resting, waking up when somebody is outside, and spring | 26 |
 | `touch.sh coming_out` (`out=<dir>`) | that the roof, stones and twigs are still there when your ant goes in and turns round at the entrance: two pictures that must be the same | 4 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
