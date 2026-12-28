@@ -78,6 +78,8 @@ static func _classes() -> Dictionary:
 		"Trunk": [Trunk, []],
 		"Paving": [Paving, []],
 		"Clay": [Clay, []],
+		"Walling": [Walling, []],
+		"Site": [Walling.Site, []],
 		"Resin": [Resin, []],
 		"Climbing": [Climbing, []],
 		"Sharing": [Sharing, []],

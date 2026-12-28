@@ -11,9 +11,9 @@ extends RefCounted
 # How often everybody looks whether there is a stranger, in seconds.
 const LOOKS_EVERY := 0.2
 # From how close they bite, how far the other one has to get away at once for them to lose hold of it, how far away one gives up, and within what distance one counts friends and strangers, in tiles. The player's ant reaches a little further, or one would have to aim.
-const BITES_FROM := 0.75
-const LOSES_HOLD_FROM := 1.6
-const YOU_REACH := 1.05
+const BITES_FROM := 0.95
+const LOSES_HOLD_FROM := 1.8
+const YOU_REACH := 1.25
 const GIVES_UP := 5.0
 const COUNTS_WITHIN := 4.5
 # How long one runs, in seconds, and how much faster than it walks.

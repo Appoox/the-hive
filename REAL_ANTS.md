@@ -27,6 +27,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Another wood ant**, *Formica paralugubris* | The Alps and the Jura | Resin in the store |
 | **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus* | Middle East; North America | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun |
 | **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
+| **Black garden ant**, *Lasius niger* | Europe and much of Asia | What ours look like. Aphids that they tend, herd and guard. Walls of earth. Fights with strangers of another colony |
+| **A fungus-growing ant**, *Trachymyrmex septentrionalis* | Eastern USA | Chambers that are filled up again |
 | **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Decided: the rival colony |
 | **Thief ant**, *Solenopsis molesta* | North America | Our thief ants |
 | **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm. It follows trails, and digs in where the earth is loose |
@@ -49,6 +51,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | How an ant digs | Red fire ant: [with its jaws, and it pushes the earth back with its front feet](https://pubmed.ncbi.nlm.nih.gov/17165078/) | |
 | Loose dirt that is carried out, and heaps around the entrance | Leaf-cutting ant *Atta vollenweideri*: [up in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/) | Ours carry each load all the way |
 | Closing a tunnel | *Forelius pusillus* in Brazil: [some stay outside in the evening and kick sand into the hole](https://phys.org/news/2008-09-puzzle-ants-suicide-mission.html). *Stenamma*: [plugs its nest with a pebble when army ants come](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | Ours bring down the ceiling, and inside the nest |
+| Earth that sticks to a wall, and others who add theirs | Black garden ant, *Lasius niger*: [puts its earth where others have put some, because they leave a scent in it](https://doi.org/10.1073/pnas.1509829113) | You choose where they begin |
+| Three loads in one place, and the others fill it up | *Trachymyrmex septentrionalis*: [fills old chambers with the earth from new ones](https://doi.org/10.1371/journal.pone.0158920) | Three of yours are enough |
 
 ### What they build with
 
@@ -155,6 +159,9 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | How the large ones dig | Shield-nosed cobra, *Aspidelaps scutatus*: [thrusts its head into the ground from a body in loose bends](https://zendy.io/title/10.1002/jmor.20743) | Ours leave a tunnel that is wider than they are, so ants can use it |
 | It noses about above the nest for loose earth, and digs in there | Texas blind snake: [can only push through loose earth](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/) | Once it is in, ours dig on through firm ground, and dig straight out again if they get away. No blind snake does that |
 | Thief ants with a gallery of their own | Thief ant: [its galleries are too small for others, and it gives off something that keeps them from guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/) | |
+| Ants of another colony that meet ours bite at once and call those who are close by | Black garden ant: [attacks strangers of its own kind and gathers nestmates who are near, and the nest sends nobody](https://difusion.ulb.ac.be/vufind/Record/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/127955/TOC) | One can tear oneself loose |
+| One sees that an ant is a stranger only from close by | Ants know their own [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), and *Camponotus* notices it [from 1 cm away](https://doi.org/10.1007/s00114-008-0360-5) | A violet haze for the eye |
+| Workers turn round near the hill of the others | Black garden ant: [avoids the footprints of strange colonies](https://doi.org/10.1111/oik.03332) | |
 
 ### Weather and seasons
 
@@ -180,8 +187,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | What | The real one | What will be ours |
 |---|---|---|
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
-| **Strangers that smell wrong** (v0.11) | Ants [know their own by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487) | The rivals look like yours, and one tells them apart by their smell |
-| **The rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
+| **Raids of the rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
 
 ---
 

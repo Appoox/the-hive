@@ -309,6 +309,15 @@
     "covered_in": 4.0,
     "pushes_through": 1.0
   },
+  "walling": {
+    "_comment": "Walls that ants build in the nest, and places that they fill up (DESIGN.md §4.6), in tiles. One layer that the player's ant lays along a wall is wall_layer thick, and wall_leaves always stays open. Where a tunnel is wider than too_wide workers go on until it is no wider than wall_until. That has to be less than nestwork.tunnel_width_max, or it could not be closed then. loads_to_fill loads that the player puts down in one place are filled up by the workers from wall to wall, if that is no further than widest_fill.",
+    "wall_layer": 0.25,
+    "wall_leaves": 1.0,
+    "wall_until": 1.3,
+    "too_wide": 2.2,
+    "widest_fill": 8.0,
+    "loads_to_fill": 3
+  },
   "clay": {
     "_comment": "Clay from deep ground, and walls that ants coat with it (DESIGN.md §4.9). The lowest share_of_ground of the ground is clay, as a share of its height. A worker presses this much of its load into the walls on its way up: pressed, as a share. The player's ant presses hers for as long as the button is held. Each bit of clay covers `covers` times as much wall, and nobody coats more than press_speed tiles of wall a second. If all of the top of a shaft is coated, holds_water of the water that would run in there stays outside, as a share. A digging worm takes worm_takes seconds to break through a wall that is coated all over. Without this section there is no clay.",
     "share_of_ground": 0.34,

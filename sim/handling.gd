@@ -61,6 +61,7 @@ enum Deed {
 	BREAK_GROUND,    # For as long as the button is held.
 	LAY_EGG,
 	RAISE_QUEEN,     # A whole piece of meat for one larva (Rearing).
+	BUILD_WALL,      # Laying earth along the wall that it runs on, for as long as the button is held (Walling). A tap puts the load down.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -77,6 +78,8 @@ const MOST_STORES := 4
 const HUNGRY_FROM := 0.8
 # From so far beside a heap on, in tiles from its edge, the button takes up waste rather than food.
 const BESIDE_HEAP := 0.25
+# Whoever has not got further than this since the finger landed only wanted to put the earth down, in tiles.
+const A_TAP := 0.9
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
 # how close it gets at the store and at the queen's mouth. And from how close it takes up a
@@ -136,7 +139,9 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.carried == Ant.Carried.MEAT:
 		return _where_meat_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
-		return Deed.PRESS_CLAY if is_in_nest and world.clay().can_press(ant, world.nest) else Deed.PUT_DOWN_DIRT
+		if is_in_nest and world.clay().can_press(ant, world.nest):
+			return Deed.PRESS_CLAY
+		return Deed.BUILD_WALL if is_in_nest and world.walling().can_build(ant, world.nest) else Deed.PUT_DOWN_DIRT
 	if not is_in_nest and not world.roof().gap_for(ant, world).is_empty():
 		return Deed.LAY_ROOF
 	if ant.carried == Ant.Carried.NEEDLES:
@@ -239,10 +244,20 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 	if not is_held:
 		ant.closing_time = 0.0
 		ant.is_pressing = false
+		if ant.is_building:
+			ant.is_building = false
+			ant.wall_path.clear()
+			if not ant.has_built and ant.carried == Ant.Carried.SPOIL and ant.position.distance_to(ant.pressed_at) < A_TAP:
+				_do(Deed.PUT_DOWN_DIRT, ant, world)
 	elif not ant.was_acting:
 		var deed := deed_for(ant, world)
 		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND:
 			ant.closing_time = 1e-6
+		elif deed == Deed.BUILD_WALL:
+			ant.is_building = true
+			ant.has_built = false
+			ant.pressed_at = ant.position
+			ant.wall_path.clear()
 		else:
 			_do(deed, ant, world)
 	elif ant.closing_time > 0.0 and ant.caste == Ant.Caste.WINGED:
@@ -376,7 +391,11 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.is_pressing = true
 		Deed.PUT_DOWN_DIRT:
 			if scene == world.nest:
+				if world.walling().put_down(ant, world):
+					return  # It is part of what is being built there.
 				world.nest.put_dirt(NestSim.nose_of(ant), ant.load_cells, ant.load_clay)
+				if world.walling().laid_here(ant, world.nest) > 0:
+					world.nest.spoil.back().is_yours = true
 				world.report(SimEvent.Type.DIRT_PUT_DOWN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			else:
 				world.hauling().drop_by_hand(ant, world.surface)
@@ -507,6 +526,9 @@ func _where_meat_goes(ant: Ant, world: World) -> Deed:
 # How many of the three crumbs or larvae lie here already that the player has to lay in a chamber before the others bring theirs, if what the player's ant has in its
 # jaws now would be the next of them, or else -1. For the button's sign.
 func laid_here(deed: Deed, ant: Ant, world: World) -> int:
+	if ant != null and (deed == Deed.PUT_DOWN_DIRT or deed == Deed.BUILD_WALL):
+		var loads := world.walling().laid_here(ant, world.nest)
+		return loads if loads > 0 else -1
 	if ant == null or not world.hoarding().is_on:
 		return -1
 	match deed:

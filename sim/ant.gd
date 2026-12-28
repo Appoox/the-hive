@@ -45,6 +45,7 @@ enum State {
 	MOVING_STORE,  # On its way to a heap, to carry a crumb from there to where everything goes (Hoarding).
 	ESCORTING,  # With the queen, who is moving to another chamber (Queen).
 	BRAWLING,  # At a stranger of another colony, or running from one (Brawl).
+	WALLING,  # Bringing earth to where something is being built or filled up (Walling).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -214,6 +215,15 @@ var runs_for := 0.0
 # What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.
 var bites_strangers := false
 var tugs_due := 0
+
+# What a worker brings its load of earth to (Walling), or null. Of the player's ant: whether the button is held so that it lays that along the wall it runs on, whether it has laid any since then, and where
+# it has been meanwhile: places, each with the way out of the wall there.
+var site: Walling.Site
+var is_building := false
+var has_built := false
+var wall_path := PackedVector2Array()
+# Where it was when the finger landed on the button.
+var pressed_at := Vector2.ZERO
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING

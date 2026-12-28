@@ -225,9 +225,9 @@ func takes_up(ant: Ant, nest: NestSim, rng: Rng, closing: Closing = null) -> boo
 		# In winter it is closed for a good reason, unless the store is on the other side.
 		if not (nest.is_winter and ant.is_on_surface() and nest.way_in.distance_from(ant.square, ant.segment_index) < INF):
 			return _opens_plug(ant, nest, closing)
-	if nest.is_winter:
+	if nest.is_winter and not nest.needs_earth:
 		return false  # Nobody could carry the dirt out.
-	if ant.caste != Ant.Caste.WORKER or ant.hunger() > nest.hungry_from or not (nest.needs_room or nest.is_nursery_full or not nest.bites.is_empty()):
+	if ant.caste != Ant.Caste.WORKER or ant.hunger() > nest.hungry_from or not (nest.needs_room or nest.is_nursery_full or nest.needs_earth or not nest.bites.is_empty()):
 		return false
 	if rng.next_float() >= dig_chance:
 		return false

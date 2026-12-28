@@ -30,6 +30,8 @@ class Pile:
 	var place: Vector2
 	# The cells that still hold spoil, from the top down. What lies on the floor goes last.
 	var cells: Array[Vector2i]
+	# Whether the player has put it down where more is to come (Walling). As long as that is so no worker takes it.
+	var is_yours := false
 
 	func _init(centre: Vector2, dug: Array[Vector2i]) -> void:
 		place = centre
@@ -81,7 +83,7 @@ func cells_per_load(terrain: Terrain, is_players := false) -> int:
 func loads_in(nest: NestSim) -> int:
 	var loads := 0
 	for pile in nest.spoil:
-		loads += ceili(float(pile.cells.size()) / cells_per_load(nest.terrain))
+		loads += ceili(float(pile.cells.size()) / cells_per_load(nest.terrain)) if not pile.is_yours else 0
 	return loads
 
 
@@ -92,10 +94,10 @@ func loads_in(nest: NestSim) -> int:
 # But if the dirt cuts it off from the food or from the way out it takes it up at once, however
 # hungry it is.
 func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
-	if ant.caste != Ant.Caste.WORKER or nest.spoil.is_empty():
+	if ant.caste != Ant.Caste.WORKER or not nest.has_dirt_to_fetch():
 		return false
 	var is_cut_off := nest.is_cut_off(ant)
-	if nest.is_winter and not is_cut_off:
+	if nest.is_winter and not is_cut_off and not nest.sites.any(func(site: Walling.Site) -> bool: return site.is_begun):
 		return false  # Nobody goes out. The dirt lies there until spring.
 	if not is_cut_off and (ant.carried != Ant.Carried.NOTHING or ant.hunger() > nest.hungry_from or rng.next_float() >= haul_chance):
 		return false
@@ -120,7 +122,7 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 	if ant.work_left > 0.0:
 		return {}
 	# What is nearest to it, so that the way gets free from the outside in.
-	var taken := nest.take_dirt(NestSim.nose_of(ant), cells_per_load(nest.terrain), GRASP)
+	var taken := nest.take_dirt(NestSim.nose_of(ant), cells_per_load(nest.terrain), GRASP, false)
 	if taken.is_empty():
 		# Somebody else was quicker.
 		nest.way_to_spoil = null
@@ -224,6 +226,6 @@ func heap_up(entrance: Entrance, area: float) -> void:
 # What an ant does next that has come back in without a load: it goes for another, if
 # there is one and it has eaten its fill. Otherwise it is idle.
 func go_on(ant: Ant, nest: NestSim, stride: float) -> void:
-	if nest.spoil.is_empty() or (ant.hunger() > nest.hungry_from and not nest.is_cut_off(ant)):
+	if not nest.has_dirt_to_fetch() or (ant.hunger() > nest.hungry_from and not nest.is_cut_off(ant)):
 		ant.state = Ant.State.IDLE
 		ant.stride_left = stride

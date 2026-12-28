@@ -104,6 +104,7 @@ var _wintering := Wintering.new()
 var _waste: Waste
 var _paving: Paving
 var _clay: Clay
+var _walling: Walling
 var _resin: Resin
 var _climbing: Climbing
 var _sharing: Sharing
@@ -201,6 +202,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._waste = Waste.from_dict(tuning.get("waste", {}))
 	world._paving = Paving.from_dict(tuning.get("paving", {}))
 	world._clay = Clay.from_dict(tuning.get("clay", {}))
+	world._walling = Walling.from_dict(tuning.get("walling", {}))
 	world._resin = Resin.from_dict(tuning.get("resin", {}))
 	world._climbing = Climbing.from_dict(tuning.get("climbing", {}))
 	world._sharing = Sharing.from_dict(tuning.get("foods", {}))
@@ -209,7 +211,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
 	if world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null or world._fat == null \
-			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
+			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._walling == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -534,6 +536,7 @@ func tick(input: TickInput) -> void:
 	_paving.update(self, tick_seconds, _rng)
 	_roof.update(self, tick_seconds)
 	_clay.update(self, tick_seconds)
+	_walling.update(self, tick_seconds)
 	_resin.update(self, tick_seconds, _rng)
 	nest.wither(tick_seconds)
 	if not is_guest:
@@ -677,6 +680,9 @@ func retune(tuning: Dictionary) -> bool:
 	_paving.retune(tuning.get("paving", {}))
 	if not had_stones and not is_guest:
 		_paving.strew(surface, world_seed)
+	if _walling == null:
+		_walling = Walling.new()
+	_walling.retune(tuning.get("walling", {}))
 	if _clay == null:
 		_clay = Clay.new()
 	_clay.retune(tuning.get("clay", {}))
@@ -864,6 +870,11 @@ func waste() -> Waste:
 
 func paving() -> Paving:
 	return _paving
+
+
+# Building walls, and filling places up.
+func walling() -> Walling:
+	return _walling
 
 
 func clay() -> Clay:

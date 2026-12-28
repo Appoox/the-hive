@@ -72,6 +72,7 @@ enum Type {
 	LARVA_ROYAL,    # The player has given a larva enough meat: it becomes a queen.
 	ANT_HELD,       # A stranger has taken hold of the player's ant.
 	ANT_TUGGED,     # And that has tugged, to get loose.
+	EARTH_LAID,     # An ant has pressed loose earth against a wall.
 }
 
 var type: Type

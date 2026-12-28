@@ -150,6 +150,9 @@ var way_to_worm: DistanceField
 # way to the first of those. Null if there is none, and until the next time that ways are
 # built.
 var spoil: Array[Hauling.Pile] = []
+# Where walls are being built and places filled up, and whether there is too little earth for it, so that some has to be dug (Walling).
+var sites: Array[Walling.Site] = []
+var needs_earth := false
 # How many of the cells that take_dirt took last were clay.
 var clay_taken := 0
 var way_to_spoil: DistanceField
@@ -558,7 +561,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 	elif plug != null:
 		plug.way_there = DistanceField.to_either(terrain, plug.ends, movement.step_across_reach, movement.step_cost())
 		plug.known_for = _ways_changes
-	elif way_to_spoil == null and not spoil.is_empty():
+	elif way_to_spoil == null and has_dirt_to_fetch():
 		way_to_spoil = _way_to_dirt(movement)
 	elif way_to_remains == null and not remains.is_empty():
 		var places := PackedVector2Array()
@@ -625,10 +628,14 @@ func dirt_area() -> float:
 # The way to where loose dirt begins. What is left over in the middle of a tunnel is in
 # nobody's way, and is fetched where it lies. Null if there is none at all.
 func _way_to_dirt(movement: Movement) -> DistanceField:
-	if spoil.is_empty():
-		return null
-	var way := DistanceField.to_dirt(terrain, movement.step_across_reach, movement.step_cost())
-	return way if way != null else way_to(spoil[0].place, movement)
+	for pile in spoil:
+		if pile.is_yours:
+			continue
+		if spoil.any(func(other: Hauling.Pile) -> bool: return other.is_yours):
+			return way_to(pile.place, movement)  # The nearest may be some that nobody is to touch.
+		var way := DistanceField.to_dirt(terrain, movement.step_across_reach, movement.step_cost())
+		return way if way != null else way_to(pile.place, movement)
+	return null
 
 
 # Whether loose dirt cuts an ant off from the stores or from the way out. Then nothing is more
@@ -684,10 +691,12 @@ func is_clay_near(place: Vector2, reach: float) -> bool:
 
 # Takes so many cells of loose dirt away, those that are nearest to a place and no further than
 # `reach` from it. Returns them.
-func take_dirt(place: Vector2, count: int, reach: float) -> Array[Vector2i]:
+#
+# Workers do not touch what the player has put down for a purpose, unless `takes_yours`.
+func take_dirt(place: Vector2, count: int, reach: float, takes_yours := true) -> Array[Vector2i]:
 	var near: Array[Array] = []
 	for pile in spoil:
-		if pile.place.distance_to(place) > reach + PILE_REACH:
+		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not takes_yours):
 			continue
 		for cell in pile.cells:
 			var distance := terrain.cell_centre(cell).distance_to(place)
@@ -704,6 +713,22 @@ func take_dirt(place: Vector2, count: int, reach: float) -> Array[Vector2i]:
 		clay_taken = terrain.count_clay(taken)
 		terrain.clear_spoil(taken)
 	return taken
+
+
+# Whether there is any loose dirt for the workers.
+func has_dirt_to_fetch() -> bool:
+	return spoil.any(func(pile: Hauling.Pile) -> bool: return not pile.is_yours)
+
+
+# In these cells there is no loose dirt any more: they have been filled, or are going to be.
+func forget_dirt(cells: Array[Vector2i]) -> void:
+	var are_gone := {}
+	for cell in cells:
+		are_gone[cell] = true
+	for pile in spoil:
+		pile.cells = pile.cells.filter(func(cell: Vector2i) -> bool: return not are_gone.has(cell))
+	spoil = spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.cells.is_empty())
+	way_to_spoil = null
 
 
 # Puts loose dirt down around a place, as many cells of it as this, some of which are clay. Returns where it lies now.
@@ -742,6 +767,8 @@ func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEv
 	events.append(SimEvent.new(SimEvent.Type.TILE_DUG, id, centre, ant.id))
 	if ant.is_steered:
 		Digging.note_begun(self, centre, ant.is_through)
+		# Whoever digs there does not want it any more.
+		sites = sites.filter(func(site: Walling.Site) -> bool: return centre.distance_to(Geometry2D.get_closest_point_to_segment(centre, site.root, site.root + site.across * site.width)) > Walling.WALL_REACHES)
 	spoil.append(Hauling.Pile.new(centre, cells))
 	if chronicle != null:
 		chronicle.note_bite(cells, terrain.width)
@@ -811,7 +838,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, events: Array[SimEvent]) -> bool:
 	if ant.carried == Ant.Carried.SPOIL:
 		return movement.follow(ant, terrain, entrance_of(ant).way, dt)
-	if spoil.is_empty():
+	if not has_dirt_to_fetch():
 		hauling.go_on(ant, self, foraging.stride)
 	elif way_to_spoil == null:
 		movement.amble(ant, terrain, 0.0, dt)  # The way is worked out before the next tick.

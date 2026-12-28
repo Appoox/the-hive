@@ -490,25 +490,36 @@ func level(floor_y: float, ends: Vector2, down_to: float) -> void:
 
 
 func _fill(centre: Vector2, radius: float, is_in_it: Callable) -> Array[Vector2i]:
-	var filled: Array[Vector2i] = []
+	var filled := open_cells_in(centre, radius, is_in_it)
+	fill_cells(filled)
+	return filled
+
+
+# The cells that are not solid within `radius` tiles of `centre` to every side, and for which this is so of the way from the centre to them. In row-major order.
+func open_cells_in(centre: Vector2, radius: float, is_in_it: Callable) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
 	var low := cell_at(centre - Vector2(radius, radius))
 	var high := cell_at(centre + Vector2(radius, radius))
 	for y in range(maxi(low.y, 0), mini(high.y, height - 1) + 1):
 		for x in range(maxi(low.x, 0), mini(high.x, width - 1) + 1):
 			var cell := Vector2i(x, y)
-			if is_solid(cell) or not is_in_it.call(cell_centre(cell) - centre):
-				continue
-			_materials[_index(cell)] = TileMaterial.SOIL
-			_dig_progress[_index(cell)] = 0.0
-			_open_cells -= 1
-			cells_closed += 1
-			Surface.forget_around(self, cell)
-			filled.append(cell)
+			if not is_solid(cell) and is_in_it.call(cell_centre(cell) - centre):
+				found.append(cell)
+	return found
+
+
+# Fills these cells with soil. None of them may be solid.
+func fill_cells(filled: Array[Vector2i]) -> void:
+	for cell in filled:
+		_materials[_index(cell)] = TileMaterial.SOIL
+		_dig_progress[_index(cell)] = 0.0
+		_open_cells -= 1
+		cells_closed += 1
+		Surface.forget_around(self, cell)
 	for cell in filled:
 		open_tiles[_tile_index(cell)] = 1 if _has_open_cell(_tile_index(cell)) else 0
 	if outline_graph != null and not filled.is_empty():
 		dug_areas.append(_area_of(filled))
-	return filled
 
 
 # Whether there is any open cell in a tile, given as its place in open_tiles.
