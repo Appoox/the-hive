@@ -397,10 +397,10 @@ func _thieves() -> void:
 	await _frames(8)
 	thieves.dug = thieves._length() - 0.5
 	_put(yours, nest.nursery + Vector2(1.0, -0.2), -1)
-	await _until(func() -> bool: return thieves.thieves.any(func(thief: Thieves.Thief) -> bool: return thief.larva != null and thief.is_leaving), 2400)
+	await _until(func() -> bool: return thieves.thieves.any(func(one: Thieves.Thief) -> bool: return one.larva != null and one.is_leaving), 2400)
 	await _frames(20)
 	var hole := thieves.mouth()
-	await _until(func() -> bool: return thieves.thieves.filter(func(thief: Thieves.Thief) -> bool: return thief.larva != null and thief.body.position.distance_to(hole) < 2.4).size() > 0, 600)
+	await _until(func() -> bool: return thieves.thieves.filter(func(one: Thieves.Thief) -> bool: return one.larva != null and one.body.position.distance_to(hole) < 2.4).size() > 0, 600)
 	view._driver.speed = 0
 	var thief: Thieves.Thief = thieves.nearest(hole, 9.0)
 	var around: Array[Vector3] = [Vector3(thief.body.position.x, thief.body.position.y - 0.1, 0.55)]
@@ -637,8 +637,8 @@ func _worm() -> void:
 	view._driver.speed = 10
 	view._driver.send_worm()
 	await _until(func() -> bool:
-		var worm := world.raids().worm
-		return worm != null and worm.head.scene_id == surface.id and worm.head.position.distance_to(home) < 5.0, 4000)
+		var coming := world.raids().worm
+		return coming != null and coming.head.scene_id == surface.id and coming.head.position.distance_to(home) < 5.0, 4000)
 	view._driver.speed = 1
 	var worm := world.raids().worm
 	var soldiers := _others(3, Ant.Caste.SOLDIER)

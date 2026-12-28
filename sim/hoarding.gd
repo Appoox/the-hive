@@ -143,7 +143,7 @@ func _begin_one(world: World) -> NestSim.Store:
 		if chamber.floor_y < BELOW_TOP or middle.y >= best.y or nest.terrain.is_solid(nest.terrain.cell_at(middle)) or middle.distance_to(nest.nursery) < Handling.FROM_BROOD:
 			continue
 		if nest.floor_ends(nest.floor_below(middle)).y - nest.floor_ends(nest.floor_below(middle)).x < Handling.STORE_FLOOR or not _is_fit(NestSim.Store.new(middle), nest) \
-				or nest.stores.any(func(store: NestSim.Store) -> bool: return store.place.distance_to(middle) < Handling.STORES_APART / 2.0):
+				or nest.stores.any(func(other: NestSim.Store) -> bool: return other.place.distance_to(middle) < Handling.STORES_APART / 2.0):
 			continue
 		best = middle
 	if best == Vector2.INF:
@@ -159,7 +159,7 @@ func _send(world: World) -> void:
 	var nest := world.nest
 	if nest.main_store == null or nest.is_alarmed or nest.is_winter or world.raids().is_about():
 		return
-	var there := nest.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.MOVING_STORE or ant.moves_store).size()
+	var there := nest.ants.filter(func(one: Ant) -> bool: return one.state == Ant.State.MOVING_STORE or one.moves_store).size()
 	var from := _next_to_empty(world, nest.main_store.place)
 	if there >= movers or from == null:
 		return
