@@ -161,6 +161,9 @@ const KEEPS_EVERY := 60.0
 @export var stranger_colour := Color(0.42, 0.13, 0.06)
 # The haze around an ant of another colony, close by, and the trails of that colony, while scent is shown plainly.
 @export var rival_colour := Color(0.42, 0.22, 1.0, 0.36)
+# The ground of that colony, and the border, while scent is shown plainly.
+@export var border_veil_colour := Color(0.42, 0.22, 1.0, 0.24)
+@export var border_line_colour := Color(0.55, 0.36, 1.0, 0.85)
 @export var thief_colour := Color(0.72, 0.42, 0.1)
 @export var alarm_weak_colour := Color(1.0, 0.62, 0.45)
 # The worm's scent: its strands, and the plain picture. Nothing else is violet.
@@ -223,6 +226,7 @@ var _roof_renderer: RoofRenderer
 var _roofs_on_cut: RoofRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _rival_scent: ScentOverlay
+var _border_renderer: BorderRenderer
 # The numbers that are in force.
 var _tuning := {}
 # Whether a new colony begins with a small nest. Rivals begin as yours does.
@@ -575,6 +579,7 @@ func _clear() -> void:
 	_nests.clear()
 	_scent_overlays.clear()
 	_rival_scent = null
+	_border_renderer = null
 	_alarm_overlays.clear()
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
@@ -1249,6 +1254,8 @@ func _place_thumb_buttons() -> void:
 func _show_scent_plainly(is_plain: bool) -> void:
 	if _rival_scent != null:
 		_rival_scent.is_plain = is_plain
+	if _border_renderer != null:
+		_border_renderer.visible = is_plain
 	for overlay in _scent_overlays + _alarm_overlays + _worm_scent_overlays:
 		overlay.is_plain = is_plain
 
@@ -1363,6 +1370,14 @@ func _build_surface() -> void:
 	})
 	_ground_renderer.load_colour = heap_colour.lightened(0.12)
 	layer.add_child(_ground_renderer)
+	if _driver.rivals() != null and _driver.rivals().border.is_on:
+		_border_renderer = BorderRenderer.new()
+		_border_renderer.border = _driver.rivals().border
+		_border_renderer.land_size = surface.size
+		_border_renderer.tile_render_size = _tile_size
+		_border_renderer.veil_colour = border_veil_colour
+		_border_renderer.line_colour = border_line_colour
+		layer.add_child(_border_renderer)
 	_add_scent(layer, surface)
 	if _driver.rivals() != null:
 		_add_rival_scent(layer)
@@ -1483,6 +1498,8 @@ func _build_surface() -> void:
 	_night_renderer.colour = night_colour
 	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _buried_smell_renderer]
 	_night_renderer.scents.append_array(_worm_smells)
+	if _border_renderer != null:
+		_night_renderer.scents.append(_border_renderer)
 	layer.add_child(_night_renderer)
 	for shown: CanvasItem in layer.get_children():
 		shown.draw.connect(_clip_again.bind(shown))

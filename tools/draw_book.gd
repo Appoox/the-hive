@@ -746,6 +746,66 @@ func _shut() -> void:
 	await _photograph("shut", surface.id, entrance.place + Vector2(-0.5, 0.1), 7.4)
 
 
+# Their scout on your hill, among some of yours.
+func _scout() -> void:
+	var rivals: Rivals = view._driver.rivals()
+	_clear(home + Vector2(2.0, 1.0), 6.0)
+	rivals.brawl.brawls_from = 0.0
+	rivals.brawl.smelled_from = 0.01
+	var some := _others(3)
+	_away(some)
+	_put_out(yours, home + Vector2(-0.4, 2.0), -0.3)
+	_put_out(some[0], home + Vector2(1.6, -1.6), 2.2)
+	_put_out(some[1], home + Vector2(4.4, 2.3), 2.6)
+	_put_out(some[2], home + Vector2(-2.0, -0.9), 0.4)
+	for one in some:
+		one.state = Ant.State.ERRAND  # Whoever has that state stays where it is.
+	var scout := _stranger(home + Vector2(2.9, 0.7), 2.7)
+	view._ant_renderers[1].smelled_from = 4.0
+	await _frames(40)
+	await _photograph("scout", surface.id, home + Vector2(1.2, 0.5), 6.6, [Vector3(scout.position.x, scout.position.y, 1.05)])
+	for one in some:
+		one.state = Ant.State.IDLE
+
+
+# On their hill, in a row round the hole.
+func _raid() -> void:
+	var rivals: Rivals = view._driver.rivals()
+	var theirs := rivals.world
+	var entrance := theirs.surface.entrances[0]
+	entrance.roof.clear()
+	entrance.lid = 0.0
+	theirs._foraging.scout_chance = 0.0
+	theirs.surface.ants.clear()
+	_away()
+	_put_out(yours, entrance.place + Vector2(-4.4, 1.6), 0.0)
+	var all: Array[Ant] = []
+	for i in range(7):
+		var one := theirs._add_colony_ant(Ant.Caste.SOLDIER if i % 3 == 1 else Ant.Caste.WORKER, theirs.nest.granary)
+		one.age = one.life * 0.4
+		theirs.go_out(one)
+		var turn := 2.5 - i * 0.36
+		one.position = entrance.place + Vector2.from_angle(turn) * 3.1
+		one.bearing = turn + PI / 2.0 + 0.15
+		one.state = Ant.State.ERRAND
+		all.append(one)
+	await _frames(4)
+	await _photograph("raid", surface.id, entrance.place + Vector2(-0.6, 0.9), 6.4)
+
+
+func _border() -> void:
+	var border: Border = view._driver.rivals().border
+	var there := home.lerp(view._driver.rivals().world.surface.entrances[0].place, 0.5)
+	_clear(there, 7.0)
+	_away()
+	_put_out(yours, there + Vector2(-2.4, 0.6), 0.1)
+	border.win(there + Vector2(3.0, 4.0), true, 0.45)
+	border.win(there + Vector2(-3.0, -9.0), false, 0.45)
+	view._show_scent_plainly(true)
+	await _frames(30)
+	await _photograph("border", surface.id, there + Vector2(2.2, 0.2), 5.0)
+
+
 func _held() -> void:
 	var there := home + Vector2(14.0, 3.0)
 	_clear(there, 6.0)

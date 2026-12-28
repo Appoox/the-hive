@@ -8,6 +8,8 @@ extends RefCounted
 const SEES := 6.5
 const SEES_IN_NEST := 4.0
 const NEAR := 2.2
+# Ground is theirs as soon as it is this much of theirs (Border).
+const THEIRS_FROM := 0.25
 # The first pages do not come all at once: these need so many seconds since the player's first step.
 const DIGS_AFTER := 40.0
 
@@ -71,6 +73,13 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return deed == Handling.Deed.TAKE_ALONG or not world.leading().row.is_empty()
 		"shut":
 			return deed == Handling.Deed.FILL_HOLE
+		"scout":
+			var scout := _sent_by_rivals(driver, Raiding.Stage.SCOUT_GOES, Raiding.Stage.SCOUT_COUNTS)
+			return world.messenger().has_met and world.messenger().is_about_strangers or (is_outside and _is_near(scout, ant) and scout.position.distance_to(surface.nearest_entrance(at).place) < SEES)
+		"raid":
+			return nest.visitors.size() > 3 or (is_outside and _is_near(_sent_by_rivals(driver, Raiding.Stage.GATHERS, Raiding.Stage.MARCHES), ant))
+		"border":
+			return is_outside and driver.rivals() != null and driver.world == driver.kin.worlds[0] and driver.rivals().border.is_on and driver.rivals().border.at(at) < -THEIRS_FROM
 		"theft":
 			return ant.is_abroad or (is_outside and surface.others_entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(at) < SEES))
 		"messenger":
@@ -126,6 +135,14 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 		"snow":
 			return is_outside and world.seasons().is_winter() and world.seasons().snow > 0.7
 	return false
+
+
+# The one that the rivals have sent, if she is doing something between these two, or null.
+static func _sent_by_rivals(driver: WorldDriver, from: Raiding.Stage, to: Raiding.Stage) -> Ant:
+	var rivals := driver.rivals()
+	if rivals == null or rivals.raiding.stage < from or rivals.raiding.stage > to:
+		return null
+	return Leading.find(rivals.raiding.scout_id, rivals.world)
 
 
 static func _is_near(other: Ant, ant: Ant) -> bool:

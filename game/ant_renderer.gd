@@ -939,7 +939,7 @@ func _draw_calls(drawn: DrawnAnt, length_px: float) -> void:
 	for i in range(CALLS):
 		var share := fposmod(_seconds * CALLS_PER_SECOND / CALLS + i / float(CALLS), 1.0)
 		draw_arc(Vector2.ZERO, lerpf(CALL_FROM, CALL_TO, share) * length_px, way - CALL_OPEN, way + CALL_OPEN, 16,
-			Color(alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
+			Color(Color(haze_colour, 1.0) if driver.world.messenger().is_about_strangers else alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
 
 
 # What is on the screen, in tiles. While the view tips over this scene is squashed, and more of it is there.

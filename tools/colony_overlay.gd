@@ -37,6 +37,9 @@ var _restart_button: TouchButton
 # Runs while Restart asks to be sure.
 var _sure_timer: Timer
 var _numbers: Label
+# The buttons for the rivals, and what they are up to. Only if there are any.
+var _rival_row: HBoxContainer
+var _raid_reading: Label
 var _panel: PanelContainer
 # Seconds until the next look at the numbers.
 var _until_reading := 0.0
@@ -122,6 +125,15 @@ func _build_panel() -> void:
 	time_row.add_child(_new_button("Rain", driver.send_rain))
 	time_row.add_child(_new_button("Season", driver.send_season))
 	time_row.add_child(_new_button("Queen", driver.send_queen))
+	_rival_row = HBoxContainer.new()
+	_rival_row.add_theme_constant_override("separation", TuningOverlay.GAP)
+	column.add_child(_rival_row)
+	_rival_row.add_child(_new_button("Scout", driver.send_scout))
+	_rival_row.add_child(_new_button("Raid", driver.send_raid))
+	_raid_reading = Label.new()
+	_raid_reading.add_theme_font_size_override("font_size", FONT_SIZE)
+	_raid_reading.add_theme_color_override("font_color", TouchControl.TEXT_COLOUR)
+	_rival_row.add_child(_raid_reading)
 
 
 func _fit_to_screen() -> void:
@@ -210,7 +222,15 @@ func _reading() -> String:
 	if driver.kin.rivals != null:
 		var rivals := driver.kin.rivals
 		lines.append("rivals: %d ants    strength %d of 10    fallen: %d of yours, %d of theirs" % [rivals.world.living_ants().size(), roundi(rivals.luck * 10.0), rivals.brawl.lost[0], rivals.brawl.lost[1]])
+		_raid_reading.text = _reading_of_raids(rivals.raiding)
+	_rival_row.visible = driver.kin.rivals != null
 	return "\n".join(lines)
+
+
+# What the rivals are up to, and what they have seen of you.
+func _reading_of_raids(raiding: Raiding) -> String:
+	return "%s, for %s    reckoned with %d of yours    raids %d, scouts back %d, lost %d%s" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
+		roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost, "    you are weak" if raiding.weak_for > 0.0 else ""]
 
 
 func _worm_reading(world: World) -> String:
