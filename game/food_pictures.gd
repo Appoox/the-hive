@@ -32,5 +32,12 @@ static func draw(canvas: CanvasItem, kind: int, number: int, middle: Vector2, ra
 		tint if bad <= 0.0 else tint * Color.WHITE.lerp(BAD_COLOUR, bad))
 
 
+# How flat the ground that this is drawn on looks now, from 1 when one sees it from above down to nearly 0 from the side. Whoever does not draw in every frame has to draw
+# anew when it has changed: until v0.11 whatever had been drawn while the view tipped over stayed as tall as spikes afterwards.
+static func flatness_of(canvas: CanvasItem) -> float:
+	var squashed := canvas.get_global_transform().get_scale()
+	return snappedf(squashed.y / maxf(squashed.x, 0.0001), 0.02)
+
+
 static func region(kind: int, number: int) -> Rect2:
 	return Rect2(Vector2(posmod(number, DIFFERENT), kind) * CELL, Vector2(CELL, CELL))

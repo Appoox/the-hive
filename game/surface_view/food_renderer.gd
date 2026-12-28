@@ -40,6 +40,7 @@ var tile_render_size: float = 0.0
 
 # What is drawn now: where each source is, how many crumbs it has and how many it had, and what they are of.
 var _drawn: Array[Array] = []
+var _flatness := 1.0  # of the ground, when that was drawn (FoodPictures)
 var _under := Node2D.new()
 
 
@@ -59,7 +60,9 @@ func _process(_delta: float) -> void:
 	for source in scene_sim.sources:
 		if source.crumbs > 0 and not source.is_buried:
 			now.append([source.position, source.crumbs, maxi(source.full, source.crumbs), source.kind])
-	if now != _drawn:
+	var flatness := FoodPictures.flatness_of(self)
+	if now != _drawn or flatness != _flatness:
+		_flatness = flatness
 		_drawn = now
 		queue_redraw()
 		_under.queue_redraw()

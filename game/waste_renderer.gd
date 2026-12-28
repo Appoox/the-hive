@@ -33,6 +33,7 @@ var tile_render_size: float = 0.0
 
 # What is drawn now: how many pieces, and the numbers of the first and the last.
 var _shows := Vector3i(-1, -1, -1)
+var _flatness := 1.0  # of the ground, when that was drawn (FoodPictures)
 var _until_older := 0.0
 
 
@@ -45,7 +46,9 @@ func _process(delta: float) -> void:
 	var pieces := scene_sim.waste
 	var now := Vector3i(pieces.size(), pieces[0].number if not pieces.is_empty() else -1, pieces[-1].number if not pieces.is_empty() else -1)
 	_until_older -= delta
-	if now != _shows or _until_older <= 0.0:
+	var flatness := FoodPictures.flatness_of(self)
+	if now != _shows or _until_older <= 0.0 or flatness != _flatness:
+		_flatness = flatness
 		_shows = now
 		_until_older = 5.0
 		queue_redraw()

@@ -29,11 +29,15 @@ func run() -> void:
 	for i in range(Roof.PIECES): world.roof().lay(entrance, i, Roof.Of.NEEDLES, world.surface)
 	for i in range(14): world.surface.earth.lay_stones(entrance.place + Vector2.from_angle(i) * 2.2)
 	if not world.surface.obstacles.is_empty(): var stone := world.surface.obstacles[0]; var by := entrance.place + Vector2(4.2, -0.6) - stone.from; stone.from += by; stone.to += by
+	# A waste heap and some food as well, which are higher than wide while the view tips over.
+	world.waste().tidiers = 0.0; world.weather().next_in = 1e9; for i in range(6): world.waste().add(Waste.Of.BAD_FOOD if i % 2 == 0 else Waste.Of.SPROUT, world.surface, entrance.place + Vector2(-3.4 + 0.3 * i, 1.6), Crumb.Kind.NUT)
+	var source := SurfaceSim.FoodSource.new(); source.position = entrance.place + Vector2(-3.6, -1.2); source.crumbs = 14; source.full = 14; source.kind = Crumb.Kind.NUT; world.surface.sources.append(source); world._foraging.scout_chance = 0.0; view._food_smell_renderer.visible = false  # That moves all the time.
 	world.go_out(ant); view._watch(false); await frames(30); view._driver.speed = 0; view._stop_tipping(); view._show_scene(SceneSim.SceneId.SURFACE); view._driver.speed = 1; await frames(150)
 	ant.position = entrance.place + Vector2(2.4, 0.6); ant.entrance_id = 0; await frames(90); view._roof_renderer.queue_redraw(); await drawn()
 	# The roof is drawn anew every few seconds. That would hide it if it had been missing until then, so this clock stands still.
 	view._roof_renderer._wait = 1e9; var redrawn: Array[int] = [0]; view._roof_renderer.draw.connect(func() -> void: redrawn[0] += 1)
 	world.come_in(ant); view._driver.input = TickInput.new(Vector2.DOWN); await frames(6); await drawn(); await frames(4); ok(view._tipping != null and ant.scene_id == SceneSim.SceneId.NEST, "on the way in the view tips over")
+	source.crumbs -= 1; await frames(2); await drawn()  # Somebody takes some of it just now.
 	view._driver.input = TickInput.new(Vector2.UP)
 	for i in range(400):
 		await process_frame
