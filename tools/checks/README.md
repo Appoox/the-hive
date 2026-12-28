@@ -51,7 +51,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
 | `touch.sh start` (`out=<dir>`) | the start picture, the hidden tools, and that a colony is kept when the app is left | 26 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
-| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, and that it goes for good | 19 |
+| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, that it goes for good, and those for new things: a store, a queen, the moon | 25 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 8 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
@@ -60,8 +60,9 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh thieves` (`out=<dir>`) | thief ants: their gallery, how they carry larvae off, and closing it by the button | 4 |
 | `touch.sh kin` (`out=<dir>`) | young queens with wings, and walking over to the second nest and back | 9 |
 | `touch.sh flight` (`out=<dir>`) | the young queen by the thumb: the button with the wings, the males, taking off, the wide view, the bird, over the edge through the mist, landing, her wings, breaking the ground, the chamber, eggs, meals, and the first worker | 29 |
+| `touch.sh book` (`out=<dir>`) | the small book: pages that come by themselves, the disc on the pause button, turning, the overview, and what it remembers | 25 |
 | `touch.sh rest` (`out=<dir>`) | the button with the moon: round ants in autumn, what is the matter, the notch that points there, resting, waking up when somebody is outside, and spring | 26 |
-| `touch.sh coming_out` (`out=<dir>`) | that the roof, stones and twigs are still there when your ant goes in and turns round at the entrance: two pictures that must be the same | 4 |
+| `touch.sh coming_out` (`out=<dir>`) | that the roof, stones, twigs, food and the waste heap look as before when your ant goes in and turns round at the entrance: two pictures that must be the same | 4 |
 | `touch.sh tip` (`out=<dir>`) | the view that tips over on the way out and in: that nothing jumps, that it can turn round halfway, and that nothing of it is left afterwards | 11 |
 | `touch.sh rain` (`out=<dir>`) | clouds, rain and wet ground, rills at a gap in the wall, water in the nest, and all of it standing still in a pause | 10 |
 | `touch.sh waste` (`out=<dir>`) | a husk taken up and dropped outside with the button, and workers that bring theirs there | 7 |

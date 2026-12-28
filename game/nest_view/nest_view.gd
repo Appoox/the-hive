@@ -242,6 +242,11 @@ var _rain_seconds := 0.0
 var _queen_renderer: QueenRenderer
 var _scent_button: ScentButton
 var _pause_button: PauseButton
+# The small book in the pause (DESIGN.md §11.5), its button there, and what puts new pages into it. Only in a game that has begun with the start picture, as the hands.
+var _book: Book
+var _book_button: BookButton
+var _book_view: BookView
+var _new_page: NewPage
 var _colony_numbers: ColonyNumbers
 var _deed_button: DeedButton
 var _alarm_button: AlarmButton
@@ -560,6 +565,9 @@ func _clear() -> void:
 	_hands = null
 	_is_portrait = false
 	_is_resting = false
+	_book_button = null
+	_book_view = null
+	_new_page = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -1010,7 +1018,9 @@ func _build_hud() -> void:
 	hud.add_child(_scent_button)
 	_pause_button = PauseButton.new()
 	_pause_button.tapped.connect(_driver.toggle_pause)
-	_driver.speed_changed.connect(func() -> void: _pause_button.is_paused = _driver.speed == 0)
+	_driver.speed_changed.connect(func() -> void:
+		_pause_button.is_paused = _driver.speed == 0
+		_offer_book())
 	hud.add_child(_pause_button)
 	_colony_numbers = ColonyNumbers.new()
 	_colony_numbers.driver = _driver
@@ -1072,12 +1082,53 @@ func _build_hud() -> void:
 		_hands.alarm_button = _alarm_button
 		_hands.caste_button = _caste_button
 		_hands.wings_button = _wings_button
+		_hands.moon_button = _moon_button
 		hud.add_child(_hands)
+		_build_book()
 	_again_button = AgainButton.new()
 	_again_button.visible = false
 	# Deferred, because the button that was tapped is one of the things to go.
 	_again_button.tapped.connect(_begin_again, CONNECT_DEFERRED)
 	hud.add_child(_again_button)
+
+
+func _build_book() -> void:
+	_book = Book.new()
+	_book_button = BookButton.new()
+	_book_button.visible = false
+	_book_button.tapped.connect(_open_book)
+	_hud.add_child(_book_button)
+	_new_page = NewPage.new()
+	_new_page.driver = _driver
+	_new_page.book = _book
+	_new_page.pause_button = _pause_button
+	_new_page.tile_render_size = _tile_size
+	_hud.add_child(_new_page)
+
+
+# Its button is there during a pause, if there is anything in it yet.
+func _offer_book() -> void:
+	if _book_button != null:
+		_fit_view()  # Whether there is a button between it and the pause may have changed.
+		_book_button.news = _book.unread()
+		_book_button.visible = _driver.speed == 0 and not _book.met().is_empty()
+
+
+func _open_book() -> void:
+	if _book_view != null or _driver.speed != 0:
+		return
+	_book_view = BookView.new()
+	_book_view.book = _book
+	_book_view.closed.connect(_close_book, CONNECT_DEFERRED)
+	_hud.add_child(_book_view)
+
+
+func _close_book() -> void:
+	if _book_view != null:
+		_book_view.queue_free()
+		_book_view = null
+		_new_page.show_news()
+		_offer_book()
 
 
 # The buttons for the free thumb are always on the side of the thumb that does not steer.
@@ -1670,6 +1721,9 @@ func _fit_view() -> void:
 		_colony_numbers.position = Vector2(area.get_center().x - _colony_numbers.size.x / 2.0,
 			SCREEN_MARGIN + (ScentButton.SIZE.y - _colony_numbers.size.y) / 2.0)
 		_place_thumb_buttons()
+	if _book_button != null:
+		var further := 2.0 if _again_button.visible and not _again_button.is_large else 1.0
+		_book_button.position = _pause_button.position - Vector2((BookButton.SIZE.x + BUTTON_GAP) * further, 0.0)
 
 
 # How close the view is: to the player's ant as tuning.json has it, closer while that cuts a leaf (Leaning) and further away while it flies, or so far away that

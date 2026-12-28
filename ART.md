@@ -44,6 +44,12 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 3. Commit the `.png` together with its `.import`.
 4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids`, `brood` or `thatch` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
+**The pictures in the small book** (`game/pictures/book/`, and all of them once more, small, in `game/pictures/book_small.webp`) are photographs of the game. After you have changed how something looks, take them again, and let the editor import them:
+
+`"$GODOT" --path . --resolution 1120x630 --fixed-fps 60 -s res://tools/draw_book.gd -- all`
+
+Instead of `all`, the names of some pages do, as they are in `data/book.json`. That needs a screen and takes about a second for each. You can also put pictures of your own there, 1120 × 630, under the same names. Then run it once with `-- none`, which only puts the small ones together.
+
 **Two folders, and why:** what the game draws with lies in `game/pictures/`. The app has no `art/` in it, but for the icon and the splash screen. A picture that the game needs and that lies there works in the editor, and is missing on the phone. `tools/check.sh` looks for that.
 
 ### What is where in `food.png`
@@ -144,6 +150,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | Pause, scent, alarm, going on as a soldier or as the young queen, the moon in winter, another colony | `game/hud/`, a file for each button | In the files. The moon: `moon_colour`, and how dark it gets while they rest: `rest_colour` |
 | What is behind every button | `game/input/touch_control.gd` | `FILL_COLOUR` and others, in the file |
 | The hands that show strokes | `game/hud/hands.gd` | In the file |
+| The small book: its paper, its signs, and the little one that flies | `game/book/book_view.gd`, `game/book/book_button.gd` | In the files |
 | The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |
 | The twelve signs on the page where one chooses what is in the game | `game/start/choice_sign.gd`. The sunflower, the aphids and the leaves are from `plants.png`, `aphids.png` and `thatch.png` | In the file. The words are there too, in `WORDS` |
 

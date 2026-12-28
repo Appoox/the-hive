@@ -18,6 +18,12 @@ var is_paused := false:
 		is_paused = new_is_paused
 		queue_redraw()
 
+# How many pages of the small book are new (Book). They are to be found in the pause.
+var news := 0:
+	set(new_news):
+		news = new_news
+		queue_redraw()
+
 # The arrowhead. Kept, because what is drawn needs it for as long as it is on the screen.
 var _arrow: ArrayMesh
 
@@ -49,6 +55,8 @@ func _draw() -> void:
 	box.bg_color = LIT_FILL_COLOUR if is_paused or _is_held else DARK_FILL_COLOUR
 	box.set_corner_radius_all(ScentButton.CORNER_RADIUS)
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	if news > 0 and not is_paused:
+		BookButton.draw_news(self, Vector2(BookButton.NEWS_RADIUS * 0.7, size.y - BookButton.NEWS_RADIUS * 0.7), news)
 	if is_paused:
 		draw_mesh(_arrow, null, Transform2D.IDENTITY, TEXT_COLOUR)
 		return

@@ -177,11 +177,14 @@ is a use for a stroke, a small hand shows it.
   the colony has, and what your ant carries. Food turns amber when there is none left, and
   ants when the nest has no room for another. So you know what to look for.
 - The buttons in the **top right corner** pause the game and show scent plainly.
+- **In the pause there is a small book.** It has a page for everything that you have met so far,
+  with a picture and a short text. A golden number on the pause button says how many pages
+  are new. Swipe to turn them, and the small squares show all of them.
 - **Swipe into the ground** to dig, in the nest: every swipe is a bite that way, and
   two or three open a hole. Lift in between, or rub to and fro. When you break
   through into a chamber or a tunnel, pause for a moment before you dig on.
 - The others carry the spoil out when they have nothing better to do. When the
-  nest is crowded the queen waits, and one of them digs, ten times as slowly as
+  nest is crowded the queen waits, and one of them digs, nearly as fast as
   you. Whatever you dig is room too, once the loose dirt has been carried out: until
   then nobody gets in there but you, slowly. The button takes up some of it, three times as
   much as the others carry, and puts it down wherever you like, in a worm's way too. Outside

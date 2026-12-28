@@ -225,8 +225,11 @@ res://
       alarm_button.gd
       again_button.gd       #   For another colony, once the queen or the last ant is dead
       scent_button.gd       #   Shows scent plainly (§5.5)
+      moon_button.gd        #   Rest until spring, or what is the matter (§10.6)
+    book/                   #   The small book in the pause (§11.5)
   data/                     # JSON tuning config. Hot-reloadable.
     tuning.json
+    book.json               #   The pages of the small book
     maps/                   #   Hand-made maps
   art/                      # The icon and the splash screen, drawn by tools/draw_art.gd (§15.5)
   tools/                    # Debug overlay, spawner, time controls, scenario loader
@@ -1262,6 +1265,18 @@ Everything that is drawn, and how to put something else in its place, is listed 
 
 None in v1.
 
+### 11.5 A small book
+
+Since v0.11 (`game/book/`, `data/book.json`), decided by cards on 27 and 28 December 2026, after "no information on how to farm aphids", and on three things more. In the pause there is a button with an open book. Each page has a picture and one or two short sentences.
+
+- **"Only what you've met":** a page is there from the moment when the player meets what it is about (`game/book/encounters.gd`): the first aphids nearby, the first rain outside, the first time that the button offers something. So nothing is given away. Then a little book flies from the ant to the pause button, which has a golden disc on it with the number of new pages until they have been looked at. Never more than one page in nine seconds.
+- **It opens at the first new page.** Arrows or a swipe turn the pages, small squares lead to an overview of all that there are, as small pictures, and a cross closes it. New ones have a golden frame there. The game stands still meanwhile.
+- **The pictures are the game itself.** `tools/draw_book.gd` sets up a scene for each page and photographs it, so they can be taken again when the art changes (`ART.md`).
+- **What has been met is remembered on the device** and not with a colony (`user://book.json`), as the hands are.
+- **A hand shows each new thing once** (§15.5, `Hands.DEEDS`): the first time that the button can begin a store, raise a queen, take up an aphid and so on, a hand taps on it, until it has been pressed. And one taps on the moon when all is well in winter.
+
+There are 43 pages. That is the third exception from "No text anywhere" (`NOT_IN_V1.md`, 25).
+
 ---
 
 ## 12. Debug tooling
@@ -1677,7 +1692,7 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 
 Decided by cards on the same day, and still to be built:
 
-- **A small book, and hands.** The pause gets a button with a book. Each page has a picture and one or two short sentences, for example how to begin a new store. And a hand shows each new thing once, just when one could use it. It is the first text in the game (`NOT_IN_V1.md`).
+- **A small book, and hands.** The pause gets a button with a book. Each page has a picture and one or two short sentences, for example how to begin a new store. And a hand shows each new thing once, just when one could use it. It is the first text in the game (`NOT_IN_V1.md`). Its pages: "Only what you've met" (28 December 2026). Built, §11.5.
 - **Chambers as in nature: "both together".** Seeds are drawn to dry chambers near the top, and the brood to deep, warm ones. And you can tip the balance: when you have laid three crumbs or three larvae in a chamber others begin to bring theirs there too. The larger heap wins, and the old place empties slowly. Real ants have no plan either: they [lay a thing down where more of the same lies](https://www.santafe.edu/research/results/working-papers/the-phase-ordering-kinetics-of-cemetery-organizati).
 - **The queen follows the brood.** When most of the larvae lie in another chamber she goes there, with some workers around her.
 - **Rain and water.** When it begins to rain, whoever is outside runs home a third faster, and some drop what they carry, as [leaf-cutting ants do](https://www.sciencenews.org/article/leaf-cutter-ants-pick-pace-when-they-sense-rain). Your own ant gets slower while it is wet, until it is under a leaf or in the nest. In the nest ants float on the water, paddle slowly and hold on to each other, and nobody dies of it. In deep water they make a raft with the brood at its bottom, so that no larva drowns if there are enough of them.

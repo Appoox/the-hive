@@ -1,0 +1,123 @@
+# game/book/encounters.gd
+# Says for each page of the small book (Book) whether the player meets now what it is about: whether it is close to their ant, or whether the button offers it. It only reads
+# the World, and changes nothing there.
+class_name Encounters
+extends RefCounted
+
+# What is no further away than this counts as seen, in tiles: outside, in the nest, and things that are small. About a third of what a phone shows.
+const SEES := 6.5
+const SEES_IN_NEST := 4.0
+const NEAR := 2.2
+# The first pages do not come all at once: these need so many seconds since the player's first step.
+const DIGS_AFTER := 40.0
+
+
+# `played` is for how long this device has been playing in this sitting, in seconds.
+static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
+	var world := driver.world
+	var ant := driver.possessed_ant()
+	if ant == null:
+		return false
+	var nest := world.nest
+	var surface := world.surface
+	var is_outside := ant.scene_id == surface.id
+	var at := ant.position
+	var deed := world.deed()
+	if world.founding != null:
+		return id == "founding" and ant.altitude <= 0.0
+	match id:
+		"food":
+			return not is_outside
+		"trail":
+			return is_outside and ant.carried in [Ant.Carried.FOOD, Ant.Carried.MEAT]
+		"dig":
+			return played >= DIGS_AFTER and not is_outside
+		"dirt":
+			return not is_outside and (ant.carried == Ant.Carried.SPOIL or deed == Handling.Deed.TAKE_DIRT)
+		"larvae":
+			return not is_outside and world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.is_at_home() and larva.place.distance_to(at) < NEAR)
+		"queen":
+			return not is_outside and not world.colony.is_queen_dead and nest.queen.place.distance_to(at) < SEES_IN_NEST
+		"store":
+			return deed == Handling.Deed.FOUND_STORE or (not is_outside and ant.carried == Ant.Carried.FOOD and played > DIGS_AFTER)
+		"nursery":
+			return not is_outside and ant.carried == Ant.Carried.LARVA
+		"raise":
+			return deed == Handling.Deed.RAISE_QUEEN
+		"flight":
+			return world.swarming().offered(world) != null
+		"second":
+			return driver.kin.worlds.size() > 1 and is_outside
+		"insect":
+			return is_outside and surface.insects.any(func(insect: Insect) -> bool: return insect.position.distance_to(at) < SEES)
+		"sweet":
+			return is_outside and surface.drops.any(func(drop: SurfaceSim.FoodSource) -> bool: return drop.crumbs > 0 and drop.position.distance_to(at) < SEES)
+		"worm":
+			return world.raids().is_about() and (nest.is_alarmed or world.raids().is_seen_from(at, ant.scene_id) or (is_outside and world.raids().is_smelled_from(at, surface)))
+		"closing":
+			return deed == Handling.Deed.CLOSE_TUNNEL
+		"soldier":
+			var other := world.other_to_go_on_as()
+			return other != null and other.caste == Ant.Caste.SOLDIER
+		"messenger":
+			return world.messenger().ant_id >= 0 and is_outside and _is_near(world.find_ant(world.messenger().ant_id), ant)
+		"thieves":
+			return not is_outside and world.thieves().nearest(at, SEES) != null
+		"faint":
+			return world.eating().faintness(ant) > 0.0
+		"fresh":
+			return ant.carried == Ant.Carried.FOOD and Crumb.is_fresh(ant.load_kind)
+		"buried":
+			return not is_outside and nest.buried.any(func(find: Remains) -> bool: return find.position.distance_to(at) < NEAR + 1.0)
+		"plants":
+			return ant.plant_id >= 0 or (is_outside and surface.plants != null and surface.plants.all.any(func(plant: Plant) -> bool: return plant.seeds > 0 and plant.place.distance_to(at) < SEES))
+		"cutting":
+			return ant.plant_id >= 0
+		"nectar":
+			return ant.plant_id >= 0 and world.nectar().has_some(surface.plants.find(ant.plant_id))
+		"aphids":
+			return is_outside and surface.herds.any(func(herd: Aphids.Herd) -> bool: return herd.count >= 1.0 and _is_plant_near(herd.plant_id, surface, at))
+		"herding":
+			return deed == Handling.Deed.TAKE_APHID or ant.carried == Ant.Carried.APHID
+		"ladybird":
+			return is_outside and surface.hunters.any(func(hunter: Aphids.Hunter) -> bool: return _is_plant_near(hunter.plant_id, surface, at))
+		"aphid_eggs":
+			return not is_outside and nest.egg_heaps.any(func(heap: Aphids.Heap) -> bool: return heap.place.distance_to(at) < SEES_IN_NEST)
+		"stones":
+			return deed == Handling.Deed.TAKE_PEBBLE or ant.carried == Ant.Carried.PEBBLE
+		"roof":
+			return ant.carried == Ant.Carried.NEEDLES or (is_outside and surface.entrances.any(func(entrance: Entrance) -> bool: return Roof.cover(entrance) > 0.0 and entrance.place.distance_to(at) < SEES))
+		"clay":
+			return not is_outside and Clay.share_of(ant) > 0.5
+		"resin":
+			return is_outside and surface.wounds.any(func(wound: Resin.Wound) -> bool: return wound.place.distance_to(at) < SEES)
+		"litter":
+			return deed == Handling.Deed.TAKE_LITTER
+		"waste":
+			return deed == Handling.Deed.TAKE_WASTE or ant.carried == Ant.Carried.WASTE
+		"night":
+			return is_outside and world.daytime.darkness() > 0.5
+		"rain":
+			return is_outside and world.weather().pours() > 0.0 and not world.seasons().is_winter()
+		"water":
+			return not is_outside and nest.terrain.water != null and nest.terrain.water.count > 30
+		"autumn":
+			return world.fat().autumn >= 0.0
+		"winter":
+			return world.rest().look(world) != Rest.Matter.NOT_WINTER
+		"cold":
+			return not is_outside and world.frost().is_frozen(at)
+		"stiff":
+			return is_outside and surface.stiff.any(func(other: Ant) -> bool: return other.position.distance_to(at) < SEES)
+		"snow":
+			return is_outside and world.seasons().is_winter() and world.seasons().snow > 0.7
+	return false
+
+
+static func _is_near(other: Ant, ant: Ant) -> bool:
+	return other != null and other.scene_id == ant.scene_id and other.position.distance_to(ant.position) < SEES
+
+
+static func _is_plant_near(plant_id: int, surface: SurfaceSim, at: Vector2) -> bool:
+	var plant := surface.plants.find(plant_id) if surface.plants != null else null
+	return plant != null and plant.place.distance_to(at) < SEES

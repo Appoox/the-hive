@@ -6,12 +6,19 @@
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK, REST }
 # How the hand moves: along with a finger on the glass, straight or in an arc, a tap, or a finger that stays.
 enum Motion { SLIDE, TAP, HOLD, ARC }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG]
+const ORDER: Array[Lesson] = [Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG, Lesson.REST]
+# What the large button can do besides, and what is not easy to guess: for each of these a hand shows once that it can be pressed (since v0.11). Those lessons have a number of
+# their own, which begins here, and are remembered by the name of the deed.
+const DEEDS: Array[Handling.Deed] = [Handling.Deed.RAISE_QUEEN, Handling.Deed.FOUND_STORE, Handling.Deed.FOUND_NURSERY, Handling.Deed.PUT_DOWN_LARVA, Handling.Deed.TAKE_LARVA,
+	Handling.Deed.FEED_LARVAE, Handling.Deed.GIVE_SIP, Handling.Deed.TAKE_APHID, Handling.Deed.PUT_DOWN_APHID, Handling.Deed.THROW_OFF, Handling.Deed.CLOSE_GALLERY, Handling.Deed.TAKE_ANT,
+	Handling.Deed.PUT_DOWN_ANT, Handling.Deed.TAKE_RESIN, Handling.Deed.STICK_RESIN, Handling.Deed.TAKE_NEEDLES, Handling.Deed.LAY_ROOF, Handling.Deed.PRESS_CLAY, Handling.Deed.BITE]
+const HELD_DEEDS: Array[Handling.Deed] = [Handling.Deed.PRESS_CLAY, Handling.Deed.BITE]
+const FIRST_DEED := 100
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown
 # how to dig before they have played for so long, unless the nest is crowded.
@@ -56,6 +63,7 @@ var deed_button: DeedButton
 var alarm_button: AlarmButton
 var caste_button: CasteButton
 var wings_button: WingsButton
+var moon_button: MoonButton
 
 # What has been done once, by the name of the lesson.
 var _done := {}
@@ -78,16 +86,33 @@ func _ready() -> void:
 		for lesson_name: Variant in kept:
 			_done[lesson_name] = true
 	driver.events_drained.connect(_hear)
+	# While the colony rests the hands are not there, so this one is told.
+	moon_button.rests.connect(_learn.bind(Lesson.REST))
 
 
 func is_done(lesson: Lesson) -> bool:
 	return _done.has(Lesson.keys()[lesson])
 
 
+# What the hand shows now, by the name of the lesson or of the deed, or "". For the checks.
+func shown() -> String:
+	if _lesson < 0 or _useful_for < COMES_AFTER:
+		return ""
+	return Handling.Deed.keys()[_lesson - FIRST_DEED] if _lesson >= FIRST_DEED else Lesson.keys()[_lesson]
+
+
+func is_deed_done(deed: Handling.Deed) -> bool:
+	return _done.has(Handling.Deed.keys()[deed])
+
+
 func _learn(lesson: Lesson) -> void:
-	if is_done(lesson):
+	_note(Lesson.keys()[lesson])
+
+
+func _note(lesson_name: String) -> void:
+	if _done.has(lesson_name):
 		return
-	_done[Lesson.keys()[lesson]] = true
+	_done[lesson_name] = true
 	var file := FileAccess.open(MEMORY_PATH, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(_done.keys()))
@@ -131,6 +156,8 @@ func _notice(delta: float) -> void:
 		if _pulled_for >= WALKED_FOR:
 			_learn(Lesson.PULL)
 	if deed_button.is_held() and not _was_held:
+		if deed_button.shown_deed() in DEEDS:
+			_note(Handling.Deed.keys()[deed_button.shown_deed()])
 		match deed_button.shown_deed():
 			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK:
 				_learn(Lesson.TAKE)
@@ -163,6 +190,9 @@ func _next_lesson() -> int:
 	for lesson in ORDER:
 		if not is_done(lesson) and _is_useful(lesson):
 			return lesson
+	var deed := driver.world.deed()
+	if deed in DEEDS and not is_deed_done(deed) and deed_button.visible and driver.input.move == Vector2.ZERO:
+		return FIRST_DEED + deed
 	return -1
 
 
@@ -195,6 +225,8 @@ func _is_useful(lesson: Lesson) -> bool:
 			return deed == Handling.Deed.CLOSE_TUNNEL and ((is_worm_about and is_done(Lesson.ALARM)) or world.founding != null)
 		Lesson.FLY:
 			return wings_button.visible
+		Lesson.REST:
+			return moon_button.visible and moon_button.shown_matter() == Rest.Matter.NONE
 		Lesson.BREAK:
 			return deed == Handling.Deed.BREAK_GROUND and not deed_button.is_held() and driver.input.move == Vector2.ZERO
 		Lesson.SOLDIER:
@@ -246,10 +278,14 @@ func _draw() -> void:
 			from = caste_button.global_position + caste_button.size / 2.0
 		Lesson.FLY:
 			from = wings_button.global_position + wings_button.size / 2.0
+		Lesson.REST:
+			from = moon_button.global_position + moon_button.size / 2.0
 		Lesson.CLOSE, Lesson.BREAK:
 			motion = Motion.HOLD
 			from = deed_button.global_position + deed_button.size / 2.0
 		_:
+			if _lesson >= FIRST_DEED and ((_lesson - FIRST_DEED) as Handling.Deed) in HELD_DEEDS:
+				motion = Motion.HOLD
 			from = deed_button.global_position + deed_button.size / 2.0
 	_draw_round(at, motion, from, way)
 

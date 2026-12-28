@@ -14,7 +14,7 @@ func finger(index: int, pressed: bool, at: Vector2) -> void: var e := InputEvent
 func slide(at: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = 0; e.position = at / k(); Input.parse_input_event(e)
 func press_button() -> void: var at: Vector2 = view._deed_button.get_global_rect().get_center(); finger(1, true, at); await frames(5); finger(1, false, at); await frames(6)
 func says() -> String: return Handling.Deed.keys()[view._deed_button.shown_deed()] if view._deed_button.visible else "nothing"
-func shows() -> String: return "none" if view._hands._lesson < 0 or view._hands._useful_for < Hands.COMES_AFTER else Hands.Lesson.keys()[view._hands._lesson]
+func shows() -> String: return "none" if view._hands.shown() == "" else view._hands.shown()
 # The thumb draws an arc so many degrees round, as large as this, in design pixels, in so many frames.
 func arc(degrees: float, radius := 95.0, n := 24) -> void:
 	var middle := Vector2(520.0, 700.0); finger(0, true, middle + Vector2(0.0, -radius)); await frames(2)
@@ -44,7 +44,7 @@ func run() -> void:
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); view.begins_at_once = true; root.add_child(view); await frames(10); RenderingServer.render_loop_enabled = false
 	# The hands only come in a game that began with the start picture.
 	if FileAccess.file_exists(Hands.MEMORY_PATH): DirAccess.remove_absolute(Hands.MEMORY_PATH)
-	var hands := Hands.new(); hands.driver = view._driver; hands.tile_render_size = view._tile_size; hands.deed_button = view._deed_button; hands.alarm_button = view._alarm_button; hands.caste_button = view._caste_button; view._hands = hands; view._thumb_buttons.get_parent().add_child(hands)
+	var hands := Hands.new(); hands.driver = view._driver; hands.tile_render_size = view._tile_size; hands.deed_button = view._deed_button; hands.alarm_button = view._alarm_button; hands.caste_button = view._caste_button; hands.moon_button = view._moon_button; hands.wings_button = view._wings_button; view._hands = hands; view._thumb_buttons.get_parent().add_child(hands)
 	world = view._driver.world; world.raids().next_in = 1e9; world.weather().next_in = 1e9; world.climbing().fetchers = 0.0; world.cutting().helpers = 0.0; world.nectar().is_on = false; world.aphids().is_on = false; var s := world.surface; var p := s.plants; s.obstacles.clear(); s._note_all_tiles(); p.all.clear(); p.changes += 1; s.insects.clear()
 	for source in s.sources: source.crumbs = 0
 	var ant: Ant = view._driver.possessed_ant(); var home: Vector2 = s.entrances[0].place; world.daytime.days = 1; world.daytime.hour = 0.3; await frames(5)
