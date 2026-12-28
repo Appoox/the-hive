@@ -1677,25 +1677,27 @@ Asked for on 26 December 2026 while playing v0.9, as a list: zoom between nest a
 
 | What was said | What came of it |
 |---|---|
-| 1. "There is nothing to do in winter" | Still open. The question back was: "What happens in nature?" |
-| 2. "No information on how to farm aphids, they just end up as meat" | The game explains next to nothing: see the book below |
+| 1. "There is nothing to do in winter" | Fat in autumn, and a moon that lets the colony rest until spring, or says what is still to be done (§10.6) |
+| 2. "No information on how to farm aphids, they just end up as meat" | The game explained next to nothing. There is a small book now (§11.5) |
 | 3. "No information on how to set up the fungus farm" | There is none yet. It comes in v0.13 |
-| 4., 5. How to set up a new store, and a brood chamber? | Chambers as in nature: see below |
-| 6. "Move the queen?" | She follows the brood: see below |
+| 4., 5. How to set up a new store, and a brood chamber? | Chambers as in nature: three crumbs, or three larvae (§8.1, §8.2) |
+| 6. "Move the queen?" | She follows the brood (§7.2) |
 | 7. "Graphics around the entrance disappear randomly" | Two faults, mended. Roof, stones and twigs were gone for up to eight seconds when an ant turned round at the entrance (`NestView._stop_tipping`), and grass grew over the hill right at the hole (§10.7) |
-| 8., 9. Ants under water and in the rain do not mind | They hurry home, swim and make rafts: see below |
+| 8., 9. Ants under water and in the rain do not mind | They hurry home, swim and make rafts (§10.5) |
 | 10. "Food pheromone stays forever, especially inside the hive" | Mended (§5.3) |
 | 11. "Hive still frozen though winter has passed" | Mended (§10.6) |
 | 12. "Improve the graphics of the eggs and larvae" | Painted anew (§11.3) |
 | 13. "The worker should be able to dig at our speed, or close to it" | Eight tenths of it (§4.4) |
 | 14. "Workers can build good looking chambers while ours look like worm bites" | Level and smooth now (§4.2) |
 
-Decided by cards on the same day, and still to be built:
+Decided by cards on that day and the next, and all of it built in 0.11.2:
 
 - **A small book, and hands.** The pause gets a button with a book. Each page has a picture and one or two short sentences, for example how to begin a new store. And a hand shows each new thing once, just when one could use it. It is the first text in the game (`NOT_IN_V1.md`). Its pages: "Only what you've met" (28 December 2026). Built, §11.5.
 - **Chambers as in nature: "both together".** Seeds are drawn to dry chambers near the top, and the brood to deep, warm ones. And you can tip the balance: when you have laid three crumbs or three larvae in a chamber others begin to bring theirs there too. The larger heap wins, and the old place empties slowly. Real ants have no plan either: they [lay a thing down where more of the same lies](https://www.santafe.edu/research/results/working-papers/the-phase-ordering-kinetics-of-cemetery-organizati).
 - **The queen follows the brood.** When most of the larvae lie in another chamber she goes there, with some workers around her.
-- **Rain and water.** When it begins to rain, whoever is outside runs home a third faster, and some drop what they carry, as [leaf-cutting ants do](https://www.sciencenews.org/article/leaf-cutter-ants-pick-pace-when-they-sense-rain). Your own ant gets slower while it is wet, until it is under a leaf or in the nest. In the nest ants float on the water, paddle slowly and hold on to each other, and nobody dies of it. In deep water they make a raft with the brood at its bottom, so that no larva drowns if there are enough of them.
+- **Winter:** "Rest until spring" and "Fat in autumn", after the question "What happens in nature?" Not chosen were ants that warm themselves in the sun in early spring, and a woodpecker.
+- **"You raise her":** the young queen comes when you have given one larva five pieces of meat, and no longer when there are 30 ants (§8.7).
+- **Rain and water.** When it begins to rain, whoever is outside runs home a third faster, and some drop what they carry, as [leaf-cutting ants do](https://www.sciencenews.org/article/leaf-cutter-ants-pick-pace-when-they-sense-rain). Your own ant gets slower while it is wet, until it is under a leaf or in the nest. In the nest ants float on the water, paddle slowly and hold on to each other, and nobody dies of it. In deep water they make a raft with the brood at its bottom, so that no larva drowns if there are enough of them. (The card said that the brood lies on top. In nature it is at the bottom, so that was asked again: "At the bottom".)
 
 Then come the rivals, decided on 26 December 2026:
 
