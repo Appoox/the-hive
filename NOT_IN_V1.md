@@ -55,7 +55,8 @@ list, say so instead of building it.
     Decided on 25 December 2026: your ant can be a soldier (`DESIGN.md` §7.4).
 15. **No voluntary ant switching.** Auto-swap on death only. The one exception is
     from a worker to a soldier beside it and back (#14).
-16. **No follower squad.**
+16. **No follower squad.** Decided on 28 December 2026: with the rival colony in
+    v0.11 you fetch ants at home, and they walk behind you
 17. **No designation-based digging.** The other v2 headline feature.
 18. **No fast-forward in the shipped build.** Pause only; 0.25x and 4x stay in
     the debug build.
@@ -114,6 +115,8 @@ list, say so instead of building it.
     2026: in v0.6 small hands show what the thumb does, each until it has been
     done once.
 36. **No Play Store release.** Sideloaded APK only.
+37. **No multiplayer.** Asked for on 28 December 2026 as something for the
+    future. What it takes is in `DESIGN.md` §17
 
 ---
 
