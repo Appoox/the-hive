@@ -17,14 +17,14 @@ func _origins() -> Array[Vector4]:
 	if ant == null or ant.scene_id != scene_sim.id:
 		return origins
 	for source in scene_sim.sources:
-		if source.is_buried and source.crumbs > 0 and source.position.distance_to(ant.position) <= driver.world.snow().smells_from:
+		if source.is_buried and source.crumbs > 0 and source.position.distance_to(ant.position) <= driver.home.snow().smells_from:
 			origins.append(Vector4(source.position.x, source.position.y, 0.0, _own(hash(source.position))))
 	return origins
 
 
 func _reach() -> float:
-	return driver.world.snow().smells_from * DRIFTS
+	return driver.home.snow().smells_from * DRIFTS
 
 
 func _near() -> float:
-	return driver.world.snow().smells_from
+	return driver.home.snow().smells_from

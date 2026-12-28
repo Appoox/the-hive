@@ -47,8 +47,8 @@ func _process(delta: float) -> void:
 
 
 func _read() -> void:
-	var swarming := driver.world.swarming()
-	visible = _is_held or swarming.offered(driver.world) != null
+	var swarming := driver.home.swarming()
+	visible = _is_held or swarming.offered(driver.home) != null
 	var left := clampf(swarming.waits / swarming.waits_for, 0.0, 1.0)
 	if visible and absf(left - _left) > 0.004:
 		_left = left

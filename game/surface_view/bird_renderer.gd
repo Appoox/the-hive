@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _read() -> void:
-	var bird := driver.world.swarming().bird
+	var bird := driver.home.swarming().bird
 	var next := Vector3(bird.position.x, bird.position.y, bird.bearing) if bird != null else Vector3.INF
 	_before = _now if _now != Vector3.INF and bird != null else next
 	if _now != next:
@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	if _now == Vector3.INF or driver.speed == 0:
 		return
 	_seconds += delta
-	var bird := driver.world.swarming().bird
+	var bird := driver.home.swarming().bird
 	_folds = move_toward(_folds, 1.0 if bird != null and bird.is_stooping and driver.possessed_ant() != null and driver.possessed_ant().altitude > 0.0 else 0.0, delta / FOLDS_IN)
 	queue_redraw()
 

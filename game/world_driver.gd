@@ -21,6 +21,8 @@ signal speed_changed
 # The player has gone over to the other nest (Kin), or has come back. Whoever shows the World has to
 # begin again with that one: `world` stays the old one.
 signal gone_over
+# It has gone into the nest of the other colony on its land, or out of that. `world` is the one that steers it from now on.
+signal nest_changed
 
 # The fastest speed at which ants are still drawn gliding from where they were to
 # where they are. Beyond it they get too far in one step: the straight line
@@ -56,6 +58,8 @@ var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
 var _tugs := 0
+# The colony that the player belonged to when this began to show it.
+var _lives_in: World
 # Whether a tick has been begun in this very frame, and how long all of it has taken so far, in microseconds.
 var _has_just_begun := false
 var _spent := 0
@@ -103,6 +107,11 @@ func start(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, is
 	return _run(Kin.begin(nest_map, tuning, whats_in, is_small))
 
 
+# The colony that the player belongs to. While the ant is in the nest of the rivals `world` is theirs.
+var home: World:
+	get: return kin.home()
+
+
 # The other colony on the land where the player is, or null.
 func rivals() -> Rivals:
 	return kin.rivals if kin != null and kin.here == 0 else null
@@ -119,6 +128,7 @@ func _run(family: Kin) -> bool:
 		return false
 	kin = family
 	world = kin.world()
+	_lives_in = kin.home()
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
 	if not ticking:
 		push_error(("WorldDriver: the engine runs %d physics ticks per second but tuning.json's"
@@ -283,8 +293,7 @@ func _physics_process(_delta: float) -> void:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 			for ant in scene_sim.strangers:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
-		if kin.rivals != null and kin.here == 0:
-			for ant in kin.rivals.world.surface.ants:
+			for ant in scene_sim.others:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 	_previous_poses = poses
 	_is_held = false
@@ -298,7 +307,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var spent := 0
 	var made := 0
-	while made < speed and spent < LONGEST_STEP_USEC and kin.world() == world:
+	while made < speed and spent < LONGEST_STEP_USEC and kin.home() == _lives_in:
 		kin.tick(_next_input())
 		made += 1
 		spent = Time.get_ticks_usec() - started
@@ -318,13 +327,18 @@ func _go_on_with_tick() -> void:
 	if not is_more and _spent > 0:
 		tick_msec = lerpf(tick_msec, _spent / 1000.0, 0.1)
 		_spent = 0
-		_look_where_they_are()
+	_look_where_they_are()
 
 
+# The player's ant may have gone into the nest of the rivals or come out of it, or over to other land. For that whoever shows it takes the family up anew.
 func _look_where_they_are() -> void:
-	if kin.world() != world:
-		ticking = false  # Whoever shows it takes the family up anew.
+	if kin.home() != _lives_in:
+		ticking = false
 		gone_over.emit()
+	elif kin.world() != world:
+		_hand_on_events()
+		world = kin.world()
+		nest_changed.emit()
 
 
 # Draining once a frame, not once a tick: a frame can hold several ticks or
@@ -332,7 +346,7 @@ func _look_where_they_are() -> void:
 func _process(_delta: float) -> void:
 	if world == null:
 		return
-	if ticking and kin.world() == world:
+	if ticking:
 		_go_on_with_tick()
 	_hand_on_events()
 

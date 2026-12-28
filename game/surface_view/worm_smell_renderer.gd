@@ -24,7 +24,7 @@ func _origins() -> Array[Vector4]:
 
 
 func _reach() -> float:
-	return driver.world.raids().smell_reach()
+	return driver.home.raids().smell_reach()
 
 
 # Upwind nobody smells it.

@@ -16,6 +16,8 @@ const SMALLER := 0.42
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
+# The colony whose scene it is: not the player's own in the nest of the rivals.
+var world: World
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
 # How long one of your ants is, in tiles.
@@ -43,7 +45,7 @@ func _ready() -> void:
 func _look() -> void:
 	_before = _now
 	_now = {}
-	for thief in driver.world.thieves().thieves:
+	for thief in world.thieves().thieves:
 		if thief.comes_in > 0.0:
 			continue
 		_now[thief] = thief.body.position
@@ -55,14 +57,14 @@ func _look() -> void:
 
 func _process(delta: float) -> void:
 	_seconds += delta * minf(driver.speed, 1.0)
-	var is_there := not driver.world.thieves().gallery.is_empty()
+	var is_there := not world.thieves().gallery.is_empty()
 	if is_there or _was_there:
 		queue_redraw()
 	_was_there = is_there
 
 
 func _draw() -> void:
-	var thieves := driver.world.thieves()
+	var thieves := world.thieves()
 	if thieves.gallery.is_empty():
 		return
 	_draw_gallery(thieves)
@@ -81,7 +83,7 @@ func _draw() -> void:
 		draw_mesh(_shape.mesh(look), null, Transform2D.IDENTITY, colour)
 		if thief.larva != null and thief.is_leaving:
 			var held := _shape.held_at(look)
-			var its := BroodPictures.Look.of(thief.larva, driver.world.colony, driver.world.rearing().share_of(thief.larva))
+			var its := BroodPictures.Look.of(thief.larva, world.colony, world.rearing().share_of(thief.larva))
 			var half := its.half * tile_render_size * zoom
 			_brood.add(its, held, Vector2(-half if held.x < 0.0 else half, 0.0), Vector2(0.0, half), 0.0, 0.0, false)
 			_brood.put(self)

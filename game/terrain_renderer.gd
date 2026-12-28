@@ -9,6 +9,8 @@
 class_name TerrainRenderer
 extends Node2D
 
+# How many rows of cells are worked out at once when a whole nest is made ready.
+const ROWS_IN_PIECE := 10
 const TERRAIN_SHADER := preload("res://game/terrain.gdshader")
 # It shows what is heaped up on top of the ground this far beyond the map to both sides, in tiles.
 const MOUNDS_BEYOND := 16
@@ -36,6 +38,9 @@ var _lids := 0.0
 # change a few cells of it and leave the rest as they are.
 var _image: Image
 var _texture: ImageTexture
+# What the cells were made of when that was brought up to date last, and how many rows of it there are already (rebuild_a_piece).
+var _shows := PackedByteArray()
+var _pieces_done := 0
 # Where there is clay on walls and in loose dirt, for which of its changes that is, and when it is looked at again, in seconds.
 var _clay: ImageTexture
 var _clay_shows := -1
@@ -166,6 +171,8 @@ func _take_clay() -> void:
 # Rebuilds the terrain texture from the sim's current state.
 func rebuild() -> void:
 	_image = _smoothed(Rect2i(0, 0, terrain.width, terrain.height))
+	_shows = terrain.materials_snapshot()
+	_pieces_done = terrain.height
 	if _texture == null or _texture.get_size() != Vector2(_image.get_size()):
 		_texture = ImageTexture.create_from_image(_image)
 	else:
@@ -173,6 +180,37 @@ func rebuild() -> void:
 	_material.set_shader_parameter("terrain_data", _texture)
 	_material.set_shader_parameter("map_size_px", pixel_size())
 	queue_redraw()
+
+
+# The same a piece at a time, for a nest that will be shown soon: a whole map takes long enough to stutter. Returns whether there is still more to do. Until then there is nothing but solid ground.
+func rebuild_a_piece() -> bool:
+	if _texture == null:
+		_image = Image.create_empty(terrain.width, terrain.height, false, Image.FORMAT_RGBA8)
+		_image.fill(Color(1.0, 0.0, 0.0, 0.0))
+		_texture = ImageTexture.create_from_image(_image)
+		_shows = terrain.materials_snapshot()
+		_material.set_shader_parameter("terrain_data", _texture)
+		_material.set_shader_parameter("map_size_px", pixel_size())
+	if _pieces_done < terrain.height:
+		rebuild_cells(Rect2i(0, _pieces_done, terrain.width, ROWS_IN_PIECE))
+		_pieces_done += ROWS_IN_PIECE
+	return _pieces_done < terrain.height
+
+
+# Shows whatever has been dug or filled in since nobody has looked. Only those rows are worked out anew in which anything is different.
+func catch_up() -> void:
+	while rebuild_a_piece():
+		pass
+	var now := terrain.materials_snapshot()
+	var from := -1
+	for y in range(terrain.height + 1):
+		var is_changed := y < terrain.height and now.slice(y * terrain.width, (y + 1) * terrain.width) != _shows.slice(y * terrain.width, (y + 1) * terrain.width)
+		if is_changed and from < 0:
+			from = y
+		elif not is_changed and from >= 0:
+			rebuild_cells(Rect2i(0, from, terrain.width, y - from))
+			from = -1
+	_shows = now
 
 
 # Brings the texture up to date after ground changed within `radius` tiles of

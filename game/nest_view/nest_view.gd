@@ -50,6 +50,8 @@ const SKY_PALES_OVER := 3.5
 # Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
 # A layer of earth that an ant has laid along a wall is no further than this from its middle, in tiles (Walling).
 const LAYER_REACHES := 1.2
+# From so far away the nest of the rivals is made ready to be shown, in tiles: that is four seconds' walk.
+const PREPARES_FROM := 22.0
 const JAWS_AHEAD := 0.55
 const JAWS_HIGH := 0.24
 # How far a load of dirt tumbles apart that somebody drops outside, in tiles, and one of the player's.
@@ -192,6 +194,10 @@ const KEEPS_EVERY := 60.0
 @export var begins_at_once := false
 
 var terrain: Terrain
+# The colony whose nest is in the layer for that, and so is `terrain`: the player's own, or the rivals' as long as the ant is there, and after that until it is in its own again.
+var _nest_of: World
+# What shows each nest that has been on the screen, by the colony that lives there (NestLayer).
+var _nests := {}
 # Whether all of a scene is shown instead of the player's ant.
 var _is_watching := false
 # Whether the colony rests until spring, and the time goes by quickly (MoonButton). How fast, as so many times the usual, is in tuning.json. And how dark it has got meanwhile.
@@ -217,6 +223,8 @@ var _roof_renderer: RoofRenderer
 var _roofs_on_cut: RoofRenderer
 var _scent_overlays: Array[ScentOverlay] = []
 var _rival_scent: ScentOverlay
+# The numbers that are in force.
+var _tuning := {}
 # Whether a new colony begins with a small nest. Rivals begin as yours does.
 var _is_small := false
 var _alarm_overlays: Array[ScentOverlay] = []
@@ -371,15 +379,15 @@ func _go_on() -> void:
 # Without a queen there is a button for another colony. And when the last ant is gone there is
 # nothing left to do but to look back.
 func _look_after_colony() -> void:
-	var is_founding := _driver.world.founding != null
+	var is_founding := _driver.home.founding != null
 	if _is_founding and not is_founding:
 		_show_settled()
 	_is_founding = is_founding
-	_again_button.visible = _driver.world.colony.is_queen_dead and not is_founding
-	# Nobody would hear a young queen who raises the alarm.
+	_again_button.visible = _driver.home.colony.is_queen_dead and not is_founding
+	# Nobody would hear a young queen who raises the alarm, nor an ant that is alone in the nest of others.
 	var ant := _driver.possessed_ant()
-	_alarm_button.visible = ant == null or ant.caste != Ant.Caste.WINGED
-	if not is_founding and _driver.world.colony.is_dead and _driver.kin.world() == _driver.world and _end_picture == null:
+	_alarm_button.visible = ant == null or (ant.caste != Ant.Caste.WINGED and not ant.is_abroad)
+	if not is_founding and _driver.home.colony.is_dead and _driver.kin.home() == _driver.home and _end_picture == null:
 		_end()
 
 
@@ -405,8 +413,9 @@ func _begin_again() -> void:
 # The life of a colony that is no more (EndPicture).
 func _end() -> void:
 	_keep()
-	var nest := _driver.world.nest
-	_past = nest.terrain.as_it_was(_driver.world.chronicle.first_ground)
+	_show_nest_of(_driver.home)
+	var nest := _driver.home.nest
+	_past = nest.terrain.as_it_was(_driver.home.chronicle.first_ground)
 	_past_bites = 0
 	_terrain_renderer.terrain = _past
 	_terrain_renderer.rebuild()
@@ -414,7 +423,7 @@ func _end() -> void:
 		shown.visible = shown == _terrain_renderer
 	_end_picture = EndPicture.new()
 	_end_picture.layer = START_LAYER
-	_end_picture.chronicle = _driver.world.chronicle
+	_end_picture.chronicle = _driver.home.chronicle
 	_end_picture.show_nest_at = _show_past
 	_end_picture.signs.larva_colour = larva_colour
 	_end_picture.signs.worm_colour = worm_colour
@@ -427,7 +436,7 @@ func _end() -> void:
 
 # Digs the nest again, up to what it was after so many seconds.
 func _show_past(seconds: float) -> void:
-	var chronicle := _driver.world.chronicle
+	var chronicle := _driver.home.chronicle
 	var until := chronicle.bites_by(seconds)
 	if until == _past_bites:
 		return
@@ -455,11 +464,11 @@ func _show_portrait() -> void:
 # What a picture of the nest has to show, in tiles: from the sky down to the lowest place that is
 # open, and from the leftmost to the rightmost.
 func _nest_extent() -> Rect2:
-	var ground := _driver.world.nest.terrain
-	var extent := Rect2(_driver.world.nest.entrances[0].x, 0.0, 0.0, 0.0)
+	var ground := _nest_of.nest.terrain
+	var extent := Rect2(_nest_of.nest.entrances[0].x, 0.0, 0.0, 0.0)
 	# Hollows that nobody has dug into yet are no part of it.
 	var pockets := {}
-	for pocket in _driver.world.nest.pockets:
+	for pocket in _nest_of.nest.pockets:
 		for cell in ground.hollow_around(Vector2(pocket.x, pocket.y)):
 			pockets[floori(float(cell) / ground.width / ground.cells_per_tile) * ground.width_tiles() \
 				+ floori(float(cell % ground.width) / ground.cells_per_tile)] = true
@@ -474,7 +483,7 @@ func _begin_anew(is_small: bool, whats_in: Choice = null) -> void:
 	_is_small = is_small
 	var tuning := _load_json(TUNING_PATH)
 	# The nest that is behind the signs is the one that you get, unless somebody lives there.
-	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.world.world_seed
+	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.home.world_seed
 	if is_small:
 		for section: String in tuning["small_start"]:
 			if tuning["small_start"][section] is Dictionary:
@@ -502,7 +511,7 @@ func _keep() -> void:
 	_until_keep = KEEPS_EVERY
 	if begins_at_once or _start_picture != null or not is_instance_valid(_driver) or _driver.world == null:
 		return
-	if _driver.world.colony.is_dead:
+	if _driver.home.colony.is_dead:
 		ColonyFile.erase()
 	else:
 		ColonyFile.write(_driver.kin)
@@ -534,9 +543,9 @@ func _toggle_tools() -> void:
 # same again. For the debug tools.
 func _restart() -> void:
 	var tuning := _load_json(TUNING_PATH)
-	var nest_map := _new_nest(tuning, _driver.world.world_seed + 1) if not begins_at_once else _load_json(MAP_PATH)
-	tuning["sim"]["default_seed"] = _driver.world.world_seed + 1
-	var whats_in := _driver.world.choice
+	var nest_map := _new_nest(tuning, _driver.home.world_seed + 1) if not begins_at_once else _load_json(MAP_PATH)
+	tuning["sim"]["default_seed"] = _driver.home.world_seed + 1
+	var whats_in := _driver.home.choice
 	_clear()
 	_start(tuning, nest_map, null, whats_in)
 
@@ -560,6 +569,7 @@ func _show_other_nest() -> void:
 # Takes away everything there is.
 func _clear() -> void:
 	_layers.clear()
+	_nests.clear()
 	_scent_overlays.clear()
 	_rival_scent = null
 	_alarm_overlays.clear()
@@ -586,7 +596,7 @@ func _clear() -> void:
 # in a new one can be chosen (Choice).
 func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in: Choice = null) -> void:
 	if kept != null:
-		tuning["sim"]["default_seed"] = kept.world().world_seed
+		tuning["sim"]["default_seed"] = kept.home().world_seed
 
 	# sim/ reads no files, so this side parses them. The sim's sections are passed
 	# through to the World unread; "presentation" and "input" are the only sections
@@ -597,13 +607,15 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in
 	add_child(_driver)
 	if not (_driver.take_up(kept, tuning) if kept != null else _driver.start(nest_map, tuning, whats_in, _is_small)):
 		return  # The World has already reported why.
-	terrain = _driver.world.nest.terrain
+	_nest_of = _driver.world
+	terrain = _nest_of.nest.terrain
 	_tile_size = float(tuning["presentation"]["tile_render_size"])
 	_sky = Polygon2D.new()
 	_sky.visible = false
 	_sky.z_index = BEHIND_ALL
 	add_child(_sky)
-	_build_nest()
+	_nests.clear()
+	_take_nest(_build_nest(_nest_of))
 	_build_surface()
 	_driver.events_drained.connect(_show_events)
 	_driver.ticked.connect(_show_digging)
@@ -611,6 +623,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in
 	_driver.ticked.connect(_look_after_colony)
 	# Deferred, because the driver is one of the things to go.
 	_driver.gone_over.connect(_show_other_nest, CONNECT_DEFERRED)
+	_driver.nest_changed.connect(_go_along)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
@@ -686,7 +699,7 @@ func _rest(is_resting: bool) -> void:
 
 # It wakes up at once if something happens, or when spring has come. Meanwhile the screen is darker.
 func _look_after_rest(delta: float) -> void:
-	if _is_resting and _driver.speed > 0 and _driver.world.rest().look(_driver.world, true) != Rest.Matter.NONE:
+	if _is_resting and _driver.speed > 0 and _driver.home.rest().look(_driver.home, true) != Rest.Matter.NONE:
 		_rest(false)
 	_shade.color.a = move_toward(_shade.color.a, rest_colour.a if _is_resting else 0.0, delta * rest_colour.a / REST_FADES_IN)
 
@@ -714,15 +727,75 @@ func _go_along() -> void:
 		_fade.color.a = 1.0
 
 
+# The nest on the screen is that of this colony from now on. The ground outside stays as it is.
+func _show_nest_of(world: World) -> void:
+	if world == _nest_of:
+		return
+	var before: NestLayer = _nests[_nest_of]
+	before.node.visible = false
+	before.node.process_mode = Node.PROCESS_MODE_DISABLED
+	var place := before.node.get_index()
+	if not _nests.has(world):
+		_nests[world] = _build_nest(world, true)
+	var now: NestLayer = _nests[world]
+	now.terrain_renderer.catch_up()
+	move_child(now.node, place)
+	_nest_of = world
+	terrain = world.nest.terrain
+	_take_nest(now)
+	# It has seen nothing yet of the weather and the time of the year.
+	_season_shows = Vector2(-1.0, -1.0)
+	_sky_shows = Vector3(-1.0, -1.0, -1.0)
+	_rain_shown = -1.0
+	_use_tuning(_tuning)
+	_show_only(_shown_scene)
+
+
+# Whatever shows a nest is that of this one from now on.
+func _take_nest(shown: NestLayer) -> void:
+	_nests[shown.world] = shown
+	_layers[SceneSim.SceneId.NEST] = shown.node
+	_terrain_renderer = shown.terrain_renderer
+	_pebbles_on_cut = shown.pebbles_on_cut
+	_roofs_on_cut = shown.roofs_on_cut
+	_colony_renderer = shown.colony_renderer
+	_queen_renderer = shown.queen_renderer
+	_brood_renderers[SceneSim.SceneId.NEST] = shown.brood_renderer
+	_worm_renderers[SceneSim.SceneId.NEST] = shown.worm_renderer
+	_ant_renderers[SceneSim.SceneId.NEST] = shown.ant_renderer
+
+
+# On the way to the hill of the rivals their nest is made ready, a piece in every frame, so that nothing stutters when the ant goes in.
+func _prepare_nest() -> void:
+	var rivals := _driver.rivals()
+	var ant := _driver.possessed_ant()
+	if rivals == null or ant == null or ant.scene_id != SceneSim.SceneId.SURFACE or _nest_of == rivals.world:
+		return
+	if rivals.world.surface.nearest_entrance(ant.position).place.distance_to(ant.position) > PREPARES_FROM:
+		return
+	if not _nests.has(rivals.world):
+		var made := _build_nest(rivals.world, true)
+		made.node.visible = false
+		made.node.process_mode = Node.PROCESS_MODE_DISABLED
+		_nests[rivals.world] = made
+		_take_nest(_nests[_nest_of])  # The one on the screen is still the other one.
+		return
+	(_nests[rivals.world] as NestLayer).terrain_renderer.rebuild_a_piece()
+
+
 # --- The view that tips over (Tipping) ----------------------------------------------------------
 
 # From where it is now, and that may be halfway.
 func _tip_over(scene_id: SceneSim.SceneId) -> void:
 	if _tipping is Leaning:
 		_stop_tipping()  # It has only just come down from a plant.
+	if scene_id == SceneSim.SceneId.NEST and _nest_of != _driver.world:
+		if _tipping != null:
+			_stop_tipping()
+		_show_nest_of(_driver.world)
 	if _tipping == null:
 		_tipping = Tipping.new()
-		var entrance := _driver.world.surface.entrances[0]
+		var entrance := _nest_of.surface.entrances[0]
 		_tipping.line_y = entrance.place.y
 		_tipping.offset_x = entrance.place.x - entrance.x
 		_tipping.share = 1.0 if _shown_scene == SceneSim.SceneId.SURFACE else 0.0
@@ -939,6 +1012,7 @@ func _fly_along(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(_driver) and _climber_renderer != null:
+		_prepare_nest()
 		_lean_along()
 		_fly_along(delta)
 	_tip_on(delta)
@@ -957,14 +1031,14 @@ func _process(delta: float) -> void:
 func _show_weather(delta: float) -> void:
 	var weather := _driver.world.weather()
 	_show_season()
-	_terrain_renderer.take_frost(_driver.world.frost(), delta * _driver.speed)
+	_terrain_renderer.take_frost(_nest_of.frost(), delta * _driver.speed)
 	_pebble_renderer.go_on(delta * _driver.speed)
 	_pebbles_on_cut.go_on(delta * _driver.speed)
 	_roof_renderer.go_on(delta * _driver.speed)
 	_roofs_on_cut.go_on(delta * _driver.speed)
-	if _driver.world.snow().pit_changes != _pits_show:
-		_pits_show = _driver.world.snow().pit_changes
-		_ground_renderer.take_pits(_driver.world.snow().pits)
+	if _driver.home.snow().pit_changes != _pits_show:
+		_pits_show = _driver.home.snow().pit_changes
+		_ground_renderer.take_pits(_driver.home.snow().pits)
 	var shows := Vector3(_driver.world.daytime.darkness(), weather.clouds(), weather.wet)
 	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
 		_sky_shows = shows
@@ -1170,14 +1244,21 @@ func _show_scent_plainly(is_plain: bool) -> void:
 		overlay.is_plain = is_plain
 
 
-# Everything there is to see in the nest, from the back to the front.
-func _build_nest() -> void:
-	var nest := _driver.world.nest
-	var layer := _add_layer(nest)
-	_terrain_renderer = TerrainRenderer.new()
-	_terrain_renderer.terrain = terrain
-	_terrain_renderer.tile_render_size = _tile_size
-	_terrain_renderer.set_look({
+# Everything there is to see in a nest, from the back to the front: in the one that the player's ant is in, or was in last.
+#
+# `in_pieces` leaves out what takes long: the picture of the ground (_prepare_nest).
+func _build_nest(world: World, in_pieces := false) -> NestLayer:
+	var nest := world.nest
+	var made := NestLayer.new()
+	made.world = world
+	made.node = Node2D.new()
+	var layer := made.node
+	add_child(layer)
+	var terrain_renderer := TerrainRenderer.new()
+	made.terrain_renderer = terrain_renderer
+	terrain_renderer.terrain = nest.terrain
+	terrain_renderer.tile_render_size = _tile_size
+	terrain_renderer.set_look({
 		"sky_colour": sky_colour,
 		"soil_colour": soil_colour,
 		"soil_deep_colour": soil_deep_colour,
@@ -1195,30 +1276,36 @@ func _build_nest() -> void:
 		"grain_strength": grain_strength,
 		"clump_strength": clump_strength,
 	})
-	_terrain_renderer.surface = _driver.world.surface
-	layer.add_child(_terrain_renderer)
-	_terrain_renderer.rebuild()
-	_pebbles_on_cut = _add_pebbles(layer)
-	_pebbles_on_cut.nest = nest
-	_roofs_on_cut = _add_roofs(layer)
-	_roofs_on_cut.nest = nest
-	_add_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
-	_add_alarm(layer, nest).keep_to_open(_terrain_renderer.texture())
-	_add_worm_scent(layer, nest).keep_to_open(_terrain_renderer.texture())
-	_colony_renderer = ColonyRenderer.new()
-	_colony_renderer.driver = _driver
-	_colony_renderer.world = _driver.world
-	_colony_renderer.scene_sim = nest
-	_colony_renderer.tile_render_size = _tile_size
-	_colony_renderer.meat_colour = meat_colour
-	layer.add_child(_colony_renderer)
+	terrain_renderer.surface = world.surface
+	layer.add_child(terrain_renderer)
+	if in_pieces:
+		terrain_renderer.rebuild_a_piece()
+	else:
+		terrain_renderer.rebuild()
+	made.pebbles_on_cut = _add_pebbles(layer, world.surface)
+	made.pebbles_on_cut.nest = nest
+	made.roofs_on_cut = _add_roofs(layer, world.surface)
+	made.roofs_on_cut.nest = nest
+	made.scent = _add_scent(layer, nest)
+	made.alarm = _add_alarm(layer, nest)
+	made.worm_scent = _add_worm_scent(layer, nest)
+	for overlay: ScentOverlay in [made.scent, made.alarm, made.worm_scent]:
+		overlay.keep_to_open(terrain_renderer.texture())
+	made.colony_renderer = ColonyRenderer.new()
+	made.colony_renderer.driver = _driver
+	made.colony_renderer.world = world
+	made.colony_renderer.scene_sim = nest
+	made.colony_renderer.tile_render_size = _tile_size
+	made.colony_renderer.meat_colour = meat_colour
+	layer.add_child(made.colony_renderer)
 	_add_resin(layer, nest)
-	_add_waste(layer, nest)
-	_queen_renderer = QueenRenderer.new()
-	_add_brood(layer, nest).queen_renderer = _queen_renderer
-	var queen_renderer := _queen_renderer
+	_add_waste(layer, nest, world)
+	var queen_renderer := QueenRenderer.new()
+	made.queen_renderer = queen_renderer
+	made.brood_renderer = _add_brood(layer, nest, world)
+	made.brood_renderer.queen_renderer = queen_renderer
 	queen_renderer.driver = _driver
-	queen_renderer.world = _driver.world
+	queen_renderer.world = world
 	queen_renderer.tile_render_size = _tile_size
 	queen_renderer.colour = queen_colour
 	queen_renderer.stripe_colour = queen_stripe_colour
@@ -1228,6 +1315,7 @@ func _build_nest() -> void:
 	layer.add_child(queen_renderer)
 	var thief_renderer := ThiefRenderer.new()
 	thief_renderer.driver = _driver
+	thief_renderer.world = world
 	thief_renderer.tile_render_size = _tile_size
 	thief_renderer.ant_length = ant_length_tiles
 	thief_renderer.colour = thief_colour
@@ -1236,21 +1324,22 @@ func _build_nest() -> void:
 	thief_renderer.soil_colour = spoil_colour
 	layer.add_child(thief_renderer)
 	_add_finds(layer, nest)
-	_add_worm(layer, nest)
-	_ant_renderers[nest.id] = _add_ants(layer, nest)
+	made.worm_renderer = _add_worm(layer, nest, world)
+	made.ant_renderer = _add_ants(layer, nest)
 	var water_renderer := WaterRenderer.new()
 	water_renderer.driver = _driver
 	water_renderer.scene_sim = nest
 	water_renderer.tile_render_size = _tile_size
-	water_renderer.ground = _terrain_renderer.texture()
+	water_renderer.ground = terrain_renderer.texture()
 	water_renderer.water_colour = water_colour
 	water_renderer.light_colour = water_light_colour
 	layer.add_child(water_renderer)
+	return made
 
 
 # And on the surface.
 func _build_surface() -> void:
-	var surface := _driver.world.surface
+	var surface := _driver.home.surface
 	var layer := _add_layer(surface)
 	_ground_renderer = GroundRenderer.new()
 	_ground_renderer.scene_sim = surface
@@ -1294,8 +1383,8 @@ func _build_surface() -> void:
 	_trunk_renderer.tile_render_size = _tile_size
 	_trunk_renderer.shadow_colour = shadow_colour
 	layer.add_child(_trunk_renderer)
-	_pebble_renderer = _add_pebbles(layer)
-	_roof_renderer = _add_roofs(layer)
+	_pebble_renderer = _add_pebbles(layer, surface)
+	_roof_renderer = _add_roofs(layer, surface)
 	_resin_outside = _add_resin(layer, surface)
 	_food_smell_renderer = FoodSmellRenderer.new()
 	_food_smell_renderer.scene_sim = surface
@@ -1408,18 +1497,18 @@ func _add_resin(layer: Node2D, scene_sim: SceneSim) -> ResinRenderer:
 	return renderer
 
 
-func _add_pebbles(layer: Node2D) -> PebbleRenderer:
+func _add_pebbles(layer: Node2D, surface: SurfaceSim) -> PebbleRenderer:
 	var renderer := PebbleRenderer.new()
-	renderer.scene_sim = _driver.world.surface
+	renderer.scene_sim = surface
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 	return renderer
 
 
-func _add_roofs(layer: Node2D) -> RoofRenderer:
+func _add_roofs(layer: Node2D, surface: SurfaceSim) -> RoofRenderer:
 	var renderer := RoofRenderer.new()
 	renderer.driver = _driver
-	renderer.scene_sim = _driver.world.surface
+	renderer.scene_sim = surface
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 	return renderer
@@ -1474,9 +1563,10 @@ func _add_worm_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	return overlay
 
 
-func _add_worm(layer: Node2D, scene_sim: SceneSim) -> WormRenderer:
+func _add_worm(layer: Node2D, scene_sim: SceneSim, world: World = null) -> WormRenderer:
 	var renderer := WormRenderer.new()
 	renderer.driver = _driver
+	renderer.world = world if world != null else _driver.home
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.colour = worm_colour
@@ -1505,15 +1595,15 @@ func _add_finds(layer: Node2D, scene_sim: SceneSim) -> void:
 func _add_waste(layer: Node2D, scene_sim: SceneSim, world: World = null) -> void:
 	var renderer := WasteRenderer.new()
 	renderer.scene_sim = scene_sim
-	renderer.world = world if world != null else _driver.world
+	renderer.world = world if world != null else _driver.home
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 
 
-func _add_brood(layer: Node2D, scene_sim: SceneSim) -> BroodRenderer:
+func _add_brood(layer: Node2D, scene_sim: SceneSim, world: World = null) -> BroodRenderer:
 	var renderer := BroodRenderer.new()
 	renderer.driver = _driver
-	renderer.world = _driver.world
+	renderer.world = world if world != null else _driver.home
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.meat_colour = meat_colour
@@ -1548,7 +1638,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.kin_colour = kin_colour
 	renderer.queen_colour = queen_colour
 	renderer.stranger_colour = stranger_colour
-	if _driver.rivals() != null and scene_sim == _driver.world.surface:
+	if _driver.rivals() != null and scene_sim == _driver.home.surface:
 		renderer.others = _driver.rivals().world.surface
 	renderer.haze_colour = rival_colour
 	renderer.loose_earth_colour = heap_colour
@@ -1560,6 +1650,9 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 # Puts one of the two scenes on screen.
 func _show_scene(scene_id: SceneSim.SceneId) -> void:
 	_stop_tipping()
+	if scene_id == SceneSim.SceneId.NEST:
+		# A picture of the whole nest is always one of the player's own.
+		_show_nest_of(_driver.home if _is_portrait or _is_watching else _driver.world)
 	_shown_scene = scene_id
 	_show_only(scene_id)
 	_camera.has_sky = scene_id == SceneSim.SceneId.NEST
@@ -1587,6 +1680,7 @@ func _map_size() -> Vector2:
 
 # Takes the values that game/ uses itself and that can change while it runs.
 func _use_tuning(tuning: Dictionary) -> void:
+	_tuning = tuning
 	var input_tuning: Dictionary = tuning.get("input", {})
 	_thumb_input.full_speed_drag = float(input_tuning["full_speed_drag"])
 	_thumb_input.drag_deadzone = float(input_tuning["drag_deadzone"])
@@ -1734,7 +1828,7 @@ func _jaws(ant: Ant) -> Vector2:
 # Shows the soil coming loose under each ant that dug on this tick, so a dig can
 # be seen to have started, and where its hole will be, before the hole opens.
 func _show_digging() -> void:
-	for ant in _driver.world.nest.ants:
+	for ant in _nest_of.nest.ants + _nest_of.nest.visitors:
 		if ant.digging:
 			_terrain_renderer.rebuild_around(ant.bite_centre, _driver.world.dig_bite_radius())
 

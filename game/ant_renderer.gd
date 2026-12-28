@@ -120,6 +120,8 @@ const LOOSE_LUMPS := 40
 const HAZE_PUFFS := 5
 const HAZE_RADIUS := 0.62
 const HAZE_REACHES := Vector2(0.42, 0.26)
+# Seen from the side the middle of an ant is so far above its feet, in body lengths.
+const HAZE_HIGH := 0.3
 const HAZE_DRIFTS := 0.9
 const HAZE_COMES_IN := 0.25
 # Ants that have hold of each other shake and swing about: so far, in tiles, and in radians, and how fast, in radians a second.
@@ -240,8 +242,8 @@ var kin_colour := Color.WHITE
 # What young queens have something of, and what ants of other colonies look like (Founding).
 var queen_colour := Color.BLACK
 var stranger_colour := Color.BLACK
-# The same scene as another colony has it that lives on the same land, or null: its ants are drawn as well (Rivals). They are as black as yours, but there is a haze of this
-# colour around those that the player's ant can smell, which is from so close, in tiles.
+# The same scene as another colony has it that lives on the same land, or null: its stiff ants lie there as well. All other ants of theirs the scene knows (SceneSim.others).
+# They are as black as yours, but there is a haze of this colour around those that the player's ant can smell, which is from so close, in tiles.
 var others: SceneSim
 var haze_colour := Color.MAGENTA
 var smelled_from := 0.0
@@ -413,7 +415,7 @@ func _process(delta: float) -> void:
 	var view := _view().grow(OUT_OF_VIEW)
 	# Those of other colonies first, so that they are below the player's in a crowd.
 	var yours := driver.possessed_ant()
-	for ant in scene_sim.strangers + (others.ants if others != null else [] as Array[Ant]) + scene_sim.ants:
+	for ant in scene_sim.strangers + scene_sim.others + scene_sim.ants:
 		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
 		if shows != Shows.ALL and (ant.altitude > 0.0 or (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant)))) != (shows == Shows.UP):
@@ -772,7 +774,7 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 func _draw_haze(drawn: DrawnAnt, length_px: float) -> void:
 	for i in range(HAZE_PUFFS):
 		var turn := _seconds * HAZE_DRIFTS * (1.0 + 0.17 * i) + drawn.number * 1.7 + i * 2.4
-		var middle := Vector2(cos(turn) * HAZE_REACHES.x, sin(turn * 1.3 + i) * HAZE_REACHES.y) * length_px
+		var middle := Vector2(cos(turn) * HAZE_REACHES.x, sin(turn * 1.3 + i) * HAZE_REACHES.y - (HAZE_HIGH if drawn.pose.scene_id == SceneSim.SceneId.NEST else 0.0)) * length_px
 		var half := length_px * HAZE_RADIUS * (1.0 + 0.2 * sin(turn * 0.7 + i))
 		draw_texture_rect(HazeTexture.get_texture(), Rect2(middle - Vector2(half, half), Vector2(half, half) * 2.0), false, Color(haze_colour, haze_colour.a * drawn.strange))
 

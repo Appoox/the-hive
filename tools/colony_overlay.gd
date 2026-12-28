@@ -169,7 +169,7 @@ func _show_speed() -> void:
 	# What was reached before says nothing about the new speed.
 	_reached_speed = driver.speed
 	_measured_for = 0.0
-	_ticks_before = driver.world.tick_count
+	_ticks_before = driver.home.tick_count
 
 
 func _count_deaths(events: Array[SimEvent]) -> void:
@@ -183,9 +183,9 @@ func _count_deaths(events: Array[SimEvent]) -> void:
 func _process(delta: float) -> void:
 	_measured_for += delta
 	if _measured_for >= SPEED_TIME:
-		_reached_speed = (driver.world.tick_count - _ticks_before) / (_measured_for * driver.world.tick_hz)
+		_reached_speed = (driver.home.tick_count - _ticks_before) / (_measured_for * driver.home.tick_hz)
 		_measured_for = 0.0
-		_ticks_before = driver.world.tick_count
+		_ticks_before = driver.home.tick_count
 	_until_reading -= delta
 	if _until_reading <= 0.0:
 		_until_reading = READING_TIME
@@ -193,7 +193,7 @@ func _process(delta: float) -> void:
 
 
 func _reading() -> String:
-	var world := driver.world
+	var world := driver.home
 	var ants := world.living_ants()
 	var soldiers := ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER).size()
 	var lines: Array[String] = [

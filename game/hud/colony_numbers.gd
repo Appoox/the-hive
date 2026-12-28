@@ -61,17 +61,17 @@ var fat_colour := Color.WHITE
 # Whether there is any night at all.
 var has_days: bool:
 	get:
-		return driver.world.daytime.length > 0.0
+		return driver.home.daytime.length > 0.0
 
 # Whether there are any seasons.
 var has_seasons: bool:
 	get:
-		return driver.world.seasons().is_on
+		return driver.home.seasons().is_on
 
 # Whether there are more kinds of food than one.
 var has_foods: bool:
 	get:
-		return driver.world.foods().is_on
+		return driver.home.foods().is_on
 
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
@@ -104,7 +104,7 @@ func _ready() -> void:
 
 # As long as what it has to say.
 func fit() -> void:
-	_is_founder = driver.world.founding != null
+	_is_founder = driver.home.founding != null
 	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3)
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * numbers + (0.0 if _is_founder else SIGN_SIZE) \
 		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
@@ -156,7 +156,7 @@ func _process(delta: float) -> void:
 
 # Read after every tick, and drawn again only if it says something else.
 func _read() -> void:
-	var world := driver.world
+	var world := driver.home
 	var ant := driver.possessed_ant()
 	var says := [world.colony.crumbs_stored(), world.living_ants().size(), world.colony.larvae.size(),
 		ant.carried if ant != null else Ant.Carried.NOTHING, world.colony.food <= 0.0, world.nest.is_crowded,
@@ -258,7 +258,7 @@ func _draw_time(middle: Vector2) -> void:
 
 # How much fat all the ants have on them together, from 0 to 1, or -1 in spring and summer, when nobody needs any.
 func _fat_to_show() -> float:
-	var world := driver.world
+	var world := driver.home
 	if not world.fat().is_on or world.founding != null or not (world.seasons().is_winter() or world.fat().autumn >= 0.0):
 		return -1.0
 	return snappedf(world.fat().share_of(world.living_ants(), world.colony), 0.02)

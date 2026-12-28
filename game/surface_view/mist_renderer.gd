@@ -50,14 +50,14 @@ func _process(delta: float) -> void:
 
 # How deep a place is in it, from 0 to 1: at the edge it is all there is to see.
 func depth_at(place: Vector2) -> float:
-	var size := driver.world.surface.size
-	var gap := size.x - place.x if driver.world.kin_side > 0 else place.x
+	var size := driver.home.surface.size
+	var gap := size.x - place.x if driver.home.kin_side > 0 else place.x
 	return smoothstep(REACHES * 0.75, 1.0, gap)
 
 
 func _draw() -> void:
-	var size := driver.world.surface.size
-	var side := driver.world.kin_side
+	var size := driver.home.surface.size
+	var side := driver.home.kin_side
 	var edge := size.x if side > 0 else 0.0
 	var clear := Color(colour, 0.0)
 	var thick := Color(colour, THICK * share)

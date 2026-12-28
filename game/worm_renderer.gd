@@ -135,6 +135,8 @@ const BITES: Array[Vector2] = [Vector2(0.3, 0.3), Vector2(0.55, -0.4), Vector2(0
 
 # Set by the owning view before this enters the tree.
 var driver: WorldDriver
+# The colony whose scene it is: not the player's own in the nest of the rivals.
+var world: World
 var scene_sim: SceneSim
 # Pixels per tile at 1x zoom, from the "presentation" section of tuning.json.
 var tile_render_size: float = 0.0
@@ -233,7 +235,7 @@ func _ready() -> void:
 	_earth.soil_colour = soil_colour
 	_earth.hole_colour = hole_colour
 	_earth.is_ground = func(place: Vector2) -> bool:
-		var terrain := driver.world.nest.terrain
+		var terrain := world.nest.terrain
 		return terrain.is_solid(terrain.cell_at(place))
 	_skin.shader = BODY_SHADER
 	_skin.set_shader_parameter("back_colour", colour)
@@ -257,7 +259,7 @@ func _look() -> void:
 	_before = _now
 	_come_before = _come
 	_now = {}
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	if worm == null:
 		_worm_id = -1
 		return
@@ -296,7 +298,7 @@ func _look() -> void:
 
 # What lies outside, close to the hole, as it is seen from the nest: from the side, on the ground.
 func _look_over_the_rim(worm: Worm) -> void:
-	var surface := driver.world.surface
+	var surface := world.surface
 	var first := surface.entrances[0]
 	_opacity.resize(PLACES)
 	_opacity.fill(1.0)
@@ -322,9 +324,9 @@ func _look_at_ground(worm: Worm) -> void:
 		_earth.break_ground(worm.dug_at, ahead, worm.radius + Raids.WIDER, _hole_before)
 		_hole_before = worm.dug_at
 		_come_at_bite = _come
-		_thrusts = maxi(roundi(Raids.BITE_EVERY / driver.world.raids().digs_at() / THRUST_EVERY), 1)
+		_thrusts = maxi(roundi(Raids.BITE_EVERY / world.raids().digs_at() / THRUST_EVERY), 1)
 	# A tunnel or a chamber that it is about to break into.
-	var terrain := driver.world.nest.terrain
+	var terrain := world.nest.terrain
 	var is_in_ground := false
 	var far := worm.radius
 	while far < worm.radius + Raids.WIDER + MovingEarth.TRICKLES_FROM:
@@ -345,7 +347,7 @@ func _feel_walls(worm: Worm, step: Vector2) -> void:
 			_walls.append(Vector2(side, _come))
 	var spacing := worm.length / (PLACES - 1)
 	var free := minf(TUNNEL_WIDTH - worm.radius * 2.0 - 0.06, BENDS)
-	var terrain := driver.world.nest.terrain
+	var terrain := world.nest.terrain
 	for number in range(PLACES):
 		_room[number] = 0.0
 		_is_in_own[number] = 0.0
@@ -373,7 +375,7 @@ func _wall_at(come: float) -> float:
 # What it is eating, and what has gone down since the last tick.
 func _look_at_mouth(worm: Worm) -> void:
 	_bite_before = _bite
-	_bite = 1.0 - worm.swallowing / driver.world.raids().bite_time() if worm.state == Worm.State.EATING and worm.swallowing > 0.0 else -1.0
+	_bite = 1.0 - worm.swallowing / world.raids().bite_time() if worm.state == Worm.State.EATING and worm.swallowing > 0.0 else -1.0
 	if _bite < _bite_before:
 		_bite_before = -1.0 if _bite < 0.0 else 0.0  # That is another one.
 	if worm.eaten > _eaten:
@@ -409,7 +411,7 @@ func _process(delta: float) -> void:
 	for i in range(_holes.size()):
 		_holes[i].z -= delta
 	_holes = _holes.filter(func(hole: Vector3) -> bool: return hole.z > 0.0)
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	var is_earth_moving := not _earth.is_still()
 	var was_here := not _middles.is_empty()
 	if worm != null:
@@ -553,7 +555,7 @@ func _bends(come: float, cycle: float, first: int, count: int, spacing: float) -
 # How much a part of its body is bent, as a share, in a tunnel of its own: less while it stretches for a
 # thrust.
 func _braced(from_head: float, come: float) -> float:
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	if worm == null or worm.state != Worm.State.DIGGING:
 		return 1.0
 	var phase := _thrust_at(come)
@@ -602,7 +604,7 @@ func _dart(places: PackedVector2Array, worm: Worm) -> void:
 	var ahead := (places[0] - places[1]).normalized()
 	var dart := ahead * WormHead.dart(bite, DARTS) * worm.radius
 	if scene_sim.id == SceneSim.SceneId.NEST and worm.prey == Worm.Prey.QUEEN:
-		var queen := driver.world.nest.queen
+		var queen := world.nest.queen
 		var to_her := queen.place - Vector2(signf(queen.place.x - places[0].x) * Queen.LENGTH * 0.42, Queen.BODY_HEIGHT * 0.8) - places[0]
 		dart = to_her.normalized() * WormHead.dart(bite, maxf(to_her.length() / worm.radius - 0.7, 0.0)) * worm.radius
 	for i in range(mini(NECK, places.size())):
@@ -754,7 +756,7 @@ func _draw_hole(place: Vector2, opacity: float) -> void:
 func _draw_body() -> void:
 	if _middles.size() < 2:
 		return
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	var withered := HUNGRY_PALE * worm.weakness() if worm != null else 0.0
 	if worm != null and worm.state == Worm.State.DEAD:
 		withered = lerpf(withered, 0.85, minf(worm.dead_for / 2.0, 1.0))
@@ -796,7 +798,7 @@ func _draw_body() -> void:
 
 # What is over its body: its wounds, its eyes, its tongue and its mouth.
 func _draw_front() -> void:
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	_earth.draw(_front, tile_render_size, true)
 	if _middles.is_empty() or worm == null:
 		return
@@ -862,19 +864,19 @@ func _down(worm: Worm, ahead: Vector2) -> Vector2:
 # Its open mouth, with what it is eating, behind the upper half of its head.
 func _draw_under() -> void:
 	_earth.draw(_under, tile_render_size, false)
-	var worm := driver.world.raids().worm
+	var worm := world.raids().worm
 	if _middles.is_empty() or worm == null or not _has_head or _mouthful() < 0.0:
 		return
 	var food := WormHead.Food.NONE
 	var larva: BroodPictures.Look = null
 	if worm.state == Worm.State.EATING and worm.prey == Worm.Prey.LARVA and worm.larva != null:
 		food = WormHead.Food.LARVA
-		larva = BroodPictures.Look.of(worm.larva, driver.world.colony, driver.world.rearing().share_of(worm.larva))
+		larva = BroodPictures.Look.of(worm.larva, world.colony, world.rearing().share_of(worm.larva))
 	elif worm.state == Worm.State.EATING and worm.prey == Worm.Prey.STORE:
-		_head_shape.crumb_kinds = driver.world.nest.store_near(worm.mouth()).kinds
+		_head_shape.crumb_kinds = world.nest.store_near(worm.mouth()).kinds
 		food = WormHead.Food.CRUMBS
 	var ahead := (_middles[0] - _middles[7]).normalized()
-	var floor_y := driver.world.nest.floor_below(_middles[6]).y
+	var floor_y := world.nest.floor_below(_middles[6]).y
 	_head_shape.draw_mouth(_under, _middles[6] * tile_render_size, worm.radius * tile_render_size, ahead, _down(worm, ahead), _mouthful(), food, larva,
 		floor_y * tile_render_size, tile_render_size, _seconds)
 

@@ -679,6 +679,41 @@ func _rivals() -> void:
 	await _photograph("rivals", surface.id, hole + Vector2(-1.9, 0.5), 6.2)
 
 
+# In their nest, with a larva in the jaws, and one of them has just noticed.
+func _theft() -> void:
+	var rivals: Rivals = view._driver.rivals()
+	var theirs := rivals.world
+	var entrance := theirs.surface.entrances[0]
+	entrance.roof.clear()
+	entrance.lid = 0.0
+	theirs.nest.queen.stroll_speed = 0.0
+	theirs._foraging.scout_chance = 0.0
+	for ant: Ant in theirs.nest.ants.duplicate():
+		theirs.nest.ants.erase(ant)
+	_away()
+	_put_out(yours, entrance.place + Vector2(-entrance.radius - 0.2, 0.0), 0.0)
+	view._driver.input = TickInput.new(Vector2.RIGHT)
+	await _until(func() -> bool: return yours.is_abroad, 200)
+	view._driver.input = TickInput.new()
+	var larva: Colony.Larva = theirs.colony.larvae.filter(func(one: Colony.Larva) -> bool: return theirs.colony.stage_of(one) == Colony.Stage.LARVA and not one.is_carried)[0]
+	var there := theirs.nest.floor_below(larva.place)
+	var side := -1.0 if theirs.nest.floor_ends(there).x < there.x - 3.0 else 1.0
+	rivals.brawl.smelled_from = 0.01
+	theirs.movement().place(yours, theirs.nest.terrain, there + Vector2(side * 0.9, -0.2))
+	theirs.brood().take(yours, larva)
+	yours.facing_sign = int(side)
+	yours.heading = 0.0 if side > 0.0 else PI
+	var other := theirs._add_colony_ant(Ant.Caste.WORKER, there + Vector2(-side * 0.7, -0.2))
+	other.age = other.life * 0.4
+	other.rest_left = 1e6
+	other.facing_sign = int(side)
+	other.heading = yours.heading
+	while view._tipping != null:
+		await process_frame
+	await _frames(30)
+	await _photograph("theft", nest.id, there + Vector2(0.0, -0.9), 7.4)
+
+
 func _held() -> void:
 	var there := home + Vector2(14.0, 3.0)
 	_clear(there, 6.0)
