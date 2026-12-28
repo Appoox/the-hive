@@ -60,12 +60,49 @@ func test_with_one_store_everything_is_as_before():
 	assert_eq(nest.stores.size(), 1)
 
 
+func test_a_store_in_another_chamber_does_not_matter_however_close_it_is():
+	var ant := world.find_ant(world.possessed_id)
+	ant.carried = Ant.Carried.FOOD
+	world.movement().place(ant, nest.terrain, nest.floor_below(Vector2(31.0, 5.0)))
+	nest.stores[0].place = nest.floor_below(Vector2(28.6, 9.0)) - Vector2(0.0, 0.4)
+	assert_gt(nest.stores[0].place.y, 8.5, "it is in the chamber below")
+	assert_lt(nest.stores[0].place.distance_to(ant.position), Handling.STORES_APART)
+	assert_eq(world.handling().deed_for(ant, world), Handling.Deed.FOUND_STORE)
+	nest.stores[0].place = nest.floor_below(Vector2(34.5, 5.0)) - Vector2(0.0, 0.4)
+	assert_ne(world.handling().deed_for(ant, world), Handling.Deed.FOUND_STORE, "but one in the same chamber does")
+
+
 func test_two_crumbs_are_not_enough():
 	_lay(2, TOP)
 	assert_eq(nest.stores.size(), 2)
 	assert_eq(world.hoarding().still_to_come(nest.stores[1], nest), 1)
 	_tick(3.0)
 	assert_eq(nest.main_store, nest.stores[0], "everything still goes to the large heap")
+
+
+func test_nobody_carries_them_away_while_you_fetch_the_next():
+	for ant in nest.ants:
+		ant.full_reserve = 1e5  # Nobody eats of them.
+		ant.reserve = 1e5
+	_lay(2, TOP)
+	_tick(Hoarding.LEFT_ALONE_FOR - 20.0)
+	assert_eq(_crumbs(nest.stores[1]), 2)
+	assert_eq(world.hoarding().still_to_come(nest.stores[1], nest), 1)
+	_tick(90.0)
+	assert_eq(_crumbs(nest.stores[1]), 0, "but not for ever")
+	assert_eq(world.hoarding().still_to_come(nest.stores[1], nest), 3)
+
+
+func test_at_the_rim_of_an_entrance_there_is_no_room_for_a_store():
+	var ant := world.find_ant(world.possessed_id)
+	var entrance := nest.entrances[0]
+	for side: float in [-1.0, 1.0]:
+		for i in range(12):
+			world.movement().place(ant, nest.terrain, Vector2(entrance.x + side * i * 0.2, 0.05))
+			ant.carried = Ant.Carried.FOOD
+			assert_ne(world.handling().deed_for(ant, world), Handling.Deed.FOUND_STORE)
+	# And whoever asks how far the ground goes there gets an answer.
+	assert_lt(nest.floor_beside(Vector2(entrance.x - 6.0, 0.01)), NestSim.LONGEST_FLOOR + 0.1)
 
 
 func test_from_the_third_on_the_others_bring_theirs():

@@ -60,6 +60,8 @@ class Store:
 	var known_for := -1
 	# How many crumbs the player has laid here since this was no longer, or not yet, the store where everything goes (Hoarding).
 	var yours := 0
+	# For how much longer nobody carries them over to the store where everything goes, in seconds, so that there is time to fetch the next.
+	var left_alone := 0.0
 
 	func _init(at: Vector2) -> void:
 		place = at
@@ -399,7 +401,8 @@ func floor_beside(place: Vector2) -> float:
 	var far := INF
 	for side: float in [-1.0, 1.0]:
 		var away := 0.0
-		while not terrain.is_solid(terrain.cell_at(place + Vector2(side * away, -0.1))) \
+		# Never further than any floor goes. On top of the ground outside there is no wall anywhere: until v0.11 the game stood still for ever there.
+		while away < LONGEST_FLOOR and not terrain.is_solid(terrain.cell_at(place + Vector2(side * away, -0.1))) \
 				and terrain.is_solid(terrain.cell_at(place + Vector2(side * away, step * 2.0))):
 			away += step
 		far = minf(far, away)

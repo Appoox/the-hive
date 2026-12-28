@@ -17,6 +17,8 @@ const PATIENCE := 60.0
 const NOT_HUNGRY := 0.4
 # A store that they begin by themselves lies so far below the top at least, in tiles, because rain gets in there.
 const BELOW_TOP := 2.0
+# So long nobody carries away what the player has laid in another store, in seconds. If it has not got enough by then, it does not count any more.
+const LEFT_ALONE_FOR := 150.0
 
 # How many crumbs the player has to lay in a chamber before the others bring theirs there.
 var tips_from := 1.0
@@ -54,6 +56,10 @@ func retune(hoarding_tuning: Dictionary) -> void:
 func update(world: World, dt: float) -> void:
 	if not is_on:
 		return
+	for store in world.nest.stores:
+		if store.left_alone > 0.0:
+			store.left_alone -= dt
+			store.yours = store.yours if store.left_alone > 0.0 else 0
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY
@@ -69,10 +75,12 @@ func lay_yours(store: NestSim.Store, world: World) -> void:
 	if not is_on or store == world.nest.main_store:
 		return
 	store.yours += 1
+	store.left_alone = LEFT_ALONE_FOR
 	if store.yours < tips_from:
 		return
 	for other in world.nest.stores:
 		other.yours = 0
+		other.left_alone = 0.0
 	world.nest.chosen_store = store
 	_choose(world)
 
@@ -167,7 +175,7 @@ func _send(world: World) -> void:
 func _next_to_empty(world: World, place: Vector2) -> NestSim.Store:
 	var nearest: NestSim.Store = null
 	for store in world.nest.stores:
-		if store != world.nest.main_store and world.colony.is_a_crumb(store.food) and _is_fit(store, world.nest) \
+		if store != world.nest.main_store and store.left_alone <= 0.0 and world.colony.is_a_crumb(store.food) and _is_fit(store, world.nest) \
 				and (nearest == null or store.place.distance_to(place) < nearest.place.distance_to(place)):
 			nearest = store
 	return nearest

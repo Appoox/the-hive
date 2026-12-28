@@ -225,7 +225,7 @@ func can_found_nursery(ant: Ant, world: World) -> bool:
 # with some beds, away from where the brood is now, while all is quiet.
 func laid_here(ant: Ant, world: World) -> int:
 	var nest := world.nest
-	if nest.is_alarmed or world.raids().is_about() or ant.normal.y > -0.7 or ant.is_in_dirt or ant.position.distance_to(nest.nursery) < APART or is_in_nursery(ant.position, nest) \
+	if nest.is_alarmed or world.raids().is_about() or ant.position.y < Hoarding.BELOW_TOP or ant.normal.y > -0.7 or ant.is_in_dirt or ant.position.distance_to(nest.nursery) < APART or is_in_nursery(ant.position, nest) \
 			or nest.is_unfit(ant.position) or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
 		return -1
 	if _look_for_beds(nest, _middle_of_chamber(ant.position, nest)).size() < BEDS_TO_FOUND:

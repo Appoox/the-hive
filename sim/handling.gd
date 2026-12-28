@@ -66,11 +66,12 @@ enum Deed {
 # The keys this class reads from the "foraging" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["food_reach", "granary_reach", "take_reach", "go_on_reach"]
 
-# A new store needs so much floor, in tiles, and keeps so far away from any other and from the
-# middle of the nursery.
+# A new store needs so much floor, in tiles, and keeps so far away from any other in the same chamber and from the
+# middle of the nursery. A floor goes on for so much beyond where it ends, and up and down.
 const STORE_FLOOR := 3.0
 const STORES_APART := 6.0
 const FROM_BROOD := 4.0
+const ALONG_FLOOR := 0.8
 const MOST_STORES := 4
 # A larva takes something from the player when what it has been given last is down to this share.
 const HUNGRY_FROM := 0.8
@@ -519,10 +520,19 @@ func laid_here(deed: Deed, ant: Ant, world: World) -> int:
 func _can_found_store(ant: Ant, nest: NestSim) -> bool:
 	if (nest.stores.size() >= MOST_STORES and _store_to_give_up(nest) == null) or ant.is_in_dirt or ant.normal.y > -0.7:
 		return false
-	if nest.store_near(ant.position).place.distance_to(ant.position) < STORES_APART or nest.nursery.distance_to(ant.position) < FROM_BROOD:
-		return false
 	var ends := nest.floor_ends(ant.position)
-	return ends.y - ends.x >= STORE_FLOOR
+	if ends.y - ends.x < STORE_FLOOR or ant.position.y < Hoarding.BELOW_TOP:
+		return false  # Nor at the rim of an entrance: what lies beside that is the ground outside.
+	# What lies in another chamber does not matter, however close that is through the earth. Until v0.11 it did, and in every third nest the empty chamber was no good.
+	for store in nest.stores:
+		if store.place.distance_to(ant.position) < STORES_APART and _is_on_floor(store.place, ends, ant, nest):
+			return false
+	return nest.nursery.distance_to(ant.position) >= FROM_BROOD or not _is_on_floor(nest.nursery, ends, ant, nest)
+
+
+# Whether a place is above the same floor as the ant is on, which goes from `ends`.x to `ends`.y.
+func _is_on_floor(place: Vector2, ends: Vector2, ant: Ant, nest: NestSim) -> bool:
+	return place.x > ends.x - ALONG_FLOOR and place.x < ends.y + ALONG_FLOOR and absf(nest.floor_below(place).y - nest.floor_below(ant.position + ant.normal * 0.2).y) < ALONG_FLOOR
 
 
 # One that is empty, because everything has been carried over to another one (Hoarding), or null.
