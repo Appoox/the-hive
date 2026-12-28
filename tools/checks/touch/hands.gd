@@ -47,14 +47,14 @@ func run() -> void:
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and shows() == "none", "stored", shows())
 	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; world.surface.obstacles.clear(); world.surface._note_all_tiles(); world.surface.plants.all.clear(); world.surface.plants.changes += 1  # Nothing is in the way.
 	var there := Vector2.ZERO; var hole: Vector2 = world.surface.entrances[0].place
-	for i in range(24):  # Where neither a root nor a puddle is in the way home.
+	for i in range(24):  # Where neither a root nor a puddle is in the way home, and far from a second entrance. They all open on one line, and beside another hole it is home at once.
 		there = hole + Vector2.from_angle(i * 0.7) * 9.0
-		if Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(there) and range(9).all(func(k: int) -> bool: return not world.surface.has_root_at(there.lerp(hole, k / 10.0)) and world.surface.pace_at(there.lerp(hole, k / 10.0)) > 0.7): break
+		if world.surface.entrances.all(func(one: Entrance) -> bool: return one.place.distance_to(there) > 6.0) and Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(there) and range(9).all(func(k: int) -> bool: return not world.surface.has_root_at(there.lerp(hole, k / 10.0)) and world.surface.pace_at(there.lerp(hole, k / 10.0)) > 0.7): break
 	var beetle := Insect.new(90, Insect.Kind.BEETLE, there, 8, 0.0); world.surface.insects.append(beetle); ant.position = beetle.position + Vector2(0.0, 0.9); await frames(120)
 	ok(shows() == "PULL", "at an insect that one can drag: how to take hold", shows()); await tap(view._deed_button); await frames(110); ok(ant.insect_id == 90 and shows() == "PULL", "and then how to drag it home", shows()); await shot("hand_pull")
 	var at := beetle.position; var homeward := at.direction_to(hole); var c := Vector2(700, 700); touch(true, c); await frames(1); var steps := 0; var until := world.tick_count + 50  # Two and a half seconds: when frames come slowly it takes a while until the thumb has gone far enough to pull.
 	while world.tick_count < until: steps += 1; slide(c + homeward * minf(steps * 4.0, 160.0)); await frames(1)
-	touch(false, c); await frames(8); ok(view._hands.is_done(Hands.Lesson.PULL) and shows() == "none" and (beetle.position - at).dot(homeward) > 0.2, "dragged", [shows(), beetle.position - at]); ant.insect_id = -1; world.surface.insects.erase(beetle)
+	touch(false, c); await frames(8); ok(view._hands.is_done(Hands.Lesson.PULL) and shows() == "none" and (beetle.position - at).dot(homeward) > 0.2, "dragged", [shows(), beetle.position - at, "seed", world.world_seed, "rises", world.surface.rise(at, homeward), "from", at, "hole", hole]); ant.insect_id = -1; world.surface.insects.erase(beetle)
 	var send := TickInput.new(); send.send_worm = true; world.tick(send); var worm := world.raids().worm; worm.head.position = world.surface.entrances[0].place + Vector2(2, 0); worm.entrance_id = 0; worm.path.clear(); worm.path_scenes.clear()
 	world.come_in(ant); ant.is_steered = true; put(ant, floor_of(2)); for i in range(600): await process_frame; if shows() == "ALARM": break
 	ok(shows() == "ALARM", "a worm in the nest: how to raise the alarm", shows()); await frames(50); await shot("hand_alarm")

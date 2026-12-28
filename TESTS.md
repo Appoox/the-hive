@@ -118,6 +118,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 - **0.10.10:** the check of the sliders broke off in the middle, and its last line still said "0 failed". It took a whole part until that was noticed. `touch.sh` says BROKEN now when a check breaks off.
 - **0.10.12:** the check of the view that tips over waited for ever, because nothing was drawn any more to save time.
 - **Again and again:** a new test for a fault passed on the version that still had the fault. Such a test proves nothing, so it was written anew until it failed there. For the roof that vanished it took three tries.
+- **0.11.2:** the check of the hands failed in about one of twelve runs. It laid a beetle nine tiles beside the first entrance, and in some nests the second one is just there. So the beetle was home at once, and nobody could drag it. The check was mended three times before that was understood.
 - **0.11.2:** Claude said that nine colonies from older versions go on. For this record the files were compared, and three were copies of others. It had been six. Now it is eight, all different.
 
 ## Every screen, by touch
