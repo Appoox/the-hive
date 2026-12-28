@@ -166,7 +166,11 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | What is stolen grows up as one of ours | Honey ant: [the brood that it carries off in a raid grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314) | |
 | Others walk behind yours in a row, into the nest of the rivals | *Megaponera analis*: [a scout looks for termites, goes home, fetches the others and leads them there in a column](https://en.wikipedia.org/wiki/Megaponera) | You touch them one by one. Theirs hunt termites, not other ants |
 | The hole of the others is filled with earth | *Novomessor cockerelli*: [fills the entrances of a red harvester ant, *Pogonomyrmex barbatus*, with sand early in the morning, and those get out one to three hours later](https://doi.org/10.1007/bf00378823) | About 40 seconds. A day has ten minutes here |
-| Workers turn round near the hill of the others | Black garden ant: [avoids the footprints of strange colonies](https://doi.org/10.1111/oik.03332) | |
+| Workers turn round on the ground of the others | Black garden ant: [avoids the footprints of strange colonies of its own kind](https://doi.org/10.1111/oik.03332), most likely to spare itself fights | One sees the border as a violet line |
+| The border moves to where somebody has given way in a fight | Fire ant *Solenopsis invicta*: [colonies that lost workers lost ground to their neighbours, and more food did not get them more](https://doi.org/10.1093/beheco/14.1.48) | Within minutes, and it goes back by itself |
+| A scout of the rivals counts your ants, and they only raid you if you are fewer | Honey ant *Myrmecocystus mimicus*: [colonies show each other at the border how many they are, and when one is much stronger the weaker one is raided](https://doi.org/10.1126/science.192.4242.912) | She counts on your hill, not at the border, and lets herself be deceived |
+| Before a raid they gather, and wait for each other once more before the nest of the others | *Megaponera analis*: [a scout gathers the others in one to five minutes, and the column stops right before it gets there](https://en.wikipedia.org/wiki/Megaponera) | Those raid termites |
+| Raiders carry brood home and bite the queen | Honey ant: [the queen of the raided colony is killed or driven off, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314) | Ours take food as well |
 
 ### Weather and seasons
 

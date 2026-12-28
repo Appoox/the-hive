@@ -128,6 +128,9 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | The stem of a plant that has fallen | `game/surface_view/obstacle.gdshader`, like a twig | `stem_colour`, in the file |
 | Sap | `game/finds_renderer.gd` | `crop_colour` |
 | The violet haze around an ant of the rivals that your ant can smell | `game/haze_texture.gd` makes the soft spot, and `game/ant_renderer.gd` lays three of them that drift | `rival_colour`, also for their trails |
+| The border to the rivals, and the veil over their ground, with the scent button | `game/surface_view/border.gdshader`, and `game/surface_view/border_renderer.gd` | `border_line_colour`, `border_veil_colour` |
+| A hole that is being filled with earth | `game/surface_view/ground.gdshader`, the part with `filled_up` | `soil_colour` of the heap |
+| Waves round the head of an ant that fetches you | `game/ant_renderer.gd`, `_draw_calls` | `alarm_colour`, and `rival_colour` if it is about strangers |
 | Bellies that are round for the winter | `game/ant_renderer.gd`, drawn over the hind part | `fat_colour`, also for the bar at the top |
 | Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
 | Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |

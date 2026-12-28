@@ -108,7 +108,13 @@ is a use for a stroke, a small hand shows it.
   you, out and even into the nest of the others. There workers carry larvae home by themselves, and soldiers
   bite whoever attacks, and their queen. To send them home hold the button where there is nothing else to do.
 - **Shut them in.** Hold the button at one of their holes: you fill it with the earth that lies around it,
-  and nobody gets out for food until they have dug it open again.
+  and nobody gets out for food until they have dug it open again. On some mornings one of them does that to you.
+- **They come to you as well.** From the second day on one of them walks about on your hill once a day and counts
+  the ants that she meets there. Bite her, or lead many of yours up there, and they stay at home. If they
+  think that they are many more, they gather on their hill and come for your larvae, your food and your queen. An
+  ant with violet waves round its head has seen them and comes to tell you. Then you have about a minute to get home.
+- **A border** runs between the two colonies. The scent button shows it as a violet line. Your workers do not look
+  for food beyond it. Where somebody runs from a fight the border moves, so you can push it back, or lose ground.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take something up, put it down, drink, take hold of an insect, or close the
@@ -221,7 +227,7 @@ another three seconds hide them again.
 **Colony** shows the whole nest at once, and **Surface**
 the ground above it. Your ant lives by itself meanwhile. Time can run up to 60x:
 a colony takes about an hour to grow up. **Your ant** goes back to it, and
-**Restart** begins another colony, and **Worm** sends a worm at once. The panel in
+**Restart** begins another colony, and **Worm** sends a worm at once. In a game with rivals **Scout** sends their scout, and **Raid** lets them gather for a raid whatever she has seen. The panel in
 the corner says how the colony is doing, how long the machine takes for a tick,
 and how many frames it draws a second. **Tune** has sliders for all of it.
 

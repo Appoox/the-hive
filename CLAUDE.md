@@ -292,7 +292,8 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 13 — the rivals' first part: a second colony on a land that is half as large again, that you see, smell from close by, meet outside and fight with, and that a sign on the choice page leaves out (`sim/rivals.gd`, `sim/brawl.gd`, `sim/land.gd`). And your ant alone in their nest, to steal larvae (`sim/visits.gd`, `game/nest_view/nest_layer.gd`)
 - [x] Item 14 — walls of earth: a tunnel that is too wide is made narrower or filled up, and workers go on where you began (`sim/walling.gd`, `DESIGN.md` §4.6)
 - [x] Item 15 — the rivals' second part: ants that you fetch at home and that walk behind you, into their nest too, and killing their queen with them (`sim/leading.gd`, `DESIGN.md` §9.2). Their hole that you fill with earth (`sim/plugging.gd`), a worm that visits both, and others who settle there in the next summer (`sim/rivals.gd`)
-- [ ] Item 16 — the rivals' third part: their scout and their raids on you, by what she sees, by the right moment and by what they lack, one who fills your hole with earth, and a border that moves
+- [x] Item 16 — the rivals' third part: their scout and their raids on you, by what she sees, by the right moment and by what they lack, one who fills your hole with earth (`sim/raiding.gd`), an ant that has seen them and fetches you (`sim/messenger.gd`), and a border that moves, seen with the scent button (`sim/border.gd`, `DESIGN.md` §9.2)
+- [ ] Item 17 — play it
 
 After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
 
@@ -301,6 +302,8 @@ Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one 
 What is drawn, by what, and how to replace it, is in `ART.md`. Whoever draws something new adds a line there.
 
 What has been tested, how it came out and what the tests have found is in `TESTS.md`, with screenshots in `docs/tests/`. Asked for on 28 December 2026. Every patch brings it up to date: its last chapter says how.
+
+What is left to do, how a new chat begins and what Claude decided alone is in `NEXT.md`. Asked for on 28 December 2026. Every patch brings it up to date.
 
 ### v0.4 — done
 
