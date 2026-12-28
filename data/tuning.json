@@ -140,12 +140,13 @@
   },
 
   "queen": {
-    "_comment": "The queen walks, on the floor of her chamber only (DESIGN.md §7.2). She strolls at stroll_speed tiles per second, and stands for about rest_time seconds between two strolls. At hurry_speed she gets away from the worm when it is within sees_worm_from tiles, or from alarm when she smells it, and comes to your ant when that has a crumb within sees_crumb_from tiles of her mouth. At stroll_speed 0 she stays at her place unless there is something to hurry for.",
+    "_comment": "The queen walks, on the floor of her chamber (DESIGN.md §7.2). She strolls at stroll_speed tiles per second, and stands for about rest_time seconds between two strolls. At hurry_speed she gets away from the worm when it is within sees_worm_from tiles, or from alarm when she smells it, and comes to your ant when that has a crumb within sees_crumb_from tiles of her mouth. At stroll_speed 0 she stays at her place unless there is something to hurry for. When most of the larvae lie in another chamber she goes there at moves_speed, with some workers around her. At 0 she never leaves hers.",
     "stroll_speed": 0.5,
     "hurry_speed": 1.0,
     "rest_time": 12.0,
     "sees_worm_from": 5.0,
-    "sees_crumb_from": 4.0
+    "sees_crumb_from": 4.0,
+    "moves_speed": 0.8
   },
 
   "surface": {

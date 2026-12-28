@@ -40,6 +40,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | In the game | The real one | Our change |
 |---|---|---|
 | Low, flat chambers on a steep shaft | Florida harvester ant: [level floors, slightly domed ceilings, about a centimetre high](https://www.bio.fsu.edu/~tschink/publications/2004-2.pdf). A small woodland ant, *Aphaenogaster*: [chambers one below another on one shaft](https://www.bio.fsu.edu/~tschink/publications/2003-3.pdf) | A real nest can be metres deep and have far more chambers |
+| Everybody brings food to the largest heap, and larvae to where larvae lie | Ants of several kinds sort like that without a plan: [each lays a thing down where more of the same lies](https://www.santafe.edu/research/results/working-papers/the-phase-ordering-kinetics-of-cemetery-organizati) | Three of yours are enough |
 | Stores in the middle, brood at the bottom, and a nursery that moves down | Florida harvester ant: [seeds in the middle depths, nearly all of the brood in the deepest chambers](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0188630) | |
 | Workers dig more when it gets crowded | *Messor sancta*: [the more workers, the more they dig](https://pubmed.ncbi.nlm.nih.gov/15517133/) | One of ours digs at a time |
 | One worker does most of the digging | Red fire ant: [30 percent of them do 70 percent of the work](https://qbios.gatech.edu/node/351) | |
@@ -218,6 +219,7 @@ Things that no real ant does, or that I found no study of. If one of them turns 
 - **Trails that rain washes away** within half a minute, and **fresh food that goes bad** after five.
 - **A worm that is larger every time,** and the same one coming back hungry.
 - **Dirt that blocks the way** until somebody has carried it out.
+- **A queen who goes to where most of her brood lies,** with workers around her. Queens do move along when a colony moves to another nest, but I found no study of what makes them go within one.
 - **Digging for food in the snow.**
 - **Water that stands in the way, leaves that slow everybody down, and twigs that rot within two years.**
 - **Holes that worms leave,** and that fall in after some rains.

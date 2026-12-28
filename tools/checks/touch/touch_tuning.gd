@@ -286,6 +286,7 @@ func _values():
 		"rest_time": func(): return _driver.world.nest.queen.rest_time,
 		"sees_worm_from": func(): return _driver.world.nest.queen.sees_worm_from,
 		"sees_crumb_from": func(): return _driver.world.nest.queen.sees_crumb_from,
+		"moves_speed": func(): return _driver.world.nest.queen.moves_speed,
 		"crosswind_pull": func(): return _driver.world._foraging.crosswind_pull,
 		"stroke_length": func(): return _view._thumb_input.stroke_length,
 		"stroke_angle_deg": func(): return rad_to_deg(_view._thumb_input.stroke_angle),
@@ -352,6 +353,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.nectar().get(name))
 	for name in Shower.ABOVE_ZERO + Shower.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.shower().get(name))
+	for name in Hoarding.ABOVE_ZERO + Hoarding.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.hoarding().get(name))
 	for name in Swimming.ABOVE_ZERO + Swimming.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.swimming().get(name))
 	for name in Aphids.ABOVE_ZERO + Aphids.ZERO_OR_MORE:

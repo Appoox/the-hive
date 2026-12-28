@@ -185,6 +185,14 @@ var _was_doing := -1
 # what she does, in seconds, and how far her body is from where it rests, in body lengths.
 var _at := Vector2.ZERO
 var _yaw := PI
+# On her way to another chamber she goes along walls: where she was there before the last tick and is now, in tiles, how far she leans, in radians, and how far she
+# has gone in all, along whatever is under her. Her feet are told from that, because it goes on where the wall bends.
+var _places: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _leaning: Array[float] = [0.0, 0.0]
+var _rolling: Array[float] = [1.0, 1.0]
+var _leans := 0.0
+var _rolled := 1.0
+var _along := 0.0
 var _is_at := 0.0
 var _shift := Vector2.ZERO
 var _legs: Array[Leg] = []
@@ -219,6 +227,7 @@ func _ready() -> void:
 	_look()
 	_look()
 	_at = world.nest.queen.place
+	_along = _at.x
 	_yaw = acos(clampf(_now.y, -1.0, 1.0))
 	_hunger = world.nest.queen.hunger()
 	if world.nest.queen.is_starved():
@@ -240,6 +249,19 @@ func _look() -> void:
 	var queen := world.nest.queen
 	_before = _now
 	_now = Vector3(queen.place.x, queen.facing, queen.time_left)
+	_places = [_places[1], queen.place]
+	_leaning = [_leaning[1], queen.leans]
+	_rolling = [_rolling[1], queen.rolled]
+	if _rolling[0] * _rolling[1] < 0.0 and absf(angle_difference(_leaning[0], _leaning[1])) > PI / 2.0:
+		# She has set off to another wall, and is told from there from now on (Movement._set_off): she leans the other way, faces the other way along it, and
+		# stands on her head there. That looks the same, so what was before has to be told like that too.
+		_leaning[0] += PI
+		_rolling[0] = -_rolling[0]
+		_before.y = -_before.y
+		for leg in _legs:
+			leg.foot.x = 2.0 * _along - leg.foot.x
+			leg.from.x = 2.0 * _along - leg.from.x
+			leg.home.x = 2.0 * _along - leg.home.x
 	if queen.doing != _was_doing:
 		_was_doing = queen.doing
 		_before.z = queen.time_left  # It has nothing to do with what she did before.
@@ -258,7 +280,13 @@ func _process(delta: float) -> void:
 	_seconds += delta
 	var queen := world.nest.queen
 	var drawn := _before.lerp(_now, driver.blend())
-	_at = Vector2(drawn.x, queen.place.y - queen.lift + (WaterRenderer.bobs(drawn.x, _seconds) if queen.lift > 0.05 else 0.0))
+	var was_at := _at
+	_at = _places[0].lerp(_places[1], driver.blend())
+	_leans = lerp_angle(_leaning[0], _leaning[1], driver.blend())
+	_rolled = lerpf(_rolling[0], _rolling[1], driver.blend())
+	var gone := (_at - was_at).dot(Vector2.from_angle(_leans)) if was_at.distance_to(_at) < Queen.LENGTH else 0.0
+	_along += gone
+	_at.y += WaterRenderer.bobs(_at.x, _seconds) - queen.lift if queen.lift > 0.05 else 0.0
 	_yaw = acos(clampf(drawn.y, -1.0, 1.0))
 	_is_at = drawn.z
 	_shift = Vector2(sin(_seconds * SWAY_RATE) * SWAY.x + sin(_seconds * SWAY_RATE * 2.3 + 1.0) * SWAY.x * 0.4,
@@ -302,7 +330,7 @@ func birth_share(larva_id: int) -> float:
 # Where the end of her abdomen is now, in tiles.
 func birth_place() -> Vector2:
 	var end := _bent(Vector2(ABDOMEN[0] - ABDOMEN[2] * 0.9, ABDOMEN[1]))
-	return _at + Vector2(end.x * cos(_yaw), -end.y) * Queen.LENGTH
+	return _at + (Vector2(end.x * cos(_yaw), -end.y) * Queen.LENGTH).rotated(_leans)
 
 
 func _laying_for() -> float:
@@ -365,7 +393,7 @@ func _step(delta: float) -> void:
 func _home_of(leg: Leg, i: int) -> Vector2:
 	var ahead := leg.rest.x + SHUFFLE * sin(_seconds * TAU / SHUFFLE_TIME + i * 2.1)
 	var aside := leg.rest.z * leg.side
-	return Vector2(_at.x, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
+	return Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
 
 
 # She cleans herself when there is nothing else to do.
@@ -389,7 +417,7 @@ func _cleaning() -> float:
 func _look_about(delta: float) -> void:
 	var queen := world.nest.queen
 	var head_down := HEAD_IDLES * (sin(_seconds * 0.53) * 0.6 + sin(_seconds * 1.31 + 1.0) * 0.4)
-	var neck := _at + Vector2(NECK.x * cos(_yaw), -NECK.y) * Queen.LENGTH
+	var neck := _at + (Vector2(NECK.x * cos(_yaw), -NECK.y) * Queen.LENGTH).rotated(_leans)
 	var there := _somebody_near(neck + Vector2(cos(_yaw) * 0.2, 0.0) * Queen.LENGTH)
 	_is_looking = there != Vector2.INF
 	if _is_looking:
@@ -439,7 +467,7 @@ func _draw() -> void:
 	var zoom := get_canvas_transform().get_scale().x
 	_length_px = Queen.LENGTH * tile_render_size * zoom
 	var flinch := sin(_flinches_for * FLINCHES_PER_SECOND * TAU) * FLINCH * _flinches_for / FLINCHES_FOR
-	draw_set_transform((_at + Vector2(flinch * Queen.LENGTH, 0.0)) * tile_render_size, 0.0, Vector2.ONE / zoom)
+	draw_set_transform((_at + Vector2(flinch * Queen.LENGTH, 0.0)) * tile_render_size, _leans, Vector2(1.0, _rolled) / zoom)
 	var edge_colour := _tint.darkened(EDGE_SHADE)
 	# Whether the side is the near one that counts as 1 (Leg.side).
 	var near := 1.0 if _yaw < PI / 2.0 else -1.0
@@ -477,13 +505,13 @@ func _lie_down(share: float) -> void:
 		leg.swung = 1.0
 		var ahead := lerpf(leg.rest.x, lerpf(leg.rest.x, leg.hip.x, LEGS_DRAWN_IN), share)
 		var aside := lerpf(leg.rest.z, leg.rest.z * (1.0 - LEGS_DRAWN_IN), share) * leg.side
-		leg.foot = Vector2(_at.x, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
+		leg.foot = Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
 
 
 # A leg, with an edge, so that it can be told from the body behind it.
 func _draw_leg(leg: Leg, leg_colour: Color, edge_colour: Color) -> void:
 	var hip := _turned(_body(leg.hip.x, leg.hip.y, leg.hip.z * leg.side))
-	var foot := Vector3((leg.foot.x - _at.x) / Queen.LENGTH, LIFT * sin(PI * leg.swung) if leg.swung < 1.0 else 0.0, leg.foot.y / Queen.LENGTH)
+	var foot := Vector3((leg.foot.x - _along) / Queen.LENGTH, LIFT * sin(PI * leg.swung) if leg.swung < 1.0 else 0.0, leg.foot.y / Queen.LENGTH)
 	var is_cleaning := _cleaning() > 0.0 and leg.hip == LEGS[0][0] and leg.side == (1.0 if _yaw < PI / 2.0 else -1.0)
 	if is_cleaning:
 		# Down the feeler from its elbow to its tip, and quickly back up again.
@@ -576,7 +604,7 @@ func _draw_crumb() -> void:
 	var held := _nodded(CRUMB)
 	var middle := _seen(_body(held.x, held.y))
 	if _handed_for < HANDED_OVER_IN and _handed_from != Vector2.INF:
-		var from := (_handed_from - _at) * _length_px / Queen.LENGTH
+		var from := (_handed_from - _at).rotated(-_leans) * _length_px / Queen.LENGTH
 		middle = from.lerp(middle, smoothstep(0.0, 1.0, _handed_for / HANDED_OVER_IN))
 	var radius := CRUMB_RADIUS / Queen.LENGTH * _length_px * sqrt(clampf(left, 0.0, 1.0))
 	# She eats the seeds first (Queen).

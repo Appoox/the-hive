@@ -274,6 +274,12 @@ const SLIDERS := {
 			["queen", "sees_worm_from", 0.0, 12.0, 0.5, " tiles"],
 			["queen", "sees_crumb_from", 0.0, 10.0, 0.5, " tiles"],
 		],
+		"chambers": [
+			["hoarding", "tips_from", 1, 10, 1, ""],
+			["hoarding", "likes_top", 0.0, 100.0, 5.0, ""],
+			["hoarding", "movers", 0, 10, 1, ""],
+			["queen", "moves_speed", 0.0, 3.0, 0.1, " tiles/s"],
+		],
 		"castes": [
 			["colony", "soldier_ratio_default", 0.0, 1.0, 0.05, ""],
 			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
