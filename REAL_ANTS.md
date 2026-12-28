@@ -29,7 +29,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
 | **Black garden ant**, *Lasius niger* | Europe and much of Asia | What ours look like. Aphids that they tend, herd and guard. Walls of earth. Fights with strangers of another colony |
 | **A fungus-growing ant**, *Trachymyrmex septentrionalis* | Eastern USA | Chambers that are filled up again |
-| **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Decided: the rival colony |
+| **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Larvae that are carried off grow up with the robbers. Decided: raids by the rival colony |
+| ***Diacamma***, one kind in Japan and one in India | East and South Asia | A queen who walks about. Brood that is carried out of the water. Going into the nest of others, quickly and quietly |
 | **Thief ant**, *Solenopsis molesta* | North America | Our thief ants |
 | **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm. It follows trails, and digs in where the earth is loose |
 
@@ -161,6 +162,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Thief ants with a gallery of their own | Thief ant: [its galleries are too small for others, and it gives off something that keeps them from guarding their brood](https://biokids.umich.edu/critters/Solenopsis_molesta/) | |
 | Ants of another colony that meet ours bite at once and call those who are close by | Black garden ant: [attacks strangers of its own kind and gathers nestmates who are near, and the nest sends nobody](https://difusion.ulb.ac.be/vufind/Record/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/127955/TOC) | One can tear oneself loose |
 | One sees that an ant is a stranger only from close by | Ants know their own [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), and *Camponotus* notices it [from 1 cm away](https://doi.org/10.1007/s00114-008-0360-5) | A violet haze for the eye |
+| Your ant steals larvae out of the nest of the others, alone | *Diacamma indicum*: [thieves that are quick, keep out of sight and take brood that nobody guards get away with it, and those that are caught are held fast](https://pmc.ncbi.nlm.nih.gov/articles/PMC5830292/) | Ours bite while they hold on. With strokes one gets loose |
+| What is stolen grows up as one of ours | Honey ant: [the brood that it carries off in a raid grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314) | |
 | Workers turn round near the hill of the others | Black garden ant: [avoids the footprints of strange colonies](https://doi.org/10.1111/oik.03332) | |
 
 ### Weather and seasons

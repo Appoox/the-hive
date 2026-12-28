@@ -42,8 +42,8 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,090 pass |
-| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "42 of 42 passed" |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,172 pass |
+| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "45 of 45 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
@@ -56,6 +56,9 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
 | `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, that it goes for good, and those for new things: a store, a queen, the moon | 25 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
+| `touch.sh walls` (`out=<dir>`) | walls of earth: a wide tunnel that is made narrower while the button is held and one runs along it, workers that go on, and a place that three loads fill up from wall to wall | 11 |
+| `touch.sh rivals` (`out=<dir>`) | a stranger outside: the haze from close by, who is held and rubs the thumb to get loose, biting with the button, the hand that shows how, and the trails of the others | 18 |
+| `touch.sh visits` (`out=<dir>`) | in the nest of the rivals: walking in, the view that tips over into it, a larva taken with the button, the app that is left in there and opened again, being held and rubbing oneself loose, coming out with the larva, and one's own nest that looks as before | 19 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 11 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |
@@ -87,7 +90,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
-| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
+| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away, `rivals=1` lets the rivals live there as in the game | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
 | `colonies.sh list.txt result.txt` | many of those, four at a time | scouts and digs: about 20, 32 and 36 ants after 20, 30 and 40 minutes, whether it raises the alarm or not; 60 without worms. Left alone three of four die after 12 minutes |
 | `measure.sh raid ants=11 soldiers=3 larvae=9 health=130 at=far seeds=10` (`home`, `close`) | single raids on a ready-made colony, with the player far out, at home, or closing the shaft too. `LOG=1` shows one second by second | 2.0, 0.5 and no larvae lost |
 | `measure.sh alarm ants=12 run=1` | how fast one tap of alarm rouses the nest, if the player's ant runs down to the brood (`run=0`: it stays) | 84% after 6 seconds, 18% if it stays |

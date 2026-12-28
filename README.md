@@ -101,6 +101,9 @@ is a use for a stroke, a small hand shows it.
   as yours: only from two body lengths away a violet haze shows that they are strangers. They bite at
   once and call others who are close by, and so do yours. Hold the button to bite. If one has hold of you,
   **rub your thumb to and fro** until you are loose, and run. How strong they are is different in every game.
+- **Their nest is open to you.** Walk into any of its holes. They notice you only from close by, so keep away
+  from them, take up a larva with the button, and run: outside it is one of yours. You can take crumbs and
+  meat from their stores as well.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not
   steering. The lower one is only there when there is something to do, and its
   sign says what: take something up, put it down, drink, take hold of an insect, or close the
