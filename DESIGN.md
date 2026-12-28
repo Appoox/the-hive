@@ -1699,6 +1699,8 @@ Decided by cards on that day and the next, and all of it built in 0.11.2:
 - **"You raise her":** the young queen comes when you have given one larva five pieces of meat, and no longer when there are 30 ants (§8.7).
 - **Rain and water.** When it begins to rain, whoever is outside runs home a third faster, and some drop what they carry, as [leaf-cutting ants do](https://www.sciencenews.org/article/leaf-cutter-ants-pick-pace-when-they-sense-rain). Your own ant gets slower while it is wet, until it is under a leaf or in the nest. In the nest ants float on the water, paddle slowly and hold on to each other, and nobody dies of it. In deep water they make a raft with the brood at its bottom, so that no larva drowns if there are enough of them. (The card said that the brood lies on top. In nature it is at the bottom, so that was asked again: "At the bottom".)
 
+**The numbers of 0.11.2:** in eight games of an hour with a player who scouts and digs there were 22, 29 and 33 ants after 20, 40 and 60 minutes, and in 0.11.1 it was 23, 32 and 25. No colony died in either. Single games end with anything from 15 to 50 ants, so that is about as many as before. That player neither sleeps through the winter nor founds stores. A tick with 50 ants takes as long as before, 2 to 2.5 ms on the machine that it was measured on.
+
 Then come the rivals, decided on 26 December 2026:
 
 - **They look like yours, but smell wrong.** Black too: "enemy colony can have wrong pheromone instead". Real ants tell their own from strangers [by the smell on their skin](https://pmc.ncbi.nlm.nih.gov/articles/PMC6123487), not by colour. How one sees that smell is still to be asked.
