@@ -92,7 +92,7 @@ func test_what_they_bring_home_is_worth_more_or_less_to_them():
 	assert_almost_eq(theirs.colony.food - before, theirs.colony.food_per_crumb() * 1.5, 1e-4)
 
 
-func test_they_have_no_worm_and_no_thieves_of_their_own():
+func test_they_have_no_worm_of_their_own_and_no_thieves():
 	_begin()
 	_tick(2.0)
 	assert_false(theirs.raids().comes)
@@ -208,3 +208,182 @@ func _outside(world: World, place: Vector2) -> Ant:
 	world.go_out(ant)
 	ant.position = place
 	return ant
+
+
+# --- One worm for both ------------------------------------------------------------------------------
+
+func _worms() -> int:
+	return (1 if yours.raids().is_about() else 0) + (1 if theirs.raids().is_about() else 0)
+
+
+func test_the_worm_goes_to_the_nest_that_it_smells_more():
+	_begin()
+	var here := yours.surface.entrances[0].place
+	var there := theirs.surface.entrances[0].place
+	assert_same(kin.rivals.smells_more(yours, here + Vector2(0.0, 30.0)), yours)
+	assert_same(kin.rivals.smells_more(yours, there + Vector2(0.0, 30.0)), theirs)
+	var middle := here.lerp(there, 0.5)
+	assert_same(kin.rivals.smells_more(yours, here.lerp(there, 0.45)), yours)
+	for i in range(30):
+		theirs._add_colony_ant(Ant.Caste.WORKER, theirs.nest.granary)
+	assert_same(kin.rivals.smells_more(yours, middle), theirs, "more ants smell more")
+	for x in range(10):
+		yours.surface.forage_scent.lay(here + Vector2(5.0 + x, 0.0), 1000.0)
+	assert_same(kin.rivals.smells_more(yours, middle), yours, "and so do more trails")
+
+
+func test_there_is_only_one_worm_on_the_land():
+	_begin()
+	var to_them := 0
+	for i in range(20):
+		yours.raids().next_in = 0.0
+		_tick(0.1)
+		assert_eq(_worms(), 1)
+		if theirs.raids().is_about():
+			to_them += 1
+			assert_true(yours.raids().is_elsewhere)
+			assert_almost_eq(theirs.raids().worm.head.position.distance_to(yours.surface.size / 2.0), 0.0, 105.0, "on the edge of the same land")
+			yours.raids().next_in = 0.0
+			_tick(0.1)
+			assert_eq(_worms(), 1, "and no other one comes meanwhile")
+			theirs.raids()._die(theirs)
+			theirs.raids().worm = null
+		else:
+			yours.raids()._die(yours)
+			yours.raids().worm = null
+		_tick(0.1)
+		assert_false(yours.raids().is_elsewhere)
+		assert_gt(yours.raids().next_in, 30.0, "then the next one is due after a while")
+	assert_between(to_them, 3, 17, "it goes to both")
+	assert_eq(yours.raids().visits, 20, "and all of them count")
+
+
+func test_the_chronicle_knows_of_every_worm():
+	_begin()
+	for i in range(6):
+		yours.raids().next_in = 0.0
+		_tick(0.1)
+		for world: World in [yours, theirs]:
+			if world.raids().is_about():
+				world.raids()._die(world)
+				world.raids().worm = null
+		_tick(0.1)
+	assert_eq(yours.chronicle.worms_at.size() + theirs.chronicle.worms_at.size(), 6)
+	for world: World in [yours, theirs]:
+		assert_gt(world.chronicle.worms_at.size(), 0)
+		assert_eq(world.chronicle.worms_ended.count(Chronicle.Visit.KILLED), world.chronicle.worms_at.size())
+
+
+func test_one_that_was_hungry_there_may_come_to_you():
+	_begin()
+	yours.raids().next_in = 0.0
+	kin.rivals.world.raids().take_over(yours.raids(), theirs, Rng.new(3), Vector2(30.0, 0.6))
+	var worm := theirs.raids().worm
+	assert_not_null(worm)
+	theirs.raids()._forget(theirs)
+	assert_same(theirs.raids().hungry, worm)
+	_tick(0.1)
+	assert_same(yours.raids().hungry, worm)
+	assert_null(theirs.raids().hungry)
+	assert_almost_eq(yours.raids().next_in, float(tuning["worm"]["comes_back_after"]), 0.2)
+
+
+func test_it_bites_whoever_of_yours_is_in_their_nest():
+	_begin()
+	_tick(0.1)
+	var ant := yours.find_ant(yours.possessed_id)
+	yours.go_out(ant)
+	ant.is_steered = true
+	ant.goes_into = 0
+	kin.rivals.visits._let_in(ant, yours, theirs)
+	for one: Ant in theirs.nest.ants.duplicate():
+		theirs.nest.ants.erase(one)
+	theirs.raids().take_over(yours.raids(), theirs, Rng.new(3), Vector2(30.0, 0.6))
+	theirs.raids()._go_in(theirs, theirs.nest.entrances[0])
+	theirs.movement().place(ant, theirs.nest.terrain, theirs.raids().worm.mouth())
+	theirs.raids()._snap(theirs)
+	assert_true(ant.was_eaten)
+	_tick(0.1)
+	assert_false(ant in yours.living_ants())
+	assert_true(theirs.nest.remains.is_empty(), "nothing is left of it")
+	assert_eq(kin.rivals.brawl.lost[0], 0, "and that was no fight")
+
+
+# --- Others who settle there --------------------------------------------------------------------------
+
+func test_when_their_queen_is_dead_others_settle_there_in_the_next_summer():
+	tuning["rivals"]["settles_in"] = 3.0
+	tuning["seasons"]["begins_in"] = 0
+	_begin()
+	_tick(0.1)
+	var before := theirs
+	theirs.colony.lose_queen()
+	_tick(5.0)
+	assert_same(kin.rivals.world, before, "not in spring")
+	for world: World in [yours, theirs]:
+		world.daytime.days = int(tuning["seasons"]["days"]) - 1
+		world.daytime.hour = 0.998
+	for i in range(200):
+		if yours.seasons().current() == Seasons.Season.SUMMER:
+			break
+		_tick(0.5)
+	assert_eq(yours.seasons().current(), Seasons.Season.SUMMER)
+	assert_same(kin.rivals.world, before, "she has shut herself in first")
+	_tick(4.0)
+	theirs = kin.rivals.world
+	assert_not_same(theirs, before)
+	assert_eq(kin.rivals.generation, 2)
+	assert_eq(theirs.living_ants().size(), 4, "four workers and no soldier")
+	assert_true(theirs.living_ants().all(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER))
+	assert_false(theirs.colony.is_queen_dead)
+	assert_same(theirs.surface.land, yours.surface.land)
+	assert_same(yours.surface.others, theirs.surface.ants)
+	assert_ne(theirs.world_seed, before.world_seed, "in a nest of its own")
+	assert_almost_eq(theirs.daytime.hour, yours.daytime.hour, 1e-6)
+	for ant in theirs.living_ants():
+		assert_null(before.find_ant(ant.id), "with ids that nobody had before")
+	_tick(5.0)
+	assert_eq(kin.rivals.generation, 2, "and that is all")
+
+
+func test_without_seasons_they_come_after_a_while():
+	tuning["rivals"]["settles_without_seasons"] = 2.0
+	_begin(Choice.without([Choice.Of.SEASONS]))
+	_tick(0.1)
+	theirs.colony.lose_queen()
+	_tick(1.0)
+	assert_eq(kin.rivals.generation, 1)
+	_tick(1.5)
+	assert_eq(kin.rivals.generation, 2)
+
+
+func test_nobody_settles_while_the_player_looks_on():
+	tuning["rivals"]["settles_without_seasons"] = 0.5
+	_begin(Choice.without([Choice.Of.SEASONS]))
+	_tick(0.1)
+	var ant := yours.find_ant(yours.possessed_id)
+	yours.go_out(ant)
+	ant.position = theirs.surface.entrances[0].place + Vector2(8.0, 0.0)
+	theirs.colony.lose_queen()
+	for i in range(40):
+		kin.tick(TickInput.new())
+	assert_eq(kin.rivals.generation, 1)
+	ant.position = yours.surface.entrances[0].place + Vector2(2.0, 0.0)
+	for i in range(5):
+		kin.tick(TickInput.new())
+	assert_eq(kin.rivals.generation, 2)
+
+
+func test_whoever_settles_there_is_kept():
+	tuning["rivals"]["settles_without_seasons"] = 0.5
+	_begin(Choice.without([Choice.Of.SEASONS]))
+	_tick(0.1)
+	theirs.colony.lose_queen()
+	_tick(1.0)
+	var again := WorldState.give_back_kin(WorldState.keep(kin))
+	assert_eq(again.rivals.generation, 2)
+	assert_true(again.retune(tuning))
+	for i in range(100):
+		kin.tick(TickInput.away())
+		again.tick(TickInput.away())
+	assert_eq(again.rivals.world.living_ants().map(func(ant: Ant) -> Vector2: return ant.position), kin.rivals.world.living_ants().map(func(ant: Ant) -> Vector2: return ant.position))

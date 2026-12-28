@@ -216,6 +216,8 @@ var runs_for := 0.0
 var is_abroad := false
 var goes_into := -1
 var left_by := 0
+# Whether the worm of the others has swallowed it, so that nothing is left of it.
+var was_eaten := false
 # What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.
 var bites_strangers := false
 var tugs_due := 0

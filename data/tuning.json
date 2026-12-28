@@ -432,7 +432,7 @@
     "founding_time": 90.0
   },
   "rivals": {
-    "_comment": "Another colony on the same land (DESIGN.md §15.10), and how its ants and yours fight. The land is land_wider times as wide then, and its nest is distance tiles from yours. What it brings home is worth yields_least to yields_most times as much to it, by chance: that decides how fast it grows. An ant smells that another one is a stranger from smelled_from tiles, and calls whoever is within calls_from. A worker hurts by worker_bite in a second and a soldier by soldier_bite, and an ant can take combat.soldier_health. One attacks if there are brawls_from friends for every stranger: a soldier counts for soldier_counts workers, and at home one is bolder_at_home times as bold, and far from it that much shyer. Below runs_below of all it can take it runs from a stronger lot, and it gets over all of it in heals_in seconds. An ant that is held goes at held_speed of its speed, or at a share of that if several hold it. It takes tugs_to_free tugs to get rid of one, which does nothing for dazed_for seconds then. A thumb that is rubbed to and fro makes about eight in a second. Workers turn round keeps_off tiles from the nest of the others. A queen can take queen_lasts: one soldier needs 15 seconds for that.",
+    "_comment": "Another colony on the same land (DESIGN.md §15.10), and how its ants and yours fight. The land is land_wider times as wide then, and its nest is distance tiles from yours. What it brings home is worth yields_least to yields_most times as much to it, by chance: that decides how fast it grows. An ant smells that another one is a stranger from smelled_from tiles, and calls whoever is within calls_from. A worker hurts by worker_bite in a second and a soldier by soldier_bite, and an ant can take combat.soldier_health. One attacks if there are brawls_from friends for every stranger: a soldier counts for soldier_counts workers, and at home one is bolder_at_home times as bold, and far from it that much shyer. Below runs_below of all it can take it runs from a stronger lot, and it gets over all of it in heals_in seconds. An ant that is held goes at held_speed of its speed, or at a share of that if several hold it. It takes tugs_to_free tugs to get rid of one, which does nothing for dazed_for seconds then. A thumb that is rubbed to and fro makes about eight in a second. Workers turn round keeps_off tiles from the nest of the others. A queen can take queen_lasts: one soldier needs 15 seconds for that. ONE WORM visits both nests. It comes out of the ground somewhere on the edge and goes to the one that it smells more from there: that goes by the ants, with trails_smell for every unit of forage scent outside, and by how far away it is. As it has two nests to go to it is due after worms_sooner of the time that worm.spawn_interval says. OTHERS SETTLE THERE when the queen is dead: a young queen lands at the beginning of the next summer, and settles_in seconds later her first workers come out (see settlers_start). In a game without seasons that is settles_without_seasons seconds after the old queen has died.",
     "land_wider": 1.5,
     "distance": 78.0,
     "yields_least": 0.6,
@@ -450,7 +450,11 @@
     "tugs_to_free": 6.0,
     "dazed_for": 1.5,
     "keeps_off": 12.0,
-    "queen_lasts": 90.0
+    "queen_lasts": 90.0,
+    "worms_sooner": 0.6,
+    "trails_smell": 0.02,
+    "settles_in": 180.0,
+    "settles_without_seasons": 1500.0
   },
   "rearing": {
     "_comment": "How you raise a young queen (DESIGN.md §8.7). A larva becomes a queen when you have given it so many whole pieces of meat. After each of them it stays a larva for piece_lasts seconds at least, so that there is time to fetch the next. If you stop before that it becomes an ant like the others, but larger by larger_by for each piece.",
@@ -491,6 +495,18 @@
     "settled_food": 15.0,
     "settled_meat": 18.0,
     "settled_brood": 6
+  },
+  "settlers_start": {
+    "_comment": "What a young queen has who settles on your land after the queen of the rivals has died, by the time her first workers come out (DESIGN.md \u00a79.2). Like small_start these values take the place of those in the sections of the same name.",
+    "colony": {
+      "starting_ants": 4,
+      "starting_soldiers": 0,
+      "starting_larvae": 3,
+      "starting_food": 30
+    },
+    "foods": {
+      "starting_meat": 4
+    }
   },
   "daughter_start": {
     "_comment": "The nest that a young queen has founded, by the time one can go there (DESIGN.md §8.7). It has a single chamber, like small_start, and then these values take the place of those in the sections of the same name. With three ants, as in small_start, the first worm killed the queen in all of four colonies that nobody looked after. With these they lived, but hardly grew.",

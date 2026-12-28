@@ -37,7 +37,14 @@ func test_it_counts_the_ants_once_in_ten_seconds():
 func test_it_hears_of_larvae_crumbs_and_worms():
 	world.report(SimEvent.Type.FOOD_DEPOSITED, SceneSim.SceneId.NEST, Vector2.ZERO)
 	_tick(0.05)
-	assert_eq(world.chronicle.crumbs_brought, 0, "only what happens in a tick")
+	assert_eq(world.chronicle.crumbs_brought, 1, "also what happens between two ticks, as with another colony on the same land")
+	_tick(0.05)
+	assert_eq(world.chronicle.crumbs_brought, 1, "but only once")
+	world.report(SimEvent.Type.LARVA_MATURED, SceneSim.SceneId.NEST, Vector2.ZERO)
+	world.drain_events()
+	assert_eq(world.chronicle.larvae_raised, 1, "even if somebody has taken note of it already")
+	world.chronicle.crumbs_brought = 0
+	world.chronicle.larvae_raised = 0
 	world.store_crumb(world.nest.ants[0])
 	var chronicle := world.chronicle
 	for type: SimEvent.Type in [SimEvent.Type.FOOD_DEPOSITED, SimEvent.Type.LARVA_MATURED, SimEvent.Type.WORM_SPAWNED, SimEvent.Type.WORM_LEFT,

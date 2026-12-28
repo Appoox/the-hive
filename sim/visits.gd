@@ -19,7 +19,7 @@ func update(guests: World, host: World, which: int, brawl: Brawl) -> void:
 	host.leaving.clear()
 	for ant: Ant in host.nest.visitors.duplicate():
 		if ant.health <= 0.0:
-			brawl.lost[which] += 1
+			brawl.lost[which] += 0 if ant.was_eaten else 1
 			_bury(ant, guests, host)
 
 
@@ -68,7 +68,7 @@ func _bury(ant: Ant, guests: World, host: World) -> void:
 	host.brood().let_go(ant)
 	_forget(ant, guests, host)
 	var colony := host.colony
-	if colony.crumbs_per_dead_ant > 0:
+	if colony.crumbs_per_dead_ant > 0 and not ant.was_eaten:
 		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id, host.nest.floor_below(ant.position + ant.normal * 0.2), colony.crumbs_per_dead_ant, colony.remains_last)
 		body.bearing = ant.bearing
 		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1

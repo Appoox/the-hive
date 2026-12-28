@@ -16,7 +16,7 @@ extends RefCounted
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # What WorldState leaves out: whoever shows the world has been told of these.
-const NOT_KEPT: Array[String] = ["_events", "abroad", "leaving"]
+const NOT_KEPT: Array[String] = ["_events", "_heard", "abroad", "leaving"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
@@ -120,6 +120,8 @@ var _closing: Closing
 # (CLAUDE.md hard rule 3). Its state is readable through rng_state().
 var _rng: Rng
 var _events: Array[SimEvent] = []
+# Of so many of those the chronicle has heard.
+var _heard := 0
 var _next_ant_id := 0
 var _next_stranger_id := FIRST_STRANGER
 
@@ -132,7 +134,7 @@ var _next_stranger_id := FIRST_STRANGER
 # `whats_in` is what the player has chosen to be in this game. Without it that is everything.
 #
 # With a `host` this is another colony on the land of that one, and `lives_at` is where its first entrance is there (Rivals).
-static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, lives_at := Vector2.ZERO) -> World:
+static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, lives_at := Vector2.ZERO, first_id := 0) -> World:
 	if whats_in != null:
 		tuning = whats_in.applied_to(tuning)
 	for key in PLACES:
@@ -150,7 +152,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._rng = Rng.new(world.world_seed)
 	world.is_guest = host != null
 	if world.is_guest:
-		world._next_ant_id = FIRST_OF_GUESTS
+		world._next_ant_id = maxi(first_id, FIRST_OF_GUESTS)
 
 	# Each of these reports what is wrong with its own part.
 	var terrain_tuning: Dictionary = tuning.get("terrain", {})
@@ -477,7 +479,6 @@ static func _is_sim_tuning_valid(sim_tuning: Dictionary) -> bool:
 # §3.3. Changing the order changes behaviour, so the steps not built yet are
 # listed where they will go.
 func tick(input: TickInput) -> void:
-	var told_before := _events.size()
 	_apply_input(input)
 	# 1. Decay and diffuse the pheromone fields, in both scenes.
 	for scene in scenes:
@@ -568,9 +569,8 @@ func tick(input: TickInput) -> void:
 		_update_colony()
 	# 8. Check fail conditions. Without its queen a colony lives on for a while, but there will
 	#    be no more larvae. It is over when the last ant is gone.
+	_tell_chronicle()
 	if not colony.is_dead and founding == null:
-		for i in range(told_before, _events.size()):
-			chronicle.hear(_events[i])
 		var ant_count := living_ants().size()
 		chronicle.live(tick_seconds, ant_count)
 		colony.is_dead = ant_count == 0
@@ -740,9 +740,19 @@ func retune(tuning: Dictionary) -> bool:
 # there may be no ticks or several, since frames and ticks run at different
 # rates.
 func drain_events() -> Array[SimEvent]:
+	_tell_chronicle()
 	var drained := _events
 	_events = []
+	_heard = 0
 	return drained
+
+
+# The chronicle hears of everything that has happened since it was told last. That may have been between two ticks of this colony, if another one lives on its land (Rivals).
+func _tell_chronicle() -> void:
+	if not colony.is_dead and founding == null:
+		for i in range(_heard, _events.size()):
+			chronicle.hear(_events[i])
+	_heard = _events.size()
 
 
 # The ant with this id in any scene, or null if there is none.
@@ -818,6 +828,14 @@ func brood() -> Brood:
 
 func alarm() -> Alarm:
 	return _alarm
+
+
+# The worm of this land comes here now, to this colony, and not to the one whose raids `others` are (Rivals). Or if those are its own it is simply sent.
+func take_worm(others: Raids, place: Vector2) -> void:
+	if others == _raids:
+		_raids.send(self, _rng, place)
+	else:
+		_raids.take_over(others, self, _rng, place)
 
 
 func raids() -> Raids:
@@ -1479,6 +1497,11 @@ func report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, 
 
 # Ids are handed out in sequence and never reused, so id order is the order
 # ants came into the world.
+# The next ant that is born here gets this one.
+func next_ant_id() -> int:
+	return _next_ant_id
+
+
 func _take_ant_id() -> int:
 	var ant_id := _next_ant_id
 	_next_ant_id += 1

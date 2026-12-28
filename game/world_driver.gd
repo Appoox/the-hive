@@ -23,6 +23,8 @@ signal speed_changed
 signal gone_over
 # It has gone into the nest of the other colony on its land, or out of that. `world` is the one that steers it from now on.
 signal nest_changed
+# Others live now where the rivals were (Rivals).
+signal others_have_settled
 
 # The fastest speed at which ants are still drawn gliding from where they were to
 # where they are. Beyond it they get too far in one step: the straight line
@@ -60,6 +62,8 @@ var _strokes := 0
 var _tugs := 0
 # The colony that the player belonged to when this began to show it.
 var _lives_in: World
+# And the rivals that it shows.
+var _their_world: World
 # Whether a tick has been begun in this very frame, and how long all of it has taken so far, in microseconds.
 var _has_just_begun := false
 var _spent := 0
@@ -129,6 +133,7 @@ func _run(family: Kin) -> bool:
 	kin = family
 	world = kin.world()
 	_lives_in = kin.home()
+	_their_world = kin.rivals.world if kin.rivals != null else null
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
 	if not ticking:
 		push_error(("WorldDriver: the engine runs %d physics ticks per second but tuning.json's"
@@ -349,6 +354,9 @@ func _look_where_they_are() -> void:
 		_hand_on_events()
 		world = kin.world()
 		nest_changed.emit()
+	elif kin.rivals != null and kin.rivals.world != _their_world:
+		ticking = false
+		others_have_settled.emit()
 
 
 # Draining once a frame, not once a tick: a frame can hold several ticks or

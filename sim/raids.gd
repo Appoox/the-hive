@@ -99,6 +99,9 @@ const NOTICED := 0.1
 
 # Whether there are worms in this game at all (Choice).
 var comes := true
+# If another colony lives on the same land it is up to Rivals to which of the two each worm goes. Then none sets out from here by itself. And whether it is with the others now.
+var asks_where := false
+var is_elsewhere := false
 var worm: Worm
 # Seconds until the next one comes, while there is none. And how many have come so far.
 var next_in: float
@@ -241,10 +244,12 @@ func _vigour() -> float:
 	return lerpf(1.0, float(_tuning["hungry_vigour"]), worm.weakness())
 
 
-# Lets the next worm come now, if there is none. A hungry one that is in the ground comes first.
-func send(world: World, rng: Rng) -> void:
+# Lets the next worm come now, if there is none. A hungry one that is in the ground comes first. It comes out of the ground at `place`, or if that is not given somewhere on the edge.
+func send(world: World, rng: Rng, place := Vector2.INF) -> void:
 	if worm != null or not comes:
 		return
+	if place == Vector2.INF:
+		place = somewhere_on_edge(world.surface.size, rng)
 	if hungry != null:
 		worm = hungry
 		hungry = null
@@ -252,7 +257,7 @@ func send(world: World, rng: Rng) -> void:
 		worm.come_back()
 		# It does not die where nobody sees it.
 		worm.without_food = minf(worm.without_food, maxf(worm.lasts - LAST_STEPS, 0.0))
-		_come_up(world, rng)
+		_come_up(world, place)
 		return
 	var strength := _strength_of_next(world.living_ants().size(), rng)
 	worm = Worm.new(visits, strength, strength / float(_tuning["health_most"]))
@@ -262,7 +267,34 @@ func send(world: World, rng: Rng) -> void:
 	visits += 1
 	worm.can_dig = visits >= int(_tuning["digs_from"])
 	worm.digs_in = worm.can_dig and rng.next_float() < float(_tuning["digs_chance"])
-	_come_up(world, rng)
+	_come_up(world, place)
+
+
+# Whether one is due, and somebody has to say to which of the two colonies it goes.
+func is_to_be_sent() -> bool:
+	return comes and asks_where and worm == null and not is_elsewhere and next_in <= 0.0
+
+
+# The worm of this land comes here this time, and not to the colony of `others`. It is the same one, with all that it has been through.
+func take_over(others: Raids, world: World, rng: Rng, place: Vector2) -> void:
+	hungry = others.hungry
+	visits = others.visits
+	returns = others.returns
+	others.hungry = null
+	comes = true
+	send(world, rng, place)
+	comes = false
+	others.is_elsewhere = worm != null
+
+
+# It has gone or is dead. From now on it is up to the others again when the next one is due.
+func give_back(others: Raids) -> void:
+	others.hungry = hungry
+	others.visits = visits
+	others.returns = returns
+	others.next_in = next_in
+	others.is_elsewhere = false
+	hungry = null
 
 
 # Nobody knows beforehand how strong it is: snakes come in all sizes. The first few are weak, and none of them is stronger than health_first. After that
@@ -275,9 +307,8 @@ func _strength_of_next(ants: int, rng: Rng) -> float:
 	return rng.float_between(first, clampf(ants * float(_tuning["health_per_ant"]), first, maxf(float(_tuning["health_most"]), first)))
 
 
-# It comes out of the ground somewhere on the edge, any of it as likely as any other.
-func _come_up(world: World, rng: Rng) -> void:
-	var size := world.surface.size
+# Any place on the edge of the land is as likely as any other.
+static func somewhere_on_edge(size: Vector2, rng: Rng) -> Vector2:
 	var along := rng.float_between(0.0, 2.0 * (size.x + size.y))
 	var place := Vector2(along, EDGE)
 	if along > size.x * 2.0 + size.y:
@@ -286,6 +317,12 @@ func _come_up(world: World, rng: Rng) -> void:
 		place = Vector2(size.x - EDGE, along - size.x * 2.0)
 	elif along > size.x:
 		place = Vector2(along - size.x, size.y - EDGE)
+	return place
+
+
+# It comes out of the ground there.
+func _come_up(world: World, place: Vector2) -> void:
+	var size := world.surface.size
 	var head := worm.head
 	head.scene_id = SceneSim.SceneId.SURFACE
 	head.position = world.surface.beside_trunks(place.clamp(Vector2.ONE * EDGE, size - Vector2.ONE * EDGE))
@@ -303,13 +340,13 @@ func update(world: World, dt: float, rng: Rng) -> void:
 
 
 func _go_on(world: World, dt: float, rng: Rng) -> void:
-	if worm == null and not comes:
+	if worm == null and (not comes or is_elsewhere):
 		return
 	if worm == null:
 		# The first one comes when it is due, by day or by night, and so does a hungry one.
 		# And in winter none does.
 		next_in -= dt * (world.daytime.pace_of_worms() if visits > 0 and hungry == null else 1.0) * (1.0 - world.seasons().cold())
-		if next_in <= 0.0:
+		if next_in <= 0.0 and not asks_where:
 			send(world, rng)
 		return
 	if worm.state == Worm.State.DEAD:
@@ -716,10 +753,16 @@ func _snap(world: World) -> void:
 		return
 	var scene := world.scenes[worm.head.scene_id]
 	# One that is up on a plant is out of its reach.
-	var caught := SpatialIndex.nearest_of(scene.ants, worm.mouth(), INF, func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and ant.plant_id < 0)
+	var caught := SpatialIndex.nearest_of(scene.ants if scene.others.is_empty() else scene.ants + scene.others, worm.mouth(), INF,
+		func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and ant.plant_id < 0 and not ant.was_eaten)
 	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]) * SNAPS_WITHIN:
 		return
-	world.kill(caught, true)
+	if caught in scene.others:
+		# One of the other colony on this land, which takes it away (Brawl, Visits).
+		caught.was_eaten = true
+		caught.health = 0.0
+	else:
+		world.kill(caught, true)
 	worm.without_food = 0.0
 	worm.eaten += float(_tuning["ant_fill"])
 	worm.bite_rest = float(_tuning["snap_rest"])

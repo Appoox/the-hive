@@ -230,6 +230,9 @@ var _is_small := false
 var _alarm_overlays: Array[ScentOverlay] = []
 var _worm_scent_overlays: Array[ScentOverlay] = []
 var _worm_smell_renderer: WormSmellRenderer
+# That one, and the same for the worm while it is with the rivals, which has a renderer of its own outside.
+var _worm_smells: Array[WormSmellRenderer] = []
+var _their_worm_renderer: WormRenderer
 var _worm_renderers: Dictionary[SceneSim.SceneId, WormRenderer] = {}
 var _brood_renderers: Dictionary[int, BroodRenderer] = {}
 var _colony_renderer: ColonyRenderer
@@ -551,7 +554,7 @@ func _restart() -> void:
 
 
 # The player has walked over to the other nest, or lives on there because everybody here is dead. Or a young queen has flown over, through the mist.
-func _show_other_nest() -> void:
+func _show_other_nest(is_elsewhere := true) -> void:
 	var kin := _driver.kin
 	var thumb_before := _thumb_input
 	_clear()
@@ -561,7 +564,7 @@ func _show_other_nest() -> void:
 	if ant != null and ant.altitude > 0.0:
 		_haze_left = 1.0
 		_fly_along(0.0)
-	else:
+	elif is_elsewhere:
 		_fade.color.a = 1.0
 	_keep()
 
@@ -575,6 +578,8 @@ func _clear() -> void:
 	_alarm_overlays.clear()
 	_worm_scent_overlays.clear()
 	_worm_renderers.clear()
+	_worm_smells.clear()
+	_their_worm_renderer = null
 	_brood_renderers.clear()
 	_ant_renderers.clear()
 	_tipping = null
@@ -624,6 +629,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in
 	# Deferred, because the driver is one of the things to go.
 	_driver.gone_over.connect(_show_other_nest, CONNECT_DEFERRED)
 	_driver.nest_changed.connect(_go_along)
+	_driver.others_have_settled.connect(_show_other_nest.bind(false), CONNECT_DEFERRED)
 
 	_thumb_input = ThumbInput.new()
 	_thumb_input.driver = _driver
@@ -887,6 +893,8 @@ func _tell_leaning(leaning: Leaning) -> void:
 	_fall_renderer.leaning = leaning
 	_rain_above.leaning = leaning
 	_worm_renderers[SceneSim.SceneId.SURFACE].leaning = leaning
+	if _their_worm_renderer != null:
+		_their_worm_renderer.leaning = leaning
 
 
 # Lays both scenes out as they are seen now.
@@ -1391,12 +1399,8 @@ func _build_surface() -> void:
 	_food_smell_renderer.tile_render_size = _tile_size
 	_food_smell_renderer.set_look({"smell_colour": food_smell_colour, "sweet_colour": sweet_smell_colour, "meat_colour": meat_smell_colour})
 	layer.add_child(_food_smell_renderer)
-	_worm_smell_renderer = WormSmellRenderer.new()
-	_worm_smell_renderer.scene_sim = surface
-	_worm_smell_renderer.driver = _driver
-	_worm_smell_renderer.tile_render_size = _tile_size
-	_worm_smell_renderer.set_look({"smell_colour": worm_scent_colour})
-	layer.add_child(_worm_smell_renderer)
+	_worm_smell_renderer = _add_worm_smell(layer, surface)
+	var their_worm_smell := _add_worm_smell(layer, _driver.rivals().world.surface) if _driver.rivals() != null else null
 	_wind_renderer = WindRenderer.new()
 	_wind_renderer.driver = _driver
 	_wind_renderer.scene_sim = surface
@@ -1444,6 +1448,11 @@ func _build_surface() -> void:
 	_fall_renderer.tile_render_size = _tile_size
 	_add_brood(layer, surface).fall_renderer = _fall_renderer
 	_worm_smell_renderer.worm_renderer = _add_worm(layer, surface)
+	if their_worm_smell != null:
+		# There is only one worm on this land, and it may be with the others now.
+		_their_worm_renderer = _add_worm(layer, _driver.rivals().world.surface, _driver.rivals().world)
+		their_worm_smell.worm_renderer = _their_worm_renderer
+		_worm_renderers[surface.id] = _worm_smell_renderer.worm_renderer
 	layer.add_child(_stem_over_worm)
 	_ant_renderers[surface.id] = _add_ants(layer, surface)
 	_ant_renderers[surface.id].shows = AntRenderer.Shows.ON_GROUND
@@ -1471,7 +1480,8 @@ func _build_surface() -> void:
 	_night_renderer.driver = _driver
 	_night_renderer.tile_render_size = _tile_size
 	_night_renderer.colour = night_colour
-	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _buried_smell_renderer, _worm_smell_renderer]
+	_night_renderer.scents = [_scent_overlays[-1], _alarm_overlays[-1], _worm_scent_overlays[-1], _glow_renderer, _food_smell_renderer, _buried_smell_renderer]
+	_night_renderer.scents.append_array(_worm_smells)
 	layer.add_child(_night_renderer)
 	for shown: CanvasItem in layer.get_children():
 		shown.draw.connect(_clip_again.bind(shown))
@@ -1561,6 +1571,16 @@ func _add_worm_scent(layer: Node2D, scene_sim: SceneSim) -> ScentOverlay:
 	layer.add_child(overlay)
 	_worm_scent_overlays.append(overlay)
 	return overlay
+
+
+func _add_worm_smell(layer: Node2D, surface: SurfaceSim) -> WormSmellRenderer:
+	var renderer := WormSmellRenderer.new()
+	renderer.scene_sim = surface
+	renderer.tile_render_size = _tile_size
+	renderer.set_look({"smell_colour": worm_scent_colour})
+	layer.add_child(renderer)
+	_worm_smells.append(renderer)
+	return renderer
 
 
 func _add_worm(layer: Node2D, scene_sim: SceneSim, world: World = null) -> WormRenderer:
@@ -1702,7 +1722,8 @@ func _use_tuning(tuning: Dictionary) -> void:
 	for overlay in _worm_scent_overlays:
 		overlay.wisp_opacity = float(presentation["worm_scent_opacity"])
 		overlay.plain_opacity = float(presentation["scent_heatmap_opacity"])
-	_worm_smell_renderer.opacity = float(presentation["worm_scent_opacity"])
+	for smell in _worm_smells:
+		smell.opacity = float(presentation["worm_scent_opacity"])
 	_glow_renderer.brightness = float(presentation["entrance_glow_scale"])
 	_food_smell_renderer.opacity = float(presentation["food_smell_opacity"])
 	_buried_smell_renderer.opacity = _food_smell_renderer.opacity

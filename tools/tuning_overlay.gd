@@ -663,6 +663,14 @@ const SLIDERS := {
 			["rivals", "tugs_to_free", 1.0, 30.0, 1.0, ""],
 			["rivals", "dazed_for", 0.0, 10.0, 0.5, " s"],
 		],
+		"one worm": [
+			["rivals", "worms_sooner", 0.1, 2.0, 0.1, "x"],
+			["rivals", "trails_smell", 0.0, 0.2, 0.01, ""],
+		],
+		"settling": [
+			["rivals", "settles_in", 10.0, 1200.0, 10.0, " s"],
+			["rivals", "settles_without_seasons", 60.0, 3600.0, 60.0, " s"],
+		],
 	},
 }
 

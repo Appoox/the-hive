@@ -9,7 +9,6 @@ extends FoodSmellRenderer
 
 # Set by the owning view before this enters the tree: it knows where the worm is drawn.
 var worm_renderer: WormRenderer
-var driver: WorldDriver
 
 
 # From the same places along its body as in the sim.
@@ -24,7 +23,7 @@ func _origins() -> Array[Vector4]:
 
 
 func _reach() -> float:
-	return driver.home.raids().smell_reach()
+	return worm_renderer.world.raids().smell_reach()
 
 
 # Upwind nobody smells it.

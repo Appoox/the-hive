@@ -321,8 +321,8 @@ func _foe_of(ant: Ant, strangers: Array[Ant]) -> Ant:
 func _take_away_dead(own: World, which: int) -> void:
 	var are_inside := own.nest.is_disturbed
 	for ant: Ant in (own.surface.ants + own.nest.ants if are_inside else own.surface.ants).filter(func(one: Ant) -> bool: return one.health <= 0.0):
-		lost[which] += 1
-		own.kill(ant)
+		lost[which] += 0 if ant.was_eaten else 1
+		own.kill(ant, ant.was_eaten)
 
 
 # --- In a nest ----------------------------------------------------------------------------------------
@@ -364,7 +364,7 @@ static func is_in_sight(one: Ant, other: Ant, terrain: Terrain) -> bool:
 	return from.distance_to(to) < 0.05 or Surface.first_hit(terrain, from, from.direction_to(to), from.distance_to(to)).is_empty()
 
 
-# Whoever lives there and smells a stranger goes for it, and calls the others who are near. With its jaws full an ant has other things to do.
+# Whoever lives there and smells a stranger goes for it, and calls the others who are near. With its jaws full an ant has other things to do, and so has one that is after the worm.
 func _look_around_inside(ant: Ant, host: World) -> void:
 	if not _is_free(ant):
 		return
@@ -382,7 +382,7 @@ func _look_around_inside(ant: Ant, host: World) -> void:
 
 
 static func _is_free(ant: Ant) -> bool:
-	return ant.carried == Ant.Carried.NOTHING and (ant.state <= Ant.State.DIGGING or ant.state == Ant.State.HAULING_SPOIL or ant.state == Ant.State.ATTACKING)
+	return ant.carried == Ant.Carried.NOTHING and (ant.state <= Ant.State.DIGGING or ant.state == Ant.State.HAULING_SPOIL)
 
 
 # After the stranger, along whatever leads there, until it has hold of it. It gives up if that has got too far away.
