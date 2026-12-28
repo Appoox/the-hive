@@ -306,6 +306,9 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.10.12, with a second nest | 21 and 19 | 21 and 21 |
 | 0.10.13, with a second nest | 25 and 15 | 28 and 17 |
 | 0.11.1, with a second nest | 25 and 19 | 27 and 23 |
+| 0.11.3, with a second nest | 26 and 14 | 25 and 14, in 0.11.4 |
+
+With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, and go on as well. No rivals come to a colony that was begun without them.
 
 ## The app
 
