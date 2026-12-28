@@ -6,6 +6,9 @@
 class_name Visits
 extends RefCounted
 
+# How many larvae, crumbs and pieces of meat ants of the first and of the second colony have carried off from the other so far.
+var taken := PackedInt32Array([0, 0])
+
 
 # Everybody of `guests` who is just walking down a hole of `host` comes in, whoever has got to a hole on the inside goes out, and those that have died are taken away. `which` of the two colonies `guests` are, for
 # counting them.
@@ -15,6 +18,7 @@ func update(guests: World, host: World, which: int, brawl: Brawl) -> void:
 			_let_in(ant, guests, host)
 	for ant in host.leaving:
 		if ant.is_abroad and ant.health > 0.0:
+			taken[which] += 1 if ant.carried in [Ant.Carried.LARVA, Ant.Carried.FOOD, Ant.Carried.MEAT] else 0
 			_let_out(ant, guests, host)
 	host.leaving.clear()
 	for ant: Ant in host.nest.visitors.duplicate():
@@ -24,7 +28,7 @@ func update(guests: World, host: World, which: int, brawl: Brawl) -> void:
 
 
 func _wants_in(ant: Ant) -> bool:
-	return ant.is_steered and ant.altitude <= 0.0 and ant.plant_id < 0 and ant.caste <= Ant.Caste.SOLDIER and ant.insect_id < 0
+	return (ant.is_steered or ant.wants_in) and ant.altitude <= 0.0 and ant.plant_id < 0 and ant.caste <= Ant.Caste.SOLDIER and ant.insect_id < 0
 
 
 func _let_in(ant: Ant, guests: World, host: World) -> void:
@@ -35,6 +39,7 @@ func _let_in(ant: Ant, guests: World, host: World) -> void:
 	ant.left_by = ant.entrance_id
 	ant.entrance_id = entrance.id
 	ant.is_abroad = true
+	ant.wants_in = false
 	ant.scene_id = SceneSim.SceneId.NEST
 	entrance.passages += 1
 	host.movement().place(ant, host.nest.terrain, host.nest.rim_toward(entrance, ant.position.x - entrance.place.x))

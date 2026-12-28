@@ -644,13 +644,13 @@ const SLIDERS := {
 		"meeting": [
 			["rivals", "smelled_from", 0.5, 6.0, 0.1, " tiles"],
 			["rivals", "calls_from", 1.0, 20.0, 1.0, " tiles"],
-			["rivals", "keeps_off", 0.0, 40.0, 1.0, " tiles"],
 		],
 		"daring": [
 			["rivals", "brawls_from", 0.0, 3.0, 0.1, ""],
 			["rivals", "soldier_counts", 0.5, 8.0, 0.5, "x"],
 			["rivals", "bolder_at_home", 0.5, 4.0, 0.1, "x"],
 			["rivals", "runs_below", 0.0, 1.0, 0.05, ""],
+			["rivals", "dares_inside", 0.2, 5.0, 0.1, "x"],
 		],
 		"biting": [
 			["rivals", "worker_bite", 0.5, 20.0, 0.5, " a second"],
@@ -662,6 +662,41 @@ const SLIDERS := {
 			["rivals", "held_speed", 0.05, 1.0, 0.05, "x"],
 			["rivals", "tugs_to_free", 1.0, 30.0, 1.0, ""],
 			["rivals", "dazed_for", 0.0, 10.0, 0.5, " s"],
+		],
+		"border": [
+			["border", "goes_back_in", 20.0, 2000.0, 20.0, " s"],
+			["border", "footprints", 0.0, 0.05, 0.001, ""],
+			["border", "won", 0.0, 2.0, 0.05, ""],
+			["border", "won_reach", 2.0, 60.0, 1.0, " tiles"],
+		],
+		"their ground": [
+			["border", "turns_from", 0.0, 1.0, 0.05, ""],
+			["border", "leaves_trail_from", 0.0, 1.0, 0.05, ""],
+		],
+		"their raids": [
+			["raiding", "from_day", 0.0, 12.0, 1.0, ""],
+			["raiding", "raids_from", 0.5, 5.0, 0.1, "x"],
+			["raiding", "raid_share", 0.1, 1.0, 0.05, "x"],
+			["raiding", "gathers_for", 10.0, 300.0, 5.0, " s"],
+			["raiding", "stays_for", 10.0, 300.0, 5.0, " s"],
+		],
+		"their scout": [
+			["raiding", "counts_for", 5.0, 120.0, 5.0, " s"],
+			["raiding", "counts_as", 1.0, 15.0, 0.5, "x"],
+			["raiding", "soldier_seen_as", 1.0, 6.0, 0.5, "x"],
+			["raiding", "seen_from", 0.5, 10.0, 0.5, " tiles"],
+			["raiding", "scared_after", 1.0, 10.0, 1.0, "x"],
+		],
+		"what for": [
+			["raiding", "if_nothing_lacks", 0.5, 4.0, 0.05, "x"],
+			["raiding", "at_moment", 0.2, 1.5, 0.05, "x"],
+			["raiding", "for_revenge", 0.2, 1.5, 0.05, "x"],
+			["raiding", "food_low", 0.0, 6.0, 0.25, ""],
+			["raiding", "brood_low", 0.0, 1.0, 0.05, ""],
+		],
+		"your hole": [
+			["raiding", "fills_from", 0.0, 5.0, 0.1, "x"],
+			["raiding", "fills_chance", 0.0, 1.0, 0.05, ""],
 		],
 		"in a row": [
 			["leading", "touch_reach", 0.5, 4.0, 0.1, " tiles"],

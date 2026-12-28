@@ -42,6 +42,9 @@ var send_rain := false
 var send_season := false
 # And for a young queen who waits on the hill for the player (Swarming).
 var send_queen := false
+# And for the scout of the rivals, or a raid whatever she has seen (Raiding).
+var send_scout := false
+var send_raid := false
 # Whether the player has let go of the ant altogether, as when watching the whole
 # colony. Then it lives as any other does, and the rest of this means nothing. A thumb
 # that is merely not on the screen is something else: the ant stands still and waits.

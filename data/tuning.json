@@ -441,7 +441,7 @@
     "leaves_from": 0.8
   },
   "rivals": {
-    "_comment": "Another colony on the same land (DESIGN.md §15.10), and how its ants and yours fight. The land is land_wider times as wide then, and its nest is distance tiles from yours. What it brings home is worth yields_least to yields_most times as much to it, by chance: that decides how fast it grows. An ant smells that another one is a stranger from smelled_from tiles, and calls whoever is within calls_from. A worker hurts by worker_bite in a second and a soldier by soldier_bite, and an ant can take combat.soldier_health. One attacks if there are brawls_from friends for every stranger: a soldier counts for soldier_counts workers, and at home one is bolder_at_home times as bold, and far from it that much shyer. Below runs_below of all it can take it runs from a stronger lot, and it gets over all of it in heals_in seconds. An ant that is held goes at held_speed of its speed, or at a share of that if several hold it. It takes tugs_to_free tugs to get rid of one, which does nothing for dazed_for seconds then. A thumb that is rubbed to and fro makes about eight in a second. Workers turn round keeps_off tiles from the nest of the others. A queen can take queen_lasts: one soldier needs 15 seconds for that. ONE WORM visits both nests. It comes out of the ground somewhere on the edge and goes to the one that it smells more from there: that goes by the ants, with trails_smell for every unit of forage scent outside, and by how far away it is. As it has two nests to go to it is due after worms_sooner of the time that worm.spawn_interval says. OTHERS SETTLE THERE when the queen is dead: a young queen lands at the beginning of the next summer, and settles_in seconds later her first workers come out (see settlers_start). In a game without seasons that is settles_without_seasons seconds after the old queen has died. FILLING THEIR HOLE: an ant that scrapes the earth around the hole of the others down into it needs fill_time seconds until it is closed. A square tile of earth that it brings is fill_by_tile of that. What does not close it is gone after fill_slides_in seconds. Workers dig fill_holds times as long there as at a tunnel that has been closed from inside.",
+    "_comment": "Another colony on the same land (DESIGN.md §15.10), and how its ants and yours fight. The land is land_wider times as wide then, and its nest is distance tiles from yours. What it brings home is worth yields_least to yields_most times as much to it, by chance: that decides how fast it grows. An ant smells that another one is a stranger from smelled_from tiles, and calls whoever is within calls_from. A worker hurts by worker_bite in a second and a soldier by soldier_bite, and an ant can take combat.soldier_health. One attacks if there are brawls_from friends for every stranger: a soldier counts for soldier_counts workers, and at home one is bolder_at_home times as bold, and far from it that much shyer. Below runs_below of all it can take it runs from a stronger lot, and it gets over all of it in heals_in seconds. An ant that is held goes at held_speed of its speed, or at a share of that if several hold it. It takes tugs_to_free tugs to get rid of one, which does nothing for dazed_for seconds then. A thumb that is rubbed to and fro makes about eight in a second. A queen can take queen_lasts: one soldier needs 67 seconds for that, and seven need ten. In a nest whoever lives there only goes for strangers that are no stronger than dares_inside times those who are near, and runs from more. ONE WORM visits both nests. It comes out of the ground somewhere on the edge and goes to the one that it smells more from there: that goes by the ants, with trails_smell for every unit of forage scent outside, and by how far away it is. As it has two nests to go to it is due after worms_sooner of the time that worm.spawn_interval says. OTHERS SETTLE THERE when the queen is dead: a young queen lands at the beginning of the next summer, and settles_in seconds later her first workers come out (see settlers_start). In a game without seasons that is settles_without_seasons seconds after the old queen has died. FILLING THEIR HOLE: an ant that scrapes the earth around the hole of the others down into it needs fill_time seconds until it is closed. A square tile of earth that it brings is fill_by_tile of that. What does not close it is gone after fill_slides_in seconds. Workers dig fill_holds times as long there as at a tunnel that has been closed from inside.",
     "land_wider": 1.5,
     "distance": 78.0,
     "yields_least": 0.6,
@@ -458,8 +458,8 @@
     "held_speed": 0.3,
     "tugs_to_free": 6.0,
     "dazed_for": 1.5,
-    "keeps_off": 12.0,
-    "queen_lasts": 90.0,
+    "queen_lasts": 400.0,
+    "dares_inside": 1.3,
     "worms_sooner": 0.6,
     "trails_smell": 0.02,
     "settles_in": 180.0,
@@ -508,6 +508,35 @@
     "settled_food": 15.0,
     "settled_meat": 18.0,
     "settled_brood": 6
+  },
+  "border": {
+    "_comment": "Whose ground it is outside (DESIGN.md \u00a79.2): 1 is all yours, -1 all theirs. If nobody does anything about it, it belongs to whoever lives nearer after goes_back_in seconds. An ant makes the ground that it walks on its own by footprints a second, and when one gives way in a fight the ground around becomes the others' by won, less and less up to won_reach tiles away. A worker that looks for food turns round where the ground is theirs by turns_from, and one that follows a trail by leaves_trail_from.",
+    "goes_back_in": 400.0,
+    "footprints": 0.004,
+    "won": 0.5,
+    "won_reach": 14.0,
+    "turns_from": 0.35,
+    "leaves_trail_from": 0.7
+  },
+  "raiding": {
+    "_comment": "How the rivals come to you (DESIGN.md \u00a79.2), from the day from_day on: 0 is the first. Once a day a scout of theirs walks about on your hill for counts_for seconds. For each ant of yours that she meets there she reckons with counts_as, and a soldier counts for soldier_seen_as of them. She keeps out of their way, and comes back when they have chased her, until that has happened scared_after times or she has been bitten. If she gets home, and they have raids_from times as many ants as that or more, they come: raid_share of them, after they have gathered on their hill for gathers_for seconds. If they have all they need raids_from is if_nothing_lacks times as much, for_revenge times if you have robbed them, and at_moment times while you are weak. They are hungry below food_low crumbs for each of them, and want larvae below brood_low of them for each. In your nest they stay stays_for seconds at most. An ant of yours sees the scout from seen_from tiles, and a raid from twice as far. On a morning one of them fills your hole with earth with a chance of fills_chance, if they have fills_from times as many ants as you.",
+    "from_day": 1,
+    "raids_from": 1.3,
+    "raid_share": 0.5,
+    "counts_for": 20.0,
+    "counts_as": 5.5,
+    "soldier_seen_as": 2.0,
+    "scared_after": 3,
+    "gathers_for": 75.0,
+    "stays_for": 75.0,
+    "if_nothing_lacks": 1.5,
+    "at_moment": 0.85,
+    "for_revenge": 0.75,
+    "food_low": 0.5,
+    "brood_low": 0.2,
+    "seen_from": 3.0,
+    "fills_from": 1.2,
+    "fills_chance": 0.4
   },
   "settlers_start": {
     "_comment": "What a young queen has who settles on your land after the queen of the rivals has died, by the time her first workers come out (DESIGN.md \u00a79.2). Like small_start these values take the place of those in the sections of the same name.",

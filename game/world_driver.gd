@@ -55,6 +55,8 @@ var _is_worm_due := false
 var _is_rain_due := false
 var _is_season_due := false
 var _is_queen_due := false
+var _is_scout_due := false
+var _is_raid_due := false
 # Whether the button with the wings has been tapped since then (WingsButton).
 var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
@@ -218,6 +220,14 @@ func send_queen() -> void:
 	_is_queen_due = true
 
 
+func send_scout() -> void:
+	_is_scout_due = true
+
+
+func send_raid() -> void:
+	_is_raid_due = true
+
+
 # What the ant is told on the next tick: what the thumb says, and the buttons. Always a new
 # one, so that each stays a record of what the ant was told.
 func _next_input() -> TickInput:
@@ -236,6 +246,8 @@ func _next_input() -> TickInput:
 	next.send_rain = _is_rain_due
 	next.send_season = _is_season_due
 	next.send_queen = _is_queen_due
+	next.send_scout = _is_scout_due
+	next.send_raid = _is_raid_due
 	next.fly = _is_flight_due
 	_has_acted = false
 	_is_alarm_due = false
@@ -244,6 +256,8 @@ func _next_input() -> TickInput:
 	_is_rain_due = false
 	_is_season_due = false
 	_is_queen_due = false
+	_is_scout_due = false
+	_is_raid_due = false
 	_is_flight_due = false
 	return next
 

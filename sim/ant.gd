@@ -47,6 +47,7 @@ enum State {
 	BRAWLING,  # At a stranger of another colony, or running from one (Brawl).
 	WALLING,  # Bringing earth to where something is being built or filled up (Walling).
 	FOLLOWING,  # Walking behind another ant, with others (Leading).
+	ERRAND,  # On her way to the other colony on this land to count, to fill its hole or to lead others there (Raiding).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -219,6 +220,8 @@ var goes_into := -1
 var left_by := 0
 # Whether the worm of the others has swallowed it, so that nothing is left of it.
 var was_eaten := false
+# Whether it goes in if it comes to a hole of the others.
+var wants_in := false
 # Whether the player takes others along now, as long as the button is held (Leading).
 var is_calling := false
 # What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.

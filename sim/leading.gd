@@ -12,12 +12,17 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["touch_reach", "gap", "catches_up", "grabs_from", "fights_from"]
 const ZERO_OR_MORE: Array[String] = ["leaves_from"]
 # What WorldState leaves out: it is worked out again at once.
-const NOT_KEPT: Array[String] = ["_way", "_way_changes", "_until_way", "_foes_way"]
+const NOT_KEPT: Array[String] = ["_way", "_way_changes", "_until_way"]
 # How often the way to the one in front is worked out again, in seconds, and how far that has to have got for it, in tiles.
 const WAY_EVERY := 0.3
 const MOVED := 0.35
 # One that has fallen behind by so many gaps hurries.
 const BEHIND := 2.0
+# When the one in front has stood still for so long, in seconds, the others gather around it. It stands still if it moves less than this in a tick, in tiles.
+const GATHERS_AFTER := 1.2
+const STILL := 0.02
+# When the one in front is gone they wait so long for another one before they go home, in seconds.
+const WAITS_FOR_NEXT := 0.5
 
 # From how close the button gets at an ant, how far apart two of the row walk, both in tiles, and how much faster than usual one goes that has fallen behind.
 var touch_reach := 0.0
@@ -44,7 +49,9 @@ var _way: DistanceField
 var _way_changes := -1
 var _way_to := Vector2.INF
 var _until_way := 0.0
-var _foes_way: DistanceField
+var _stands_for := 0.0
+var _without_one_for := 0.0
+var _stood_at := Vector2.INF
 
 
 static func from_dict(own: Dictionary) -> Leading:
@@ -150,8 +157,11 @@ func update(world: World, dt: float) -> void:
 		return
 	var leader := find_leader(world)
 	if leader == null:
-		disband(world)
+		_without_one_for += dt
+		if _without_one_for > WAITS_FOR_NEXT:
+			disband(world)
 		return
+	_without_one_for = 0.0
 	if leader.is_abroad:
 		has_been_there = true
 		went_in_by = leader.entrance_id
@@ -171,6 +181,8 @@ func update(world: World, dt: float) -> void:
 		elif not ant.is_abroad and (ant.carried != Ant.Carried.NOTHING or ant.hunger() >= leaves_from):
 			_let_go(ant, world)
 	_look_for_way(leader, world.nest if not leader.is_abroad else null, world.movement(), dt)
+	_stands_for = _stands_for + dt if leader.position.distance_to(_stood_at) < STILL else 0.0
+	_stood_at = leader.position
 	var before := leader
 	for ant: Ant in row.duplicate():
 		if ant.state != Ant.State.FOLLOWING or ant.is_abroad:
@@ -262,7 +274,12 @@ func _go_outside(ant: Ant, leader: Ant, before: Ant, world: World, dt: float) ->
 	var surface := world.surface
 	var goal := before.position
 	var keeps := gap
-	if leader.is_abroad:
+	if leader.scene_id == SceneSim.SceneId.SURFACE and _stands_for > GATHERS_AFTER:
+		# It waits. So they come together around it, each in a place of its own.
+		var place := row.find(ant)
+		goal = leader.position + Vector2.from_angle(place * 2.4 + leader.bearing + PI) * gap * (1.0 + 0.55 * sqrt(place))
+		keeps = 0.2
+	elif leader.is_abroad:
 		goal = surface.others_entrances[went_in_by].place if went_in_by < surface.others_entrances.size() else ant.position
 		keeps = 0.0
 	elif leader.scene_id == SceneSim.SceneId.NEST:
@@ -301,15 +318,14 @@ func goes_in(ant: Ant, world: World) -> bool:
 func go_on_abroad(guests: World, host: World, brawl: Brawl, dt: float) -> void:
 	var nest := host.nest
 	if nest.visitors.is_empty():
-		_foes_way = null
 		return
 	var leader := find_leader(guests)
 	if leader != null and leader.is_abroad and not row.is_empty():
 		_look_for_way(leader, nest, host.movement(), dt)
 	for ant: Ant in nest.visitors.duplicate():
-		if ant.is_steered or ant.health <= 0.0 or ant.was_held or ant.dazed_left > 0.0:
+		if ant.is_steered or ant.health <= 0.0 or ant.was_held or ant.dazed_left > 0.0 or ant.state == Ant.State.ERRAND:
 			continue
-		if ant.carried != Ant.Carried.NOTHING or leader == null or not leader.is_abroad or not ant in row or ant.hunger() >= leaves_from:
+		if ant.carried != Ant.Carried.NOTHING or leader == null or not leader.is_abroad or not ant in row or ant.hunger() >= leaves_from or brawl.is_badly_hurt(ant, guests):
 			_get_out(ant, host, dt)
 		elif ant.is_biting:
 			host.movement().amble(ant, nest.terrain, 0.0, dt)

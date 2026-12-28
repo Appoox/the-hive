@@ -270,3 +270,10 @@ func test_what_goes_for_those_who_live_there_goes_for_a_visitor_too():
 	ant.busy_left = 0.5
 	_tick(1.0)
 	assert_eq(ant.busy_left, 0.0, "and is done with what it was doing")
+
+
+func test_a_queen_gets_over_her_wounds():
+	theirs.nest.queen.health = 0.4
+	for i in range(20 * 30):
+		kin.tick(TickInput.away())
+	assert_almost_eq(theirs.nest.queen.health, 0.4 + 30.0 / kin.rivals.brawl.heals_in, 0.02)

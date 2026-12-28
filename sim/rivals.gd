@@ -12,8 +12,8 @@ extends RefCounted
 
 # The keys this class reads from the "rivals" section of data/tuning.json.
 const ABOVE_ZERO: Array[String] = ["land_wider", "distance", "yields_least", "yields_most", "smelled_from", "calls_from", "worker_bite", "soldier_bite", "soldier_counts", "bolder_at_home", "heals_in",
-	"held_speed", "tugs_to_free", "queen_lasts", "worms_sooner", "settles_in", "settles_without_seasons", "fill_time", "fill_slides_in", "fill_holds"]
-const ZERO_OR_MORE: Array[String] = ["keeps_off", "runs_below", "brawls_from", "dazed_for", "trails_smell", "fill_by_tile"]
+	"held_speed", "tugs_to_free", "queen_lasts", "dares_inside", "worms_sooner", "settles_in", "settles_without_seasons", "fill_time", "fill_slides_in", "fill_holds"]
+const ZERO_OR_MORE: Array[String] = ["runs_below", "brawls_from", "dazed_for", "trails_smell", "fill_by_tile"]
 # Their seed comes from that of your colony, by this.
 const NEXT_SEED := 313_007
 # What there is more of on wider land: the section, the key, and whether it is a whole number.
@@ -41,6 +41,8 @@ var world: World
 var brawl := Brawl.new()
 var visits := Visits.new()
 var plugging := Plugging.new()
+var raiding := Raiding.new()
+var border := Border.new()
 # How well they do: 0 is the weakest that a rival colony can be, and 1 the strongest. What they bring home is worth more or less to them by that.
 var luck := 0.5
 var yields_least := 1.0
@@ -95,7 +97,7 @@ static func widened(tuning: Dictionary) -> Dictionary:
 # They settle on the land of `host`, on the same day and with as many ants. `tuning` is that of the host. Null if anything is wrong with it: that has been reported.
 static func settle(host: World, tuning: Dictionary, is_small := false) -> Rivals:
 	var own: Dictionary = tuning.get("rivals", {})
-	if own.is_empty() or not is_tuning_valid(own):
+	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Border.is_tuning_valid(tuning.get("border", {})):
 		return null
 	var chance := Rng.new(host.world_seed + NEXT_SEED)
 	var rivals := Rivals.new()
@@ -133,7 +135,7 @@ func is_player_there(yours: World) -> bool:
 # Takes new values between ticks, for both (Kin). Returns whether they were taken.
 func retune(tuning: Dictionary) -> bool:
 	var own: Dictionary = tuning.get("rivals", {})
-	if own.is_empty() or not is_tuning_valid(own) or not world.retune(_tuning_of(tuning, world.world_seed - NEXT_SEED)):
+	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Border.is_tuning_valid(tuning.get("border", {})) or not world.retune(_tuning_of(tuning, world.world_seed - NEXT_SEED)):
 		return false
 	_tuning = tuning
 	_take(own)
@@ -145,6 +147,9 @@ func retune(tuning: Dictionary) -> bool:
 func _take(own: Dictionary) -> void:
 	brawl.take(own)
 	plugging.take(own)
+	raiding.retune(_tuning.get("raiding", {}))
+	border.retune(_tuning.get("border", {}))
+	brawl.border = border
 	yields_least = float(own["yields_least"])
 	yields_most = float(own["yields_most"])
 	trails_smell = float(own["trails_smell"])
@@ -188,11 +193,15 @@ func tick(yours: World, input: TickInput) -> void:
 		yours.possessed_id = world.possessed_id  # The player may go on as another one that has come along.
 	visits.update(yours, world, 0, brawl)
 	visits.update(world, yours, 1, brawl)
+	border.update(yours, world, world.tick_seconds)
 	brawl.update(yours, world, world.tick_seconds)
 	yours.leading().go_on_abroad(yours, world, brawl, world.tick_seconds)
 	world.leading().go_on_abroad(world, yours, brawl, world.tick_seconds)
 	plugging.update(yours, world.tick_seconds)
 	plugging.update(world, world.tick_seconds)
+	if input.send_scout or input.send_raid:
+		raiding.hurry(world, input.send_raid)
+	raiding.update(yours, world, plugging, visits.taken[0], _chance, world.tick_seconds)
 	_lead_worm(yours)
 	_look_for_settlers(yours)
 
@@ -271,6 +280,7 @@ func _settle_anew(yours: World) -> void:
 			if insect.id == ant.insect_id:
 				insect.holders = maxi(insect.holders - 1, 0)
 	world = settlers
+	raiding = Raiding.new()
 	settled_in = -1.0
 	_take(_tuning["rivals"])
 	introduce(yours)

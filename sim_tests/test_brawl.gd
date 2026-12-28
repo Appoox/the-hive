@@ -104,6 +104,7 @@ func test_whoever_is_alone_against_many_runs():
 
 
 func test_one_is_bolder_at_home():
+	kin.tick(TickInput.away())
 	var at_home := _outside(yours, yours.surface.entrances[0].place + Vector2(3.0, 0.0))
 	_outside(theirs, at_home.position + Vector2(1.0, 0.0))
 	_outside(theirs, at_home.position + Vector2(1.0, 0.8))
@@ -262,10 +263,14 @@ func test_nobody_gets_at_one_that_is_up_on_a_plant_or_in_the_air():
 
 
 func test_workers_turn_round_near_the_hill_of_the_others():
-	var a := _outside(yours, theirs.surface.entrances[0].place + Vector2(-8.0, 0.0))
-	a.wanted_bearing = 0.0
-	brawl._keep_off(a, theirs)
-	assert_lt(cos(a.wanted_bearing), 0.0)
+	kin.tick(TickInput.away())
+	var there := theirs.surface.entrances[0].place
+	var home := yours.surface.entrances[0].place
+	var a := _outside(yours, there + (home - there).normalized() * 8.0)
+	a.state = Ant.State.FORAGING
+	a.wanted_bearing = (there - home).angle()
+	brawl._keep_off(a, yours)
+	assert_lt(Vector2.from_angle(a.wanted_bearing).dot(there - home), 0.0)
 
 
 func test_who_is_first_changes_from_tick_to_tick():
