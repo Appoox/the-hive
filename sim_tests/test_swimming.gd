@@ -130,7 +130,7 @@ func test_larvae_float_on_ants_that_hold_on_to_each_other_and_do_not_drown():
 	assert_eq(world.colony.larvae.size(), 6, "nobody has drowned")
 	for larva in larvae:
 		if larva.scene_id == nest.id and not larva.is_carried and larva.afloat:
-			assert_lt(larva.place.y, top + 0.02, "on top")
+			assert_between(larva.place.y, top, top + 0.35, "at the bottom of the raft, half in the water")
 	# Those that nobody has taken off it yet.
 	var afloat := larvae.filter(func(larva: Colony.Larva) -> bool: return larva.afloat)
 	if not afloat.is_empty():
@@ -170,7 +170,7 @@ func test_one_worker_saves_three_larvae():
 		if ant.caste == Ant.Caste.WORKER and ant.id != world.possessed_id:
 			nest.ants.erase(ant)
 	_tick(20.0)
-	assert_eq(world.colony.larvae.size(), 4, "one in its jaws, and three on its back")
+	assert_eq(world.colony.larvae.size(), 4, "one in its jaws, and three below its feet")
 
 
 func test_when_the_water_is_gone_everybody_stands_on_the_ground_again():

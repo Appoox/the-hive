@@ -1,7 +1,8 @@
 # sim/swimming.gd
 # Ants in deep water in the nest (DESIGN.md §10.5). They do not go under: they come up to the top, paddle slowly the way that they were going, and climb out where
-# there is a wall. If larvae are in the same water they hold on to each other instead, and carry those on top, as fire ants do in a flood. As many larvae as they can
-# carry do not drown. The raft drifts to where the way out is, and there others can take the larvae off it. Nobody dies of all this.
+# there is a wall. If larvae are in the same water they make a raft of them instead: larvae float well, so they lie at the bottom, and the ants stand on them and hold
+# them together, as real ants do in a flood. As many larvae as they can hold do not drown. The raft drifts to where the way out is, and there others can take the
+# larvae out of it. Nobody dies of all this.
 class_name Swimming
 extends RefCounted
 
@@ -18,11 +19,12 @@ const AT_WALL := 0.22
 const TO_WALL := 0.35
 # How far above it the player's ant can take hold of a ceiling, in tiles.
 const REACHES_UP := 0.7
-# On a raft each ant takes up so much room, and each larva, in tiles, and larvae lie so high above the water. It drifts at this share of the speed of an ant that
-# paddles.
+# On a raft each ant takes up so much room, and each larva, in tiles. A larva is so thick, from one that has just hatched to a grown one, and lies so deep in the
+# water, as a share of that. It drifts at this share of the speed of an ant that paddles.
 const ANT_ROOM := 0.5
 const LARVA_ROOM := 0.34
-const ON_TOP := 0.14
+const THICK := Vector2(0.2, 0.44)
+const LIES_IN := 0.62
 const DRIFTS := 0.4
 # Water stands no higher than this above anybody, in tiles: more than any chamber is high.
 const HIGHEST := 12.0
@@ -50,8 +52,9 @@ var rises := 1.0
 var paddles := 1.0
 var raft_holds := 0.0
 
-# Where the middle of each raft is, by the place of its water: one for every whole tile that this begins in.
-var _middles: Dictionary[Vector2i, float] = {}
+# Where the middle of each raft is (x), and how high above the water the backs of its larvae are (y), by the place of its water: one for every whole tile that this
+# begins in.
+var _rafts: Dictionary[Vector2i, Vector2] = {}
 var _is_any := false
 
 
@@ -108,7 +111,7 @@ func update(world: World, dt: float) -> void:
 			larva.afloat = false
 			larva.place = nest.floor_below(larva.place)
 	for pool in pools:
-		_carry(pool, dt)
+		_carry(pool, world.colony, dt)
 		for ant in pool.ants:
 			_paddle(ant, pool, world, dt)
 	_lift_queen(nest, dt, is_wet)
@@ -201,12 +204,12 @@ func _better_end(pool: Pool, nest: NestSim) -> float:
 	return -1.0 if away[0] < away[1] else 1.0
 
 
-# The larvae in this water, as far as the ants there can carry them, on top of the raft that they make.
-func _carry(pool: Pool, dt: float) -> void:
+# The larvae in this water, as far as the ants there can hold them, side by side as the bottom of a raft.
+func _carry(pool: Pool, colony: Colony, dt: float) -> void:
 	var carried := mini(floori(pool.ants.size() * raft_holds), pool.larvae.size())
 	var key := Vector2i(floori(pool.from), floori(pool.top))
 	if carried == 0:
-		_middles.erase(key)
+		_rafts.erase(key)
 		for larva in pool.larvae:
 			larva.afloat = false
 		return
@@ -214,12 +217,12 @@ func _carry(pool: Pool, dt: float) -> void:
 	for larva in pool.larvae:
 		middle += larva.place.x / pool.larvae.size()
 	var half := maxf(pool.ants.size() * ANT_ROOM, carried * LARVA_ROOM) / 2.0
-	middle = _middles.get(key, middle)
+	middle = _rafts[key].x if _rafts.has(key) else middle
 	# Once it holds together it drifts to where they can get out.
 	var goal := pool.from + half if pool.better < 0.0 else pool.to - half
 	middle = move_toward(middle, goal, paddles * DRIFTS * dt)
 	middle = clampf(middle, minf(pool.from + half, (pool.from + pool.to) / 2.0), maxf(pool.to - half, (pool.from + pool.to) / 2.0))
-	_middles[key] = middle
+	var backs := 0.0
 	for i in range(pool.larvae.size()):
 		var larva := pool.larvae[i]
 		if i >= carried:
@@ -227,20 +230,28 @@ func _carry(pool: Pool, dt: float) -> void:
 			continue
 		larva.afloat = true
 		larva.bed = -1
-		var place := Vector2(clampf(middle + (i - (carried - 1) / 2.0) * LARVA_ROOM, pool.from + 0.15, pool.to - 0.15), pool.top - ON_TOP)
+		var thick := lerpf(THICK.x, THICK.y, colony.size_share(larva))
+		backs += thick * (1.0 - LIES_IN) / carried
+		var place := Vector2(clampf(middle + (i - (carried - 1) / 2.0) * LARVA_ROOM, pool.from + 0.15, pool.to - 0.15), pool.top + thick * LIES_IN)
 		larva.place = larva.place.move_toward(place, rises * dt)
+	_rafts[key] = Vector2(middle, backs)
 
 
 # One that floats, for a tick: up to the top, and along it.
 func _paddle(ant: Ant, pool: Pool, world: World, dt: float) -> void:
-	var up := clampf(pool.top + LEGS_IN - ant.position.y, -rises * dt, rises * dt)
-	var is_up := absf(pool.top + LEGS_IN - ant.position.y) <= rises * dt * 1.5
+	var key := Vector2i(floori(pool.from), floori(pool.top))
+	var is_raft := _rafts.has(key) and not pool.larvae.is_empty() and not ant.is_steered
+	var middle := _rafts[key].x if is_raft else 0.0
+	# On the backs of the larvae it stands higher, and dry.
+	var is_on_larvae := is_raft and absf(ant.position.x - middle) < pool.larvae.size() * LARVA_ROOM / 2.0 + 0.2
+	var level := pool.top - _rafts[key].y if is_on_larvae else pool.top + LEGS_IN
+	var up := clampf(level - ant.position.y, -rises * dt, rises * dt)
+	var is_up := absf(level - ant.position.y) <= rises * dt * 1.5
 	var goes := 0.0
 	if ant.is_steered:
 		goes = clampf(ant.move_intent.x, -1.0, 1.0)
-	elif not pool.larvae.is_empty() and raft_holds > 0.0 and _middles.has(Vector2i(floori(pool.from), floori(pool.top))):
-		# Each has its place in the raft, side by side in the order of their ids, and holds on to its neighbours.
-		var middle: float = _middles[Vector2i(floori(pool.from), floori(pool.top))]
+	elif is_raft:
+		# Each has its place on the raft, side by side in the order of their ids, and holds on to its neighbours.
 		var place := clampf(middle + (pool.ants.find(ant) - (pool.ants.size() - 1) / 2.0) * ANT_ROOM, pool.from + 0.2, pool.to - 0.2)
 		goes = clampf((place - ant.position.x) * 4.0, -1.0, 1.0) if absf(place - ant.position.x) > 0.04 else 0.0
 	else:

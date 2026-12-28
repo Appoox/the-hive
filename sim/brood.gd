@@ -274,7 +274,7 @@ func _look_out_for_danger(world: World) -> void:
 		return
 	var is_any_wet := false
 	for larva in world.colony.larvae:
-		if larva.is_at_home() and nest.terrain.is_under_water(larva.place):
+		if larva.is_at_home() and is_in_water(larva, nest.terrain):
 			larva.bed = -1
 			is_any_wet = true
 	if not is_any_wet and not nest.is_unfit(nest.floor_below(nest.nursery)):
@@ -339,7 +339,7 @@ func take_drowned(world: World, dt: float) -> Array[Colony.Larva]:
 	if world.weather().drowns_in <= 0.0 or terrain.water == null:
 		return drowned
 	for larva in world.colony.larvae:
-		if terrain.water.count > 0 and larva.is_at_home() and terrain.is_under_water(larva.place):
+		if terrain.water.count > 0 and larva.is_at_home() and not larva.afloat and terrain.is_under_water(larva.place):
 			larva.under_water += dt
 			if larva.under_water >= world.weather().drowns_in:
 				drowned.append(larva)
@@ -348,6 +348,11 @@ func take_drowned(world: World, dt: float) -> Array[Colony.Larva]:
 	for larva in drowned:
 		world.colony.larvae.erase(larva)
 	return drowned
+
+
+# Whether somebody has to fetch a larva out of the water: it lies below it, or ants hold it up in it (Swimming).
+static func is_in_water(larva: Colony.Larva, terrain: Terrain) -> bool:
+	return larva.afloat or terrain.is_under_water(larva.place)
 
 
 # Whether a place is in the nursery.
@@ -436,7 +441,7 @@ func _look_after(world: World) -> void:
 			continue
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
-			var is_drowning := world.nest.terrain.is_under_water(larva.place)
+			var is_drowning := is_in_water(larva, world.nest.terrain)
 			if _is_without_dry_bed and not is_drowning and not is_unsafe:
 				continue  # It lies as well there as anywhere.
 			var is_sent := send_for(larva, world, func(ant: Ant) -> bool:
@@ -459,7 +464,7 @@ static func _those_in_water_first(world: World) -> Array[Colony.Larva]:
 	var terrain := world.nest.terrain
 	if terrain.water == null or terrain.water.count == 0:
 		return world.colony.larvae
-	var is_wet := func(larva: Colony.Larva) -> bool: return larva.scene_id == SceneSim.SceneId.NEST and terrain.is_under_water(larva.place)
+	var is_wet := func(larva: Colony.Larva) -> bool: return larva.scene_id == SceneSim.SceneId.NEST and is_in_water(larva, terrain)
 	return world.colony.larvae.filter(is_wet) + world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return not is_wet.call(larva))
 
 
