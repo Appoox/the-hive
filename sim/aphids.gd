@@ -235,8 +235,8 @@ func retune(aphids_tuning: Dictionary) -> void:
 
 # One tick of `dt` seconds.
 func update(world: World, dt: float, rng: Rng) -> void:
-	if not is_on or world.surface.plants == null:
-		return
+	if not is_on or world.surface.plants == null or world.is_guest:
+		return  # Another colony on the same land leaves aphids alone.
 	var surface := world.surface
 	_until_look -= dt
 	if _until_look <= 0.0:

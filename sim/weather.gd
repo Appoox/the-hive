@@ -151,6 +151,12 @@ func update(world: World, dt: float, rng: Rng) -> void:
 # What it does to the ground outside, once in a while, because that is much to work out.
 func _shape(world: World, dt: float) -> void:
 	var surface := world.surface
+	if world.is_guest:
+		_until_shape -= dt
+		if _until_shape <= 0.0:
+			_until_shape = SHAPES_EVERY
+			_close_old_holes(world)
+		return  # The rest is the same ground for both, and happens only once.
 	if pours() > 0.0:
 		surface.puddle_level = minf(surface.puddle_level + pours() * dt / FILLS_IN, 1.0)
 	elif not world.seasons().is_winter():  # Then they are frozen.
@@ -163,7 +169,7 @@ func _shape(world: World, dt: float) -> void:
 	_until_shape = SHAPES_EVERY
 	_close_old_holes(world)
 	if pours() > 0.0 and washes_off > 0.0:
-		surface.earth.wash(washes_off * pours() * SHAPES_EVERY / rain_lasts, surface.entrances)
+		surface.earth.wash(washes_off * pours() * SHAPES_EVERY / rain_lasts, surface.land.holes)
 		world.report(SimEvent.Type.EARTH_WASHED, surface.id, surface.size / 2.0, -1)
 	elif overgrown_in > 0.0 and world.seasons().growth() > 0.0:
 		surface.earth.grow(SHAPES_EVERY / overgrown_in, _kept_bare(world))
@@ -173,7 +179,7 @@ func _shape(world: World, dt: float) -> void:
 # disappeared patch by patch.
 func _kept_bare(world: World) -> Array[Vector3]:
 	var bare: Array[Vector3] = []
-	for entrance in world.surface.entrances:
+	for entrance in world.surface.land.holes:
 		if not entrance.is_fallen_in and (not entrance.is_worms or entrance.passages >= IN_USE):
 			bare.append(Vector3(entrance.place.x, entrance.place.y, entrance.radius + keeps_bare))
 	return bare

@@ -85,7 +85,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	_free_due += washed_free * world.weather().pours() * dt / maxf(world.weather().rain_lasts, 1.0)
 	while _free_due >= 1.0:
 		_free_due -= 1.0
-		_wash_free(world.surface, rng)
+		if not world.is_guest:
+			_wash_free(world.surface, rng)
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look = goes_every if _send(world) else LOOKS_EVERY

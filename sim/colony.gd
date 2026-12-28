@@ -86,6 +86,8 @@ class Larva:
 
 # The food in the granary. It arrives in crumbs and is one pool from then on.
 var food := 0.0
+# How much of what is brought home there really is, as a share: 1, but for a rival colony, which is as strong as chance has it (Rivals).
+var yields := 1.0
 # The meat in the larders, measured as `food` is: a piece is as much as a crumb. And how much of it a
 # larva needs until it is grown (Foods). Where that is 0 it grows on crumbs.
 var meat := 0.0
@@ -283,8 +285,8 @@ func reckon_eggs_by_hunger(dt: float, ants: Array[Ant], in_reach: float, eggs_pe
 
 
 func store_crumb() -> void:
-	food += _food_per_crumb
-	count_intake(_food_per_crumb)
+	food += _food_per_crumb * yields
+	count_intake(_food_per_crumb * yields)
 
 
 # So much food has come in, whether into a store or in the crop of an ant.

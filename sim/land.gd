@@ -7,10 +7,14 @@ class_name Land
 extends RefCounted
 
 var size := Vector2.ZERO
+# Every hole that there is in it, whoever's it is. No earth stays there.
+var holes: Array[Entrance] = []
 var obstacles: Array[Obstacle] = []
 # For each tile, indexed y * width + x, which of the obstacles is near it, or -1.
 var obstacle_near := PackedInt32Array()
 var obstacle_changes := 0
+# Goes up whenever a roof over any hole has changed.
+var roof_changes := 0
 var twigs := {}
 var earth: EarthField
 var sources: Array[SurfaceSim.FoodSource] = []

@@ -152,6 +152,8 @@ func retune(cutting_tuning: Dictionary) -> void:
 # One tick of `dt` seconds: what has broken off falls over, what lies about wilts, and leaves grow again.
 func update(world: World, dt: float) -> void:
 	var surface := world.surface
+	if world.is_guest:
+		return
 	for fall: Fall in falls.duplicate():
 		_tip_over(fall, world, dt)
 	for snippet in surface.snippets:

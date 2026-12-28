@@ -25,7 +25,7 @@ enum Deed {
 	FOUND_STORE,     # Putting a crumb down in a chamber that has room for a store of its own.
 	FEED_LARVAE,     # Giving a crumb to the hungry larvae around it.
 	CLOSE_GALLERY,   # Closing the hole that thief ants come through.
-	BITE,            # A soldier bites the worm, for as long as the button is held.
+	BITE,            # A soldier bites the worm, and any ant a stranger of another colony (Brawl), for as long as the button is held.
 	DRINK,           # Its fill of something sweet, to give to the others at home.
 	TAKE_MEAT,       # A piece, from an insect, from whatever has died, or from the larder.
 	PUT_DOWN_MEAT,
@@ -108,6 +108,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.LET_GO
 	if ant.caste == Ant.Caste.WINGED:
 		return world.swarming().deed_for(ant, world)
+	if Brawl.stranger_in_reach(ant, world.scenes[ant.scene_id].others) != null:
+		return Deed.BITE
 	if ant.caste == Ant.Caste.SOLDIER:
 		# A soldier carries nothing and closes nothing. It fights, and can pull.
 		if world.aphids().larva_near(ant, world) != null:
@@ -232,8 +234,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 # Closing a tunnel takes a while, so that nobody does it by mistake. While the button is held
 # for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
-	if ant.caste == Ant.Caste.SOLDIER:
-		ant.is_biting = is_held and world.raids().is_in_bite(ant)
+	ant.bites_strangers = is_held and Brawl.stranger_in_reach(ant, world.scenes[ant.scene_id].others) != null
+	ant.is_biting = is_held and (ant.bites_strangers or (ant.caste == Ant.Caste.SOLDIER and world.raids().is_in_bite(ant)))
 	if not is_held:
 		ant.closing_time = 0.0
 		ant.is_pressing = false
@@ -438,6 +440,8 @@ func _insect_to_pull(ant: Ant, world: World) -> Insect:
 	if ant.scene_id != SceneSim.SceneId.SURFACE:
 		return null
 	var insect := world.surface.insect_near(ant.position, take_reach)
+	if insect != null and Foods.is_others(insect, world):
+		return null
 	if insect == null or insect.is_home or insect.holders >= insect.places():
 		return null
 	return insect if insect.holders > 0 or world.foods().is_light_enough(insect) else null

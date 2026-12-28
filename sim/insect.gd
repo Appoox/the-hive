@@ -31,6 +31,8 @@ var is_home := false
 # tiles a second.
 var still_for := 0.0
 var holders := 0
+# Whether those are of the colony that is a guest on this land (Rivals). As long as one colony has it, ants of the other cannot take hold: first they have to drive those away.
+var is_guests := false
 var speed := Vector2.ZERO
 # Round which side of a stone it is being dragged, 1 or -1, or 0 while none is in the way.
 var way_round := 0

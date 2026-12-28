@@ -132,8 +132,8 @@ func _open_one(surface: SurfaceSim, chance: Rng) -> Wound:
 
 # One tick of `dt` seconds.
 func update(world: World, dt: float, rng: Rng) -> void:
-	if not is_on:
-		return
+	if not is_on or world.is_guest:
+		return  # Only one colony on the same land fetches resin.
 	var surface := world.surface
 	if not surface.is_winter:  # In the cold nothing flows.
 		for wound in surface.wounds.duplicate():

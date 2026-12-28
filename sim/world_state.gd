@@ -29,6 +29,8 @@ enum Noted { OBJECT, ARRAY, DICTIONARY, CHANCE }
 static func _classes() -> Dictionary:
 	return {
 		"Kin": [Kin, []],
+		"Rivals": [Rivals, []],
+		"Brawl": [Brawl, []],
 		"World": [World, []],
 		"NestSim": [NestSim, [null]],
 		"SurfaceSim": [SurfaceSim, [SceneSim.SceneId.SURFACE]],

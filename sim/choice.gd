@@ -21,6 +21,7 @@ enum Of {
 	OLD_AGE,
 	HUNGRY_QUEEN,  # Whether she can starve. She lays for what she gets to eat in any case.
 	SECOND_NEST,
+	RIVALS,
 }
 
 # The sections that are missing without it.
@@ -33,6 +34,7 @@ const SECTIONS := {
 	Of.APHIDS: ["aphids"],
 	Of.LEAVES: ["litter"],
 	Of.SECOND_NEST: ["kin"],
+	Of.RIVALS: ["rivals"],
 }
 # And what has another value without it: the section, the key and the value.
 const VALUES := {

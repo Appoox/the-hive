@@ -292,6 +292,8 @@ func _leave_track(ant: Ant) -> void:
 # New snow covers tracks and pits bit by bit, and what lies in the pits as well. When the snow has melted everything that
 # is left comes to light.
 func _cover(world: World, dt: float, lies: bool) -> void:
+	if world.is_guest:
+		return  # What lies under the snow is the same for both.
 	_until_covers -= dt
 	if _until_covers > 0.0:
 		return

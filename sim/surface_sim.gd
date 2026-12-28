@@ -23,7 +23,7 @@ const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 # What the Land keeps for this surface. Until v0.11 a surface had all of it itself, so a colony that was kept then has it here (WorldState).
 const KEPT_BY_LAND: Array[String] = [
 	"size", "obstacles", "earth", "sources", "drops", "snippets", "snippet_changes", "insects", "has_kinds", "wind", "puddles", "_puddles_for",
-	"puddle_level", "puddle_pace", "pace", "is_winter", "pulls", "regrowth", "_wind_goal", "_wind_left", "_obstacle_near", "obstacle_changes", "_twigs",
+	"puddle_level", "puddle_pace", "pace", "is_winter", "pulls", "regrowth", "_wind_goal", "_wind_left", "_obstacle_near", "obstacle_changes", "roof_changes", "_twigs",
 	"wounds", "wounds_opened", "herds", "hunters", "strays", "trunks", "crown", "falls_near", "shade", "leaves_far", "litter", "plants", "fewer"]
 # Food lies at least this far from the edge, in tiles, so that it is never half
 # hidden there.
@@ -50,6 +50,8 @@ const OBSTACLE_TO_ENTRANCE := 7.0
 const OBSTACLE_TO_OPENINGS := 2.5
 # And food keeps this far from them, so that none of it lies underneath.
 const FOOD_TO_OBSTACLE := 1.5
+# Where another colony has its nest nothing to eat lies at first within so many tiles.
+const FOOD_TO_NEW_NEST := 8.0
 # Earth that is dropped on one of them ends up so far beside it.
 const EARTH_TO_OBSTACLE := 0.2
 # How wide the strip is that the wind carries a smell in, where it begins, to either side, in
@@ -141,7 +143,9 @@ var wind: float:
 # How long it takes to push through what lies over a hole (Roof), and how long a tick is, both in seconds. And goes up whenever a roof has changed.
 var pushes_through := 0.0
 var seconds_a_tick := 0.05
-var roof_changes := 0
+var roof_changes: int:
+	get: return land.roof_changes
+	set(to): land.roof_changes = to
 # How long the next empty source has been growing back, in seconds.
 # Hollows in which water stands after a rain: where, and how far each reaches when it is full (z), in tiles. How full
 # they are, from 0 to 1, and how fast one walks through them, as a share (Weather).
@@ -256,7 +260,7 @@ static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance
 		return null
 	var surface := SurfaceSim.new(SceneId.SURFACE)
 	surface.size = Vector2(float(surface_tuning["width_tiles"]), float(surface_tuning["height_tiles"]))
-	surface.nest_at = surface.size / 2.0
+	surface.nest_at = surface.size * Vector2(float(surface_tuning.get("nest_share", 0.5)), 0.5)
 	surface.entrances = nest_entrances
 	surface.earth = EarthField.bare(surface.size, float(surface_tuning["earth_steepness"]))
 	for entrance in nest_entrances:
@@ -268,6 +272,28 @@ static func from_dict(surface_tuning: Dictionary, nest_entrances: Array[Entrance
 	for i in range(int(surface_tuning["food_source_count"])):
 		surface.sources.append(FoodSource.new())
 		surface._grow(surface.sources[i], rng)
+	return surface
+
+
+# A surface for another colony that lives on the same land, with the first entrance of its nest at `place`. Whatever is in the way there makes room. Returns null after
+# push_error if anything is missing or out of range.
+static func on_land_of(host: SurfaceSim, place: Vector2, surface_tuning: Dictionary, nest_entrances: Array[Entrance]) -> SurfaceSim:
+	if not is_tuning_valid(surface_tuning):
+		return null
+	var surface := SurfaceSim.new(SceneId.SURFACE)
+	surface.land = host.land
+	surface.lying = host.lying
+	surface.nest_at = place
+	surface.entrances = nest_entrances
+	host.obstacles = host.obstacles.filter(func(obstacle: Obstacle) -> bool: return obstacle.distance_to(place) >= OBSTACLE_TO_ENTRANCE)
+	host._note_all_tiles()
+	for source: FoodSource in host.sources + host.drops:
+		if source.crumbs > 0 and source.position.distance_to(place) < FOOD_TO_NEW_NEST:
+			source.crumbs = 0  # It comes again somewhere else.
+	for entrance in nest_entrances:
+		surface.put_on_the_ground(entrance)
+	surface._built_with = host._built_with
+	surface._take(surface_tuning)
 	return surface
 
 
@@ -492,7 +518,7 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, dt: f
 			ant.position = ant.position.clamp(Vector2.ZERO, size)
 			continue
 		if ant.is_steered:
-			var strength := minf(ant.move_intent.length(), 1.0) if ant.insect_id < 0 else 0.0
+			var strength := minf(ant.move_intent.length(), 1.0) * ant.held_share if ant.insect_id < 0 else 0.0
 			if strength > 0.0:
 				ant.wanted_bearing = ant.move_intent.angle()
 				movement.walk(ant, strength, dt, self)
@@ -633,7 +659,7 @@ func pour(place: Vector2, amount: float, clay_share := 0.0) -> void:
 	var obstacle := obstacle_near(place)
 	if obstacle != null:
 		place = obstacle.beside(place, EARTH_TO_OBSTACLE)
-	earth.pour(place.clamp(Vector2.ZERO, size), amount, entrances, clay_share)
+	earth.pour(place.clamp(Vector2.ZERO, size), amount, land.holes, clay_share)
 
 
 # Where a hole has opened, or got wider, no earth stays.
@@ -650,6 +676,8 @@ func keep_holes_clear() -> void:
 #
 # A nest that a young queen has founded may lie anywhere, and then something may be in the way of the others.
 func put_on_the_ground(entrance: Entrance) -> void:
+	if not entrance in land.holes:
+		land.holes.append(entrance)
 	if is_wild:
 		entrance.place = NOWHERE
 		return

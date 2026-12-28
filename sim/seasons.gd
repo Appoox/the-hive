@@ -108,7 +108,7 @@ func update(world: World, dt: float) -> void:
 		for season in range(4):
 			pull += share(season) * float(GROWS[season][kind])
 		world.surface.pulls[kind] = pull
-	if is_cold:
+	if is_cold and not world.is_guest:
 		_cover(world, dt)
 
 

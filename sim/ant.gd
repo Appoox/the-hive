@@ -44,6 +44,7 @@ enum State {
 	ROOFING,          # Bringing something for the roof of an entrance, or covering its hole.
 	MOVING_STORE,  # On its way to a heap, to carry a crumb from there to where everything goes (Hoarding).
 	ESCORTING,  # With the queen, who is moving to another chamber (Queen).
+	BRAWLING,  # At a stranger of another colony, or running from one (Brawl).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -199,6 +200,20 @@ var smelled_worm := -1
 var health := 0.0
 var is_daring := false
 var is_biting := false
+
+# The stranger of another colony that it is after or has hold of (Brawl): its id, or -1. How much of its hold it has lost already, from 0 to 1, and for how much longer it does nothing after
+# it has lost all of it, in seconds.
+var foe_id := -1
+var loosened := 0.0
+var dazed_left := 0.0
+# How many strangers have hold of this one, whether one had on the tick before, and how fast it still is with that, as a share. For how much longer it runs from them, in seconds.
+var holders := 0
+var was_held := false
+var held_share := 1.0
+var runs_for := 0.0
+# What the thumb says about that: whether it bites them, and how many tugs it has made that have not counted yet.
+var bites_strangers := false
+var tugs_due := 0
 
 # What it is carrying, which slows it down (Movement).
 var carried := Carried.NOTHING

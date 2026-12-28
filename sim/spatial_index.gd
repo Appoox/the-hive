@@ -69,6 +69,15 @@ static func nearest_of(ants: Array[Ant], place: Vector2, reach: float, fits: Cal
 	return found
 
 
+# All that are no further than `reach` tiles from `place`, in the order in which they come.
+static func all_near(ants: Array[Ant], place: Vector2, reach: float) -> Array[Ant]:
+	var found: Array[Ant] = []
+	for ant in ants:
+		if ant.position.distance_to(place) <= reach:
+			found.append(ant)
+	return found
+
+
 # The ant of this caste nearest to `place`, or null if there is none. Of two just as
 # near, the one that comes first.
 static func nearest(ants: Array[Ant], caste: Ant.Caste, place: Vector2) -> Ant:

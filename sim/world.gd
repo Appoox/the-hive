@@ -28,6 +28,11 @@ const HOLE_IS_THERE := 1.5
 const FIRST_AGES := Vector2(0.05, 0.25)
 # Ants of other colonies have ids from here on down. -1 is nobody.
 const FIRST_STRANGER := -2
+# And those of a colony that lives on the land of this one, from here on up, so that no two ants on it have the same.
+const FIRST_OF_GUESTS := 1_000_000
+
+# How many tugs of the thumb wait at most until they count (Brawl).
+const MOST_TUGS_DUE := 6
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -45,6 +50,8 @@ var scenes: Array[SceneSim] = []
 # The same two by name.
 var nest: NestSim
 var surface: SurfaceSim
+# Whether this colony lives on the land of another World (Rivals). That one lets everything outside grow and wither then, and this one only has its own ants there.
+var is_guest := false
 # The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
 # The colony: its food, its brood and what the queen does.
@@ -119,7 +126,9 @@ var _next_stranger_id := FIRST_STRANGER
 # Returns null after push_error if anything is missing or malformed.
 #
 # `whats_in` is what the player has chosen to be in this game. Without it that is everything.
-static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> World:
+#
+# With a `host` this is another colony on the land of that one, and `lives_at` is where its first entrance is there (Rivals).
+static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, lives_at := Vector2.ZERO) -> World:
 	if whats_in != null:
 		tuning = whats_in.applied_to(tuning)
 	for key in PLACES:
@@ -135,6 +144,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world.tick_seconds = 1.0 / world.tick_hz
 	world.world_seed = int(sim_tuning["default_seed"])
 	world._rng = Rng.new(world.world_seed)
+	world.is_guest = host != null
+	if world.is_guest:
+		world._next_ant_id = FIRST_OF_GUESTS
 
 	# Each of these reports what is wrong with its own part.
 	var terrain_tuning: Dictionary = tuning.get("terrain", {})
@@ -223,16 +235,20 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._tell_how_to_eat()
 	world.nest.queen.reserve = world.nest.queen.lasts
 	world.nest.build_ways(world._movement)
-	world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
+	if world.is_guest:
+		world.surface = SurfaceSim.on_land_of(host.surface, lives_at, tuning.get("surface", {}), world.nest.entrances)
+	else:
+		world.surface = SurfaceSim.from_dict(tuning.get("surface", {}), world.nest.entrances, world._rng)
 	if world.surface == null or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) \
 			or not SurfaceSim.are_trees_valid(tuning.get("trees", {})):
 		return null
 	world._take_trees(tuning)
 	world._take_litter(tuning, true)
 	world._take_plants(tuning)
-	world._paving.strew(world.surface, world.world_seed)
+	if not world.is_guest:
+		world._paving.strew(world.surface, world.world_seed)
+		world._resin.hurt(world.surface, world.world_seed)
 	world._clay.lay_down(world.nest.terrain, world.world_seed)
-	world._resin.hurt(world.surface, world.world_seed)
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
@@ -276,7 +292,8 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 		var ant := world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
 		if ant.life > 0.0:
 			ant.age = ant.life * world._rng.float_between(FIRST_AGES.x, FIRST_AGES.y)
-	world.surface.start_wind(world._rng)
+	if not world.is_guest:
+		world.surface.start_wind(world._rng)
 	world._foods.lay_out(world, world._rng)
 	return world
 
@@ -416,6 +433,9 @@ func _widen_first_chamber(dug: Vector2, floor_y: float, wide: float) -> Vector2:
 # than they would have without the break, because all the ways are fresh.
 func take_up_again() -> void:
 	surface.entrances = nest.entrances
+	for entrance in nest.entrances:
+		if not entrance in surface.land.holes:
+			surface.land.holes.append(entrance)  # From before there was a list of them.
 	if surface.nest_at == Vector2.ZERO:
 		surface.nest_at = surface.size / 2.0  # From when that was the only place for a nest.
 	if _eating == null:
@@ -515,16 +535,18 @@ func tick(input: TickInput) -> void:
 	_roof.update(self, tick_seconds)
 	_clay.update(self, tick_seconds)
 	_resin.update(self, tick_seconds, _rng)
-	for scene in scenes:
-		scene.wither(tick_seconds)
+	nest.wither(tick_seconds)
+	if not is_guest:
+		surface.wither(tick_seconds)
 	for ant in nest.update_ants(_movement, _foraging, _hauling, _digging, tick_seconds, _rng, _events, _closing):
 		_arrive(ant)
-	surface.regrow(tick_seconds * _seasons.growth(), _rng)
-	surface.blow(tick_seconds, _rng)
-	if surface.litter != null:
-		surface.litter.update(self, tick_seconds, _rng)
-	if surface.plants != null:
-		surface.plants.update(self, tick_seconds, _rng)
+	if not is_guest:
+		surface.regrow(tick_seconds * _seasons.growth(), _rng)
+		surface.blow(tick_seconds, _rng)
+		if surface.litter != null:
+			surface.litter.update(self, tick_seconds, _rng)
+		if surface.plants != null:
+			surface.plants.update(self, tick_seconds, _rng)
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
 	_climbing.update(self, tick_seconds, _rng)
@@ -653,7 +675,7 @@ func retune(tuning: Dictionary) -> bool:
 		_paving = Paving.new()
 	var had_stones := _paving.is_on
 	_paving.retune(tuning.get("paving", {}))
-	if not had_stones:
+	if not had_stones and not is_guest:
 		_paving.strew(surface, world_seed)
 	if _clay == null:
 		_clay = Clay.new()
@@ -662,7 +684,8 @@ func retune(tuning: Dictionary) -> bool:
 	if _resin == null:
 		_resin = Resin.new()
 	_resin.retune(tuning.get("resin", {}))
-	_resin.hurt(surface, world_seed)
+	if not is_guest:
+		_resin.hurt(surface, world_seed)
 	if _climbing == null:
 		_climbing = Climbing.new()
 	_climbing.retune(tuning.get("climbing", {}))
@@ -981,6 +1004,7 @@ func _apply_input(input: TickInput) -> void:
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
+	ant.tugs_due = mini(ant.tugs_due + input.tugs, MOST_TUGS_DUE)
 	_cutting.go_round(ant, input.arc)
 	_handling.act(ant, input.act, self)
 	if input.go_on:
@@ -1205,6 +1229,8 @@ func _tell_how_to_eat() -> void:
 
 # Without a section of its own there are no trees in this game. A colony from before there were any gets them.
 func _take_trees(tuning: Dictionary) -> void:
+	if is_guest:
+		return
 	var trees_tuning: Dictionary = tuning.get("trees", {})
 	if trees_tuning.is_empty():
 		surface.trunks.clear()
@@ -1214,6 +1240,8 @@ func _take_trees(tuning: Dictionary) -> void:
 
 # Leaves and sticks, for a new colony or one from before there were any.
 func _take_litter(tuning: Dictionary, is_new: bool) -> void:
+	if is_guest:
+		return
 	var litter_tuning: Dictionary = tuning.get("litter", {})
 	surface.remember_twigs(tuning.get("surface", {}))
 	if is_new:
@@ -1227,7 +1255,9 @@ func _take_litter(tuning: Dictionary, is_new: bool) -> void:
 # Without a section of its own there are none in this game. A colony from before there were any gets the wild ones.
 func _take_plants(tuning: Dictionary) -> void:
 	var plants_tuning: Dictionary = tuning.get("plants", {})
-	if plants_tuning.is_empty():
+	if is_guest:
+		pass  # They are there already.
+	elif plants_tuning.is_empty():
 		surface.plants = null
 	elif surface.plants == null:
 		surface.plants = Plants.from_dict(plants_tuning)
@@ -1407,6 +1437,11 @@ func _possess_another(dead: Ant) -> void:
 		# There are only soldiers left.
 		next = SpatialIndex.nearest(living_ants(), Ant.Caste.SOLDIER, dead.position)
 	possessed_id = next.id if next != null else -1
+
+
+# What another colony on the same land has just done, for whoever shows this one (Kin).
+func pass_on(event: SimEvent) -> void:
+	_events.append(event)
 
 
 func report(type: SimEvent.Type, scene_id: SceneSim.SceneId, position: Vector2, subject_id := -1) -> void:

@@ -48,6 +48,8 @@ func _is_there(of: Choice.Of) -> bool:
 			return world.surface.litter != null and not world.surface.litter.lying.is_empty()
 		Choice.Of.OLD_AGE:
 			return world.living_ants().any(func(ant: Ant) -> bool: return ant.life > 0.0)
+		Choice.Of.RIVALS:
+			return Rivals.widened(world.choice.applied_to(tuning)).has("rivals")
 		Choice.Of.HUNGRY_QUEEN:
 			world.nest.queen.reserve = 0.01
 			_wait(1.0)

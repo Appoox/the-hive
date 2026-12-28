@@ -127,11 +127,12 @@ func retune(foods_tuning: Dictionary) -> void:
 func lay_out(world: World, rng: Rng) -> void:
 	if not is_on:
 		return
-	_mix_kinds(world.surface, rng)
-	for i in range(drop_count):
-		_new_drop(world.surface, rng)
-	for i in range(insect_count):
-		_new_insect(world.surface, rng)
+	if not world.is_guest:
+		_mix_kinds(world.surface, rng)
+		for i in range(drop_count):
+			_new_drop(world.surface, rng)
+		for i in range(insect_count):
+			_new_insect(world.surface, rng)
 	if starting_meat > 0:
 		_store_meat(world, larder_of(world.nest), starting_meat)
 
@@ -145,7 +146,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_mix_kinds(surface, rng)  # A colony from before there were any.
 	if fresh_lasts > 0.0 and world.tick_count % SPOILS_EVERY == 0:
 		_let_spoil(world, dt * SPOILS_EVERY)
-	_bring_new_ones(surface, dt * world.seasons().insects(), rng, world.seasons().year if world.seasons().is_on else 1.5)
+	if not world.is_guest:
+		_bring_new_ones(surface, dt * world.seasons().insects(), rng, world.seasons().year if world.seasons().is_on else 1.5)
 	surface.is_meat_wanted = not has_enough_meat(world.colony)
 	surface.thirsty_below = drink_crumbs * world.colony.food_per_crumb() * THIRSTY
 	for ant in surface.ants:
@@ -247,7 +249,7 @@ func _look_around(ant: Ant, world: World) -> void:
 			or ant.carried != Ant.Carried.NOTHING:
 		return
 	var insect := world.surface.insect_near(ant.position, HOLDS_WITHIN)
-	if insect != null and (insect.is_home or insect.holders > 0 or not has_enough_meat(world.colony)) and take_hold(ant, insect, world.surface):
+	if insect != null and not is_others(insect, world) and (insect.is_home or insect.holders > 0 or not has_enough_meat(world.colony)) and take_hold(ant, insect, world.surface):
 		return
 	if insect == null and ant.stride_left <= 0.0:
 		# One that lies at the entrance nobody can miss.
@@ -305,6 +307,11 @@ func come_home(ant: Ant, colony: Colony) -> void:
 	colony.count_intake(ant.crop)
 
 
+# Whether ants of the other colony on this land have hold of it.
+static func is_others(insect: Insect, world: World) -> bool:
+	return insect.holders > 0 and insect.is_guests != world.is_guest
+
+
 # Takes hold of an insect at the nearest place that is free. Returns whether there is one.
 func take_hold(ant: Ant, insect: Insect, surface: SurfaceSim) -> bool:
 	var taken := PackedInt32Array()
@@ -347,6 +354,9 @@ func is_light_enough(insect: Insect) -> bool:
 # One tick of everybody who has hold of it. The others pull toward the nearest entrance, and the
 # player's ant wherever the thumb points.
 func _drag(insect: Insect, world: World, dt: float) -> void:
+	if is_others(insect, world):
+		return
+	insect.is_guests = world.is_guest
 	var surface := world.surface
 	var home := surface.nearest_entrance(insect.position)
 	var way := (home.place - insect.position).normalized()
@@ -559,8 +569,8 @@ func store_piece(ant: Ant, world: World) -> void:
 
 
 func _store_meat(world: World, larder: NestSim.Store, pieces: int) -> void:
-	larder.food += pieces * world.colony.food_per_crumb()
-	world.colony.meat += pieces * world.colony.food_per_crumb()
+	larder.food += pieces * world.colony.food_per_crumb() * world.colony.yields
+	world.colony.meat += pieces * world.colony.food_per_crumb() * world.colony.yields
 
 
 # Takes a piece out of a larder.

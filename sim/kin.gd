@@ -20,6 +20,9 @@ const NEXT_SEED := 777_001
 const AT_EDGE := 0.7
 const COMES_OUT_AT := 1.6
 
+# What the rivals do outside that whoever is there sees.
+const SEEN_BY_ALL: Array[SimEvent.Type] = [SimEvent.Type.SPOIL_DROPPED, SimEvent.Type.SEED_FELL, SimEvent.Type.CRUMB_DROPPED, SimEvent.Type.ANT_DIED]
+
 var worlds: Array[World] = []
 # In which of them the player is.
 var here := 0
@@ -29,9 +32,28 @@ var side := 1
 # none has flown yet.
 var founds_in := -1.0
 
+# The other colony on the land of the first one, or null if there is none in this game.
+var rivals: Rivals
+
 var _tuning := {}
 # How many young queens of the first colony have died so far that this knows of.
 var _lost := 0
+
+
+# A new game: a colony that begins in this nest, and rivals far out on its land, if there are any in this game. `whats_in` is what the player has chosen, or null for everything.
+static func begin(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, is_small := false) -> Kin:
+	var wide := Rivals.widened(whats_in.applied_to(tuning) if whats_in != null else tuning)
+	var kin := of(World.from_dict(nest_map, wide, whats_in), tuning)
+	if kin != null and wide.has("rivals"):
+		kin.rivals = Rivals.settle(kin.worlds[0], wide, is_small)
+		if kin.rivals == null:
+			return null
+	return kin
+
+
+# On which side of its ground the land of a daughter will be, for a colony with this seed.
+static func side_of(world_seed: int) -> int:
+	return 1 if world_seed % 2 == 0 else -1
 
 
 # A family of one so far. `tuning` is the whole parsed tuning.json. Null if the "kin" section is
@@ -41,7 +63,7 @@ static func of(first: World, tuning: Dictionary) -> Kin:
 		return null
 	var kin := Kin.new()
 	kin.worlds.append(first)
-	kin.side = 1 if first.world_seed % 2 == 0 else -1
+	kin.side = side_of(first.world_seed)
 	kin._take(tuning)
 	return kin
 
@@ -54,9 +76,12 @@ static func is_tuning_valid(kin_tuning: Dictionary) -> bool:
 func retune(tuning: Dictionary) -> bool:
 	if not is_tuning_valid(tuning.get("kin", {})):
 		return false
+	var wide := Rivals.widened(worlds[0].choice.applied_to(tuning)) if rivals != null else tuning
 	for one in worlds:
-		if not one.retune(_with_seed_of(one, tuning)):
+		if not one.retune(_with_seed_of(one, wide if one == worlds[0] else tuning)):
 			return false  # The first has refused, so the others have not been asked.
+	if rivals != null and not rivals.retune(_with_seed_of(worlds[0], wide)):
+		return false
 	_take(tuning)
 	return true
 
@@ -94,6 +119,8 @@ func side_from(which: int) -> int:
 
 # One tick of all of them. Where the player is not, everybody lives by themselves.
 func tick(input: TickInput) -> void:
+	if rivals != null:
+		rivals.introduce(worlds[0])
 	for i in range(worlds.size()):
 		if worlds[i].founding != null and i != here:
 			continue  # She has flown back. Nobody lives there.
@@ -104,9 +131,16 @@ func tick(input: TickInput) -> void:
 		told.send_season = input.send_season
 		told.send_queen = input.send_queen and worlds.size() == 1 and int(_tuning.get("kin", {}).get("queens", 0)) > 0
 		worlds[i].tick(told)
+		if i == 0 and rivals != null:
+			rivals.tick(worlds[0], input)
 	for i in range(worlds.size()):
 		if i != here:
 			worlds[i].drain_events()  # Nobody is there to see it.
+	if rivals != null:
+		for event in rivals.world.drain_events():
+			# What happens on the ground that both share can be seen, too.
+			if event.scene_id == SceneSim.SceneId.SURFACE and event.type in SEEN_BY_ALL:
+				worlds[0].pass_on(event)
 	if worlds.size() == 1 or worlds[1].founding != null:
 		_look_after_young_queen()
 	if worlds.size() == 1:

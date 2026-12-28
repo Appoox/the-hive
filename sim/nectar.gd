@@ -49,7 +49,7 @@ func retune(nectar_tuning: Dictionary) -> void:
 
 # One tick of `dt` seconds.
 func update(world: World, dt: float) -> void:
-	if not is_on or world.surface.plants == null:
+	if not is_on or world.surface.plants == null or world.is_guest:
 		return
 	_until_look -= dt
 	if _until_look > 0.0:

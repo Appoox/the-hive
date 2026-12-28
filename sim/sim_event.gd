@@ -70,6 +70,8 @@ enum Type {
 	WINGS_SHED,     # She has thrown them off.
 	GROUND_BROKEN,  # She has opened the ground for a nest of her own.
 	LARVA_ROYAL,    # The player has given a larva enough meat: it becomes a queen.
+	ANT_HELD,       # A stranger has taken hold of the player's ant.
+	ANT_TUGGED,     # And that has tugged, to get loose.
 }
 
 var type: Type

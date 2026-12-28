@@ -13,6 +13,8 @@ class_name SceneSim
 extends RefCounted
 
 enum SceneId { NEST, SURFACE }
+# What WorldState leaves out of every scene. It is told anew on every tick.
+const NOT_KEPT_OF_OTHERS: Array[String] = ["others"]
 # How far ahead of its middle an ant holds what it carries, in tiles.
 const JAWS_AHEAD := 0.4
 # What Lying keeps for this scene. Until v0.11 a scene had all of it itself, so a colony that was kept then has it here (WorldState).
@@ -60,6 +62,8 @@ var remains: Array[Remains]:
 var stiff: Array[Ant] = []
 # Ants of other colonies: males that have come for a young queen (Swarming), and workers that hunt one (Founding). Their ids are below -1.
 var strangers: Array[Ant] = []
+# The ants of the other colony that are in this scene now, if there is one on this land (Rivals). It is the very list that they have, so nobody adds or takes away anything here.
+var others: Array[Ant] = []
 # Husks and the like that nobody has any use for (Waste).
 var waste: Array[Waste.Piece] = []
 # Where small stones lie about that ants can lay on a hill (Paving). Goes up whenever one has come or gone.
