@@ -561,6 +561,16 @@ const SLIDERS := {
 			["roof", "covered_in", 1.0, 30.0, 1.0, " s"],
 			["roof", "pushes_through", 0.0, 5.0, 0.1, " s"],
 		],
+		"earth walls": [
+			["walling", "wall_layer", 0.12, 0.8, 0.01, " tiles"],
+			["walling", "wall_leaves", 0.5, 3.0, 0.1, " tiles"],
+			["walling", "too_wide", 1.0, 6.0, 0.1, " tiles"],
+			["walling", "wall_until", 0.8, 3.0, 0.1, " tiles"],
+		],
+		"filling": [
+			["walling", "loads_to_fill", 1, 8, 1, ""],
+			["walling", "widest_fill", 2.0, 16.0, 1.0, " tiles"],
+		],
 		"clay": [
 			["clay", "share_of_ground", 0.0, 0.8, 0.02, ""],
 			["clay", "pressed", 0.0, 1.0, 0.05, ""],

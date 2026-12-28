@@ -371,6 +371,67 @@ func _closing() -> void:
 	await _photograph("closing", nest.id, plug.middle + Vector2(0.4, 0.6), 6.6, [Vector3(plug.middle.x, plug.middle.y, 1.5)])
 
 
+# A shaft four tiles wide, away from the rest of the nest: where its left wall is, half way down.
+func _wide_shaft() -> Vector2:
+	for y in range(40):
+		for x in range(17):
+			nest.terrain.hollow_out(Vector2(39.4 + 3.2 * x / 16.0, 4.6 + y * 0.34), 0.4)
+	world._digging.dig_chance = 0.0
+	return Vector2(39.0, 9.7)
+
+
+# What is being built from this wall outward has got so far, as a share.
+func _site(from: Vector2, is_fill: bool, share: float) -> void:
+	var site := Walling.Site.new()
+	site.root = from
+	site.across = Vector2.RIGHT
+	site.width = 4.0
+	site.is_fill = is_fill
+	site.is_begun = true
+	nest.sites.append(site)
+	var open := world.walling()._still_open(site, nest.terrain)
+	nest.terrain.fill_cells(open.slice(0, roundi(open.size() * share)))
+	view._terrain_renderer.rebuild()
+
+
+func _on_wall(ant: Ant, at: Vector2, goes_down: bool, carries := Ant.Carried.NOTHING) -> void:
+	if ant.scene_id != nest.id:
+		world.come_in(ant)
+	world.movement().place(ant, nest.terrain, at)
+	var along := Vector2(-ant.normal.y, ant.normal.x)
+	ant.facing_sign = 1 if (along.y > 0.0) == goes_down else -1
+	ant.heading = 0.0 if ant.facing_sign > 0 else PI
+	ant.carried = carries
+	ant.load_cells = 60 if carries == Ant.Carried.SPOIL else 0
+	ant.state = Ant.State.IDLE
+	ant.stride_left = 0.0
+	ant.rest_left = 100.0
+
+
+func _walls() -> void:
+	var there := _wide_shaft()
+	var some := _others(2)
+	_away(some)
+	_site(there, false, 0.75)
+	_on_wall(yours, there + Vector2(1.6, -0.9), true, Ant.Carried.SPOIL)
+	_on_wall(some[0], there + Vector2(0.0, 1.9), false, Ant.Carried.SPOIL)
+	_on_wall(some[1], there + Vector2(4.0, -1.6), true)
+	await _frames(24)
+	await _photograph("walls", nest.id, there + Vector2(1.7, 0.1), 6.6)
+
+
+func _filling() -> void:
+	var there := _wide_shaft()
+	var some := _others(2)
+	_away(some)
+	_site(there, true, 0.72)
+	_on_wall(yours, there + Vector2(1.6, -0.9), true, Ant.Carried.SPOIL)
+	_on_wall(some[0], there + Vector2(0.0, -2.2), true, Ant.Carried.SPOIL)
+	_on_wall(some[1], there + Vector2(4.0, 1.9), false)
+	await _frames(24)
+	await _photograph("filling", nest.id, there + Vector2(1.7, -0.2), 6.6)
+
+
 func _soldier() -> void:
 	var there := _top_chamber()
 	var some := _others(2)
@@ -587,6 +648,50 @@ func _dirt() -> void:
 		surface.earth.pour(place, 0.35, surface.entrances)
 	await _frames(8)
 	await _photograph("dirt", surface.id, home + Vector2(-0.6, 0.1), 5.2)
+
+
+# One of the other colony, that stands there and does nothing by itself.
+func _stranger(at: Vector2, bearing: float) -> Ant:
+	var theirs: World = view._driver.rivals().world
+	var ant := theirs._add_colony_ant(Ant.Caste.WORKER, theirs.nest.granary)
+	ant.age = ant.life * 0.4
+	ant.entrance_id = 0
+	theirs.go_out(ant)
+	ant.position = at
+	ant.bearing = bearing
+	ant.wanted_bearing = bearing
+	ant.busy_left = 1e6
+	return ant
+
+
+func _rivals() -> void:
+	var rivals: Rivals = view._driver.rivals()
+	var hole := rivals.world.surface.entrances[0].place
+	rivals.world._foraging.scout_chance = 0.0
+	rivals.brawl.smelled_from = 0.01
+	_clear(hole + Vector2(-4.0, 0.0), 6.0)
+	_away()
+	_stranger(hole + Vector2(-2.7, 0.2), PI - 0.3)
+	_stranger(hole + Vector2(-0.6, 2.2), 2.0)
+	_stranger(hole + Vector2(1.9, -0.6), -0.6)
+	_put_out(yours, hole + Vector2(-4.2, 0.7), -0.25)
+	await _frames(40)
+	await _photograph("rivals", surface.id, hole + Vector2(-1.9, 0.5), 6.2)
+
+
+func _held() -> void:
+	var there := home + Vector2(14.0, 3.0)
+	_clear(there, 6.0)
+	_away()
+	var rivals: Rivals = view._driver.rivals()
+	rivals.brawl.worker_bite = 0.0
+	var other := _stranger(there + Vector2(0.9, 0.0), PI)
+	_put_out(yours, there, 0.5)
+	other.busy_left = 0.0
+	other.state = Ant.State.BRAWLING
+	other.foe_id = yours.id
+	await _frames(40)
+	await _photograph("held", surface.id, there + Vector2(0.45, 0.1), 10.0)
 
 
 func _insect() -> void:

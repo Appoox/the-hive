@@ -25,7 +25,7 @@ func run() -> void:
 	await put(ant, Vector2(33.0, 5.3)); for i in range(9): await swipe(Vector2(0, 110), 4)
 	await frames(30); ok(nest.spoil.size() >= 2 and ant.position.y > 6.0, "digging leaves loose dirt, and the ant is in the hole", [nest.spoil.size(), nest.dirt_area(), ant.position.y]); await shot("dirt_dug")
 	ok(says() == "TAKE_DIRT", "the button offers to take some up", says()); var dirt := nest.dirt_area()
-	await hold(view._deed_button, 4); await frames(8); ok(ant.carried == Ant.Carried.SPOIL and nest.dirt_area() < dirt - 0.3 and says() == "PUT_DOWN_DIRT", "a tap takes up a load", [nest.dirt_area(), says()]); await shot("dirt_taken")
+	await hold(view._deed_button, 4); await frames(8); ok(ant.carried == Ant.Carried.SPOIL and nest.dirt_area() < dirt - 0.3 and says() in ["PUT_DOWN_DIRT", "BUILD_WALL"], "a tap takes up a load", [nest.dirt_area(), says()]); await shot("dirt_taken")
 	await put(ant, Vector2(29.2, 7.2)); await hold(view._deed_button, 4); await frames(10); ok(ant.carried == Ant.Carried.NOTHING and nest.dirt_area() > dirt - 0.1, "another puts it down, in the shaft", nest.dirt_area()); await shot("dirt_put_down")
 	print("--- a store"); await put(ant, Vector2(35.6, 5.3)); ant.carried = Ant.Carried.FOOD; await frames(12)
 	ok(says() == "FOUND_STORE", "with a crumb on a free floor: a new store", says()); await shot("store_offered")

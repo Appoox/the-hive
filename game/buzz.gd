@@ -15,6 +15,8 @@ const HITS_GROUND := Vector2(120.0, 1.0)
 # A stranger takes hold of one's ant (Brawl), and one tugs.
 const IS_HELD := Vector2(90.0, 0.7)
 const TUGS := Vector2(22.0, 0.35)
+# Earth sticks to a wall (Walling).
+const LAYS := Vector2(18.0, 0.22)
 # From how far one feels a plant fall, in tiles.
 const FELT_FROM := 9.0
 
@@ -43,6 +45,8 @@ func feel(event: SimEvent) -> void:
 			_buzz(IS_HELD)
 		SimEvent.Type.ANT_TUGGED when is_its_own:
 			_buzz(TUGS)
+		SimEvent.Type.EARTH_LAID when is_its_own:
+			_buzz(LAYS)
 		SimEvent.Type.STEM_BROKE, SimEvent.Type.STEM_LIES:
 			if ant.scene_id == event.scene_id and ant.position.distance_to(event.position) <= FELT_FROM:
 				_buzz(BREAKS if event.type == SimEvent.Type.STEM_BROKE else HITS_GROUND)

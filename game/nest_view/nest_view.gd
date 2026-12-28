@@ -48,6 +48,8 @@ const HAZE := 0.75
 const PALER_AT_HORIZON := 0.35
 const SKY_PALES_OVER := 3.5
 # Where the jaws of an ant are, ahead of its middle and off the ground, in body lengths.
+# A layer of earth that an ant has laid along a wall is no further than this from its middle, in tiles (Walling).
+const LAYER_REACHES := 1.2
 const JAWS_AHEAD := 0.55
 const JAWS_HIGH := 0.24
 # How far a load of dirt tumbles apart that somebody drops outside, in tiles, and one of the player's.
@@ -1661,6 +1663,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_snow_renderer.show_stroke(event.position, digger.bearing if digger != null else 0.0)
 		elif event.type == SimEvent.Type.TILE_COLLAPSED:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.plug_reach())
+		elif event.type == SimEvent.Type.EARTH_LAID:
+			_terrain_renderer.rebuild_around(event.position, LAYER_REACHES)
 		elif event.type == SimEvent.Type.QUEEN_FED:
 			_queen_renderer.take_crumb(event.position)
 		elif event.type == SimEvent.Type.FOOD_DEPOSITED or event.type == SimEvent.Type.FOOD_TAKEN:

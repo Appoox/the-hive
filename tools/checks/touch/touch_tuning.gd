@@ -344,6 +344,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.surface.plants.get(name))
 	for name in ["goes_every", "fetches_from", "washed_free", "holds", "buried_by"]:
 		users[name] = func(): return float(_driver.world.paving().get(name))
+	for name in Walling.ABOVE_ZERO:
+		users[name] = func(): return float(_driver.world.walling().get(name))
 	for name in ["share_of_ground", "pressed", "covers", "press_speed", "holds_water", "worm_takes"]:
 		users[name] = func(): return float(_driver.world.clay().get(name))
 	for name in ["wounds", "oozes_in", "bleeds_for", "lasts", "ages_by", "wanted"]:

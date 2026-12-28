@@ -4,7 +4,7 @@
 export LIMIT=${LIMIT:-900} OUT=""; if [ -n "${1:-}" ]; then OUT="$(realpath -m "${1#out=}")"; fi; cd "$(dirname "$0")"
 one() { local began=$SECONDS out=""; if [ -n "$OUT" ]; then out="out=$OUT/${1%% *}"; mkdir -p "$OUT/${1%% *}"; fi; local said; said=$(./touch.sh $1 $out 2>&1 | grep -v "^\[\|^$"); echo "$((SECONDS - began)) s  $said"; }; export -f one
 all=(on_plants digger colony_view plants trees build "touch_tuning values" "touch_tuning touch" tip winter hud eating dirt rain flight cutting aphids waste climb rest roof choose night year start hands end foods heap kin worm brood
-	soldier thieves book coming_out touch_nest strokes touch_through thumb_buttons camera "touch_dig case=floor")
+	soldier thieves book coming_out touch_nest strokes touch_through thumb_buttons camera "touch_dig case=floor" rivals walls)
 said=$(printf "%s\n" "${all[@]}" | xargs -P "${SIDE:-3}" -d '\n' -I{} bash -c 'one "{}"' | while IFS= read -r line; do echo "$line" >&2; echo "$line"; done)
 echo "$(echo "$said" | grep -c ': exit 0 ') of ${#all[@]} passed, $(echo "$said" | grep -o '[0-9]* checks,' | awk '{n += $1} END {print n}') things looked at, in $SECONDS s"
 [ "$(echo "$said" | grep -c ': exit 0 ')" = "${#all[@]}" ]

@@ -56,6 +56,10 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return world.raids().is_about() and (nest.is_alarmed or world.raids().is_seen_from(at, ant.scene_id) or (is_outside and world.raids().is_smelled_from(at, surface)))
 		"closing":
 			return deed == Handling.Deed.CLOSE_TUNNEL
+		"walls":
+			return deed == Handling.Deed.BUILD_WALL
+		"filling":
+			return nest.sites.any(func(site: Walling.Site) -> bool: return site.is_fill) or (played > DIGS_AFTER * 6.0 and deed == Handling.Deed.BUILD_WALL)
 		"soldier":
 			var other := world.other_to_go_on_as()
 			return other != null and other.caste == Ant.Caste.SOLDIER

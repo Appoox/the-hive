@@ -16,8 +16,9 @@ const ORDER: Array[Lesson] = [Lesson.TUG, Lesson.ALARM, Lesson.CLOSE, Lesson.BRE
 # their own, which begins here, and are remembered by the name of the deed.
 const DEEDS: Array[Handling.Deed] = [Handling.Deed.RAISE_QUEEN, Handling.Deed.FOUND_STORE, Handling.Deed.FOUND_NURSERY, Handling.Deed.PUT_DOWN_LARVA, Handling.Deed.TAKE_LARVA,
 	Handling.Deed.FEED_LARVAE, Handling.Deed.GIVE_SIP, Handling.Deed.TAKE_APHID, Handling.Deed.PUT_DOWN_APHID, Handling.Deed.THROW_OFF, Handling.Deed.CLOSE_GALLERY, Handling.Deed.TAKE_ANT,
-	Handling.Deed.PUT_DOWN_ANT, Handling.Deed.TAKE_RESIN, Handling.Deed.STICK_RESIN, Handling.Deed.TAKE_NEEDLES, Handling.Deed.LAY_ROOF, Handling.Deed.PRESS_CLAY, Handling.Deed.BITE]
-const HELD_DEEDS: Array[Handling.Deed] = [Handling.Deed.PRESS_CLAY, Handling.Deed.BITE]
+	Handling.Deed.PUT_DOWN_ANT, Handling.Deed.TAKE_RESIN, Handling.Deed.STICK_RESIN, Handling.Deed.TAKE_NEEDLES, Handling.Deed.LAY_ROOF, Handling.Deed.PRESS_CLAY, Handling.Deed.BITE,
+	Handling.Deed.BUILD_WALL]
+const HELD_DEEDS: Array[Handling.Deed] = [Handling.Deed.PRESS_CLAY, Handling.Deed.BITE, Handling.Deed.BUILD_WALL]
 const FIRST_DEED := 100
 const MEMORY_PATH := "user://hands.json"
 # There has to be a use for it for so long before a hand comes, in seconds. And nobody is shown

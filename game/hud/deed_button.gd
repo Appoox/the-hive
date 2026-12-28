@@ -234,9 +234,19 @@ func _draw() -> void:
 		Handling.Deed.TAKE_DIRT:
 			_draw_dirt(middle + Vector2(0.0, 24.0))
 			_draw_arrow(middle - Vector2(0.0, 34.0), -1.0)
+		Handling.Deed.PUT_DOWN_DIRT, Handling.Deed.BUILD_WALL when _laid >= 0:
+			# With the third load the others begin to bring theirs. Those that are still to come are pale.
+			_draw_dirt(middle - Vector2(0.0, 40.0))
+			_draw_arrow(middle, 1.0)
+			for i in range(_wanted_loads()):
+				var at := middle + Vector2((i - (_wanted_loads() - 1) / 2.0) * LAID_APART, 42.0)
+				for crumb: Vector3 in [Vector3(-7, 3, 7), Vector3(6, 4, 7), Vector3(0, -5, 7)]:
+					draw_circle(at + Vector2(crumb.x, crumb.y), crumb.z, Color(soil_colour, 1.0 if i < _laid else 0.3), true, -1.0, true)
 		Handling.Deed.PUT_DOWN_DIRT:
 			_draw_dirt(middle - Vector2(0.0, 20.0))
 			_draw_arrow(middle + Vector2(0.0, 36.0), 1.0)
+		Handling.Deed.BUILD_WALL:
+			_draw_wall(middle)
 		Handling.Deed.DRINK:
 			Signs.draw_drop(self, middle + Vector2(0.0, 26.0), DROP_RADIUS, drop_colour)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
@@ -414,6 +424,10 @@ func _draw_arrow_ahead(at: Vector2) -> void:
 
 
 # How many crumbs or larvae of the player's it takes until the others bring theirs (Hoarding).
+func _wanted_loads() -> int:
+	return int(driver.world.walling().loads_to_fill)
+
+
 func _wanted() -> int:
 	return int(driver.world.hoarding().tips_from) if driver.world.hoarding().is_on else 3
 
@@ -502,6 +516,16 @@ func _draw_jaws(at: Vector2) -> void:
 func _draw_dirt(at: Vector2) -> void:
 	for crumb: Vector3 in [Vector3(-17, 8, 13), Vector3(4, 11, 14), Vector3(21, 7, 11), Vector3(-8, -9, 12), Vector3(12, -8, 12)]:
 		draw_circle(at + Vector2(crumb.x, crumb.y), crumb.z, clay_colour if _is_clay else soil_colour, true, -1.0, true)
+
+
+# A tunnel between two walls. One of them gets thicker, and there the earth goes.
+func _draw_wall(middle: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		draw_line(middle + Vector2(52.0 * side, -50.0), middle + Vector2(52.0 * side, 50.0), soil_colour, 15.0, true)
+	for i in range(4):
+		draw_circle(middle + Vector2(34.0, 42.0 - i * 17.0), 11.0, soil_colour.lightened(0.12), true, -1.0, true)
+	_draw_dirt(middle + Vector2(-16.0, -14.0))
+	_draw_arrow_ahead(middle + Vector2(18.0, -30.0))
 
 
 # A wall, half of it coated, and a lump of clay that is pressed against it.
