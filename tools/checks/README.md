@@ -37,12 +37,25 @@ And then from the repository:
 `xvfb-run` has to be there for the touch checks. Everything they write goes to `out/`, which
 git ignores. To try another copy of the project, set `PROJECT` to its folder.
 
+## Before a handover
+
+What Claude does before each patch, in this order. It takes about half an hour, and most of it can run side by side.
+
+1. All of `touch_all.sh`, and `warnings.sh sim game tools sim_tests`.
+2. `old_colony.sh` with the version on GitHub and the last one that was handed over.
+3. `TESTS.md`, `CLAUDE.md`, `NEXT.md` and this page brought up to date, and `tools/set_version.sh` with the next number.
+4. On a fresh copy of the repository: `tools/check.sh`, `exported.sh`, and the app itself with `"$GODOT" --headless --path . --export-debug Antdroid x.apk`. For those two the export templates of Godot 4.8 have to be there, and for the app an Android SDK and a debug key.
+5. `git fetch origin`, `patches.sh`, and then the file is given to the user in the chat.
+
 ## What is there, and what it gave when it was last changed
 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
 | `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,155 pass |
+| `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
+| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 189 scripts" |
+| `patches.sh <folder> 0.11.6 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
 | `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "45 of 45 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
@@ -61,6 +74,7 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `touch.sh visits` (`out=<dir>`) | in the nest of the rivals: walking in, the view that tips over into it, a larva taken with the button, the app that is left in there and opened again, being held and rubbing oneself loose, coming out with the larva, and one's own nest that looks as before | 19 |
 | `touch.sh plugging` (`out=<dir>`) | at the hole of the rivals: filling it with earth while the button is held, workers that dig it open again, a worm that goes to them, and others who settle there when their queen is dead | 14 |
 | `touch.sh leading` (`out=<dir>`) | ants that walk behind yours: touching them at home with the button held, the row through the shaft and over the land, into the nest of the rivals, a worker that brings a larva home by itself, and sending them home | 12 |
+| `touch.sh raiding` (`out=<dir>`) | how the rivals come to you: the two buttons for that in the Colony panel, their scout on your hill, the ant that comes and tells you, how they gather, wait before your hole and go in, larvae that they carry off, and the border that the scent button shows | 19 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 11 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |
@@ -95,9 +109,12 @@ git ignores. To try another copy of the project, set `PROJECT` to its folder.
 | `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away, `rivals=1` lets the rivals live there as in the game | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
 | `colonies.sh list.txt result.txt` | many of those, four at a time | scouts and digs: about 20, 32 and 36 ants after 20, 30 and 40 minutes, whether it raises the alarm or not; 60 without worms. Left alone three of four die after 12 minutes |
 | `measure.sh raid ants=11 soldiers=3 larvae=9 health=130 at=far seeds=10` (`home`, `close`) | single raids on a ready-made colony, with the player far out, at home, or closing the shaft too. `LOG=1` shows one second by second | 2.0, 0.5 and no larvae lost |
+| `measure.sh rivals seed=3 minutes=45` | your colony and that of the rivals, both left alone, with every scout and every raid noted. `raiding.from_day=1` or any other number of the tuning file can be changed for it | see `TESTS.md` |
+| `measure.sh their_raid yw=12 ys=4 w=6 s=5 n=8` | single raids of so many workers and soldiers of theirs on a nest with so many of yours at home, `n` times | 1.5 larvae lost, and 4.5 of theirs |
 | `measure.sh alarm ants=12 run=1` | how fast one tap of alarm rouses the nest, if the player's ant runs down to the brood (`run=0`: it stays) | 84% after 6 seconds, 18% if it stays |
 | `measure.sh entrance second=1 trips=1` | what an entrance dug 30 tiles toward a find brings in | 193 crumbs in 10 minutes, and 195 with `second=0` |
 | `measure.sh trail`, `measure.sh answer`, `measure.sh bends` | how well trails are followed, and how the colony answers yours | 83% of the ants on a fresh trail of yours get there from upwind (93% before there was wind) |
+| `measure.sh tick ants=50 seed=1` | milliseconds per tick of one colony over four minutes, and at worst. The numbers in `TESTS.md` since 0.11.1 come from this one | 2.3 to 2.6 ms, and 21 to 25 at worst |
 | `measure.sh cost ants=80` (`season=3`) | milliseconds per tick, also while somebody digs, or in winter | about 1 ms, and 15 to 25 at most while digging |
 | `measure.sh bird turns=14 late=6 passes=200` | how often the bird catches a young queen who turns aside when it is so close, so many ticks late (`turns=0`: never) | 7% if she turns aside in time, and about half if she never does |
 | `measure.sh landing late=1 wet=1 runs=0` | 300 landings of a young queen with strangers after her, `late` seconds before each press of the button | nobody dies with a second or two for each press, and she is bitten more on poor ground than on rich |
