@@ -35,6 +35,8 @@ static func _classes() -> Dictionary:
 		"Plugging": [Plugging, []],
 		"Leading": [Leading, []],
 		"Raiding": [Raiding, []],
+		"Patrol": [Patrol, []],
+		"Round": [Patrol.Round, []],
 		"Border": [Border, []],
 		"World": [World, []],
 		"NestSim": [NestSim, [null]],

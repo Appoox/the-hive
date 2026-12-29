@@ -75,9 +75,11 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return deed == Handling.Deed.FILL_HOLE
 		"scout":
 			var scout := _sent_by_rivals(driver, Raiding.Stage.SCOUT_GOES, Raiding.Stage.SCOUT_COUNTS)
-			return world.messenger().has_met and world.messenger().is_about_strangers or (is_outside and _is_near(scout, ant) and scout.position.distance_to(surface.nearest_entrance(at).place) < SEES)
+			return world.messenger().told == Messenger.News.SCOUT or (is_outside and _is_near(scout, ant) and scout.position.distance_to(surface.nearest_entrance(at).place) < SEES)
 		"raid":
-			return nest.visitors.size() > 3 or (is_outside and _is_near(_sent_by_rivals(driver, Raiding.Stage.GATHERS, Raiding.Stage.MARCHES), ant))
+			return nest.visitors.size() > 3 or world.messenger().told == Messenger.News.TROOP or (is_outside and _is_near(_sent_by_rivals(driver, Raiding.Stage.GATHERS, Raiding.Stage.MARCHES), ant))
+		"patrol":
+			return is_outside and driver.rivals() != null and driver.world == driver.kin.worlds[0] and driver.rivals().patrol.rounds.any(func(one: Patrol.Round) -> bool: return _is_near(world.find_ant(one.ant_id), ant))
 		"border":
 			return is_outside and driver.rivals() != null and driver.world == driver.kin.worlds[0] and driver.rivals().border.is_on and driver.rivals().border.at(at) < -THEIRS_FROM
 		"theft":

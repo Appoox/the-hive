@@ -329,7 +329,7 @@ func test_an_ant_that_sees_her_comes_and_fetches_you():
 		if yours.messenger().has_met:
 			called = true
 			break
-	assert_true(yours.messenger().is_about_strangers)
+	assert_true(yours.messenger().is_about_strangers())
 	assert_true(called)
 	assert_lt(yours.find_ant(yours.messenger().ant_id).position.distance_to(ant.position), 1.5)
 

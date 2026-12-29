@@ -1028,6 +1028,7 @@ func _process(delta: float) -> void:
 		_prepare_nest()
 		_lean_along()
 		_fly_along(delta)
+		_buzz.go_on(delta)
 	_tip_on(delta)
 	_until_keep -= delta
 	if _until_keep <= 0.0:

@@ -83,6 +83,18 @@ const NOTCH_HALF_WIDTH := 0.115
 # It is for when that entrance is out of sight. It fades in while that goes this far off
 # the screen, in tiles.
 const NOTCH_FADE := 1.0
+# DANGER that the player has been told of (Messenger). Beyond that notch arrowheads point to where it is, in the colour of the waves round the head of the ant that has told of it: one for a scout of the
+# rivals, and three in a row for a whole troop, or for alarm at home. Where the first begins, how long each is, how far its back is dented, half its width, how far it is from one to the next, and how wide the dark
+# edge is that sets them off from any ground, in body lengths. They light up one after the other, so often in a second, and in between they are this much dimmer.
+const DANGER_FROM := 1.25
+const DANGER_LONG := 0.36
+const DANGER_DENT := 0.12
+const DANGER_HALF_WIDTH := 0.2
+const DANGER_APART := 0.27
+const DANGER_EDGE := 0.045
+const DANGER_EDGE_COLOUR := Color(0.05, 0.03, 0.06, 0.6)
+const DANGER_BEATS := 1.4
+const DANGER_DIMMER := 0.45
 # CALLING. The ant that comes to fetch the player's has waves round its head, as the sign on the
 # alarm button has: so many, how far out they go, in body lengths, how wide they are open, in
 # radians, and how many there are in a second.
@@ -270,6 +282,10 @@ var _placed := Transform2D.IDENTITY
 var _brood := BroodPictures.new()
 var _notch: ArrayMesh
 var _notch_length_px := 0.0
+# An arrowhead that points to danger, and its edge, for ants of this length.
+var _danger: ArrayMesh
+var _danger_edge: ArrayMesh
+var _danger_length_px := 0.0
 # How long it has been drawing, without the pauses.
 var _seconds := 0.0
 
@@ -702,6 +718,11 @@ func _draw_all() -> void:
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
 			_draw_notch_to_kin(drawn, zoom, length_px)
+		if drawn.is_marked:
+			var towards := _way_to_danger(drawn, view)
+			if towards != Vector2.ZERO:
+				draw_set_transform(drawn.pose.position * tile_render_size, towards.angle(), Vector2.ONE / zoom)
+				_draw_danger(length_px, towards.length())
 		if drawn.is_marked and _matter_for > 0.0:
 			_draw_notch_to_matter(drawn, zoom, length_px)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -768,6 +789,13 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 			_draw_load(drawn, length_px, edge_px)
 		elif drawn.meal > 0.0:
 			_draw_meal(drawn, length_px)
+		if drawn.is_marked and drawn.pose.is_up:
+			# The ground is seen from the side then, so what is far behind it is only a little further up.
+			var towards := _way_to_danger(drawn, Rect2(drawn.pose.position, Vector2.ZERO))
+			if towards != Vector2.ZERO:
+				var on_screen := Vector2(towards.x, towards.y * tipping.squash(scene_sim.id))
+				draw_set_transform_matrix(unsquashed * Transform2D(on_screen.angle(), Vector2.ONE / zoom, 0.0, place * tile_render_size))
+				_draw_danger(length_px, 1.0)
 
 
 # What an ant that smells wrong gives off, for whoever is close enough to smell it: puffs that drift around it, slowly and never twice the same way.
@@ -939,7 +967,7 @@ func _draw_calls(drawn: DrawnAnt, length_px: float) -> void:
 	for i in range(CALLS):
 		var share := fposmod(_seconds * CALLS_PER_SECOND / CALLS + i / float(CALLS), 1.0)
 		draw_arc(Vector2.ZERO, lerpf(CALL_FROM, CALL_TO, share) * length_px, way - CALL_OPEN, way + CALL_OPEN, 16,
-			Color(Color(haze_colour, 1.0) if driver.world.messenger().is_about_strangers else alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
+			Color(Color(haze_colour, 1.0) if driver.world.messenger().is_about_strangers() else alarm_colour, 1.0 - share * share), CALL_WIDTH * length_px, true)
 
 
 # What is on the screen, in tiles. While the view tips over this scene is squashed, and more of it is there.
@@ -1031,6 +1059,41 @@ func _notch_mesh(length_px: float) -> ArrayMesh:
 		shape.add_shape(arrowhead, Vector2(lerpf(dent, to, 0.2), 0.0))
 		_notch = shape.to_mesh()
 	return _notch
+
+
+# Which way there is danger that the player has been told of (Messenger), as long as that is not on the screen, or zero. How long that is says how plainly to show it, from 0 to 1. `view` is what is on the screen, in tiles.
+func _way_to_danger(drawn: DrawnAnt, view: Rect2) -> Vector2:
+	var there := driver.world.messenger().points_to(driver.world)
+	if there == Vector2.INF:
+		return Vector2.ZERO
+	var out_of_sight := there.distance_to(there.clamp(view.position, view.end))
+	return drawn.pose.position.direction_to(there) * minf(out_of_sight / NOTCH_FADE, 1.0)
+
+
+# The arrowheads for it, to the right of the ant's middle, which is where the transform has been set.
+func _draw_danger(length_px: float, plain: float) -> void:
+	if _danger == null or _danger_length_px != length_px:
+		_danger_length_px = length_px
+		_danger = _arrowhead(length_px, 0.0)
+		_danger_edge = _arrowhead(length_px, DANGER_EDGE)
+	var news := driver.world.messenger().told
+	var tint := alarm_colour if news == Messenger.News.ALARM else Color(haze_colour, 1.0)
+	var heads := 1 if news == Messenger.News.SCOUT else 3
+	for i in range(heads):
+		var beat := 0.5 + 0.5 * sin((_seconds * DANGER_BEATS - i / 4.0) * TAU)
+		var off := Transform2D(0.0, Vector2((DANGER_FROM + DANGER_APART * i) * length_px, 0.0))
+		draw_mesh(_danger_edge, null, off, Color(DANGER_EDGE_COLOUR, DANGER_EDGE_COLOUR.a * plain))
+		draw_mesh(_danger, null, off, Color(tint.lightened(0.25 * beat), plain * lerpf(1.0 - DANGER_DIMMER, 1.0, beat)))
+
+
+static func _arrowhead(length_px: float, wider: float) -> ArrayMesh:
+	var back := -wider * 1.2 * length_px
+	var tip := (DANGER_LONG + wider * 2.0) * length_px
+	var half := (DANGER_HALF_WIDTH + wider * 1.3) * length_px
+	var dent := (DANGER_DENT - wider) * length_px
+	var shape := Silhouette.new()
+	shape.add_shape(PackedVector2Array([Vector2(back, -half), Vector2(tip, 0.0), Vector2(back, half), Vector2(dent, 0.0)]), Vector2(lerpf(dent, tip, 0.2), 0.0))
+	return shape.to_mesh()
 
 
 # For a while a notch points to what keeps the colony from resting until spring (MoonButton).

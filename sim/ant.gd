@@ -47,7 +47,7 @@ enum State {
 	BRAWLING,  # At a stranger of another colony, or running from one (Brawl).
 	WALLING,  # Bringing earth to where something is being built or filled up (Walling).
 	FOLLOWING,  # Walking behind another ant, with others (Leading).
-	ERRAND,  # On her way to the other colony on this land to count, to fill its hole or to lead others there (Raiding).
+	ERRAND,  # On her way to the other colony on this land to count, to fill its hole or to lead others there (Raiding). Or on a round, to keep an eye on them (Patrol).
 }
 
 # What `meal_kind` is when it eats meat.

@@ -42,6 +42,7 @@ var brawl := Brawl.new()
 var visits := Visits.new()
 var plugging := Plugging.new()
 var raiding := Raiding.new()
+var patrol := Patrol.new()
 var border := Border.new()
 # How well they do: 0 is the weakest that a rival colony can be, and 1 the strongest. What they bring home is worth more or less to them by that.
 var luck := 0.5
@@ -97,7 +98,7 @@ static func widened(tuning: Dictionary) -> Dictionary:
 # They settle on the land of `host`, on the same day and with as many ants. `tuning` is that of the host. Null if anything is wrong with it: that has been reported.
 static func settle(host: World, tuning: Dictionary, is_small := false) -> Rivals:
 	var own: Dictionary = tuning.get("rivals", {})
-	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Border.is_tuning_valid(tuning.get("border", {})):
+	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Patrol.is_tuning_valid(tuning.get("patrol", {})) or not Border.is_tuning_valid(tuning.get("border", {})):
 		return null
 	var chance := Rng.new(host.world_seed + NEXT_SEED)
 	var rivals := Rivals.new()
@@ -135,7 +136,7 @@ func is_player_there(yours: World) -> bool:
 # Takes new values between ticks, for both (Kin). Returns whether they were taken.
 func retune(tuning: Dictionary) -> bool:
 	var own: Dictionary = tuning.get("rivals", {})
-	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Border.is_tuning_valid(tuning.get("border", {})) or not world.retune(_tuning_of(tuning, world.world_seed - NEXT_SEED)):
+	if own.is_empty() or not is_tuning_valid(own) or not Raiding.is_tuning_valid(tuning.get("raiding", {})) or not Patrol.is_tuning_valid(tuning.get("patrol", {})) or not Border.is_tuning_valid(tuning.get("border", {})) or not world.retune(_tuning_of(tuning, world.world_seed - NEXT_SEED)):
 		return false
 	_tuning = tuning
 	_take(own)
@@ -148,6 +149,7 @@ func _take(own: Dictionary) -> void:
 	brawl.take(own)
 	plugging.take(own)
 	raiding.retune(_tuning.get("raiding", {}))
+	patrol.retune(_tuning.get("patrol", {}))
 	border.retune(_tuning.get("border", {}))
 	brawl.border = border
 	yields_least = float(own["yields_least"])
@@ -201,7 +203,9 @@ func tick(yours: World, input: TickInput) -> void:
 	plugging.update(world, world.tick_seconds)
 	if input.send_scout or input.send_raid:
 		raiding.hurry(world, input.send_raid)
-	raiding.update(yours, world, plugging, visits.taken[0], _chance, world.tick_seconds)
+	patrol.update(yours, world, border, raiding.from_day if raiding.is_on else INF, world.tick_seconds)
+	raiding.update(yours, world, plugging, visits.taken[0], _chance, world.tick_seconds, patrol)
+	raiding.keep_told(yours, world)
 	_lead_worm(yours)
 	_look_for_settlers(yours)
 

@@ -4,12 +4,18 @@
 # other falls behind it waits, as the leader does when two real ants go in tandem.
 #
 # One that has seen the scout of the rivals on your hill, or that they are gathering for a raid (Raiding), comes too, by itself, and into the nest as well if you are there. Then it runs ahead of you to your hill.
+#
+# When it is close enough it drums on the ground, as carpenter ants do when there is danger (https://link.springer.com/article/10.1007/BF00299196), and the other feels that. From then on the player knows where the danger is, until it is over: an arrow
+# beside the ant points there (AntRenderer).
 class_name Messenger
 extends RefCounted
 
+# What there is to tell, from bad to worse: nothing, that a scout of the rivals walks about on your hill, that there is alarm at home, or that a whole troop of them gathers or is on its way.
+enum News { NOTHING, SCOUT, ALARM, TROOP }
+
 # The keys this class reads from the "combat" section of data/tuning.json: those that must be
 # above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["messenger_speed"]
+const ABOVE_ZERO: Array[String] = ["messenger_speed", "messenger_felt_from"]
 const ZERO_OR_MORE: Array[String] = ["messenger_rest"]
 # Nobody runs out for one that is no further than this from an entrance, in tiles.
 const CLOSE_TO_HOME := 9.0
@@ -20,18 +26,26 @@ const KEEPS_AHEAD := 3.0
 const TURNS_BACK_FROM := 6.0
 # After it has met the other it leads for no longer than this, in seconds.
 const LEADS_FOR := 25.0
+# With so many strangers in the nest the alarm there is about them.
+const A_TROOP := 3
 
-# How much faster than usual it runs, and how long after one has set out the next one may, in
-# seconds.
+# How much faster than usual it runs, how long after one has set out the next one may with the same news, in
+# seconds, and from how far the other feels it drumming, in tiles.
 var speed: float
 var rest: float
+var felt_from := 0.0
 
-# Who is on the way, or -1. Whether it has found the player's ant.
+# Who is on the way, or -1. Whether the player's ant has felt it drumming, and whether it has found that one.
 var ant_id := -1
+var has_drummed := false
 var has_met := false
-# Whether it comes because of strangers, and where it has seen them.
-var is_about_strangers := false
+# What the last one that set out had to tell, and if that was about strangers, where it has seen them.
+var news := News.NOTHING
 var seen_at := Vector2.INF
+# What the player has been told that is not over yet, and if that is about strangers, where they are now and in which scene.
+var told := News.NOTHING
+var danger_at := Vector2.INF
+var danger_in := SceneSim.SceneId.SURFACE
 var _rest_left := 0.0
 var _told_for := 0.0
 
@@ -49,6 +63,12 @@ static func from_dict(combat_tuning: Dictionary) -> Messenger:
 func retune(combat_tuning: Dictionary) -> void:
 	speed = float(combat_tuning["messenger_speed"])
 	rest = float(combat_tuning["messenger_rest"])
+	felt_from = float(combat_tuning["messenger_felt_from"])
+
+
+# Whether what the one on the way has to tell is about ants of the other colony.
+func is_about_strangers() -> bool:
+	return news == News.SCOUT or news == News.TROOP
 
 
 # DESIGN.md §3.3 step 6, after Defence has had its say: an ant that sees the worm runs from it,
@@ -56,34 +76,45 @@ func retune(combat_tuning: Dictionary) -> void:
 func update(world: World, dt: float) -> void:
 	_rest_left = maxf(_rest_left - dt, 0.0)
 	var yours := world.find_ant(world.possessed_id)
+	if told == News.ALARM and (not world.nest.is_alarmed or yours == null or yours.scene_id == SceneSim.SceneId.NEST):
+		told = News.NOTHING  # It is over, or the player has got there.
+	if _is_wanted(yours, world):
+		_send(world)
+		return
 	var ant := world.find_ant(ant_id) if ant_id >= 0 else null
 	if ant == null or ant.state != Ant.State.CALLING:
 		ant_id = -1
-		if _is_wanted(yours, world):
-			_send(world)
 		return
-	if is_about_strangers and yours != null and yours != ant:
+	if is_about_strangers() and yours != null and yours != ant:
 		_tell_of_strangers(ant, yours, world, dt)
 		return
 	if yours == null or yours == ant or yours.scene_id != SceneSim.SceneId.SURFACE \
 			or (ant.scene_id == SceneSim.SceneId.NEST and not world.nest.is_alarmed):
 		# There is nobody to fetch any more, or no need to. Once it is outside it does not know that
 		# all is quiet again at home.
-		ant.state = Ant.State.RETURNING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
-		ant.stride_left = 0.0
-		ant_id = -1
+		_let_go(ant)
 		return
 	if ant.scene_id == SceneSim.SceneId.NEST:
 		if world.movement().follow(ant, world.nest.terrain, world.nest.entrance_of(ant).way, dt, speed):
-			world.go_out(ant)
+			_go_out(ant, yours, world)
 		return
 	_run(ant, yours, world, dt)
 
 
 func _is_wanted(yours: Ant, world: World) -> bool:
-	return _rest_left <= 0.0 and world.nest.is_alarmed and yours != null and yours.is_steered \
+	return world.nest.is_alarmed and yours != null and yours.is_steered and is_worth_telling(_what_alarms(world)) \
 		and yours.scene_id == SceneSim.SceneId.SURFACE \
 		and yours.position.distance_to(world.surface.nearest_entrance(yours.position).place) > CLOSE_TO_HOME
+
+
+# What there is alarm at home about.
+static func _what_alarms(world: World) -> News:
+	return News.TROOP if world.nest.visitors.size() >= A_TROOP else News.ALARM
+
+
+# Whether the player does not know this yet, and nobody is on the way with news that are just as bad. The same news again have to wait for a while.
+func is_worth_telling(what: News) -> bool:
+	return what > told and (what > news or (ant_id < 0 and _rest_left <= 0.0))
 
 
 # The worker with the shortest way out that has nothing in its jaws runs.
@@ -101,28 +132,86 @@ func _send(world: World) -> void:
 			best = ant
 	if best == null:
 		return
-	best.state = Ant.State.CALLING
 	best.entrance_id = nest.nearest_entrance(best).id
-	ant_id = best.id
-	has_met = false
-	is_about_strangers = false
-	_rest_left = rest
+	_set_out(best, _what_alarms(world), world)
+	seen_at = world.surface.entrance_of(best).place
 
 
-# This ant has seen strangers there, and sets out to tell the player, unless somebody is on the way already, or the player's ant is close enough to see them itself.
-func tell(ant: Ant, place: Vector2, world: World) -> void:
+# This ant has seen strangers there, their scout or a whole troop, and sets out to tell the player, unless there is nothing new in that, or the player's ant is close enough to see them itself. Returns whether it does.
+func tell(ant: Ant, place: Vector2, world: World, what := News.SCOUT) -> bool:
 	var yours := world.find_ant(world.possessed_id)
-	if ant_id >= 0 or _rest_left > 0.0 or yours == null or not yours.is_steered or yours.altitude > 0.0 or (yours.scene_id == SceneSim.SceneId.SURFACE and yours.position.distance_to(place) < CLOSE_TO_HOME):
-		return
-	ant.state = Ant.State.CALLING
+	if not is_worth_telling(what) or yours == null or not yours.is_steered or yours.altitude > 0.0 or (yours.scene_id == SceneSim.SceneId.SURFACE and yours.position.distance_to(place) < CLOSE_TO_HOME):
+		return false
+	_set_out(ant, what, world)
 	ant.insect_id = -1
 	ant.foe_id = -1
 	ant.runs_for = 0.0
-	ant_id = ant.id
-	has_met = false
-	is_about_strangers = true
 	seen_at = place
+	return true
+
+
+# This one is on the way from now on, and whoever was that with less bad news goes back to its own business.
+func _set_out(ant: Ant, what: News, world: World) -> void:
+	var before := world.find_ant(ant_id) if ant_id >= 0 else null
+	if before != null and before != ant and before.state == Ant.State.CALLING:
+		_let_go(before)
+	ant.state = Ant.State.CALLING
+	ant_id = ant.id
+	has_drummed = false
+	has_met = false
+	news = what
+	_told_for = 0.0
 	_rest_left = rest
+
+
+# Out of the hole on the side where the other is.
+func _go_out(ant: Ant, yours: Ant, world: World) -> void:
+	world.go_out(ant)
+	if yours.scene_id == SceneSim.SceneId.SURFACE:
+		world.surface.place_at_entrance(ant, world.surface.entrance_of(ant).place.angle_to_point(yours.position))
+
+
+func _let_go(ant: Ant) -> void:
+	ant.state = Ant.State.RETURNING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
+	ant.stride_left = 0.0
+	ant_id = -1
+
+
+# On its way to the other it drums, and has told its news as soon as that one can feel it. Then it comes right up to it.
+func _come_closer(ant: Ant, yours: Ant, world: World) -> void:
+	var gap := ant.position.distance_to(yours.position) if ant.scene_id == yours.scene_id else INF
+	has_met = has_met or gap <= MEETS_WITHIN
+	if has_drummed or gap > felt_from:
+		return
+	has_drummed = true
+	told = maxi(told, news) as News
+	danger_at = seen_at
+	danger_in = SceneSim.SceneId.SURFACE
+	world.report(SimEvent.Type.POSSESSED_ANT_CALLED, ant.scene_id, ant.position, ant.id)
+
+
+# What the strangers do now, and where. What the player has been told of them is over as soon as they do something else (Raiding).
+func strangers_are(now: News, place: Vector2, scene_id: SceneSim.SceneId) -> void:
+	if told != News.SCOUT and told != News.TROOP:
+		return
+	if now != told:
+		told = News.NOTHING
+		return
+	danger_at = place
+	danger_in = scene_id
+
+
+# Where the player's ant has to go to get to what it has been told of: a place in the scene that it is in, or INF if there is nothing.
+func points_to(world: World) -> Vector2:
+	var yours := world.find_ant(world.possessed_id)
+	if told == News.NOTHING or yours == null:
+		return Vector2.INF
+	if told != News.ALARM and danger_in == yours.scene_id:
+		return danger_at
+	# It is in the other one, and one gets there by the nearest entrance.
+	if yours.scene_id == SceneSim.SceneId.SURFACE:
+		return world.surface.nearest_entrance(yours.position).place
+	return Vector2(world.nest.nearest_entrance(yours).x, 0.0)
 
 
 # To the player's ant, wherever that is, and then ahead of it to your hill, or to where the strangers are if that is there.
@@ -131,15 +220,9 @@ func _tell_of_strangers(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 	var surface := world.surface
 	_told_for = _told_for + dt if has_met else 0.0
 	if _told_for > LEADS_FOR:
-		_told_for = 0.0
-		ant.state = Ant.State.RETURNING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
-		ant.stride_left = 0.0
-		ant_id = -1
+		_let_go(ant)
 		return
-	var is_near := ant.scene_id == yours.scene_id and ant.position.distance_to(yours.position) <= MEETS_WITHIN
-	if is_near and not has_met:
-		has_met = true
-		world.report(SimEvent.Type.POSSESSED_ANT_CALLED, ant.scene_id, ant.position, ant.id)
+	_come_closer(ant, yours, world)
 	if ant.scene_id == SceneSim.SceneId.NEST:
 		if yours.scene_id == SceneSim.SceneId.NEST and not has_met:
 			world.movement().follow(ant, nest.terrain, nest.way_to_place(yours.position.snapped(Vector2.ONE), world.movement()), dt, speed)
@@ -149,7 +232,7 @@ func _tell_of_strangers(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 			var entrance := nest.nearest_entrance(ant)
 			ant.entrance_id = entrance.id
 			if world.movement().follow(ant, nest.terrain, entrance.way, dt, speed) and nest.entrance_at(ant) != null:
-				world.go_out(ant)
+				_go_out(ant, yours, world)
 		return
 	var home := surface.nearest_entrance(ant.position)
 	var goal := yours.position
@@ -171,10 +254,8 @@ func _tell_of_strangers(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 # Out on the surface: to the player's ant first, and then home ahead of it.
 func _run(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 	var surface := world.surface
+	_come_closer(ant, yours, world)
 	var gap := ant.position.distance_to(yours.position)
-	if gap <= MEETS_WITHIN and not has_met:
-		has_met = true
-		world.report(SimEvent.Type.POSSESSED_ANT_CALLED, surface.id, ant.position, ant.id)
 	var home := surface.nearest_entrance(yours.position)
 	var goal := yours.position
 	if has_met and gap < TURNS_BACK_FROM:
@@ -187,6 +268,7 @@ func _run(ant: Ant, yours: Ant, world: World, dt: float) -> void:
 	else:
 		ant.bearing = rotate_toward(ant.bearing, (yours.position - ant.position).angle(), world.movement().turn_rate * dt)
 	ant.position = ant.position.clamp(Vector2.ZERO, surface.size)
-	if surface.is_going_in(ant):
+	# Home again, with the other behind it. On its way to that one it minds no hole, or it would be gone in the first one that lies in its way: a second entrance, or what a worm has dug.
+	if has_met and surface.is_going_in(ant):
 		world.come_in(ant)
 		ant.state = Ant.State.IDLE

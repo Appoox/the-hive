@@ -1,5 +1,5 @@
 # game/buzz.gd
-# What one feels in the hand while one's own ant cuts a plant (Cutting, DESIGN.md §10.11), or is held by a stranger (Brawl). The jaw of a leaf-cutting ant trembles as it cuts, about
+# What one feels in the hand while one's own ant cuts a plant (Cutting, DESIGN.md §10.11), or is held by a stranger (Brawl), and when another one drums on the ground because there is danger (Messenger, §7.6). The jaw of a leaf-cutting ant trembles as it cuts, about
 # a thousand times a second, so the phone buzzes softly with every bit that it gets through, and more when something gives way.
 #
 # Android asks for a permission for that, in export_presets.cfg. Without a motor in it nothing happens.
@@ -17,6 +17,10 @@ const IS_HELD := Vector2(90.0, 0.7)
 const TUGS := Vector2(22.0, 0.35)
 # Earth sticks to a wall (Walling).
 const LAYS := Vector2(18.0, 0.22)
+# One that brings news of danger drums, and one feels it: once for a scout of the rivals, and three times for anything worse. So long it is from one beat to the next, in seconds.
+const DRUMS := Vector2(110.0, 1.0)
+const BEATS := 3
+const BEATS_EVERY := 0.24
 # From how far one feels a plant fall, in tiles.
 const FELT_FROM := 9.0
 
@@ -27,6 +31,21 @@ var strength := 1.0
 # The last one, for how long and how strongly, and how many there have been: so that a check can ask.
 var last := Vector2.ZERO
 var count := 0
+
+# How many beats of the drumming are still to come, and how long it is until the next, in seconds.
+var _beats_left := 0
+var _until_beat := 0.0
+
+
+# Once a frame.
+func go_on(delta: float) -> void:
+	if _beats_left <= 0:
+		return
+	_until_beat -= delta
+	if _until_beat <= 0.0:
+		_beats_left -= 1
+		_until_beat += BEATS_EVERY
+		_buzz(DRUMS)
 
 
 func feel(event: SimEvent) -> void:
@@ -47,6 +66,9 @@ func feel(event: SimEvent) -> void:
 			_buzz(TUGS)
 		SimEvent.Type.EARTH_LAID when is_its_own:
 			_buzz(LAYS)
+		SimEvent.Type.POSSESSED_ANT_CALLED:
+			_beats_left = 1 if driver.world.messenger().told == Messenger.News.SCOUT else BEATS
+			_until_beat = 0.0
 		SimEvent.Type.STEM_BROKE, SimEvent.Type.STEM_LIES:
 			if ant.scene_id == event.scene_id and ant.position.distance_to(event.position) <= FELT_FROM:
 				_buzz(BREAKS if event.type == SimEvent.Type.STEM_BROKE else HITS_GROUND)

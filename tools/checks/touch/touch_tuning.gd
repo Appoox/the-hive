@@ -262,6 +262,7 @@ func _values():
 		"worm_felt": func(): return _driver.world.raids().felt,
 		"messenger_speed": func(): return _driver.world.messenger().speed,
 		"messenger_rest": func(): return _driver.world.messenger().rest,
+		"messenger_felt_from": func(): return _driver.world.messenger().felt_from,
 		"crumbs_per_dead_ant": func(): return _driver.world.colony.crumbs_per_dead_ant,
 		"remains_last": func(): return _driver.world.colony.remains_last,
 		"egg_share": func(): return _driver.world.colony._egg_share,
@@ -339,6 +340,8 @@ func _values():
 		users[name] = func(): return float(_driver.rivals().border.get(name))
 	for name in Raiding.ABOVE_ZERO + Raiding.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.rivals().raiding.get(name))
+	for name in Patrol.ABOVE_ZERO + Patrol.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.rivals().patrol.get(name))
 	for name in Leading.ABOVE_ZERO + Leading.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.leading().get(name))
 	for name in ["worms_sooner", "settles_in", "settles_without_seasons"]:

@@ -319,8 +319,11 @@ const SLIDERS := {
 			["worm", "crumbs_most", 0.0, 100.0, 5.0, " crumbs"],
 			["colony", "crumbs_per_dead_ant", 0, 5, 1, " crumbs"],
 			["colony", "remains_last", 10.0, 900.0, 10.0, " s"],
+		],
+		"messenger": [
 			["combat", "messenger_speed", 0.5, 3.0, 0.1, "x"],
 			["combat", "messenger_rest", 0.0, 300.0, 5.0, " s"],
+			["combat", "messenger_felt_from", 0.5, 12.0, 0.5, " tiles"],
 		],
 		"life": [
 			["colony", "egg_share", 0.0, 0.45, 0.05, ""],
@@ -701,6 +704,13 @@ const SLIDERS := {
 			["raiding", "bites_queen_for", 0.0, 60.0, 1.0, " s"],
 			["raiding", "fills_from", 0.0, 5.0, 0.1, "x"],
 			["raiding", "fills_chance", 0.0, 1.0, 0.05, ""],
+		],
+		"your patrol": [
+			["patrol", "ants", 0.0, 6.0, 1.0, " ants"],
+			["patrol", "from_ants", 0.0, 60.0, 1.0, " ants"],
+			["patrol", "apart", 1.0, 120.0, 1.0, " s"],
+			["patrol", "lookout", 4.0, 40.0, 1.0, " tiles"],
+			["patrol", "sees_from", 1.0, 40.0, 1.0, " tiles"],
 		],
 		"in a row": [
 			["leading", "touch_reach", 0.5, 4.0, 0.1, " tiles"],
