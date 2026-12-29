@@ -1,33 +1,41 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work goes on in a new chat. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.11.6, of 29 December 2026. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patch of 0.11.5 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks the patch the new chat knows nothing of what is in it.
+1. **You** apply the patch of 0.11.6 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks the patch the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
 
-3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs `tools/check.sh` once before changing anything. What to do before a patch is given to you is in the same file, under "Before a handover".
+3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs all unit tests once before changing anything. `tools/check.sh` does that one after another and takes a quarter of an hour. What to do before a patch is given to you is in the same file, under "Before a handover".
 
 ## What is left, in this order
 
-1. **Play 0.11.5** (you). It has everything about the rivals in it: v0.11, items 13 to 16. In the Colony panel **Scout** and **Raid** send them at once, so you need not wait for them. What Claude would like to know:
-   - Does it get more interesting with a neighbour, or is it only one more thing to look after?
-   - Do you notice their scout and the ant that comes to tell you, and is there enough time then?
-   - What do "ms a tick" and "fps" say in the Colony panel, with two large colonies?
-2. **What comes out of playing.** So far that has always been the next thing to do: faults first, then what feels wrong.
-3. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
-4. **v0.13, a fungus, and a choice of ants at the beginning.** Workers cut leaves for a garden below, as leaf-cutting ants do. Decided so far: "Species selection and both together as separate gameplay modes for now". Its details have not been asked about yet.
+1. **How Tune and Colony come up on your phone** (you decide). Holding the numbers does not work there (`DESIGN.md` §12). On the table are five quick taps on the numbers, a button in the pause that everybody sees, and holding them as now, but with more room for the finger and a ring that fills up. Claude would take the five taps.
+2. **Play 0.11.6** (you). What Claude would like to know:
+   - Do you notice the arrow and the buzz, and do you get home in time now?
+   - Is a raid still exciting if you know of it a minute ahead?
+   - As soon as you can get at the Colony panel: what do "ms a tick" and "fps" say with two large colonies?
+3. **v0.13, a fungus, and a choice of ants at the beginning.** You chose it on 29 December as the next big thing. Workers cut leaves for a garden below, as leaf-cutting ants do. Decided so far: "Species selection and both together as separate gameplay modes for now". Its details are to be asked about before anything is built: who cuts the leaves, what can go wrong with the garden, what you do in it yourself, and what "both together" means.
+4. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
 5. **Your friend plays it** (v0.6, item 8).
 6. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
 
 ## What Claude decided alone
 
 You said: "You can still ask me about previous assumptions as well." None of these has been talked about yet. Say if one of them is wrong.
+
+**About the patrol and the arrow (0.11.6)**
+
+- The oldest worker with nothing to do goes. The next one sets out 40 seconds later, the other way round. On her way home she takes food along that she comes across.
+- They begin on the second day, when the scouts of the rivals do. A soldier goes instead of a worker if there are fewer than six workers for each of them, or nothing in the stores.
+- They keep clear of strangers and do not fight. Their scout does not count them.
+- They go on while there is alarm at home, but not in the rain, at night or in winter.
+- The red arrow has three points like the one for a raid, and stands for any alarm at home, also one that you have raised yourself.
 
 **About the rivals (0.11.4 and 0.11.5)**
 
@@ -48,4 +56,5 @@ You said: "You can still ask me about previous assumptions as well." None of the
 ## Questions that are still open
 
 - Should there be a fourth way to begin: alone, with nothing but a queen?
-- Should `tools/check.sh` fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.
+- **Too many soldiers.** After some alarms up to half of the new ants become soldiers. Soldiers rarely die and workers often do, so a colony can end up with 15 soldiers and three workers, and starve. In one of eight nests a colony died of that in 0.11.5. In real *Pheidole* ants [grown soldiers keep larvae from becoming soldiers](https://scholars.duke.edu/individual/pub901318) when there are many of them. Claude would do the same: the more soldiers there are, the fewer are born, and never more than one to two workers.
+- Should `tools/check.sh` run its tests side by side? It takes a quarter of an hour now, and would take about four minutes. And should it fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.

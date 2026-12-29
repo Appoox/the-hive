@@ -42,9 +42,10 @@ git config core.hooksPath tools/git-hooks
 ```
 
 The check starts a headless Godot import before running the tests, which
-rebuilds caches under `.godot/` but changes no tracked file. A cold run takes
-about ten seconds. Hosted CI is deferred; the same script will move onto a
-runner unchanged.
+rebuilds caches under `.godot/` but changes no tracked file. It takes about a
+quarter of an hour by now, because it runs all tests one after another. For a few
+files of them there is `tools/checks/tests.sh`, which is much faster. Hosted CI is
+deferred; the same script will move onto a runner unchanged.
 
 `tools/checks/` holds Claude's own checks: the game tried by touch on a screen
 that nobody sees, colonies with a scripted player, and what things cost. They
@@ -111,8 +112,11 @@ is a use for a stroke, a small hand shows it.
   and nobody gets out for food until they have dug it open again. On some mornings one of them does that to you.
 - **They come to you as well.** From the second day on one of them walks about on your hill once a day and counts
   the ants that she meets there. Bite her, or lead many of yours up there, and they stay at home. If they
-  think that they are many more, they gather on their hill and come for your larvae, your food and your queen. An
-  ant with violet waves round its head has seen them and comes to tell you. Then you have about a minute to get home.
+  think that they are many more, they gather on their hill and come for your larvae, your food and your queen.
+- **Two of your ants are on patrol by day,** as far as the hill of the others. One that has seen their scout or a
+  raid comes to you, with violet waves round its head, and drums on the ground: the phone buzzes. From then on
+  **violet arrows** beside your ant point to them, one for a scout and three for a raid. With a raid you have about a
+  minute to get home. **Red arrows** mean alarm at home.
 - **A border** runs between the two colonies. The scent button shows it as a violet line. Your workers do not look
   for food beyond it. Where somebody runs from a fight the border moves, so you can push it back, or lose ground.
 - **Two buttons** are in the bottom corner on the side of the thumb that is not

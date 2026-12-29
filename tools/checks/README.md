@@ -19,7 +19,7 @@ of the scripts, mend it along with the change. A touch check that breaks off in 
 
 Drawing takes nine tenths of the time without a graphics card. So `touch.sh` draws nothing
 unless pictures are asked for (`out=<dir>`), or a check looks at them itself. All the checks by
-touch together (`touch_all.sh`) take about six minutes that way, three side by side, and twenty with pictures.
+touch together (`touch_all.sh`) take about nine minutes that way, three side by side, and much longer with pictures.
 
 ## Setting up
 
@@ -52,11 +52,11 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,224 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,252 pass |
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
-| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 255 scripts" |
-| `patches.sh <folder> 0.11.6 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
-| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side, with one line for each. With `out=` they take their pictures too | "48 of 48 passed" |
+| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 258 scripts" |
+| `patches.sh <folder> 0.11.7 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
+| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "48 of 48 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour, with a raid of the rivals if there are any. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
@@ -74,8 +74,8 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh visits` (`out=<dir>`) | in the nest of the rivals: walking in, the view that tips over into it, a larva taken with the button, the app that is left in there and opened again, being held and rubbing oneself loose, coming out with the larva, and one's own nest that looks as before | 19 |
 | `touch.sh plugging` (`out=<dir>`) | at the hole of the rivals: filling it with earth while the button is held, workers that dig it open again, a worm that goes to them, and others who settle there when their queen is dead | 14 |
 | `touch.sh leading` (`out=<dir>`) | ants that walk behind yours: touching them at home with the button held, the row through the shaft and over the land, into the nest of the rivals, a worker that brings a larva home by itself, and sending them home | 12 |
-| `touch.sh raiding` (`out=<dir>`) | how the rivals come to you: the two buttons for that in the Colony panel, their scout on your hill, the ant that comes and tells you, how they gather, wait before your hole and go in, larvae that they carry off, and the border that the scent button shows | 19 |
-| `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you | 11 |
+| `touch.sh raiding` (`out=<dir>`) | how the rivals come to you: the two buttons for that in the Colony panel, their scout on your hill, the ant that comes and tells you, with an arrow and a buzz, how they gather, wait before your hole and go in, larvae that they carry off, the border that the scent button shows, and your patrol, which sees them gather | 29 |
+| `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you, with a red arrow and a buzz | 13 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |
 | `touch.sh night` (`out=<dir>`) | the sun and the moon among the numbers, the sky over the nest, and the dark outside | 4 |
@@ -106,7 +106,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh worm` | the two buttons for the free thumb, larvae, closing a tunnel, a worm that comes and is seen | 23 |
 | `touch.sh strokes` | digging by strokes of the thumb, and that steering stays as it was | 12 |
 | `R=2376x1080 touch.sh final_pics out=DIR name=x what=nest` (`surface`, `stone`, `dig`) | pictures of a colony that has lived for 36 minutes without worms, or `minute=` | |
-| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away, `rivals=1` lets the rivals live there as in the game | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
+| `measure.sh player player=1 dig=20 seed=1 minutes=30 every=10` | a player who scouts, and digs when it is crowded; `dig=0` only scouts, `player=0` leaves the colony alone, `famine=60` stops the food. `alarm=1` lets the player run home from violet strands and raise the alarm there, `own=0` puts it into the hand-made nest instead of one of its own, `small=1` begins with a small one, `worms=0` keeps worms away, `rivals=1` lets the rivals live there as in the game. With that `warnings=1` sends their scouts and raids one after the other by day and says how many of them the player was told of, and how many seconds ahead. `warnings=2` does so with those that come by themselves | about 32 ants after 30 minutes with `alarm=1`, 41 with `worms=0` |
 | `colonies.sh list.txt result.txt` | many of those, four at a time | scouts and digs: about 20, 32 and 36 ants after 20, 30 and 40 minutes, whether it raises the alarm or not; 60 without worms. Left alone three of four die after 12 minutes |
 | `measure.sh raid ants=11 soldiers=3 larvae=9 health=130 at=far seeds=10` (`home`, `close`) | single raids on a ready-made colony, with the player far out, at home, or closing the shaft too. `LOG=1` shows one second by second | 2.0, 0.5 and no larvae lost |
 | `measure.sh rivals seed=3 minutes=45` | your colony and that of the rivals, both left alone, with every scout and every raid noted. `raiding.from_day=1` or any other number of the tuning file can be changed for it | see `TESTS.md` |

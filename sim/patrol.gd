@@ -4,7 +4,7 @@
 #
 # Harvester ants have such patrollers: they are the first who come out in the morning, walk around the ground where the colony looks for food, and return to the nest (https://pmc.ncbi.nlm.nih.gov/articles/PMC3071749).
 #
-# On the way home from there each looks out for food as well, takes some along and leaves a trail, or two workers fewer at the food would cost the colony a sixth of its ants. And if there are too few workers a soldier goes: those bring no food home anyway. So a poor
+# On the way home from there each looks out for food as well, takes some along and leaves a trail, because a small colony feels it when two workers are missing at the food. And if there are too few workers a soldier goes: those bring no food home anyway. So a poor
 # colony gets warned too, and that one needs it most.
 #
 # They do not fight. They keep clear of strangers, and one that has been bitten all the same runs, and somebody else goes on the next round.

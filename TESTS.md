@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.11.5 (28 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.11.6 (29 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -23,19 +23,20 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 | What | How much | Last result |
 |---|---|---|
-| **The rules** of the colony | 1,224 unit tests in 74 files, which look at 100,226 things | All pass |
-| **Every screen,** by touch | 48 checks, which look at 760 things | All pass |
-| **Whole colonies,** played without a screen | About 1,020 different games since v0.5, 750 hours of colony life | In the last eight games no colony died within 40 minutes. With a player there were 22 and 26 ants after 20 and 40 minutes, beside a rival colony that raids |
-| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
-| **Colonies that older versions have kept** | 10, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, 0.11.3 and 0.11.4 | All go on without an error |
+| **The rules** of the colony | 1,252 unit tests in 76 files, which look at 100,329 things | All pass |
+| **Every screen,** by touch | 48 checks, which look at 772 things | All pass |
+| **Whole colonies,** played without a screen | About 1,110 different games since v0.5, 790 hours of colony life | In the last eight games no colony died within 40 minutes. With a player there were 20 and 21 ants after 20 and 40 minutes, beside a rival colony that raids |
+| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and half as much again on a slower computer. 0.11.6 is as fast as 0.11.5. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
+| **Colonies that older versions have kept** | 11, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, and 0.11.3 to 0.11.5 | All go on without an error |
 | **The app** as the phone gets it | Packed and started. The Android app is built, 48 MB | Starts without an error |
-| **Warnings** of the engine | All 255 scripts | None |
+| **Warnings** of the engine | All 258 scripts | None |
 
 ## What nobody has tested yet
 
-- **Speed on a real phone.** The Colony panel shows "ms a tick" and "fps". What counts is what they say on the OnePlus 12 with about 50 ants, and since 0.11.4 with a second colony on the same land.
+- **Speed on a real phone.** The Colony panel shows "ms a tick" and "fps". What counts is what they say on the OnePlus 12 with about 50 ants, and since 0.11.4 with a second colony on the same land. You could not look because you cannot get at the panel there.
+- **Why holding the numbers does not bring up the tools on your phone.** Here it does, at the phone's own resolution too, so no test can say why (`DESIGN.md` §12).
 - **Hours on end on a phone:** whether it gets warm, and how long the battery lasts.
-- **The buzz** while a plant is cut. The tests only see that the app asks the phone for it.
+- **The buzz** while a plant is cut, and when an ant drums because there is danger. The tests only see that the app asks the phone for it.
 - **Phones with another shape of screen.** All checks run at the shape of the OnePlus 12.
 - **Colonies older than 100 minutes.** The longest games since v0.5 were that long.
 - **A player who uses everything.** The scripted player scouts, digs, eats and raises the alarm. It does not found stores, raise queens, look after aphids, steal larvae or sleep through the winter.
@@ -71,6 +72,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | up to 0.11.1 | In 13 of 40 new nests the empty chamber could not become a store | 40 nests, looked through one by one | It can in all 40 |
 | 0.11.4, not handed over | When a colony was taken up again the rivals' ants knew no way in their nest any more, and stood still | The check of the start | Their ways are worked out anew too, and a unit test compares where everybody is |
 | 0.11.4, not handed over | An ant could be walled in: the last earth closed the way before everybody was out | A unit test | A gap along the far wall stays open until nobody is behind it |
+| up to 0.11.5 | The ant that comes to fetch you fell into the next hole that lay in its way, a second entrance or one that a worm had dug, stayed at home and forgot you. Nobody else came for 45 seconds | The check of the digging worm, which failed as soon as it took pictures | On the way to you it minds no hole, and a unit test has one in the way |
 | 0.11.5, not handed over | The ant that was to tell you of a stranger on your hill ran from that stranger, forgot about you, and never came | The check of the raids | One that fetches you minds nobody on the way |
 | 0.11.2, not handed over | Ants that were cut off from their store began a new, empty one, and nobody cleared the way any more | Two older unit tests | They only begin one when all stores are under water |
 
@@ -84,6 +86,11 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.6, not handed over | Worms that get 1.4 times as strong each time were too strong: 12 to 31 ants were left after 80 minutes | Four nests each with 1.2, 1.3 and 1.4 | 1.3 it was, with 17 to 49 ants |
 | 0.10.6, not handed over | Poppies died out within three years, and berry bushes never got more | Years of plants without any ants | Poppies have more seeds, and bushes send out runners |
 | 0.10.12, not handed over | The roof over the hill cost 8 of 41 ants. The workers who built it would have followed the next trail | The same eight nests with a roof and without | Only workers to spare build it, and it costs nothing that one could measure |
+| 0.11.4 and 0.11.5 | Hardly anybody ever told you of a raid of the rivals: of 3 in 28, and at most 9 seconds before they went in. They gather at their own hill, where nobody of yours goes. And when the ant did come, a few thin arcs round its head were all there was to see | You: "Not everytime". Then eight games in which it was measured | Two of yours on patrol, who tell you of all raids: of 20 in 20, and of half of them about a minute ahead. And an arrow and a buzz |
+| 0.11.6, not handed over | The patrol only looked at the nearest hole of the others, and they gathered at the other one. And it stayed at home while the worm was in the nest, which is when the rivals like to come | Following each patroller through a game | She looks at every hole, and goes during alarm too |
+| 0.11.6, not handed over | One patroller in eight was bitten near the other hill | The same | They keep five tiles away from any stranger, and one in 90 is bitten |
+| 0.11.6, not handed over | Poor colonies could not spare a worker for the patrol, and so they were not warned | Eight games: told of 2 of 7 raids in the two poorest nests, and of all others | A soldier goes if there are too few workers |
+| 0.11.6, not handed over | The patrol cost four to six ants in each of two nests, because two workers were missing at the food | The same nests with and without a patrol | They rest longer in between, and take food along on their way home. In eight nests there are 20 and 21 ants after 20 and 40 minutes, where 0.11.5 had 19 and 15 |
 | 0.11.4, not handed over | Whoever met a stranger far from home ran at once, so nobody ever fought one against one | A unit test | An ant dares to if it has more than 0.6 friends for every stranger |
 | 0.11.5, not handed over | A raid of the rivals killed ten of 18 ants, everybody who lived there. And after that was softened, the raiders lost six of ten and brought nothing home | Two colonies left alone, with every raid noted | They bite only those that attack them, and go home when three of ten have fallen. What a raid costs goes by how many are at home |
 | 0.11.5, not handed over | With a player no scout of the rivals ever got home, so no raid ever came. The workers on the hill chased her away by themselves | Three games with a scripted player | She comes back until she has been chased three times or bitten |
@@ -105,6 +112,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | Version | What was wrong | How it came out | Now |
 |---|---|---|---|
 | 0.10.2 to 0.10.13 | Stones, twigs and later the roof were gone for up to eight seconds when an ant turned round at the entrance | You: "graphics around the entrance disappears randomely" | The check `coming_out` compares two pictures place by place |
+| 0.6 to 0.11.5 | The buttons Tune and Colony were white on white when there was snow | A look at them in every season, after you wrote that you could not get at them | They have a dark ground like the game's own buttons |
 | 0.8 to 0.11.3 | Some of the cracks around a digging worm were missing for a moment, and each time that wrote an error | In the log of another check | They are drawn in another way |
 | 0.10.6 to 0.11.4 | The Tune panel covered up to two thirds of the screen in groups with many pages of sliders | The check that nothing lies on top of anything else, after a group had grown | It shows only as many tabs as fit, and one that goes on to the others |
 | 0.11.4 | Ten pictures of the small book were stored without loss and without smaller copies: larger than need be, and they flickered when drawn small | A look at how the new ones are imported | All are stored in the same way, and the tool that takes them sees to it |
@@ -137,12 +145,13 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 - **0.11.4, not handed over:** two pages of sliders had the same name, so the one with the worm's strength was shown all the time, on top of every other. Two checks hung because of that. At first they were only given more time, because the machine was busy. The panel reports it now when a name is taken.
 - **0.11.5, not handed over:** the check of the numbers at the top failed in one of three runs, because the ant that it had begun with had died of old age meanwhile. And three checks still looked for what had been there before the followers and the raids.
 - **0.11.5, not handed over:** the tool that lets an older version keep a colony kept one without rivals, also with 0.11.4. So nothing had shown yet that a colony with them goes on after an update. It keeps them now, and sends them on a raid afterwards.
+- **0.11.5:** `touch_all.sh` counted a check as passed as soon as it had come to its end, even if a point in it had failed. That only came out because Claude read the lines above its sum. It counts such a check as failed now. The one that failed was `rest`, which looks at how fast time goes by: with two others beside it the computer was too slow. So it runs last and by itself.
 - **0.11.4:** five checks by touch went by a plant, a stone or a puddle at a certain place. On the wider land something else is there, so they look for what they mean now.
 - **0.11.2:** Claude said that nine colonies from older versions go on. For this record the files were compared, and three were copies of others. It had been six. Now it is eight, all different.
 
 ## Every screen, by touch
 
-A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, and those of the rivals and of walls from 0.11.4.
+A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, those of the rivals and of walls from 0.11.4 and 0.11.5, and those of the patrol and the arrows from 0.11.6.
 
 **Beginning, end and help**
 
@@ -195,7 +204,7 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 |---|---|
 | `worm` (23): the two buttons, larvae, closing a tunnel, a worm that comes. Also `thumb_buttons` (10) | `soldier` (5): going on as a soldier, and biting |
 | ![A worm that digs in](docs/tests/worm-digs.jpg) | ![A worm under a fallen plant](docs/tests/worm-under-plant.jpg) |
-| `digger` (11): a worm that comes through the ground, the dead as food, and an ant that fetches you | A plant that falls on the worm hurts it and holds it |
+| `digger` (13): a worm that comes through the ground, the dead as food, and an ant that fetches you | A plant that falls on the worm hurts it and holds it |
 | ![Thief ants carry the brood off](docs/tests/thieves.jpg) | ![Ants on a stone](docs/tests/stone.jpg) |
 | `thieves` (4): their gallery, how they carry larvae off, and closing it | `climb` (4): over a stone and a twig, slowly up and faster on top |
 
@@ -209,7 +218,9 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 | ![Ants in a row behind yours](docs/tests/leading-row.jpg) | ![Their hole, half full of earth](docs/tests/plugging.jpg) |
 | `leading` (12): ants that you have fetched at home, on the way to them | `plugging` (14): filling their hole with earth. Also a worm that goes to them, and others who settle there |
 | ![Ants of the rivals walk round their hole](docs/tests/raid-gathers.jpg) | ![An ant with violet waves round its head](docs/tests/raid-told.jpg) |
-| `raiding` (19): they gather for a raid | An ant that has seen their scout comes and tells you |
+| `raiding` (29): they gather for a raid | An ant that has seen their scout comes and tells you, and an arrow points to that one |
+| ![An ant with violet waves round its head, and three violet arrowheads](docs/tests/raid-arrow.jpg) | ![One of yours on her way around the hill](docs/tests/patrol.jpg) |
+| Somebody on patrol has seen them gather. Three arrowheads point to their hill | One of yours sets out on patrol, around your hill first |
 | ![Raiders come down into your nest](docs/tests/raid-inside.jpg) | ![The border, with the scent button](docs/tests/border.jpg) |
 | They come down to your larvae | and the border between the two colonies, while the scent button is on |
 
@@ -229,7 +240,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,224 tests in `sim_tests/` try each rule by itself, without a screen, in about thirteen minutes. The project's own check (`tools/check.sh`) runs all of them.
+1,252 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
@@ -240,9 +251,9 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 | Brood, queens and new nests | 119 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
 | Your ant, and the game as a whole | 104 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 98 | daytime, weather, shower, swimming, seasons, winter, rest |
-| Worms, alarm and thieves | 95 | alarm, defence, raids, digging_worm, worm_scent, thieves |
+| Worms, alarm and thieves | 103 | alarm, defence, raids, digging_worm, messenger, worm_scent, thieves |
 | Scouts and trails | 77 | pheromone_field, foraging, surface_sim, obstacles, litter |
-| The rivals | 117 | rivals, brawl, border, visits, leading, raiding, plugging |
+| The rivals | 137 | rivals, brawl, border, visits, leading, raiding, patrol, plugging |
 
 Three of them matter most. **The same seed gives the same game,** byte for byte, also with worms and rain in it. **A colony that is kept and taken up again** goes on as if nothing had been. And **nothing in `sim/` knows about the screen,** which `tools/check.sh` looks for before it runs the tests.
 
@@ -275,12 +286,15 @@ How many ants there were, on average. The numbers are as they were measured then
 | 0.11.2 | 8 | 22 | | 29 | 33 | Chambers, winter, rain |
 | 0.11.4 | 8, 8 | 20 | | 24 | | A rival colony on the land, but no raids yet. Without it 22 and 29, in the same eight nests |
 | 0.11.5 | 8 | 22 | | 26 | | The rivals raid, and one worm visits both. The same eight nests |
+| 0.11.6 | 8, 8 | 20 | | 21 | | A patrol. Nests 1 to 8 (`seed=1` and so on). 0.11.5 had 19 and 15 in them, and one colony died out. In which nests the rows above were measured has not been written down |
 
 **How sure is that?** Not very. In 0.11.2 single games ended with anything from 15 to 50 ants. With eight games a difference of five or six ants on average can be chance.
 
 **The rivals** (0.11.4) had 13 to 25 ants after 40 minutes beside a player. When nobody steered, your colony had 21 ants after half an hour and theirs 23. One or two of each fell in fights in that time.
 
 **With raids** (0.11.5) they had 9 to 29 ants in the same eight nests. Their scout got home 28 of 29 times, and five raids came of it, which took seven larvae and crumbs in all. Two of each colony fell per game. No colony died.
+
+**Whether you hear of a raid in time** (0.11.6, `warnings=1`): with scouts and raids sent one after the other by day the player was told of 20 raids in 20, between 2 and 84 seconds before they went in, and of half of them 56 seconds or more. In 0.11.5 it was 3 in 28, and at most 9 seconds. Of scouts it was 13 in 28, and 13 in 32 before.
 
 **Second nests** (0.11.1): one that a player founds with six eggs had 34 ants after half an hour, and one that the young queen founds alone 37. Eight nests of each kind.
 
@@ -310,6 +324,7 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.2 | 50 | 2.2 to 2.4 ms | 16 to 19 ms | |
 | 0.11.4 | 50 | 2.3 to 2.6 ms | 21 to 25 ms | One colony. Two of about 20 ants each take 2.5 ms together, spread over several frames, and one of them alone 1.3 to 1.7 |
 | 0.11.5 | 50 | 2.4 ms | 20 to 25 ms | One colony. Two of 30 and 20 ants take 3.5 to 4 ms together, 3.5 to 5 in a raid, and 39 at worst, spread over several frames |
+| 0.11.6 | 50 | 3.6 to 4.2 ms | 33 to 43 ms | One colony. The computer was slower this time: 0.11.5 took 3.6 to 3.9 ms on it, and 33 at worst |
 
 **What is drawn** (0.11.1): about 80 draw calls in the nest and 160 outside. In the air, where one sees more of the land, it is about 510, and 650 for the whole surface at once, as the Colony view shows it.
 
@@ -329,8 +344,9 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.1, with a second nest | 25 and 19 | 27 and 23 |
 | 0.11.3, with a second nest | 26 and 14 | 25 and 14, in 0.11.4 |
 | 0.11.4, with a second nest and rivals | 24 and 18 | 27 and 20, in 0.11.5. The rivals had 19, and 15 after a raid |
+| 0.11.5, with rivals | 15 | 17, in 0.11.6. The rivals had 15, and 13 after a raid |
 
-With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, and with 0.11.5 those from 0.10.13 and 0.11.3. They go on as well. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
+With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, with 0.11.5 those from 0.10.13 and 0.11.3, and with 0.11.6 the one from 0.10.13. They go on as well. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
 
 ## The app
 
@@ -368,6 +384,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.3 | 28 | 1,090 | 44 | This record, and the heap without spikes |
 | 0.11.4 | 28 | 1,155 | 47 | A rival colony, stealing larvae, walls of earth |
 | 0.11.5 | 28 | 1,224 | 50 | Ants that follow you, raids of the rivals, a border, one worm for both nests |
+| 0.11.6 | 29 | 1,252 | 50 | A patrol, and an arrow and a buzz when there is danger |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 
@@ -376,7 +393,7 @@ What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 With every patch:
 
 1. Bring *In short* up to date, and add a line to *Version by version*.
-2. When colonies were played or steps were timed, add a line to those tables, with how many games it were.
+2. When colonies were played or steps were timed, add a line to those tables, with how many games it were and in which nests (the number after `seed=`), so that the next version can be compared in the same ones.
 3. Every fault that was found goes into *What the tests have found*: the version that had it, how it came out, and what guards against it now. That goes for faults in the tests too.
 4. A new screen gets a check and a picture. `tools/checks/touch_all.sh out=/some/dir` runs all checks and takes their pictures. The ones that are shown here lie in `docs/tests/`, 900 pixels wide, as JPG. `docs/.gdignore` hides that folder from Godot, so it does not get into the app.
 5. Take something off *What nobody has tested yet* only when it really has been tested.

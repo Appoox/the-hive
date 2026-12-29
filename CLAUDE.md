@@ -274,7 +274,7 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 1 — a young queen that you fly: she comes out after a rain, mates on the hill, and is steered by the thumb over land and stones, with a bird after her (`sim/swarming.gd`, `game/surface_view/bird_renderer.gd`, `DESIGN.md` §8.7)
 - [x] Item 2 — founding a nest: strangers on the ground, a hole that you break open, a chamber by strokes, eggs and meals out of her own body, and the first worker (`sim/founding.gd`, `sim/kin.gd`)
 - [ ] Item 3 — play it
-- [ ] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10). Its details were decided by cards on 28 December 2026: far out on your own land, from the beginning, as strong as chance has it. It is built in three parts, items 13 to 16
+- [x] Item 4 — a full rival colony, black like yours, that smells wrong (`DESIGN.md` §15.10). Its details were decided by cards on 28 December 2026: far out on your own land, from the beginning, as strong as chance has it. It is built in three parts, items 13 to 16
 
 **After playing 0.10.13** (`DESIGN.md` §15.10, a table of all fourteen points), before the rivals:
 
@@ -293,9 +293,16 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 14 — walls of earth: a tunnel that is too wide is made narrower or filled up, and workers go on where you began (`sim/walling.gd`, `DESIGN.md` §4.6)
 - [x] Item 15 — the rivals' second part: ants that you fetch at home and that walk behind you, into their nest too, and killing their queen with them (`sim/leading.gd`, `DESIGN.md` §9.2). Their hole that you fill with earth (`sim/plugging.gd`), a worm that visits both, and others who settle there in the next summer (`sim/rivals.gd`)
 - [x] Item 16 — the rivals' third part: their scout and their raids on you, by what she sees, by the right moment and by what they lack, one who fills your hole with earth (`sim/raiding.gd`), an ant that has seen them and fetches you (`sim/messenger.gd`), and a border that moves, seen with the scent button (`sim/border.gd`, `DESIGN.md` §9.2)
-- [ ] Item 17 — play it
+- [x] Item 17 — played, on 29 December 2026. The neighbour makes the game more interesting: "yes". What was said besides is below
 
-After that come v0.12, a new look (§15.11), and v0.13, a fungus and a choice of ants at the beginning.
+**After playing 0.11.5** (`DESIGN.md` §15.10):
+
+- [x] Item 18 — a patrol: by day two of your ants walk as far as the hill of the rivals and tell you when those gather for a raid, about a minute ahead (`sim/patrol.gd`, `DESIGN.md` §9.2)
+- [x] Item 19 — the ant that fetches you drums, so that the phone buzzes, and an arrow beside your ant points to the danger until you are there or it is over (`sim/messenger.gd`, `game/ant_renderer.gd`, `game/buzz.gd`, `DESIGN.md` §7.6)
+- [ ] Item 20 — how Tune and Colony come up on the phone. Holding the numbers does not work there. Still to be decided (`DESIGN.md` §12)
+- [ ] Item 21 — play it
+
+After that comes v0.13, a fungus and a choice of ants at the beginning, by the user's word on 29 December 2026, and later v0.12, a new look (§15.11).
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 

@@ -131,6 +131,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | The border to the rivals, and the veil over their ground, with the scent button | `game/surface_view/border.gdshader`, and `game/surface_view/border_renderer.gd` | `border_line_colour`, `border_veil_colour` |
 | A hole that is being filled with earth | `game/surface_view/ground.gdshader`, the part with `filled_up` | `soil_colour` of the heap |
 | Waves round the head of an ant that fetches you | `game/ant_renderer.gd`, `_draw_calls` | `alarm_colour`, and `rival_colour` if it is about strangers |
+| Arrowheads beside your ant that point to danger | `game/ant_renderer.gd`, `_draw_danger` | The same two. Their size is in the file (`DANGER_…`) |
 | Bellies that are round for the winter | `game/ant_renderer.gd`, drawn over the hind part | `fat_colour`, also for the bar at the top |
 | Rain, night, wind, tracks in the snow | `rain.gdshader`, `night.gdshader`, `wind_renderer.gd`, `snow_renderer.gd`, all in `game/surface_view/` | `night_colour`, `wind_colour` |
 | Smells and trails | `game/surface_view/food_smell.gdshader`, `game/scent.gdshader` | All that end in `smell_colour` or `scent_…_colour`, and `alarm_colour` |

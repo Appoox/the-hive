@@ -19,17 +19,17 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Florida harvester ant**, *Pogonomyrmex badius* | Florida and its neighbours | The shape of the nest, seeds in the middle, brood at the bottom, stores of seeds, and those that sprout for the larvae. Winter in the lowest chambers, husks on a heap |
 | **Western harvester ant**, *Pogonomyrmex occidentalis* | Western North America | Ants that go stiff in the cold, and wake up again. Small stones on the hill |
 | **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Seeds that get lost on the way home, and a waste heap on which plants grow |
-| **Red harvester ant**, *Pogonomyrmex barbatus* | Southwest of the USA, Mexico | Climbs plants for their seeds |
+| **Red harvester ant**, *Pogonomyrmex barbatus* | Southwest of the USA, Mexico | Climbs plants for their seeds. Patrollers that go out by themselves |
 | **Red ant**, *Myrmica rubra* | Europe | Keeps to its own entrance. Plants violets |
 | **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Seeds that some let fall for others. Decided: plant parts that are dropped for others to gather, and the fungus |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
 | **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short, and plants that are felled. Decided: a roof of plant pieces |
 | **Another wood ant**, *Formica paralugubris* | The Alps and the Jura | Resin in the store |
-| **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus* | Middle East; North America | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun |
+| **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus*, *Camponotus herculeanus* | Middle East; North America; the north of both | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun. Drumming when there is danger |
 | **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
 | **Black garden ant**, *Lasius niger* | Europe and much of Asia | What ours look like. Aphids that they tend, herd and guard. Walls of earth. Fights with strangers of another colony |
 | **A fungus-growing ant**, *Trachymyrmex septentrionalis* | Eastern USA | Chambers that are filled up again |
-| **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Larvae that are carried off grow up with the robbers. Decided: raids by the rival colony |
+| **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Larvae that are carried off grow up with the robbers. Raids by the rival colony |
 | ***Diacamma***, one kind in Japan and one in India | East and South Asia | A queen who walks about. Brood that is carried out of the water. Going into the nest of others, quickly and quietly |
 | **Thief ant**, *Solenopsis molesta* | North America | Our thief ants |
 | **Texas blind snake**, *Leptotyphlops dulcis* (also *Rena dulcis*) | Texas and Mexico | Our worm. It is a snake, not a worm. It follows trails, and digs in where the earth is loose |
@@ -154,6 +154,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | More soldiers after more alarm | *Pheidole pallidula*: [raises more of them when strangers are near](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc) | Any alarm counts, a false one too |
 | Workers carry the larvae to safety | *Stenamma*: [pours out of the nest, each with a larva, and comes back when the raid is over](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | |
 | An ant that fetches you | *Temnothorax albipennis*: [leads another one, and waits until it has caught up](https://www.scientificamerican.com/article/teacher-ants-show-student/) | The real one leads to food or to a new nest, not to a fight |
+| It drums on the ground, and you feel it | Carpenter ant *Camponotus herculeanus*: [others feel its drumming from 10 to 30 cm away, at most from 90, and then go for ants of other species more often](https://link.springer.com/article/10.1007/BF00299196) | The real one drums on the wood of its nest. Yours feels it through the phone |
+| Two ants on patrol by day | Red harvester ant: about 50 of a large colony are [the first to come out in the morning, walk around the foraging area and return](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071749), and meeting them sends the others out for food | Ours go all day long, and look out for the other colony. That the real ones do so too I found nowhere |
 | The worm follows your trails, and eats the brood | Texas blind snake: [follows the scent of ants to their nest and gorges itself on the brood](https://digimorph.geo.utexas.edu/specimens/Leptotyphlops_dulcis/) | Ours gets larger every time |
 | Soldiers shy away from it at first | Texas blind snake: [gives off something that keeps ants away](https://animaldiversity.org/accounts/Leptotyphlops_dulcis/) | That ends when you raise the alarm |
 | It comes mostly at night | Texas blind snake: [is out at night, and by day when it is cool or wet](https://animaldiversity.org/accounts/Leptotyphlops_dulcis) | |
@@ -196,7 +198,6 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | What | The real one | What will be ours |
 |---|---|---|
 | **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
-| **Raids of the rival colony** (v0.11) | Honey ant: [raids a weaker neighbour, and its brood grows up with the robbers](https://pmc.ncbi.nlm.nih.gov/articles/PMC1691314). Between equals they [threaten each other without a fight](https://www.gwern.net/doc/biology/ant/1981-holldobler.pdf) | |
 
 ---
 
