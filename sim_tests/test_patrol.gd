@@ -25,7 +25,7 @@ func before_each():
 		tuning.erase(section)  # Nobody has anything to do outside.
 	# These tests reckon with numbers of their own, so that those of the game can be changed.
 	tuning["raiding"].merge({"from_day": 0, "fills_chance": 0.0, "seen_from": 3.0, "gathers_for": 60.0}, true)
-	tuning["patrol"] = {"ants": 2, "workers_each": 4.0, "apart": 20.0, "lookout": 14.0, "sees_from": 13.0}
+	tuning["patrol"] = {"ants": 2, "workers_each": 4.0, "soldiers_each": 3.0, "apart": 20.0, "lookout": 14.0, "sees_from": 13.0}
 	_begin()
 
 
@@ -131,14 +131,32 @@ func test_nobody_goes_before_their_scouts_come_nor_from_a_small_colony():
 	_tick(1.0)
 	assert_true(patrol.rounds.is_empty())
 	raiding.from_day = 0.0
-	_make(yours, 3, 9)
+	_make(yours, 3, 2)
 	_tick(1.0)
-	assert_true(patrol.rounds.is_empty(), "soldiers do not count")
+	assert_true(patrol.rounds.is_empty())
 	_make(yours, 4, 1)
 	_tick(1.0)
 	assert_eq(patrol.rounds.size(), 1)
 	_tick(21.0)
 	assert_eq(patrol.rounds.size(), 1, "and a second one only goes with twice as many")
+
+
+# Soldiers bring no food home. So a poor colony gets warned too.
+func test_a_soldier_goes_if_no_worker_can_be_spared():
+	_make(yours, 3, 6)
+	_tick(0.2)
+	assert_eq(patrol.rounds.size(), 1)
+	assert_eq(yours.find_ant(patrol.rounds[0].ant_id).caste, Ant.Caste.SOLDIER)
+	_make(yours, 8, 6)
+	patrol.rounds.clear()
+	patrol._until_next = 0.0
+	yours.colony.food = 0.0
+	yours.nest.share_out(0.0)
+	_tick(0.2)
+	assert_eq(yours.find_ant(patrol.rounds[0].ant_id).caste, Ant.Caste.SOLDIER, "nor while the stores are empty")
+	var ant := _first_out()
+	_until(func() -> bool: return patrol.rounds.is_empty() or patrol.rounds[0].next > patrol.rounds[0].looks_at[-1] + 1, 60.0)
+	assert_eq(ant.state, Ant.State.ERRAND, "and she looks for no food on her way home")
 
 
 func test_nor_while_the_stores_are_empty():

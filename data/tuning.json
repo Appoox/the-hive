@@ -541,9 +541,10 @@
     "fills_chance": 0.4
   },
   "patrol": {
-    "_comment": "Workers of yours that keep an eye on the rivals (DESIGN.md §9.2), from the day on which their scouts begin to come (raiding.from_day). By day one of them is on a round for every workers_each workers that your colony has, but no more than `ants` at a time, and nobody while the stores are empty: once around your hill, out to the border and along it, on to lookout tiles from the hill of the others, and back on the other side. One that smells food on her way home brings some along. The next one sets out no sooner than apart seconds after the last. They notice strangers from sees_from tiles: their scout on your hill, and a troop of them wherever it is. Whoever has seen one runs to you.",
+    "_comment": "Ants of yours that keep an eye on the rivals (DESIGN.md §9.2), from the day on which their scouts begin to come (raiding.from_day). By day `ants` of them are on a round: a worker, as long as there are workers_each workers for every one that is out and something in the stores, and otherwise a soldier, as long as there are soldiers_each soldiers for every one of those. They go once around your hill, out to the border and along it, on to lookout tiles from the hill of the others, and back on the other side. One that smells food on her way home brings some along. The next one sets out no sooner than apart seconds after the last. They notice strangers from sees_from tiles: their scout on your hill, and a troop of them wherever it is. Whoever has seen one runs to you.",
     "ants": 2,
     "workers_each": 6.0,
+    "soldiers_each": 3.0,
     "apart": 40.0,
     "lookout": 14.0,
     "sees_from": 13.0

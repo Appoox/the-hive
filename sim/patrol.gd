@@ -1,17 +1,18 @@
 # sim/patrol.gd
-# Workers of yours that keep an eye on the rivals (DESIGN.md §9.2). By day two of them are on a round, one well behind the other: once around your hill, out to the border and along it, on to where one can see the hill of the others, and back on the other
+# Ants of yours that keep an eye on the rivals (DESIGN.md §9.2). By day two of them are on a round, one well behind the other: once around your hill, out to the border and along it, on to where one can see the hill of the others, and back on the other
 # side. They notice more than those who look for food. Whoever has seen their scout on your hill, or a troop of them anywhere, runs to you (Raiding, Messenger).
 #
 # Harvester ants have such patrollers: they are the first who come out in the morning, walk around the ground where the colony looks for food, and return to the nest (https://pmc.ncbi.nlm.nih.gov/articles/PMC3071749).
 #
-# On the way home from there each looks out for food as well, takes some along and leaves a trail, or two workers fewer at the food would cost the colony a sixth of its ants.
+# On the way home from there each looks out for food as well, takes some along and leaves a trail, or two workers fewer at the food would cost the colony a sixth of its ants. And if there are too few workers a soldier goes: those bring no food home anyway. So a poor
+# colony gets warned too, and that one needs it most.
 #
 # They do not fight. They keep clear of strangers, and one that has been bitten all the same runs, and somebody else goes on the next round.
 class_name Patrol
 extends RefCounted
 
 # The keys this class reads from the "patrol" section of data/tuning.json. Without it nobody goes on patrol.
-const ABOVE_ZERO: Array[String] = ["workers_each", "lookout", "sees_from"]
+const ABOVE_ZERO: Array[String] = ["workers_each", "soldiers_each", "lookout", "sees_from"]
 const ZERO_OR_MORE: Array[String] = ["ants", "apart"]
 const WHOLE: Array[String] = ["ants"]
 # THE ROUND. So far from the hole she goes around your hill, in tiles, by so many places. To so far to the side of the straight way she goes out to the border, in radians.
@@ -54,9 +55,10 @@ class Round:
 	var stuck_for := 0.0
 
 
-# How many are out at once at most, and one of them for how many workers of the colony. How long after one the next sets out at the earliest, in seconds.
+# How many are out at once at most, and how many workers the colony has to have for every one of those that is out, and how many soldiers for every soldier. How long after one the next sets out at the earliest, in seconds.
 var ants := 0.0
 var workers_each := 1.0
+var soldiers_each := 1.0
 var apart := 0.0
 # How far from the hill of the others they turn round, and from how far they notice strangers, in tiles.
 var lookout := 1.0
@@ -99,16 +101,16 @@ func update(yours: World, theirs: World, border: Border, from_day: float, dt: fl
 		elif _has_smelled_food(one, ant, yours, border):
 			# She has seen what she went for. From here on she is a scout like any other.
 			_let_go(one, ant, yours, true)
-	if is_time and _until_next <= 0.0 and rounds.size() < wanted(yours):
+	if is_time and _until_next <= 0.0 and rounds.size() < ants:
 		_send(yours)  # While the worm is at home, too. That is a moment that the others like to use.
 
 
-# How many the colony can spare for it now. Soldiers do not count, because they bring no food home, and with empty stores everybody has to look for some. Without that a colony of 15 soldiers and three workers sent two of those on patrol, and starved.
-func wanted(yours: World) -> int:
-	if yours.nest.crumbs_to_spare <= 0:
-		return 0
-	var workers := yours.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER).size()
-	return mini(floori(workers / workers_each), int(ants))
+# Whether the colony can do without one more of this caste. With empty stores every worker has to look for food.
+func can_spare(caste: Ant.Caste, yours: World) -> bool:
+	if caste == Ant.Caste.WORKER and yours.nest.crumbs_to_spare <= 0:
+		return false
+	var there := yours.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == caste)
+	return there.size() >= (there.filter(has).size() + 1) * (workers_each if caste == Ant.Caste.WORKER else soldiers_each)
 
 
 # By day, when it does not rain, and not in winter.
@@ -129,22 +131,30 @@ func who_sees(strangers: Array[Ant], at_least: int, yours: World) -> Ant:
 		return has(ant) and strangers.filter(func(one: Ant) -> bool: return one.position.distance_to(ant.position) <= sees_from).size() >= at_least)
 
 
-# The oldest of those that have nothing to do. Outside is where ants die, and the young ones are still needed at home.
 func _send(yours: World) -> void:
-	var oldest: Ant = null
-	for ant in yours.nest.ants:
-		if ant.caste == Ant.Caste.WORKER and ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and not ant.is_steered and ant.is_on_surface() and ant.busy_left <= 0.0 and ant.hunger() < TOO_HUNGRY \
-				and (oldest == null or ant.age > oldest.age):
-			oldest = ant
-	if oldest == null:
+	var next: Ant = null
+	for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.SOLDIER]:
+		if next == null and can_spare(caste, yours):
+			next = _oldest_idle(caste, yours)
+	if next == null:
 		return
-	oldest.state = Ant.State.ERRAND
-	oldest.stride_left = 0.0
+	next.state = Ant.State.ERRAND
+	next.stride_left = 0.0
 	var one := Round.new()
-	one.ant_id = oldest.id
+	one.ant_id = next.id
 	rounds.append(one)
 	set_out += 1
 	_until_next = apart
+
+
+# The oldest of those that have nothing to do. Outside is where ants die, and the young ones are still needed at home.
+func _oldest_idle(caste: Ant.Caste, yours: World) -> Ant:
+	var oldest: Ant = null
+	for ant in yours.nest.ants:
+		if ant.caste == caste and ant.state == Ant.State.IDLE and ant.carried == Ant.Carried.NOTHING and not ant.is_steered and ant.is_on_surface() and ant.busy_left <= 0.0 and ant.hunger() < TOO_HUNGRY \
+				and (oldest == null or ant.age > oldest.age):
+			oldest = ant
+	return oldest
 
 
 # Out of the nest by the nearest hole. Returns whether there is any way.
@@ -230,7 +240,7 @@ func _go_on(one: Round, ant: Ant, yours: World, theirs: World, dt: float) -> boo
 
 # Whether one who is through with looking at the others, and back on your ground, smells anything that is worth taking home.
 func _has_smelled_food(one: Round, ant: Ant, yours: World, border: Border) -> bool:
-	if one.looks_at.is_empty() or one.next <= one.looks_at[-1] or yours.tick_count % SNIFFS_EVERY != 0:
+	if ant.caste != Ant.Caste.WORKER or one.looks_at.is_empty() or one.next <= one.looks_at[-1] or yours.tick_count % SNIFFS_EVERY != 0:
 		return false
 	if border != null and border.at(ant.position) < 0.0:
 		return false

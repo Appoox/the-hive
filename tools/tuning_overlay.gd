@@ -708,7 +708,10 @@ const SLIDERS := {
 		"your patrol": [
 			["patrol", "ants", 0.0, 6.0, 1.0, " ants"],
 			["patrol", "workers_each", 1.0, 30.0, 1.0, " workers"],
+			["patrol", "soldiers_each", 1.0, 30.0, 1.0, " soldiers"],
 			["patrol", "apart", 1.0, 120.0, 1.0, " s"],
+		],
+		"its round": [
 			["patrol", "lookout", 4.0, 40.0, 1.0, " tiles"],
 			["patrol", "sees_from", 1.0, 40.0, 1.0, " tiles"],
 		],
