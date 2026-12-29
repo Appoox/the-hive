@@ -4,14 +4,16 @@
 #
 # Harvester ants have such patrollers: they are the first who come out in the morning, walk around the ground where the colony looks for food, and return to the nest (https://pmc.ncbi.nlm.nih.gov/articles/PMC3071749).
 #
+# On the way home from there each looks out for food as well, takes some along and leaves a trail, or two workers fewer at the food would cost the colony a sixth of its ants.
+#
 # They do not fight. They keep clear of strangers, and one that has been bitten all the same runs, and somebody else goes on the next round.
 class_name Patrol
 extends RefCounted
 
 # The keys this class reads from the "patrol" section of data/tuning.json. Without it nobody goes on patrol.
-const ABOVE_ZERO: Array[String] = ["lookout", "sees_from"]
-const ZERO_OR_MORE: Array[String] = ["ants", "from_ants", "apart"]
-const WHOLE: Array[String] = ["ants", "from_ants"]
+const ABOVE_ZERO: Array[String] = ["workers_each", "lookout", "sees_from"]
+const ZERO_OR_MORE: Array[String] = ["ants", "apart"]
+const WHOLE: Array[String] = ["ants"]
 # THE ROUND. So far from the hole she goes around your hill, in tiles, by so many places. To so far to the side of the straight way she goes out to the border, in radians.
 const HILL := 4.5
 const AROUND_HILL := 5
@@ -32,6 +34,8 @@ const HOME_AGAIN := 6.0
 # Whoever is hungrier than that does not go, and one on her way comes home.
 const TOO_HUNGRY := 0.4
 const COMES_HOME_FROM := 0.7
+# How often one on her way home smells about for food, in ticks.
+const SNIFFS_EVERY := 10
 # If there is no way out for so long she gives up, in seconds.
 const PATIENCE := 10.0
 # From how much darkness on nobody goes.
@@ -50,9 +54,9 @@ class Round:
 	var stuck_for := 0.0
 
 
-# How many are out at once, how many ants the colony has to have for that, and how long after one the next sets out at the earliest, in seconds.
+# How many are out at once at most, and one of them for how many workers of the colony. How long after one the next sets out at the earliest, in seconds.
 var ants := 0.0
-var from_ants := 0.0
+var workers_each := 1.0
 var apart := 0.0
 # How far from the hill of the others they turn round, and from how far they notice strangers, in tiles.
 var lookout := 1.0
@@ -92,8 +96,19 @@ func update(yours: World, theirs: World, border: Border, from_day: float, dt: fl
 				_let_go(one, ant, yours)
 		elif not is_time or ant.hunger() >= COMES_HOME_FROM or not _go_on(one, ant, yours, theirs, dt):
 			_let_go(one, ant, yours)
-	if is_time and _until_next <= 0.0 and rounds.size() < ants and yours.living_ants().size() >= from_ants:
+		elif _has_smelled_food(one, ant, yours, border):
+			# She has seen what she went for. From here on she is a scout like any other.
+			_let_go(one, ant, yours, true)
+	if is_time and _until_next <= 0.0 and rounds.size() < wanted(yours):
 		_send(yours)  # While the worm is at home, too. That is a moment that the others like to use.
+
+
+# How many the colony can spare for it now. Soldiers do not count, because they bring no food home, and with empty stores everybody has to look for some. Without that a colony of 15 soldiers and three workers sent two of those on patrol, and starved.
+func wanted(yours: World) -> int:
+	if yours.nest.crumbs_to_spare <= 0:
+		return 0
+	var workers := yours.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER).size()
+	return mini(floori(workers / workers_each), int(ants))
 
 
 # By day, when it does not rain, and not in winter.
@@ -213,9 +228,19 @@ func _go_on(one: Round, ant: Ant, yours: World, theirs: World, dt: float) -> boo
 	return true
 
 
-# She is one of the others again, and goes home if she is outside.
-func _let_go(one: Round, ant: Ant, yours: World) -> void:
+# Whether one who is through with looking at the others, and back on your ground, smells anything that is worth taking home.
+func _has_smelled_food(one: Round, ant: Ant, yours: World, border: Border) -> bool:
+	if one.looks_at.is_empty() or one.next <= one.looks_at[-1] or yours.tick_count % SNIFFS_EVERY != 0:
+		return false
+	if border != null and border.at(ant.position) < 0.0:
+		return false
+	return yours.surface.smelliest_near(ant.position, ant) != Vector2.INF
+
+
+# She is one of the others again. If she is outside she goes home, or looks for the food that she smells.
+func _let_go(one: Round, ant: Ant, yours: World, looks_for_food := false) -> void:
 	rounds.erase(one)
 	yours.foraging().take_over(ant)
 	if ant.scene_id == SceneSim.SceneId.SURFACE:
-		ant.state = Ant.State.RETURNING
+		ant.state = Ant.State.FORAGING if looks_for_food else Ant.State.RETURNING
+		ant.is_scouting = looks_for_food

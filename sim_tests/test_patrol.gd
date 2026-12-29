@@ -25,7 +25,7 @@ func before_each():
 		tuning.erase(section)  # Nobody has anything to do outside.
 	# These tests reckon with numbers of their own, so that those of the game can be changed.
 	tuning["raiding"].merge({"from_day": 0, "fills_chance": 0.0, "seen_from": 3.0, "gathers_for": 60.0}, true)
-	tuning["patrol"] = {"ants": 2, "from_ants": 6, "apart": 20.0, "lookout": 14.0, "sees_from": 13.0}
+	tuning["patrol"] = {"ants": 2, "workers_each": 4.0, "apart": 20.0, "lookout": 14.0, "sees_from": 13.0}
 	_begin()
 
 
@@ -91,6 +91,20 @@ func _first_out() -> Ant:
 	return _on_patrol()[0]
 
 
+# Outside there is nothing to eat anywhere.
+func _clear_food() -> void:
+	var surface := yours.surface
+	surface.sources.clear()
+	surface.drops.clear()
+	surface.insects.clear()
+	surface.herds.clear()
+	surface.remains.clear()
+	surface.loose_crumbs.clear()
+	surface.loose_kinds.clear()
+	surface.loose_ages.clear()
+	surface.loose_yours.clear()
+
+
 func test_two_go_one_well_behind_the_other():
 	_tick(0.2)
 	assert_eq(patrol.rounds.size(), 1)
@@ -117,10 +131,23 @@ func test_nobody_goes_before_their_scouts_come_nor_from_a_small_colony():
 	_tick(1.0)
 	assert_true(patrol.rounds.is_empty())
 	raiding.from_day = 0.0
+	_make(yours, 3, 9)
+	_tick(1.0)
+	assert_true(patrol.rounds.is_empty(), "soldiers do not count")
 	_make(yours, 4, 1)
 	_tick(1.0)
+	assert_eq(patrol.rounds.size(), 1)
+	_tick(21.0)
+	assert_eq(patrol.rounds.size(), 1, "and a second one only goes with twice as many")
+
+
+func test_nor_while_the_stores_are_empty():
+	yours.colony.food = 0.0
+	yours.nest.share_out(0.0)
+	_tick(1.0)
 	assert_true(patrol.rounds.is_empty())
-	_make(yours, 5, 1)
+	yours.colony.food = 200.0
+	yours.nest.share_out(200.0)
 	_tick(1.0)
 	assert_eq(patrol.rounds.size(), 1)
 
@@ -161,6 +188,7 @@ func test_her_round():
 	theirs.nest.ants.clear()
 	theirs._add_colony_ant(Ant.Caste.SOLDIER, theirs.nest.nursery).rest_left = 1e6
 	patrol.ants = 1.0
+	_clear_food()
 	var ant := _first_out()
 	var closest := INF
 	var turned := 0.0
@@ -183,6 +211,31 @@ func test_her_round():
 	assert_lt(ant.position.distance_to(hole.place), 8.0, "and home again")
 	_tick(6.0)
 	assert_eq(ant.scene_id, SceneSim.SceneId.NEST)
+
+
+# With nothing but a watch to keep, two workers fewer at the food would cost too much.
+func test_on_her_way_home_she_takes_food_along_that_she_comes_across():
+	patrol.ants = 1.0
+	_clear_food()
+	var ant := _first_out()
+	var one := patrol.rounds[0]
+	var out := SurfaceSim.FoodSource.new()
+	out.position = one.stops[5]
+	out.crumbs = 10
+	yours.surface.sources.append(out)
+	_until(func() -> bool: return one.next > one.looks_at[-1], 60.0)
+	assert_eq(ant.state, Ant.State.ERRAND, "what lies on the way there she leaves alone")
+	assert_eq(out.crumbs, 10)
+	var back := SurfaceSim.FoodSource.new()
+	back.position = one.stops[-2].lerp(hole.place, 0.4)
+	back.crumbs = 10
+	yours.surface.sources.append(back)
+	_until(func() -> bool: return ant.carried == Ant.Carried.FOOD, 40.0)
+	assert_eq(ant.carried, Ant.Carried.FOOD)
+	assert_eq(back.crumbs, 9)
+	assert_eq(ant.state, Ant.State.RETURNING)
+	_tick(2.0)
+	assert_gt(yours.surface.forage_scent.at(ant.position), 0.0, "and others can follow her trail")
 
 
 func test_every_second_one_goes_the_other_way_round():

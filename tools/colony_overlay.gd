@@ -224,15 +224,15 @@ func _reading() -> String:
 	if driver.kin.rivals != null:
 		var rivals := driver.kin.rivals
 		lines.append("rivals: %d ants    strength %d of 10    fallen: %d of yours, %d of theirs" % [rivals.world.living_ants().size(), roundi(rivals.luck * 10.0), rivals.brawl.lost[0], rivals.brawl.lost[1]])
-		_raid_reading.text = _reading_of_raids(rivals.raiding)
+		_raid_reading.text = _reading_of_raids(rivals.raiding, rivals.patrol)
 	_rival_row.visible = driver.kin.rivals != null
 	return "\n".join(lines)
 
 
-# What the rivals are up to, and what they have seen of you. In two lines, or the panel would get wider than its buttons and reach under the other one.
-func _reading_of_raids(raiding: Raiding) -> String:
-	return "%s, for %s%s\nreckoned with %d of yours    raids %d    scouts %d back, %d lost" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
-		"    you are weak" if raiding.weak_for > 0.0 else "", roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost]
+# What the rivals are up to, what they have seen of you, and how many of yours are on patrol. In two lines, or the panel would get wider than its buttons and reach under the other one.
+func _reading_of_raids(raiding: Raiding, patrol: Patrol) -> String:
+	return "%s, for %s%s    patrol %d\nreckoned with %d of yours    raids %d    scouts %d back, %d lost" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
+		"    you are weak" if raiding.weak_for > 0.0 else "", patrol.rounds.size(), roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost]
 
 
 func _worm_reading(world: World) -> String:

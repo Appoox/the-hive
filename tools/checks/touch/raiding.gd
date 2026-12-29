@@ -77,7 +77,7 @@ func run() -> void:
 	for one: Ant in world.surface.ants.duplicate() + world.nest.ants.duplicate() + world.nest.visitors.duplicate(): if one != ant: world.surface.ants.erase(one); world.nest.ants.erase(one); world.nest.visitors.erase(one)
 	for i in range(12): one_of(theirs, Ant.Caste.SOLDIER if i % 3 == 0 else Ant.Caste.WORKER, theirs.nest.granary).rest_left = 1e6
 	for i in range(5): one_of(world, Ant.Caste.WORKER, world.nest.granary)
-	raiding._set_out = 0; world.messenger().ant_id = -1; world.messenger().told = Messenger.News.NOTHING; ant.position = here + Vector2(-0.6, 3.0); ant.bearing = -0.8; ant.health = 40.0; patrol.from_ants = 1.0; raiding.from_day = 0.0; world.daytime.hour = 0.2
+	raiding._set_out = 0; world.messenger().ant_id = -1; world.messenger().told = Messenger.News.NOTHING; ant.position = here + Vector2(-0.6, 3.0); ant.bearing = -0.8; ant.health = 40.0; patrol.workers_each = 1.0; raiding.from_day = 0.0; world.daytime.hour = 0.2
 	ok(await until(func() -> bool: return patrol.rounds.size() == 1 and world.find_ant(patrol.rounds[0].ant_id).scene_id == 1, 1500), "one of yours sets out on patrol"); var walker := world.find_ant(patrol.rounds[0].ant_id); await settled()
 	await until(func() -> bool: return patrol.rounds.is_empty() or (patrol.rounds[0].next in [1, 2, 3, 4] and absf(walker.position.x - ant.position.x) < 4.0 and absf(walker.position.y - ant.position.y - 0.4) < 1.6 and walker.position.distance_to(ant.position) > 1.8), 900)
 	ok(not patrol.rounds.is_empty() and patrol.rounds[0].next < 6 and walker.position.distance_to(here) < 6.5, "around your hill first", snappedf(walker.position.distance_to(here), 0.1)); await shot("patrol")
