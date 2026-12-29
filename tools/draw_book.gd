@@ -756,6 +756,25 @@ func _shut() -> void:
 
 
 # Their scout on your hill, among some of yours.
+# One of yours, who looks at their hill from a distance.
+func _patrol() -> void:
+	var theirs: World = view._driver.rivals().world
+	var entrance := theirs.surface.entrances[0]
+	entrance.roof.clear()
+	entrance.lid = 0.0
+	theirs._foraging.scout_chance = 0.0
+	_clear(entrance.place + Vector2(-4.0, 1.0), 7.0)
+	var some := _others(1)
+	_away(some)
+	_put_out(yours, entrance.place + Vector2(-20.0, 6.0))  # The view goes where that one is, so it has to be outside too.
+	_put_out(some[0], entrance.place + Vector2(-5.5, 1.3), -0.25)
+	some[0].state = Ant.State.ERRAND  # Whoever has that state stays where it is.
+	for there: Vector3 in [Vector3(-1.5, -1.5, 0.5), Vector3(-1.9, 1.3, -2.2), Vector3(0.9, 1.9, 2.4)]:
+		_stranger(entrance.place + Vector2(there.x, there.y), there.z).state = Ant.State.ERRAND
+	await _frames(30)
+	await _photograph("patrol", surface.id, entrance.place + Vector2(-2.6, 0.2), 7.4, [Vector3(some[0].position.x, some[0].position.y, 1.05)])
+
+
 func _scout() -> void:
 	var rivals: Rivals = view._driver.rivals()
 	_clear(home + Vector2(2.0, 1.0), 6.0)
@@ -1053,7 +1072,10 @@ func _messenger() -> void:
 	_put_out(some[0], there + Vector2(-1.3, -0.7), 0.5)
 	some[0].state = Ant.State.CALLING
 	world.messenger().ant_id = some[0].id
+	world.messenger().news = Messenger.News.ALARM
 	await _frames(14)
+	view._driver.speed = 0  # All is quiet at home, so with the next tick it would be over.
+	world.messenger().told = Messenger.News.ALARM
 	await _photograph("messenger", surface.id, there + Vector2(-0.6, -0.3), 7.4)
 
 
