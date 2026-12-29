@@ -1,5 +1,6 @@
 # Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
 # Each has a nest of its own, as in the game (NestPlan). own=0: the hand-made one for all. rivals=1: with another colony on the land, as in the game since 0.11.4
+# warnings=1 or 2, with rivals=1: whether the player hears of their scouts and raids in time (warnings.gd)
 extends SceneTree
 var world: World
 var rng := RandomNumberGenerator.new()
@@ -16,7 +17,7 @@ var who := {}; var deaths := {}
 var died_of := {}; var queen_fed := 0; var laid := 0; var queen_out := -1.0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
-var starving := 0; var starving_at := -1
+var starving := 0; var starving_at := -1; var warnings: RefCounted
 var raid_log := []; var raid_of := -1; var before := [0, 0]
 var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
 func _init() -> void:
@@ -38,6 +39,7 @@ func _init() -> void:
 			"own": own = int(v)
 			"founds": founds = int(v)
 			"rivals": rivals = int(v) > 0
+			"warnings": warnings = load(get_script().resource_path.get_base_dir() + "/warnings.gd").new(); warnings.sends = int(v) == 1
 			"small":  # a new colony with a small nest
 				if int(v) > 0:
 					small = true
@@ -78,6 +80,7 @@ func _init() -> void:
 		crowded += 1 if world.nest.is_crowded else 0
 		var told := _with_buttons(_steer(trips)) if player else TickInput.away()
 		if family.rivals != null: told.tugs = 1 if tick % 3 == 0 else 0; family.tick(told)  # Whoever is held rubs the thumb.
+		if warnings != null: warnings.note(family, tick)
 		else: world.tick(told)
 		if world.colony.is_dead: line += "  DEAD at %.0f min" % (tick / 1200.0); break
 		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
@@ -140,6 +143,7 @@ func _init() -> void:
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
 	if family.rivals != null: line += "  [rivals: %d ants, strength %.2f, fallen %d of yours, %d of theirs, raids %d, scouts home %d and lost %d, taken %d, queen %s]" % [family.rivals.world.living_ants().size(), family.rivals.luck, family.rivals.brawl.lost[0], family.rivals.brawl.lost[1],
 		family.rivals.raiding.raids, family.rivals.raiding.scouts_home, family.rivals.raiding.scouts_lost, family.rivals.visits.taken[1], "DEAD" if family.rivals.world.colony.is_queen_dead else "lives"]
+	if warnings != null: line += warnings.says()
 	if queen_out >= 0.0: line += "  [a young queen waits on the hill at minute %.0f]" % queen_out
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])

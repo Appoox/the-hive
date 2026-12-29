@@ -51,4 +51,5 @@ func run() -> void:
 		var messenger := world.find_ant(world.messenger().ant_id)
 		if messenger != null and world.messenger().has_met: met = true; await frames(6); await shot("called"); break
 	ok(met, "an ant comes running")
+	var shown: AntRenderer = view._ant_renderers[1]; var way := shown._way_to_danger(shown.last_marked(), shown._view()); ok(world.messenger().told == Messenger.News.ALARM and way != Vector2.ZERO and absf(way.angle_to(world.surface.entrances[0].place - ant.position)) < 0.05, "and from then on an arrow points home", way); ok(view._buzz.last == Buzz.DRUMS, "and the phone has drummed", view._buzz.last)
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)

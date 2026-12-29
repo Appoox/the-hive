@@ -1,4 +1,4 @@
-# How the rivals come to you, by touch: the buttons in the Colony panel, their scout on your hill and the ant that tells you, how they gather on theirs, wait before your hole and go in for larvae, and the border that the scent button shows. args: out=<dir> for pictures
+# How the rivals come to you, by touch: the buttons in the Colony panel, their scout on your hill and the ant that tells you, with an arrow and a buzz, how they gather on theirs, wait before your hole and go in for larvae, the border that the scent button shows, and your patrol, which sees them gather. args: out=<dir> for pictures
 extends SceneTree
 var checks := 0; var failed := 0; var out := ""; var view; var world: World; var theirs: World; var ant: Ant
 func ok(yes: bool, what: String, seen = "") -> void:
@@ -34,6 +34,8 @@ func middle_of(control: Control) -> Vector2: return control.global_position + co
 func settled() -> void:
 	while view._tipping != null: await process_frame
 	view._camera.jump(); await frames(4)
+# Which way the arrow beside your ant points that shows danger, or zero if there is none.
+func arrow() -> Vector2: var shown: AntRenderer = view._ant_renderers[ant.scene_id]; return shown._way_to_danger(shown.last_marked(), shown._view()) if shown.last_marked() != null else Vector2.ZERO
 func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
@@ -49,8 +51,10 @@ func run() -> void:
 	ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.SCOUT_GOES, 30), "Scout sends their scout", Raiding.Stage.keys()[raiding.stage]); await frames(20); ok("scout goes" in panel._raid_reading.text, "and it says so", panel._raid_reading.text); await shot("panel"); view._watch(false); await frames(10)
 	print("--- their scout"); var scout: Ant = Leading.find(raiding.scout_id, theirs); theirs.go_out(scout) if scout.scene_id == 0 else null; scout.position = here + Vector2(5.0, 1.0); ant.entrance_id = 0; world.go_out(ant) if ant.scene_id == 0 else null
 	ant.position = here + Vector2(0.0, 24.0); var witness := one_of(world, Ant.Caste.WORKER, world.nest.granary); world.go_out(witness); witness.position = here + Vector2(4.0, 1.0); witness.bearing = 0.0; witness.state = Ant.State.FORAGING; witness.search_left = 1e6
-	ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.SCOUT_COUNTS, 200), "she walks about on your hill and counts"); ok(await until(func() -> bool: return world.messenger().is_about_strangers and world.messenger().ant_id == witness.id, 300), "one of yours has seen her")
-	ok(await until(func() -> bool: return world.messenger().has_met, 1500), "and comes and tells you"); await settled(); await frames(10); await shot("told"); ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.SCOUT_RETURNS, 1500), "then she goes home", raiding.reckoned)
+	ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.SCOUT_COUNTS, 200), "she walks about on your hill and counts"); ok(await until(func() -> bool: return world.messenger().is_about_strangers() and world.messenger().ant_id == witness.id, 300), "one of yours has seen her")
+	ok(await until(func() -> bool: return world.messenger().has_met, 1500), "and comes and tells you"); await settled(); await frames(10); await shot("told")
+	ok(world.messenger().told == Messenger.News.SCOUT and arrow().angle_to(scout.position - ant.position) < 0.05 and arrow() != Vector2.ZERO, "an arrow beside your ant points to her", arrow()); ok(view._buzz.last == Buzz.DRUMS and view._buzz.count == 1, "and the phone has drummed once", view._buzz.count)
+	ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.SCOUT_RETURNS, 1500), "then she goes home", raiding.reckoned); await frames(6); ok(arrow() == Vector2.ZERO, "and the arrow is gone")
 	print("--- they gather"); raiding.raids_from = 0.01; scout.position = there + Vector2(-2.0, 0.0); ok(await until(func() -> bool: return raiding.stage == Raiding.Stage.GATHERS, 400), "she fetches the others", Raiding.Stage.keys()[raiding.stage]); world.messenger().ant_id = -1; ant.position = there + Vector2(-3.9, 1.6); ant.bearing = 0.0
 	var around := func() -> int: return theirs.surface.ants.filter(func(one: Ant) -> bool: return one.position.distance_to(there) < 9.0).size()
 	ok(await until(func() -> bool: return around.call() >= 6, 3600), "they walk round and round their hole, for all to see", around.call()); await settled(); await until(func() -> bool: return theirs.surface.ants.filter(func(one: Ant) -> bool: return absf(one.position.x - ant.position.x) < 6.0 and absf(one.position.y - ant.position.y) < 2.6).size() >= 6, 900); await shot("gathering")
@@ -68,4 +72,16 @@ func run() -> void:
 	ok(view._border_renderer != null and not view._border_renderer.visible, "one does not see whose ground it is"); await tap(middle_of(view._scent_button)); await frames(20); ok(view._border_renderer.visible and view._border_renderer._texture != null, "until one taps the scent button"); await shot("border"); var before := border.at(middle)
 	for i in range(2): border.win(middle + Vector2(3.0, 0.0), true)
 	await frames(30); ok(border.at(middle) > before + 0.3, "whoever wins a fight there pushes it back", "%.2f %.2f" % [before, border.at(middle)]); await shot("pushed_back"); await tap(middle_of(view._scent_button)); ok(not view._border_renderer.visible, "tapped again it is gone")
+	print("--- your patrol"); raiding._call_off(theirs); var patrol := rivals.patrol; border.ground.clear()
+	for one: Ant in theirs.nest.ants.duplicate(): theirs.nest.ants.erase(one)
+	for one: Ant in world.surface.ants.duplicate() + world.nest.ants.duplicate() + world.nest.visitors.duplicate(): if one != ant: world.surface.ants.erase(one); world.nest.ants.erase(one); world.nest.visitors.erase(one)
+	for i in range(12): one_of(theirs, Ant.Caste.SOLDIER if i % 3 == 0 else Ant.Caste.WORKER, theirs.nest.granary).rest_left = 1e6
+	for i in range(5): one_of(world, Ant.Caste.WORKER, world.nest.granary)
+	raiding._set_out = 0; world.messenger().ant_id = -1; world.messenger().told = Messenger.News.NOTHING; ant.position = here + Vector2(-0.6, 3.0); ant.bearing = -0.8; ant.health = 40.0; patrol.from_ants = 1.0; raiding.from_day = 0.0; world.daytime.hour = 0.2
+	ok(await until(func() -> bool: return patrol.rounds.size() == 1 and world.find_ant(patrol.rounds[0].ant_id).scene_id == 1, 1500), "one of yours sets out on patrol"); var walker := world.find_ant(patrol.rounds[0].ant_id); await settled()
+	await until(func() -> bool: return patrol.rounds.is_empty() or (patrol.rounds[0].next in [1, 2, 3, 4] and absf(walker.position.x - ant.position.x) < 4.0 and absf(walker.position.y - ant.position.y - 0.4) < 1.6 and walker.position.distance_to(ant.position) > 1.8), 900)
+	ok(not patrol.rounds.is_empty() and patrol.rounds[0].next < 6 and walker.position.distance_to(here) < 6.5, "around your hill first", snappedf(walker.position.distance_to(here), 0.1)); await shot("patrol")
+	ant.position = here + Vector2(-20.0, 9.0); world.messenger()._rest_left = 0.0; var drummed: int = view._buzz.count; raiding.hurry(theirs, true); ok(raiding.stage == Raiding.Stage.GATHERS, "the others gather for a raid")
+	ok(await until(func() -> bool: return world.messenger().told == Messenger.News.TROOP, 60 * 80), "somebody on patrol sees it and tells you", snappedf(raiding._for, 0.1)); ok(raiding.stage == Raiding.Stage.GATHERS and raiding._for < 60.0, "while they are still at it", Raiding.Stage.keys()[raiding.stage]); await frames(60); await settled(); await shot("arrow")
+	ok(arrow() != Vector2.ZERO and absf(arrow().angle_to(there - ant.position)) < 0.2, "the arrow points to their hill", arrow()); ok(view._buzz.count == drummed + Buzz.BEATS, "and the phone has drummed three times", view._buzz.count - drummed)
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)
