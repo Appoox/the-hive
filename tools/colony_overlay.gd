@@ -55,9 +55,11 @@ var _larvae_lost := 0
 func _ready() -> void:
 	_switch_button = _new_button("Colony", switched.emit)
 	_switch_button.size = Vector2(SWITCH_WIDTH, TuningOverlay.BUTTON_SIZE.y)
+	_switch_button.is_on_game = true
 	add_child(_switch_button)
 	_scene_button = _new_button("Surface", _choose_scene)
 	_scene_button.size = TuningOverlay.BUTTON_SIZE
+	_scene_button.is_on_game = true
 	add_child(_scene_button)
 	_build_panel()
 	driver.events_drained.connect(_count_deaths)

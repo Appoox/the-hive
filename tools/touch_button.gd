@@ -30,6 +30,11 @@ var is_marked := false:
 	set(new_is_marked):
 		is_marked = new_is_marked
 		queue_redraw()
+# Whether it lies right on the game, which can be as bright as snow, and not on a panel, which is dark.
+var is_on_game := false:
+	set(new_is_on_game):
+		is_on_game = new_is_on_game
+		queue_redraw()
 # A disabled button is dim and cannot be tapped.
 var is_enabled := true:
 	set(new_is_enabled):
@@ -54,7 +59,7 @@ func _lifted(at: Vector2, canceled: bool) -> void:
 
 func _draw() -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = LIT_FILL_COLOUR if is_enabled and (is_chosen or _is_held) else FILL_COLOUR
+	box.bg_color = LIT_FILL_COLOUR if is_enabled and (is_chosen or _is_held) else (DARK_FILL_COLOUR if is_on_game else FILL_COLOUR)
 	box.set_corner_radius_all(CORNER_RADIUS)
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var colour := TEXT_COLOUR

@@ -797,6 +797,7 @@ func _ready() -> void:
 	_build_panel()
 	_corner_button = _new_button("Tune", _toggle_panel)
 	_corner_button.size = BUTTON_SIZE
+	_corner_button.is_on_game = true
 	add_child(_corner_button)  # After the panel, so it stays on top as Close.
 	_notice_timer = Timer.new()
 	_notice_timer.one_shot = true
@@ -950,6 +951,7 @@ func _fit_to_screen() -> void:
 func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	_corner_button.text = "Close" if _panel.visible else "Tune"
+	_corner_button.is_on_game = not _panel.visible
 	_end_notice()
 
 
