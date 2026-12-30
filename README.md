@@ -107,7 +107,8 @@ is a use for a stroke, a small hand shows it.
   meat from their stores as well.
 - **Take others along.** Hold the button at home and run past ants that have nothing to do: they walk behind
   you, out and even into the nest of the others. There workers carry larvae home by themselves, and soldiers
-  bite whoever attacks, and their queen. To send them home hold the button where there is nothing else to do.
+  bite whoever attacks, and their queen. In a tunnel tap it, because there holding the button closes the tunnel.
+  To send them home hold the button where there is nothing else to do.
 - **Shut them in.** Hold the button at one of their holes: you fill it with the earth that lies around it,
   and nobody gets out for food until they have dug it open again. On some mornings one of them does that to you.
 - **They come to you as well.** From the second day on one of them walks about on your hill once a day and counts
@@ -147,7 +148,8 @@ is a use for a stroke, a small hand shows it.
   only a little red, soldiers do not dare to bite. Each worm is bigger than the last. A
   red glow at the entrance is alarm in the nest. If you are far out, one of the others
   comes to fetch you.
-- **A closed tunnel** only holds a worm up, for about 20 seconds. And from the fourth on,
+- **A closed tunnel** only holds a worm up, for about 20 seconds. The others open it again when it is quiet, but
+  not one that a worm has dug: if you close that one it stays closed, and its hole outside falls in. And from the fourth on,
   some come through the ground: they dig in from above where the earth is loose, on a bare hill or
   after rain, and go straight down to the larvae. You see it crack
   open, and the others feel it. Where crumbs trickle from a wall, one is about to come through.

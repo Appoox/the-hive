@@ -1,5 +1,5 @@
 extends GutTest
-# What becomes of tunnels that a worm has dug (DESIGN.md §4.6, §9). "Once a tunnel has been dug by a worm, other workers don't allow me to close it" (30 December 2026): whatever the player closes of them stays closed.
+# What becomes of tunnels that a worm has dug (DESIGN.md §4.6, §9). "Once a tunnel has been dug by a worm, other workers don't allow me to close it" (29 December 2026): whatever the player closes of them stays closed.
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"

@@ -52,11 +52,11 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,252 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,272 pass |
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
-| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 258 scripts" |
-| `patches.sh <folder> 0.11.7 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
-| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "48 of 48 passed" |
+| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 259 scripts" |
+| `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
+| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "49 of 49 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour, with a raid of the rivals if there are any. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
@@ -75,6 +75,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh plugging` (`out=<dir>`) | at the hole of the rivals: filling it with earth while the button is held, workers that dig it open again, a worm that goes to them, and others who settle there when their queen is dead | 14 |
 | `touch.sh leading` (`out=<dir>`) | ants that walk behind yours: touching them at home with the button held, the row through the shaft and over the land, into the nest of the rivals, a worker that brings a larva home by itself, and sending them home | 12 |
 | `touch.sh raiding` (`out=<dir>`) | how the rivals come to you: the two buttons for that in the Colony panel, their scout on your hill, the ant that comes and tells you, with an arrow and a buzz, how they gather, wait before your hole and go in, larvae that they carry off, the border that the scent button shows, and your patrol, which sees them gather | 29 |
+| `touch.sh worms_tunnel` (`out=<dir>`) | closing a tunnel that a worm has dug, with other ants about: the button, a tap that takes one of them along, three minutes in which nobody opens it, its hole outside, and a shaft of your own, which the others do open again | 14 |
 | `touch.sh digger` (`out=<dir>`) | a worm that comes through the ground, how its head thrusts and the ground breaks, the dead as food, and the ant that comes to fetch you, with a red arrow and a buzz | 13 |
 | `touch.sh brood` (`out=<dir>`) | eggs, larvae and pupae, nurses, and feeding larvae by the button | 3 |
 | `touch.sh soldier` (`out=<dir>`) | going on as a soldier by the button beside the lower one, biting the worm, and seeds in the ground | 5 |

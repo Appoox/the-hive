@@ -299,8 +299,9 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 
 - [x] Item 18 — a patrol: by day two of your ants walk as far as the hill of the rivals and tell you when those gather for a raid, about a minute ahead (`sim/patrol.gd`, `DESIGN.md` §9.2)
 - [x] Item 19 — the ant that fetches you drums, so that the phone buzzes, and an arrow beside your ant points to the danger until you are there or it is over (`sim/messenger.gd`, `game/ant_renderer.gd`, `game/buzz.gd`, `DESIGN.md` §7.6)
-- [ ] Item 20 — how Tune and Colony come up on the phone. Holding the numbers does not work there. Still to be decided (`DESIGN.md` §12)
-- [ ] Item 21 — play it
+- [x] Item 20 — how Tune and Colony come up on the phone: by holding the numbers, as before. "It works", on 30 December 2026 (`DESIGN.md` §12)
+- [x] Item 21 — a tunnel that a worm has dug stays closed when you close it, and its hole falls in (`sim/closing.gd`, `DESIGN.md` §4.6). With it, a hole of a worm that no longer blocks your own shaft when it falls in after some rains (`sim/nest_sim.gd`, §9)
+- [ ] Item 22 — play it
 
 After that comes v0.13, a fungus and a choice of ants at the beginning, by the user's word on 29 December 2026, and later v0.12, a new look (§15.11).
 

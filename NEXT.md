@@ -1,12 +1,12 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.11.6, of 29 December 2026. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.11.7, of 30 December 2026. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patch of 0.11.6 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks the patch the new chat knows nothing of what is in it.
+1. **You** apply the patches of 0.11.6 and 0.11.7 and push them. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks them the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
@@ -15,19 +15,27 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 
 ## What is left, in this order
 
-1. **How Tune and Colony come up on your phone** (you decide). Holding the numbers does not work there (`DESIGN.md` §12). On the table are five quick taps on the numbers, a button in the pause that everybody sees, and holding them as now, but with more room for the finger and a ring that fills up. Claude would take the five taps.
-2. **Play 0.11.6** (you). What Claude would like to know:
+1. **Play 0.11.7** (you). What Claude would like to know:
    - Do you notice the arrow and the buzz, and do you get home in time now?
    - Is a raid still exciting if you know of it a minute ahead?
-   - As soon as you can get at the Colony panel: what do "ms a tick" and "fps" say with two large colonies?
-3. **v0.13, a fungus, and a choice of ants at the beginning.** You chose it on 29 December as the next big thing. Workers cut leaves for a garden below, as leaf-cutting ants do. Decided so far: "Species selection and both together as separate gameplay modes for now". Its details are to be asked about before anything is built: who cuts the leaves, what can go wrong with the garden, what you do in it yourself, and what "both together" means.
-4. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
-5. **Your friend plays it** (v0.6, item 8).
-6. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
+   - Can you close every tunnel that a worm has dug, where you want to?
+   - What do "ms a tick" and "fps" say in the Colony panel with two large colonies?
+2. **v0.13, a fungus, and a choice of ants at the beginning.** You chose it on 29 December as the next big thing. Workers cut leaves for a garden below, as leaf-cutting ants do. Decided so far: "Species selection and both together as separate gameplay modes for now". Its details are to be asked about before anything is built: who cuts the leaves, what can go wrong with the garden, what you do in it yourself, and what "both together" means.
+3. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
+4. **Your friend plays it** (v0.6, item 8).
+5. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
 
 ## What Claude decided alone
 
 You said: "You can still ask me about previous assumptions as well." None of these has been talked about yet. Say if one of them is wrong.
+
+**About the tunnels of worms (0.11.7)**
+
+- A tunnel counts as the worm's if a worm has dug more than half of the way across, or if it leads to nothing but holes of worms. Where it runs along inside your own shaft it is yours, and is opened again.
+- They also open it if an ant is shut in behind it.
+- It can be closed right below its hole. An entrance of your own cannot, as before.
+- In a tunnel holding the button closes that, and a tap takes an ant along that stands beside yours.
+- A hole above a shaft that three loads of earth have closed falls in as well, whoever has dug it.
 
 **About the patrol and the arrow (0.11.6)**
 
