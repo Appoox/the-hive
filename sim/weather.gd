@@ -195,7 +195,7 @@ func _close_old_holes(world: World) -> void:
 		if is_over:
 			entrance.passages = 0  # Now they have until the next one to show that they need it.
 		if entrance.is_fallen_in:
-			if nest.is_open_again(entrance):
+			if not entrance.is_falling_in and nest.is_open_again(entrance):
 				entrance.is_fallen_in = false
 				entrance.fallen = 0.0
 			continue
@@ -210,11 +210,8 @@ func _close_old_holes(world: World) -> void:
 			continue
 		entrance.fallen = minf(entrance.fallen + pours() * SHAPES_EVERY / (falls_in * rain_lasts), 1.0)
 		if entrance.fallen >= 1.0 and not nest.is_anybody_in_shaft(entrance):
-			nest.cave_in(entrance)
-			world.report(SimEvent.Type.TILE_COLLAPSED, nest.id, Vector2(entrance.x, NestSim.FALLS_IN_TO / 2.0))
-			for ant in world.surface.ants:
-				if ant.entrance_id == entrance.id:
-					ant.entrance_id = world.surface.nearest_entrance(ant.position).id
+			if not world.let_hole_fall_in(entrance):
+				entrance.is_worms = false  # It is one with another shaft right from the top.
 
 
 # The rain comes and goes.

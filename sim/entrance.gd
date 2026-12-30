@@ -29,9 +29,13 @@ var heap_reach := 0.0
 # next one washes some earth into it, from 0 to 1 (Weather). Once it has fallen in only a hollow is left, and nobody can go
 # through.
 var is_worms := false
+# The same for good, whatever has become of it since: with a wall of earth around it, `is_worms` is over.
+var made_by_worm := false
 var passages := 0
 var fallen := 0.0
 var is_fallen_in := false
+# Whether its shaft leads nowhere any more, because the player has closed it for good (Closing.shut). It counts as fallen in from then on, so nobody goes in. The earth comes down as soon as everybody is out.
+var is_falling_in := false
 # How full of earth its shaft is that ants of another colony have thrown in, from 0 to 1, whether any has come on this tick, and what closes it once it is full (Plugging).
 var filled := 0.0
 var filled_lately := false

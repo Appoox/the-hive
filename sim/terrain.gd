@@ -433,6 +433,56 @@ func tiles_with_air() -> Array[PackedInt32Array]:
 	return [tiles, from]
 
 
+# Which cells one can get to from a place through the open, as 1 or 0 for each, by their places in the grid. None if the place is in the ground. Unlike the tiles below it tells two tunnels apart that have only a
+# thin wall between them. If other cells are given it is as if those were solid.
+func cells_joined_to(place: Vector2, solid := PackedByteArray()) -> PackedByteArray:
+	var is_reached := PackedByteArray()
+	is_reached.resize(_materials.size())
+	var start := cell_in_open(place)
+	if start.y < 0:
+		return is_reached
+	var cells := PackedInt32Array([_index(start)])
+	is_reached[cells[0]] = 1
+	var next := 0
+	while next < cells.size():
+		var cell := cells[next]
+		next += 1
+		var x := cell % width
+		for other: int in [cell - width, cell + width, cell - 1 if x > 0 else -1, cell + 1 if x < width - 1 else -1]:
+			if other < 0 or other >= _materials.size() or is_reached[other] == 1 or _materials[other] == TileMaterial.SOIL or _materials[other] == TileMaterial.ROCK \
+					or (not solid.is_empty() and solid[other] == 1):
+				continue
+			is_reached[other] = 1
+			cells.append(other)
+	return is_reached
+
+
+# These cells as cells_joined_to has them: 1 for each of them, by their places in the grid.
+func marked(rows: Array[Array]) -> PackedByteArray:
+	var marks := PackedByteArray()
+	marks.resize(_materials.size())
+	for row in rows:
+		for cell: Vector2i in row:
+			marks[_index(cell)] = 1
+	return marks
+
+
+# Whether a place is among these cells (cells_joined_to).
+func is_among(cells: PackedByteArray, place: Vector2) -> bool:
+	var cell := cell_in_open(place)
+	return cell.y >= 0 and cells[_index(cell)] == 1
+
+
+# The cell at a place, or the first open one above it: a place on a floor may lie just in the ground. (-1, -1) if there is none within a tile. Whatever sticks out at the top is still in the hole there.
+func cell_in_open(place: Vector2) -> Vector2i:
+	var cell := cell_at(place.max(Vector2(0.0, 0.0)))
+	for i in range(cells_per_tile + 1):
+		if in_bounds(cell) and not is_solid(cell):
+			return cell
+		cell.y -= 1
+	return Vector2i(-1, -1)
+
+
 # Which tiles one can get to from a place through the open, as 1 or 0 for each, in the order of open_tiles. None if the
 # place is in the ground. If a radius is given it is as if everything so close to `closed_at` were solid.
 func tiles_joined_to(place: Vector2, closed_at := Vector2.INF, closed_radius := 0.0) -> PackedByteArray:

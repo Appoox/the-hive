@@ -2,6 +2,7 @@
 # Closing a tunnel (DESIGN.md §4.6, §15.4). The player's ant can do that: it brings the
 # earth down behind it, and nothing gets past there any more, neither the worm nor any ant.
 # When all is quiet again the workers dig the tunnel open, as slowly as they dig anything.
+# But not one that a worm has dug: that stays closed, and its hole falls in, unless they need what is behind it.
 # In winter workers close the shafts by themselves, if the player has not (Wintering).
 class_name Closing
 extends RefCounted
@@ -32,6 +33,13 @@ const DEAD_END_STEP := 0.4
 const OPENED_WIDER := 0.12
 # How far a plug in a wide tunnel goes into the walls on both sides, in tiles.
 const WIDER := 0.3
+# How often it is looked whether a tunnel stays closed and whether a shaft that leads nowhere is empty, in seconds.
+const LOOKS_EVERY := 0.5
+# Whether a worm has dug a tunnel is looked for in so many places on the way across it.
+const ACROSS := 9
+# So far below the top a hole is open for certain, and its shaft leans no further to the side than this right below it, both in tiles.
+const IN_THE_HOLE := 0.1
+const BELOW_HOLE := 1.5
 
 
 # A place where a tunnel has been closed.
@@ -44,6 +52,8 @@ class Plug:
 	var width := 0.0
 	# How many times as long a worker digs there as through a tunnel that has been closed from inside.
 	var packed := 1.0
+	# Whether the player has just closed it, and it is still to be decided whether it stays closed (Closing.update). Until then nobody opens it.
+	var is_fresh := false
 	# The way there from everywhere, to whichever side of it is nearer, and for which Terrain.changes() that is
 	# (NestSim). It can be worked out again.
 	const NOT_KEPT: Array[String] = ["way_there", "known_for"]
@@ -75,6 +85,7 @@ var scrape_rate: float
 
 # The last place that could be closed while the button has been held, or null.
 var _last: Plug
+var _until_look := 0.0
 
 
 # Reads and checks what it needs of the "nestwork" tuning section. Returns null after
@@ -133,11 +144,13 @@ func _plug_across(behind: Dictionary, world: World, is_first := false) -> Plug:
 			or _is_dead_end(nest.terrain, behind, far_side["point"], false, goes_on_for):
 		return null
 	var middle: Vector2 = (behind["point"] + far_side["point"]) / 2.0
-	if middle.y < (FIRST_BELOW_TOP if is_first else BELOW_TOP) + plug_radius:
-		return null
+	var width: float = behind["point"].distance_to(far_side["point"])
+	if middle.y < BELOW_TOP + plug_radius:
+		# The tunnel of a worm can be closed right below its hole: that falls in then, and often it runs into another shaft not much further down.
+		if middle.y < FIRST_BELOW_TOP + plug_radius or not (is_first or _is_below_worms_hole(middle, segment.normal(), width, nest)):
+			return null
 	if not _is_clear_of_worm(middle, world):
 		return null
-	var width: float = behind["point"].distance_to(far_side["point"])
 	if width > tunnel_width_max and _is_in_chamber(middle, nest):
 		return null
 	return Plug.new(middle, segment.direction(), plug_radius, width)
@@ -223,6 +236,7 @@ func press(ant: Ant, world: World, dt: float) -> bool:
 	_last = null
 	if plug == null or not _is_clear_of_worm(plug.middle, world) or ant.position.distance_to(plug.middle) < plug_radius:
 		return false
+	plug.is_fresh = true
 	close(plug, world, ant.id)
 	return true
 
@@ -257,3 +271,164 @@ func bite_for(plug: Plug) -> Digging.Bite:
 	var bite := Digging.Bite.new(plug.middle, plug_radius + OPENED_WIDER, Vector2.ZERO)
 	bite.plug = plug
 	return bite
+
+
+# --- For good -----------------------------------------------------------------------------------------
+
+# One tick of `dt` seconds. Once all is quiet at home it is decided what becomes of a tunnel that the player has closed. As long as there is a worm in the nest it is a closed tunnel like any other: the worm can still dig through it.
+#
+# It has to be decided right then. That is when those come home that have brought larvae to safety outside, and nobody is to go in by a hole that leads nowhere.
+func update(world: World, dt: float) -> void:
+	_until_look -= dt
+	if _until_look > 0.0:
+		return
+	_until_look = LOOKS_EVERY
+	var nest := world.nest
+	for entrance in nest.entrances:
+		if entrance.is_falling_in:
+			_fall_in(entrance, world)
+	var worm := world.raids().worm
+	if nest.is_alarmed or (worm != null and worm.is_alive() and worm.head.scene_id == nest.id):
+		return
+	for plug: Plug in nest.plugs.duplicate():
+		if plug.is_fresh:
+			plug.is_fresh = false
+			_decide(plug, world)
+
+
+# A tunnel that a worm has dug is no more than earth again from now on, and nobody opens it. Any other one the workers dig open, and that one too if they need what is behind it.
+func _decide(plug: Plug, world: World) -> void:
+	var nest := world.nest
+	var before := joined_to_brood(nest)
+	var after := joined_to_brood(nest, plug)
+	var cut_off := nest.entrances.filter(func(entrance: Entrance) -> bool:
+		return not entrance.is_fallen_in and is_joined(before, hole_of(entrance), nest) and not is_joined(after, hole_of(entrance), nest))
+	if not _is_worms(plug, nest, cut_off) or _is_needed(before, after, world):
+		return
+	nest.plugs.erase(plug)
+	for entrance: Entrance in cut_off:
+		shut(entrance, world)
+
+
+# Nobody goes in by this hole any more: it leads nowhere. Whoever is out and has come by it goes home by another.
+func shut(entrance: Entrance, world: World) -> void:
+	entrance.is_fallen_in = true
+	entrance.is_falling_in = true
+	world.go_by_another(entrance)
+	_fall_in(entrance, world)
+
+
+# Whether a worm has dug this tunnel: most of the way across, or it leads to nothing but holes that worms have made.
+func _is_worms(plug: Plug, nest: NestSim, cut_off: Array[Entrance]) -> bool:
+	return _has_worm_dug(plug.middle, plug.way.orthogonal(), plug.width, nest) or (not cut_off.is_empty() and cut_off.all(func(entrance: Entrance) -> bool: return entrance.made_by_worm))
+
+
+# Whether a worm has dug most of the way from wall to wall here.
+func _has_worm_dug(middle: Vector2, across: Vector2, width: float, nest: NestSim) -> bool:
+	# There may be hundreds of bites after a while, and only a few are close by.
+	var close_by: Array[Vector3] = []
+	for bite in nest.worms_bites:
+		if middle.distance_to(Vector2(bite.x, bite.y)) <= bite.z + width / 2.0:
+			close_by.append(bite)
+	var dug := 0
+	for i in range(ACROSS):
+		var place := middle + across * width * ((i + 0.5) / ACROSS - 0.5)
+		if close_by.any(func(bite: Vector3) -> bool: return place.distance_to(Vector2(bite.x, bite.y)) <= bite.z):
+			dug += 1
+	return dug * 2 > ACROSS
+
+
+# Whether this place not far below the top is in the tunnel of a worm. In a colony from before its bites were noted, it is if the nearest hole is one that a worm has made.
+func _is_below_worms_hole(middle: Vector2, across: Vector2, width: float, nest: NestSim) -> bool:
+	if _has_worm_dug(middle, across, width, nest):
+		return true
+	var nearest: Entrance = null
+	for entrance in nest.entrances:
+		if nearest == null or absf(entrance.x - middle.x) < absf(nearest.x - middle.x):
+			nearest = entrance
+	return nearest.made_by_worm and absf(nearest.x - middle.x) < BELOW_HOLE
+
+
+# Whether the colony needs anything that was joined to the brood before and is not after: the queen, food, larvae, or the last way out. Or whether an ant is shut in there. Whoever can get out by a hole is not, and brings a larva along that it carries (Brood). But in winter nobody goes out.
+func _is_needed(before: Array[PackedByteArray], after: Array[PackedByteArray], world: World) -> bool:
+	var nest := world.nest
+	var is_cut_off := func(place: Vector2) -> bool: return is_joined(before, place, nest) and not is_joined(after, place, nest)
+	if not nest.entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and is_joined(after, hole_of(entrance), nest)):
+		return true
+	if not world.colony.is_queen_dead and is_cut_off.call(nest.queen.place):
+		return true
+	if (nest.stores + nest.larders).any(func(store: NestSim.Store) -> bool: return store.food > 0.0 and is_cut_off.call(store.place)):
+		return true
+	if world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.is_at_home() and is_cut_off.call(larva.place)):
+		return true
+	var shafts: Array[PackedByteArray] = []
+	for ant in nest.ants:
+		var nose := NestSim.nose_of(ant)
+		if not is_cut_off.call(nose):
+			continue
+		if nest.is_winter:
+			return true
+		if shafts.is_empty():
+			for entrance in nest.entrances:
+				if not entrance.is_fallen_in and is_cut_off.call(hole_of(entrance)):
+					shafts.append(nest.terrain.cells_joined_to(hole_of(entrance)))
+		if not is_joined(shafts, nose, nest):
+			return true
+	return false
+
+
+# Everybody who is still in a shaft that leads nowhere comes out of it. Then the earth comes down.
+func _fall_in(entrance: Entrance, world: World) -> void:
+	var nest := world.nest
+	var shaft: Array[PackedByteArray] = [nest.terrain.cells_joined_to(hole_of(entrance))]
+	if is_joined(shaft, nest.nursery, nest):
+		# Somebody has dug it open again meanwhile.
+		entrance.is_falling_in = false
+		entrance.is_fallen_in = false
+		return
+	world.go_by_another(entrance)
+	var is_anybody_there := false
+	for ant in nest.everybody():
+		if not is_joined(shaft, NestSim.nose_of(ant), nest):
+			continue
+		is_anybody_there = true
+		if _is_to_leave(ant, shaft, world):
+			ant.state = Ant.State.FORAGING
+			ant.entrance_id = entrance.id
+	if is_anybody_there:
+		return
+	entrance.is_falling_in = false
+	world.let_hole_fall_in(entrance, true)
+	nest.note_hollow(shaft[0])
+
+
+# Whether an ant has to be sent out of a shaft that leads nowhere any more. Whoever carries something out goes anyway, and so does whoever walks behind one that does.
+func _is_to_leave(ant: Ant, shaft: Array[PackedByteArray], world: World) -> bool:
+	if ant.is_steered or ant in world.nest.visitors or ant.state == Ant.State.ERRAND or not ant.carried in [Ant.Carried.NOTHING, Ant.Carried.FOOD, Ant.Carried.MEAT]:
+		return false
+	var leader := world.leading().find_leader(world) if ant.state == Ant.State.FOLLOWING else null
+	return leader == null or (leader.scene_id == world.nest.id and not leader.is_abroad and not is_joined(shaft, NestSim.nose_of(leader), world.nest))
+
+
+# What one can get to from the brood if every closed tunnel were open but this one: the others will be again. In pieces, each as Terrain.cells_joined_to has it. If cells are given it is as if those were solid.
+static func joined_to_brood(nest: NestSim, closed: Plug = null, solid := PackedByteArray()) -> Array[PackedByteArray]:
+	var joined: Array[PackedByteArray] = [nest.terrain.cells_joined_to(nest.nursery, solid)]
+	var others := nest.plugs.filter(func(plug: Plug) -> bool: return plug != closed)
+	var i := 0
+	while i < others.size():
+		var is_first := is_joined(joined, others[i].ends[0], nest)
+		if is_first == is_joined(joined, others[i].ends[1], nest):
+			i += 1
+			continue
+		joined.append(nest.terrain.cells_joined_to(others[i].ends[1 if is_first else 0], solid))
+		others.remove_at(i)
+		i = 0  # Behind it there may be the way to one that could not be got at before.
+	return joined
+
+
+static func hole_of(entrance: Entrance) -> Vector2:
+	return Vector2(entrance.x, IN_THE_HOLE)
+
+
+static func is_joined(joined: Array[PackedByteArray], place: Vector2, nest: NestSim) -> bool:
+	return joined.any(func(cells: PackedByteArray) -> bool: return nest.terrain.is_among(cells, place))

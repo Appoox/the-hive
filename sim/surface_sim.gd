@@ -692,13 +692,13 @@ func put_on_the_ground(entrance: Entrance) -> void:
 		entrance.place = obstacle.beside(entrance.place, HOLE_TO_OBSTACLE).clamp(edge, size - edge)
 
 
-# The entrance nearest to a place, as the crow flies.
+# The entrance nearest to a place, as the crow flies. The first of all if every one has fallen in.
 func nearest_entrance(place: Vector2) -> Entrance:
-	var nearest := entrances[0]
+	var nearest: Entrance = null
 	for entrance in entrances:
-		if not entrance.is_fallen_in and entrance.place.distance_to(place) < nearest.place.distance_to(place):
+		if not entrance.is_fallen_in and (nearest == null or entrance.place.distance_to(place) < nearest.place.distance_to(place)):
 			nearest = entrance
-	return nearest
+	return nearest if nearest != null else entrances[0]
 
 
 # Puts an ant at the edge of the entrance it has come out of, facing away from it this

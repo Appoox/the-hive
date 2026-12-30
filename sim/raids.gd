@@ -994,6 +994,8 @@ func _bite_ground(world: World) -> void:
 	var opened := nest.terrain.apply_bite(worm.head.position, worm.radius + WIDER, INF)
 	# It presses the earth into the walls. So its tunnel is free, and it stays.
 	nest.terrain.clear_spoil(opened)
+	if worm.closed == null:
+		nest.note_worms_bite(worm.head.position, worm.radius + WIDER, opened.size())
 	if nest.chronicle != null:
 		nest.chronicle.note_bite(opened, nest.terrain.width)
 	world.report(SimEvent.Type.WORM_DUG, nest.id, worm.head.position, worm.id)

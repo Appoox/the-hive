@@ -250,7 +250,7 @@ func _opens_plug(ant: Ant, nest: NestSim, closing: Closing) -> bool:
 			return false
 	var plug: Closing.Plug = null
 	for one in nest.plugs:
-		if one.is_in_reach(ant):
+		if one.is_in_reach(ant) and not one.is_fresh:
 			plug = one
 			break
 	if plug == null:

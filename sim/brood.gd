@@ -547,6 +547,16 @@ func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 		_lay_beside_store(ant, world, dt)
 		return
 	if ant.is_on_surface() and not ant.is_on_its_way() and not is_in_nursery(ant.position, nest) and not _is_way_open(ant, nest):
+		if nest.plugs.any(func(plug: Closing.Plug) -> bool: return plug.is_fresh):
+			return  # In a moment it is known whether that stays closed. A larva that lay there would be a reason to open it.
+		var hole := nest.nearest_entrance(ant)
+		if hole.is_falling_in and nest.distance_to(hole, ant) < INF:
+			# Its shaft leads nowhere any more (Closing). So it goes out again with the larva, and home by another entrance.
+			ant.work_left = PATIENCE
+			if world.movement().follow(ant, nest.terrain, hole.way, dt):
+				ant.entrance_id = hole.id
+				world.go_out(ant)
+			return
 		ant.work_left -= dt * world.movement().quickness(ant)
 		if ant.work_left <= PATIENCE - WAITS_FOR_WAY:
 			# Loose dirt is in the way. Somebody has to clear that away, and nobody can who has a larva in its jaws.

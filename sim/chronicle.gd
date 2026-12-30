@@ -10,6 +10,7 @@ extends RefCounted
 enum Visit { STILL_HERE, LEFT, KILLED }
 # The ants are counted once in so many seconds.
 const COUNTS_EVERY := 10.0
+const LONGEST_VISIT := 300
 
 # How long the colony has lived, in seconds.
 var seconds := 0.0
@@ -73,6 +74,17 @@ func note_bite(opened: Array[Vector2i], width: int) -> void:
 # How many bites had been taken by then.
 func bites_by(second: float) -> int:
 	return bites_at.bsearch(floori(second), false)
+
+
+# When this cell was dug for the first time, in seconds, or -1 if it has been open from the start.
+func dug_at(cell: Vector2i, width: int) -> int:
+	var i := cells.find(cell.y * width + cell.x)
+	return bites_at[bites_until.bsearch(i, false)] if i >= 0 else -1
+
+
+# Whether there was a worm at that time. How long each stayed is not noted, but none does for longer than this.
+func was_worm_there(second: int) -> bool:
+	return second >= 0 and Array(worms_at).any(func(came: int) -> bool: return second >= came and second <= came + LONGEST_VISIT)
 
 
 func worms_killed() -> int:

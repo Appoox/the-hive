@@ -10,6 +10,10 @@ extends SceneSim
 # An entrance that falls in is full of earth from here to here, in tiles from the top.
 const FALLS_IN_FROM := 1.0
 const FALLS_IN_TO := 3.0
+# So much further up and down as well, in tiles. A shaft is no wider than this, in tiles, and it takes at least so many rows of cells to close it.
+const ROUND_IT := 0.3
+const WIDEST_SHAFT := 2.0
+const FEWEST_ROWS := 5
 const NOT_KEPT: Array[String] = ["way_to_visitors", "beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
@@ -219,6 +223,10 @@ var buried: Array[Remains] = []
 var begun: Digging.Begun
 # Where tunnels have been closed and not opened again yet, the first first (Closing).
 var plugs: Array[Closing.Plug] = []
+# Where worms have dug through whole ground (Raids): the middle of each bite, in tiles, and how far it went to all sides. So one knows later which tunnels are theirs (Closing).
+var worms_bites := PackedVector3Array()
+# Whether that has been noted from the beginning. In a colony that was kept before v0.11.7 it has not (recall_worms).
+var notes_worms := false
 # Hollows in the ground that nobody has dug into yet (§4.7). x and y are the middle of each, in
 # tiles, and z is how large it is, in square tiles. Until then no way leads there, and they are
 # no room for anybody.
@@ -462,22 +470,53 @@ func _measure(entrance: Entrance) -> void:
 
 # An entrance falls in: earth fills the shaft right below the top. Only a hollow is left of it. Whoever wants to use it has
 # to dig it open again.
-func cave_in(entrance: Entrance) -> void:
+#
+# The tunnel of a worm often runs into another shaft not far below the top. Until v0.11.7 that one was filled with earth as well, and in three of sixteen nests nobody got in or out any more. So the earth goes only as far
+# down as every other entrance still leads where it did. If the two are one right from the top it cannot fall in. One that leads nowhere any more (Closing.shut) can always. Returns which cells are full of earth now.
+func cave_in(entrance: Entrance, leads_nowhere := false) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var rows := _rows_of_shaft(entrance, LONGEST_FLOOR if leads_nowhere else WIDEST_SHAFT)
+	if not leads_nowhere:
+		var joined := Closing.joined_to_brood(self)
+		var to_keep := entrances.filter(func(other: Entrance) -> bool: return other != entrance and not other.is_fallen_in and Closing.is_joined(joined, Closing.hole_of(other), self))
+		while rows.size() >= FEWEST_ROWS:
+			var without := Closing.joined_to_brood(self, null, terrain.marked(rows))
+			if to_keep.all(func(other: Entrance) -> bool: return Closing.is_joined(without, Closing.hole_of(other), self)):
+				break
+			rows.resize(floori(rows.size() * 0.75))
+		if rows.size() < FEWEST_ROWS:
+			return cells
+	for row in rows:
+		cells.append_array(row)
+	forget_dirt(cells)
+	terrain.fill_cells(cells)
 	entrance.is_fallen_in = true
 	entrance.cleared = 0.0
-	var x := entrance.x
-	var depth := FALLS_IN_FROM
-	while depth <= FALLS_IN_TO:
-		# The shaft may lean.
-		var left := x
-		while left > 0.0 and not terrain.is_solid(terrain.cell_at(Vector2(left, depth))) and x - left < LONGEST_FLOOR:
-			left -= 0.25
-		var right := x
-		while right < terrain.size_in_tiles().x and not terrain.is_solid(terrain.cell_at(Vector2(right, depth))) and right - x < LONGEST_FLOOR:
-			right += 0.25
-		terrain.fill_across(Vector2((left + right) / 2.0, depth), Vector2.DOWN, 0.3, (right - left) / 2.0 + 0.3)
-		x = (left + right) / 2.0
-		depth += 0.5
+	return cells
+
+
+# The open cells of the shaft below an entrance where the earth comes down, row by row from the top: it may lean. It ends where it gets wider than so many tiles: that is a chamber, or another shaft that it runs into.
+func _rows_of_shaft(entrance: Entrance, widest: float) -> Array[Array]:
+	var rows: Array[Array] = []
+	var first := terrain.cell_at(Vector2(entrance.x, 0.0)).x
+	var last := first
+	for y in range(floori((FALLS_IN_TO + ROUND_IT) * terrain.cells_per_tile) + 1):
+		var row: Array[Vector2i] = []
+		var x := first
+		while x <= last or (not row.is_empty() and row[-1].x == x - 1):
+			if not terrain.is_solid(Vector2i(x, y)):
+				if row.is_empty():
+					while not terrain.is_solid(Vector2i(x - 1, y)):
+						x -= 1
+				row.append(Vector2i(x, y))
+			x += 1
+		if row.is_empty() or row[-1].x - row[0].x >= widest * terrain.cells_per_tile:
+			break
+		first = row[0].x
+		last = row[-1].x
+		if y >= floori((FALLS_IN_FROM - ROUND_IT) * terrain.cells_per_tile):
+			rows.append(row)
+	return rows
 
 
 # Every ant that is in here, whether it lives here or not.
@@ -608,6 +647,36 @@ func _look_for_finds() -> void:
 func note_pocket(place: Vector2) -> void:
 	var cells := terrain.hollow_around(place).size()
 	pockets.append(Vector3(place.x, place.y, float(cells) / (terrain.cells_per_tile * terrain.cells_per_tile)))
+
+
+# The same for what is left open among these cells (Terrain.cells_joined_to) once an entrance has fallen in: the rest of its shaft, if that went on further down.
+func note_hollow(cells: PackedByteArray) -> void:
+	var rows := {}
+	for i in range(cells.size()):
+		if cells[i] == 1:
+			var cell := Vector2i(i % terrain.width, floori(float(i) / terrain.width))
+			if not terrain.is_solid(cell) and terrain.cell_centre(cell).y > FALLS_IN_FROM:
+				if not rows.has(cell.y):
+					rows[cell.y] = [] as Array[int]
+				rows[cell.y].append(cell.x)
+	if rows.is_empty():
+		return
+	# Halfway down, and there in the middle: closer to its own walls than to any others.
+	var across: Array[int] = rows[rows.keys()[floori(rows.size() / 2.0)]]
+	note_pocket(terrain.cell_centre(Vector2i(across[floori(across.size() / 2.0)], rows.keys()[floori(rows.size() / 2.0)])))
+
+
+# A worm has bitten through the ground here, and that has opened so many cells. Where it came through a chamber or another tunnel there was hardly anything left to open, and that is none of its own.
+func note_worms_bite(place: Vector2, radius: float, opened: int) -> void:
+	if opened >= Raids.BITE_EVERY * radius * terrain.cells_per_tile * terrain.cells_per_tile:
+		worms_bites.append(Vector3(place.x, place.y, radius))
+
+
+# In a colony from before that was noted, one still knows it of the holes that a worm has made: those without a wall around them say so, and of any other the chronicle says when it was dug.
+func recall_worms(from: Chronicle) -> void:
+	notes_worms = true
+	for entrance in entrances:
+		entrance.made_by_worm = entrance.is_worms or (from != null and from.was_worm_there(from.dug_at(terrain.cell_at(Vector2(entrance.x, 0.0)), terrain.width)))
 
 
 # A hollow that somebody has dug into is part of the nest from then on.

@@ -62,6 +62,8 @@ class Site:
 	# as there is a wide way through.
 	var behind := PackedInt32Array()
 	var is_needed := false
+	# And to which entrances one could get from the brood when it was begun, by their ids. Whichever of them leads nowhere any more once it is closed falls in.
+	var holes := PackedInt32Array()
 
 
 # How thick one layer is, how much of a tunnel stays open whatever one builds, how narrow the workers make it, and from which width on they do so, all in tiles.
@@ -447,6 +449,11 @@ func _finish(site: Site, world: World) -> void:
 	var plug := _plug_of(site)
 	if site.is_needed:
 		nest.plugs.append(plug)
+	else:
+		var joined := Closing.joined_to_brood(nest)
+		for id in site.holes:
+			if not nest.entrances[id].is_fallen_in and not Closing.is_joined(joined, Closing.hole_of(nest.entrances[id]), nest):
+				world.closing().shut(nest.entrances[id], world)
 	_free_what_lies_there(open, world)
 	world.report(SimEvent.Type.TILE_COLLAPSED, nest.id, _middle_of(open, nest.terrain) if not open.is_empty() else plug.middle)
 
@@ -467,4 +474,8 @@ func _look_behind(site: Site, world: World) -> void:
 	var is_cut_off := func(place: Vector2) -> bool: return site.behind.has(floori(place.y) * across + floori(place.x))
 	site.is_needed = (not world.colony.is_queen_dead and is_cut_off.call(nest.queen.place)) \
 		or (nest.stores + nest.larders).any(func(store: NestSim.Store) -> bool: return store.food > 0.0 and is_cut_off.call(store.place)) \
-		or nest.entrances.all(func(entrance: Entrance) -> bool: return after[floori(entrance.x)] == 0 and after[across + floori(entrance.x)] == 0)
+		or nest.entrances.all(func(entrance: Entrance) -> bool: return entrance.is_fallen_in or (after[floori(entrance.x)] == 0 and after[across + floori(entrance.x)] == 0))
+	var joined := Closing.joined_to_brood(nest)
+	for entrance in nest.entrances:
+		if not entrance.is_fallen_in and Closing.is_joined(joined, Closing.hole_of(entrance), nest):
+			site.holes.append(entrance.id)

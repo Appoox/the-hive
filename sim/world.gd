@@ -25,6 +25,8 @@ const LAYS_DOWN_FOR := 0.4
 # How much of their lives the first ants have behind them, the youngest and the oldest, as shares.
 # A new entrance that is no further than this from where a worm has opened the ground is the worm's, in tiles.
 const HOLE_IS_THERE := 1.5
+# If a hole falls in it is told of at places no closer to each other than this, in tiles.
+const TOLD_APART := 1.5
 const FIRST_AGES := Vector2(0.05, 0.25)
 # Ants of other colonies have ids from here on down. -1 is nobody.
 const FIRST_STRANGER := -2
@@ -262,6 +264,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._clay.lay_down(world.nest.terrain, world.world_seed)
 	world.chronicle.first_ground = terrain.materials_snapshot()
 	world.nest.chronicle = world.chronicle
+	world.nest.notes_worms = true
 	# What was dug for the nest before the game begins lies around its entrance, or around both.
 	# It lies as if ants had carried it out load by load, by a chance of its own.
 	var chance := Rng.new(int(tuning["sim"]["default_seed"]))
@@ -456,6 +459,8 @@ func take_up_again() -> void:
 	nest.forage_scent.kind = PheromoneField.Kind.FORAGE_IN_NEST  # In a colony that was kept before v0.11 it faded as slowly as outside.
 	for field: PheromoneField in [nest.forage_scent, nest.alarm_scent, nest.worm_scent]:
 		field.spread_in(nest.terrain.open_tiles)
+	if not nest.notes_worms:
+		nest.recall_worms(chronicle)
 	nest.build_ways(_movement)
 
 
@@ -500,6 +505,7 @@ func tick(input: TickInput) -> void:
 	for entrance in nest.update_ways(_movement):
 		surface.put_on_the_ground(entrance)
 		entrance.is_worms = absf(entrance.x - _raids.hole_at) <= HOLE_IS_THERE
+		entrance.made_by_worm = entrance.is_worms
 		_raids.hole_at = INF if entrance.is_worms else _raids.hole_at
 	surface.keep_holes_clear()
 	daytime.update(tick_seconds)
@@ -545,6 +551,7 @@ func tick(input: TickInput) -> void:
 	_roof.update(self, tick_seconds)
 	_clay.update(self, tick_seconds)
 	_walling.update(self, tick_seconds)
+	_closing.update(self, tick_seconds)
 	_resin.update(self, tick_seconds, _rng)
 	nest.wither(tick_seconds)
 	if not is_guest:
@@ -1175,6 +1182,33 @@ func go_out(ant: Ant) -> void:
 	else:
 		_foraging.set_out(ant, surface, _rng)
 	surface.add_ant(ant)
+
+
+# This entrance falls in (NestSim.cave_in), because it is a worm's and nobody has used it for a while (Weather), or because it leads nowhere any more (Closing). Returns whether it could.
+func let_hole_fall_in(entrance: Entrance, leads_nowhere := false) -> bool:
+	var cells := nest.cave_in(entrance, leads_nowhere)
+	if not entrance.is_fallen_in:
+		return false
+	# Whoever draws it does so anew around each of these places only. A shaft that leans, or that was a wide one, is more than one.
+	var places: Array[float] = [entrance.x]
+	for cell in cells:
+		var x := nest.terrain.cell_centre(cell).x
+		if places.all(func(other: float) -> bool: return absf(other - x) > TOLD_APART):
+			places.append(x)
+	for x in places:
+		report(SimEvent.Type.TILE_COLLAPSED, nest.id, Vector2(x, NestSim.FALLS_IN_TO / 2.0))
+	go_by_another(entrance)
+	return true
+
+
+# Whoever is out and has come by this entrance goes home by another.
+func go_by_another(entrance: Entrance) -> void:
+	for ant in surface.ants:
+		if ant.entrance_id != entrance.id:
+			continue
+		ant.entrance_id = surface.nearest_entrance(ant.position).id
+		if ant.state == Ant.State.FORAGING and not ant.is_steered and (ant.has_food() or ant.has_drunk or ant.caste != Ant.Caste.WORKER):
+			ant.state = Ant.State.RETURNING  # It has only come out because its way home was closed.
 
 
 # Takes an ant from the surface into the nest: over the rim of its entrance on the side

@@ -402,11 +402,11 @@ func _entrance_of_worm(world: World) -> Entrance:
 		return nest.entrances[worm.entrance_id]
 	if world.raids().is_about() and worm.head.scene_id == SceneSim.SceneId.NEST:
 		return null  # It has come through the ground.
-	var nearest := nest.entrances[0]
+	var nearest: Entrance = null
 	for entrance in nest.entrances:
-		if absf(entrance.x - nest.alarm_place.x) < absf(nearest.x - nest.alarm_place.x):
+		if not entrance.is_fallen_in and (nearest == null or absf(entrance.x - nest.alarm_place.x) < absf(nearest.x - nest.alarm_place.x)):
 			nearest = entrance
-	return nearest
+	return nearest if nearest != null else nest.entrances[0]
 
 
 # Whether the way from a place to where `field` leads, `way` tiles long, goes past the worm.
