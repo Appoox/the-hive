@@ -12,6 +12,10 @@ const ABOVE_ZERO: Array[String] = ["tunnel_width_max", "plug_radius", "tunnel_wi
 const ZERO_OR_MORE: Array[String] = ["close_time", "dirt_reach"]
 # How far behind the ant the plug begins, in tiles.
 const BEHIND := 0.45
+# Around a bend that may still be too close to the ant, and the earth would come down on it. Then it is so much further at a time, so many times, and at least so far from the plug, all but the second in tiles.
+const FURTHER := 0.2
+const FURTHER_TRIES := 8
+const CLEAR_OF_ANT := 0.05
 # A plug keeps so far below the top of the ground, in tiles. An entrance itself never
 # closes: there is always a hole for ants to go into, even if it leads nowhere.
 const BELOW_TOP := 1.7
@@ -100,8 +104,13 @@ func plug_behind(ant: Ant, world: World) -> Plug:
 	if ant.scene_id != nest.id or not ant.is_on_surface():
 		return null
 	var here := {"square": ant.square, "index": ant.segment_index, "point": ant.position}
-	var behind := Surface.along(nest.terrain, here, plug_radius + BEHIND, ant.facing_sign < 0)
-	return _plug_across(behind, world) if not behind.is_empty() else null
+	for i in range(FURTHER_TRIES + 1):
+		var behind := Surface.along(nest.terrain, here, plug_radius + BEHIND + FURTHER * i, ant.facing_sign < 0)
+		var plug := _plug_across(behind, world) if not behind.is_empty() else null
+		# Until v0.11.7 the button offered to close one that was too close, too, and then nothing happened.
+		if plug == null or plug.middle.distance_to(ant.position) >= plug_radius + CLEAR_OF_ANT:
+			return plug
+	return null
 
 
 # The same for the shaft below an entrance, about so deep down. `is_first` is for the shaft of a nest that has only just been begun.

@@ -132,6 +132,29 @@ func test_an_ant_that_has_run_out_of_the_tunnel_closes_the_end_of_it():
 	assert_between(world.nest.plugs[0].middle.y, 10.5, 13.0, "and the shaft above it is closed")
 
 
+# Until v0.11.7 it offered to close a tunnel around a bend too, where the earth would have come down on the ant, and then nothing happened however long one held it.
+func test_wherever_the_button_offers_it_the_earth_comes_down_clear_of_the_ant():
+	var terrain := world.nest.terrain
+	# A tunnel with sharp bends, off the lower end of the shaft.
+	var corners: Array[Vector2] = [Vector2(35.0, 13.4), Vector2(43.0, 13.4), Vector2(43.0, 10.0), Vector2(46.0, 9.4), Vector2(43.6, 7.4), Vector2(46.0, 5.0)]
+	for i in range(corners.size() - 1):
+		for k in range(ceili(corners[i].distance_to(corners[i + 1]) / 0.3) + 1):
+			terrain.hollow_out(corners[i].move_toward(corners[i + 1], k * 0.3), 0.5)
+	_wait(2.0)
+	var offered := 0
+	for i in range(corners.size() - 1):
+		for k in range(ceili(corners[i].distance_to(corners[i + 1]) / 0.2) + 1):
+			for side: float in [-0.45, 0.45]:
+				for faces_up: bool in [true, false]:
+					var way := corners[i].direction_to(corners[i + 1])
+					_put(corners[i].move_toward(corners[i + 1], k * 0.2) + way.orthogonal() * side, faces_up)
+					var plug := world.closing().plug_behind(ant, world)
+					if plug != null:
+						offered += 1
+						assert_gte(plug.middle.distance_to(ant.position), world.closing().plug_radius, "at %s" % ant.position)
+	assert_gt(offered, 60)
+
+
 func test_nothing_gets_past():
 	assert_true(_has_way_to_brood(Vector2(26, 9.5)))
 	_put(LOWER_SHAFT, true)
