@@ -16,7 +16,7 @@
     {"id": "insect", "text": "A large insect is too heavy for one ant. Carry a piece of it home: others follow your scent, and together you pull it in."},
     {"id": "sweet", "text": "Drink at a sweet drop, go home and stand still. The others come to you and drink."},
     {"id": "worm", "text": "The worm follows your scent into the nest and eats larvae. The red button calls the soldiers."},
-    {"id": "closing", "text": "Hold the button in a narrow tunnel to close it. Then the worm has to dig its way through."},
+    {"id": "closing", "text": "Hold the button in a narrow tunnel to close it. That holds the worm up. Later the others open it, unless a worm has dug it."},
     {"id": "walls", "text": "With earth in the jaws hold the button and run along a wall: it gets thicker. Where a tunnel is too wide the others go on."},
     {"id": "filling", "text": "To close a wide tunnel or a chamber drop three loads of earth in one place. The others fill it up from wall to wall."},
     {"id": "soldier", "text": "Beside a soldier the smaller button lets you go on as that one. A soldier bites the worm while you hold the large button."},
