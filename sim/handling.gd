@@ -83,6 +83,8 @@ const HUNGRY_FROM := 0.8
 const BESIDE_HEAP := 0.25
 # Whoever has not got further than this since the finger landed only wanted to put the earth down, in tiles.
 const A_TAP := 0.9
+# And whoever has let go of the button before this did not want to close the tunnel, in seconds.
+const A_SHORT_TAP := 0.3
 
 # From how close it takes a crumb from a source, in tiles from the source's middle, and from
 # how close it gets at the store and at the queen's mouth. And from how close it takes up a
@@ -230,10 +232,11 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	# While there is danger, closing the tunnel is what matters.
 	if is_at_dirt and not world.nest.is_alarmed and not world.raids().is_about():
 		return Deed.TAKE_DIRT
-	if world.leading().who_could_come(ant, world) != null:
-		return Deed.TAKE_ALONG
+	# Closing comes before taking somebody along. Some worker with nothing to do is nearly always about, and in v0.11.5 one often took that one along instead of closing the tunnel. A tap still does (act).
 	if world.closing().plug_behind(ant, world) != null:
 		return Deed.CLOSE_TUNNEL
+	if world.leading().who_could_come(ant, world) != null:
+		return Deed.TAKE_ALONG
 	if is_at_dirt:
 		return Deed.TAKE_DIRT
 	return _deed_for_row(ant, world)
@@ -258,6 +261,8 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 	ant.bites_strangers = is_held and (Brawl.stranger_in_reach(ant, _strangers_of(ant, world)) != null or Brawl.can_bite_queen(ant, world))
 	ant.is_biting = is_held and (ant.bites_strangers or (ant.caste == Ant.Caste.SOLDIER and world.raids().is_in_bite(ant)))
 	if not is_held:
+		if ant.closing_time > 0.0 and ant.closing_time < A_SHORT_TAP and world.leading().who_could_come(ant, world) != null and deed_for(ant, world) == Deed.CLOSE_TUNNEL:
+			_do(Deed.TAKE_ALONG, ant, world)
 		ant.closing_time = 0.0
 		ant.is_pressing = false
 		ant.is_calling = false

@@ -78,6 +78,29 @@ func test_the_button_takes_an_idle_ant_along():
 	assert_eq(yours.leading().leader_id, ant.id)
 
 
+# In v0.11.5 one could not close a tunnel as long as somebody with nothing to do stood beside the player's ant.
+func test_in_a_tunnel_the_button_closes_that_and_a_tap_takes_them_along():
+	var nest := yours.nest
+	var other := _beside_you([Ant.Caste.WORKER])[0]
+	# In the shaft between the store and the nursery.
+	yours.movement().place(ant, nest.terrain, Vector2(30.0, 10.6))
+	yours.movement().place(other, nest.terrain, ant.position + Vector2(0.1, 0.5))
+	if yours.closing().plug_behind(ant, yours) == null:
+		ant.facing_sign = -ant.facing_sign
+	assert_eq(yours.leading().who_could_come(ant, yours), other)
+	assert_eq(yours.deed(), Handling.Deed.CLOSE_TUNNEL)
+	_tick(0.1, Vector2.ZERO, true)
+	assert_eq(other.state, Ant.State.IDLE, "not yet: it may be meant to close it")
+	_tick(0.05)
+	assert_eq(other.state, Ant.State.FOLLOWING)
+	assert_true(nest.plugs.is_empty())
+	yours.leading().disband(yours)
+	other.state = Ant.State.IDLE
+	_tick(1.2, Vector2.ZERO, true)
+	assert_eq(nest.plugs.size(), 1)
+	assert_false(yours.leading().has(other))
+
+
 func test_while_the_button_is_held_everyone_that_it_comes_past_comes_along():
 	var some := _beside_you([Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.WORKER])
 	_tick(0.8, Vector2.RIGHT, true)
