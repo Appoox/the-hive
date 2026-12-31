@@ -25,7 +25,7 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
 	await process_frame; RenderingServer.render_loop_enabled = false; DirAccess.remove_absolute("user://hands.json")
 	ColonyFile.erase(); view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(20)
-	touch(true, view._start_picture._signs[1].position + Vector2(125, 125)); await frames(80); touch(false, view._start_picture._signs[1].position + Vector2(125, 125) if view._start_picture != null else Vector2.ZERO); await frames(20)
+	view._start_picture.show_page(StartPicture.Page.NESTS); await frames(3); var large: Vector2 = view._start_picture.sign_of(StartSign.Kind.LARGE_NEST).get_global_rect().get_center(); touch(true, large); await frames(80); touch(false, large); await frames(20)
 	world = view._driver.world; var rivals: Rivals = view._driver.rivals(); ok(rivals != null, "there is another colony"); theirs = rivals.world
 	for one: World in [world, theirs]: one.raids().next_in = 1e9; one.weather().next_in = 1e9; one._foraging.scout_chance = 0.0; one.climbing().fetchers = 0.0; one.paving()._until_look = 1e9; one.roof().builders = 0.0
 	world.daytime.hour = 0.3; world.colony.food = 900.0; theirs.colony.food = 900.0

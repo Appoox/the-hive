@@ -52,6 +52,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.11.1 | The game froze when a store lay below a shaft that is open at the top. The heap looked for the ceiling for ever | The check of the flight hung | Check `heap` |
 | 0.11.1 | The game froze when one carried a crumb to the very rim of an entrance | The check of the hands hung | Mended in 0.11.2, with a unit test |
 | 0.11.5, not handed over | Every step took six seconds as soon as the scout of the rivals was in your nest: she was led along the walls of her own | A unit test that never came to an end | She goes by the walls of the nest that she is in |
+| 0.13.1, not handed over | On the new start pictures the phone's own way back led nowhere and only wrote errors | The check of the start | It waits until the app has been told, and the check goes that way too |
 | up to 0.10.5 | An error when an ant wanted to step across to a wall that had just been dug away | Once in 24 games of 80 minutes | The ant waits until it knows a new way |
 
 ### Ants that starved or stood still
@@ -77,6 +78,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.5 to 0.11.6 | When the hole of a worm fell in after some rains, the earth could fill your own shaft as well. In three of 16 nests nobody got in or out any more, for six minutes in two that were followed, until the next worm dug a way | Drawings of nests in which a worm's tunnel could not be closed, and then 16 nests in which its hole falls in | The earth fills only the worm's own tunnel, and only as far down as every other entrance stays open |
 | 0.11.4 to 0.11.6 | Ants went on going in by the hole above a shaft that had been filled up with three loads of earth, and stood in it for up to four minutes | Four nests in which ants had used that hole before | Such a hole falls in as soon as everybody is out |
 | 0.11.7, not handed over | One ant with a larva that was just coming home by the hole of the worm was enough for the workers to open its tunnel again. Right after a raid that was so in five of seven nests | Colonies that 0.11.5 had kept | She goes out again with the larva, and home by another entrance |
+| 0.8 to 0.11.7 | Somebody had dug at the foot of the shaft, and there was more loose dirt in it than all who were shut in could take into their jaws. So thirteen workers stood there with a load each, and the colony starved beside a full store | One of twelve long games. The measuring tool warns when ants go hungry beside a full store | Whoever finds no way out presses her load into the walls after three seconds, and goes on clearing |
+| 0.13.1, not handed over | A worm had come down through the garden. Single tufts lay at the bottom of its hole, and all gardeners stood where these had been, until the garden was eaten up and the colony starved | One of the first long games with leaf-cutters, followed minute by minute | What stands on one floor is a garden. A large part beyond the hole becomes one of its own, and what has fallen comes back to the rest |
+| 0.13.1, not handed over | Hardly any leaves came in: ants ran past a plant within a second and looked for one only now and then | The first games with leaf-cutters | They look four times a second, and go out by themselves when the garden is empty |
 
 ### Too hard, too easy, or of no use
 
@@ -126,6 +130,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | until 0.10.13 | Tunnels that you dug looked like worm bites | You: "currently workers can build good looking chambers while ours look like worm bites" | Level to the side, and smooth every other way |
 | until 0.10.13 | Eggs and larvae were flat shapes | You: "improve the grsphics of the eggs and larvae" | Painted anew |
 | 0.10.9 to 0.11.2 | After coming in, the heap in a store was as tall as spikes for up to a second and a half | Two of the screenshots for this record | Mended in 0.11.3, and `coming_out` looks at the heap too |
+| 0.13.1, not handed over | The fungus looked like rock, in three attempts | A look at each picture | Painted as soft balls of wool |
+| 0.13.1, not handed over | Leaves that lay at the end of a garden were half sunk into the floor | The pictures for the small book | They lie on it, on their straight side |
+| 0.13.1, not handed over | Leaf-cutters saw the strands of seeds and insects, which are of no use to them | A picture of a queen alone in the air | They only see those of sweet things |
 
 | Before | Now |
 |---|---|
@@ -153,6 +160,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 - **0.11.5, not handed over:** the tool that lets an older version keep a colony kept one without rivals, also with 0.11.4. So nothing had shown yet that a colony with them goes on after an update. It keeps them now, and sends them on a raid afterwards.
 - **0.11.5:** `touch_all.sh` counted a check as passed as soon as it had come to its end, even if a point in it had failed. That only came out because Claude read the lines above its sum. It counts such a check as failed now. The one that failed was `rest`, which looks at how fast time goes by: with two others beside it the computer was too slow. So it runs last and by itself.
 - **0.11.4:** five checks by touch went by a plant, a stone or a puddle at a certain place. On the wider land something else is there, so they look for what they mean now.
+- **0.13.1, not handed over:** with the rivals on the land the scripted player let its own colony live twice as fast as theirs, unless it was also asked about warnings. So the first games with leaf-cutters said nothing, and were played again. It came out because winter came after fifteen minutes. The games for 0.11.6 and 0.11.7 had all been played with warnings, so they were right.
 - **0.11.2:** Claude said that nine colonies from older versions go on. For this record the files were compared, and three were copies of others. It had been six. Now it is eight, all different.
 
 ## Every screen, by touch

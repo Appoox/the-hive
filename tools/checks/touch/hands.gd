@@ -22,7 +22,7 @@ func put(ant: Ant, at: Vector2) -> void: world._movement.place(ant, world.nest.t
 func launch() -> void:
 	if view != null: root.remove_child(view); view.queue_free(); await frames(2)
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(20)
-	touch(true, view._start_picture._signs[1].position + Vector2(125, 125)); await frames(80); touch(false, view._start_picture._signs[1].position + Vector2(125, 125) if view._start_picture != null else Vector2.ZERO); await frames(5); world = view._driver.world
+	view._start_picture.show_page(StartPicture.Page.NESTS); await frames(3); var at: Vector2 = view._start_picture.sign_of(StartSign.Kind.LARGE_NEST).get_global_rect().get_center(); touch(true, at); await frames(80); touch(false, at); await frames(5); world = view._driver.world
 # In the middle of a chamber, just above its floor. Every game has a nest of its own.
 func floor_of(i: int) -> Vector2: var chamber: Digging.Chamber = world.nest.layout.chambers[i]; return Vector2((world.nest.layout.shaft_x(chamber.floor_y) + chamber.far_end) / 2.0, chamber.floor_y - 0.3)
 func _initialize() -> void: run()
@@ -50,6 +50,12 @@ func run() -> void:
 	for i in range(24):  # Where neither a root nor a puddle is in the way home, and far from a second entrance. They all open on one line, and beside another hole it is home at once.
 		there = hole + Vector2.from_angle(i * 0.7) * 9.0
 		if world.surface.entrances.all(func(one: Entrance) -> bool: return one.place.distance_to(there) > 6.0) and Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(there) and range(9).all(func(k: int) -> bool: return not world.surface.has_root_at(there.lerp(hole, k / 10.0)) and world.surface.pace_at(there.lerp(hole, k / 10.0)) > 0.7): break
+	ant.position = there; var bush := world.surface.plants.add(Plant.Species.HAZEL, there + Vector2(1.5, 0.0)); bush.grown = 1.0; bush.leaves = 1.0; world.surface.plants.changes += 1; await frames(120); ok(shows() == "CLIMB", "beside a plant: how to climb it", shows()); await shot("hand_climb")
+	touch(true, Vector2(700, 700)); await frames(1)
+	for i in range(90):
+		slide(Vector2(700 + mini(i * 20, 180), 700)); await frames(1)
+		if ant.plant_id >= 0: break
+	touch(false, Vector2(880, 700)); await frames(8); ok(ant.plant_id >= 0 and view._hands.is_done(Hands.Lesson.CLIMB), "up it goes", ant.plant_id); world.climbing()._leave(ant); world.surface.plants.all.clear(); world.surface.plants.changes += 1; view._show_scene(1); await frames(70)
 	var beetle := Insect.new(90, Insect.Kind.BEETLE, there, 8, 0.0); world.surface.insects.append(beetle); ant.position = beetle.position + Vector2(0.0, 0.9); await frames(120)
 	ok(shows() == "PULL", "at an insect that one can drag: how to take hold", shows()); await tap(view._deed_button); await frames(110); ok(ant.insect_id == 90 and shows() == "PULL", "and then how to drag it home", shows()); await shot("hand_pull")
 	var at := beetle.position; var homeward := at.direction_to(hole); var c := Vector2(700, 700); touch(true, c); await frames(1); var steps := 0; var until := world.tick_count + 50  # Two and a half seconds: when frames come slowly it takes a while until the thumb has gone far enough to pull.

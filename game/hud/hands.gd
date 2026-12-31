@@ -1,17 +1,17 @@
 # game/hud/hands.gd
 # Small moving hands that show what the thumb can do (DESIGN.md §15.5): walk, dig, use the
-# button for taking up and putting down, drag an insect home, close a tunnel, raise the alarm, go on
+# button for taking up and putting down, climb a plant, drag an insect home, close a tunnel, raise the alarm, go on
 # as a soldier, cut plants: a leaf by an arc, and a stem by strokes, pull mould out of the garden and chew leaves there, and as a young queen fly off and break the ground open. No words, and nothing that has to be tapped away. Each comes when there is a use for
 # it, and only until it has been done once on this device.
 class_name Hands
 extends Control
 
-enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK, REST, TUG, WEED, CHEW }
+enum Lesson { WALK, TAKE, GIVE, ALARM, CLOSE, DIG, SOLDIER, PULL, SLICE, GNAW, FLY, BREAK, REST, TUG, WEED, CHEW, CLIMB }
 # How the hand moves: along with a finger on the glass, straight or in an arc, a tap, a finger that stays, or one that rubs to and fro.
 enum Motion { SLIDE, TAP, HOLD, ARC, RUB }
 
 # Which of them comes first if there is a use for several.
-const ORDER: Array[Lesson] = [Lesson.TUG, Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.WEED, Lesson.CHEW, Lesson.SLICE, Lesson.GNAW, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG, Lesson.REST]
+const ORDER: Array[Lesson] = [Lesson.TUG, Lesson.ALARM, Lesson.CLOSE, Lesson.BREAK, Lesson.FLY, Lesson.TAKE, Lesson.GIVE, Lesson.PULL, Lesson.WEED, Lesson.CHEW, Lesson.SLICE, Lesson.GNAW, Lesson.CLIMB, Lesson.WALK, Lesson.SOLDIER, Lesson.DIG, Lesson.REST]
 # What the large button can do besides, and what is not easy to guess: for each of these a hand shows once that it can be pressed (since v0.11). Those lessons have a number of
 # their own, which begins here, and are remembered by the name of the deed.
 const DEEDS: Array[Handling.Deed] = [Handling.Deed.RAISE_QUEEN, Handling.Deed.FOUND_STORE, Handling.Deed.FOUND_NURSERY, Handling.Deed.PUT_DOWN_LARVA, Handling.Deed.TAKE_LARVA,
@@ -52,6 +52,8 @@ const RUBS_OFTEN := 3.0
 const TUGGED_OFTEN := 5
 # And chewing, after rubbing over a leaf so often.
 const CHEWED_OFTEN := 6
+# It shows how to climb a plant from so far away, in tiles.
+const CLIMBS_FROM := 2.2
 # Walking has been done once the thumb has steered for so long, in seconds, and dragging an insect too.
 const WALKED_FOR := 0.8
 # The hand, with the tip of its finger at the origin, as pieces with two round ends: from, to and
@@ -160,6 +162,8 @@ func _notice(delta: float) -> void:
 		_learn(Lesson.ALARM)
 	if ant != null and ant.caste == Ant.Caste.SOLDIER:
 		_learn(Lesson.SOLDIER)
+	if ant != null and ant.plant_id >= 0:
+		_learn(Lesson.CLIMB)
 	if wings_button.is_held():
 		_learn(Lesson.FLY)
 	if ant != null and ant.insect_id >= 0 and driver.input.move != Vector2.ZERO:
@@ -230,6 +234,8 @@ func _is_useful(lesson: Lesson) -> bool:
 			return ant.was_held
 		Lesson.WEED:
 			return driver.input.move == Vector2.ZERO and not ant.is_abroad and ant.scene_id == SceneSim.SceneId.NEST and world.garden().is_on and world.garden().mouldy_near(world.nest, ant.position) != null
+		Lesson.CLIMB:
+			return driver.input.move == Vector2.ZERO and _plant_beside(ant) != null
 		Lesson.CHEW:
 			return driver.input.move == Vector2.ZERO and world.garden().can_rub(ant, world.nest)
 		Lesson.WALK:
@@ -264,6 +270,18 @@ func _is_useful(lesson: Lesson) -> bool:
 	return false
 
 
+# The plant beside it that carries an ant and has something up there that is of use, or null: leaves for the garden, or ripe seeds.
+func _plant_beside(ant: Ant) -> Plant:
+	var world := driver.world
+	if ant.scene_id != SceneSim.SceneId.SURFACE or world.surface.plants == null or ant.plant_id >= 0 or ant.altitude > 0.0 or ant.carried != Ant.Carried.NOTHING or ant.caste != Ant.Caste.WORKER:
+		return null
+	var found: Plant = null
+	for plant: Plant in world.surface.plants.near(ant.position, CLIMBS_FROM):
+		if Climbing.carries(plant) and (world.garden().is_on or plant.seeds > 0) and (found == null or plant.place.distance_to(ant.position) < found.place.distance_to(ant.position)):
+			found = plant
+	return found
+
+
 # --- Drawing the hand -------------------------------------------------------------------------
 
 func _draw() -> void:
@@ -291,6 +309,11 @@ func _draw() -> void:
 			var ant := driver.possessed_ant()
 			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size) - Vector2(RUBS * 0.5, 0.0)
 			way = Vector2.RIGHT * RUBS
+		Lesson.CLIMB when _plant_beside(driver.possessed_ant()) != null:
+			motion = Motion.SLIDE
+			var ant := driver.possessed_ant()
+			from = get_viewport().get_canvas_transform() * (driver.drawn_pose(ant).position * tile_render_size)
+			way = ant.position.direction_to(_plant_beside(ant).place) * WALKS
 		Lesson.DIG, Lesson.WEED:
 			motion = Motion.SLIDE
 			var ant := driver.possessed_ant()

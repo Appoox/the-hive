@@ -17,7 +17,7 @@ func run() -> void:
 		if a.begins_with("minutes="): minutes = float(a.trim_prefix("minutes="))
 	await process_frame; ColonyFile.erase()
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(20)
-	await tap(view._start_picture._signs[1].position + Vector2(125, 125)); await frames(20)
+	view._start_picture.show_page(StartPicture.Page.NESTS); await frames(3); await tap(view._start_picture.sign_of(StartSign.Kind.LARGE_NEST).get_global_rect().get_center()); await frames(20)
 	var world: World = view._driver.world; view._driver.speed = 0
 	# It lives well, and with some worms.
 	for i in range(roundi(minutes * 1200)): world.colony.food = maxf(world.colony.food, 200.0); world.colony.intake = maxf(world.colony.intake, 0.05 * world.living_ants().size()); world.tick(TickInput.away())
@@ -30,7 +30,7 @@ func run() -> void:
 	await shot("end_no_queen")
 	await tap(view._again_button.position + view._again_button.size / 2.0); await frames(20)
 	ok(view._start_picture != null and view._start_picture.has_colony, "it leads to the start picture, and one can still go on")
-	await tap(view._start_picture._signs[0].position + Vector2(125, 125)); await frames(30); world = view._driver.world; chronicle = world.chronicle
+	await tap(view._start_picture.sign_of(StartSign.Kind.GO_ON).get_global_rect().get_center()); await frames(30); world = view._driver.world; chronicle = world.chronicle
 	ok(view._start_picture == null and world.colony.is_queen_dead and chronicle.queen_died_at > 0, "with the same colony")
 	print("--- the end")
 	for i in range(roundi(minutes * 200)): world.tick(TickInput.away())
