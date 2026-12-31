@@ -3,6 +3,7 @@
 # ants=0|1|2: some who do both, harvesters, or leaf-cutters (Choice.Ants). The player then cuts leaves for the garden, too.
 # alone=1: begins with a queen alone in the air, who founds her nest first (sim_tests/founder.gd). The minutes count from her first worker on.
 # warnings=1 or 2, with rivals=1: whether the player hears of their scouts and raids in time (warnings.gd)
+# stands=1: who stands still for long although it has something to do (stands.gd)
 extends SceneTree
 var world: World
 var rng := RandomNumberGenerator.new()
@@ -19,7 +20,7 @@ var who := {}; var deaths := {}
 var died_of := {}; var queen_fed := 0; var laid := 0; var queen_out := -1.0; var taken := 0; var queen_died := -1.0; var hungers := [0.0, 0, 0]
 var beaten := 0; var came := 0; var lost := 0; var eaten := 0; var killed := 0
 var prey: Insect = null  # the insect that it has bitten a piece off, and goes back to
-var starving := 0; var starving_at := -1; var warnings: RefCounted
+var starving := 0; var starving_at := -1; var warnings: RefCounted; var stands: RefCounted
 var raid_log := []; var raid_of := -1; var before := [0, 0]
 var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
 var leaves_mine := 0; var leaves_theirs := 0; var mould_out := 0; var kind := 0; var known_plant: Plant = null; var gives_up_at := 0
@@ -45,6 +46,7 @@ func _init() -> void:
 			"alone": alone = int(v) > 0
 			"rivals": rivals = int(v) > 0
 			"warnings": warnings = load(get_script().resource_path.get_base_dir() + "/warnings.gd").new(); warnings.sends = int(v) == 1
+			"stands": if int(v) > 0: stands = load(get_script().resource_path.get_base_dir() + "/stands.gd").new()
 			"small":  # a new colony with a small nest
 				if int(v) > 0:
 					small = true
@@ -93,6 +95,7 @@ func _init() -> void:
 		if family.rivals != null: told.tugs = 1 if tick % 3 == 0 else 0; family.tick(told)  # Whoever is held rubs the thumb.
 		else: world.tick(told)
 		if warnings != null: warnings.note(family, tick)
+		if stands != null: stands.note(world, tick)
 		if world.colony.is_dead: line += "  DEAD at %.0f min" % (tick / 1200.0); break
 		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
 			var a := world.find_ant(world.possessed_id)
@@ -161,6 +164,7 @@ func _init() -> void:
 	if family.rivals != null: line += "  [rivals: %d ants, strength %.2f, fallen %d of yours, %d of theirs, raids %d, scouts home %d and lost %d, taken %d, queen %s]" % [family.rivals.world.living_ants().size(), family.rivals.luck, family.rivals.brawl.lost[0], family.rivals.brawl.lost[1],
 		family.rivals.raiding.raids, family.rivals.raiding.scouts_home, family.rivals.raiding.scouts_lost, family.rivals.visits.taken[1], "DEAD" if family.rivals.world.colony.is_queen_dead else "lives"]
 	if warnings != null: line += warnings.says()
+	if stands != null: line += stands.says()
 	if queen_out >= 0.0: line += "  [a young queen waits on the hill at minute %.0f]" % queen_out
 	line += "  [hunger %.2f, above 0.7 %.1f%%, queen fed %d, laid %d, crumbs taken from the heap %d%s, died %s]" % [hungers[0] / hungers[2], 100.0 * hungers[1] / hungers[2], queen_fed, laid, taken, "" if queen_died < 0.0 else ", queen DEAD at %.1f min" % queen_died, died_of]
 	print(line, "  worms %d, killed %d, larvae eaten %d" % [came, killed, eaten], "  first food %d s, dead %d, out %.0f, idle %.0f, store %d, crowded %d%%, room %d, heap %d, sources %s" % [first, died, outside / n, idle / n, world.colony.food, 100 * crowded / (minutes * 1200), world.room(), world.nest.entrances[0].heap, world.surface.sources.map(func(s): return s.crumbs)])
@@ -174,6 +178,10 @@ func _with_buttons(input: TickInput) -> TickInput:
 	if ant.scene_id == 1: presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_MEAT, Handling.Deed.TAKE_HOLD, Handling.Deed.DRINK]
 	if ant.scene_id == 1 and not _wants_meat(): presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.DRINK]
 	if ant.scene_id == 1 and world.nest.lives_on_fungus: presses = [Handling.Deed.DRINK]
+	# When its ant has been killed it goes on as another one, and that may have something in its jaws that it has no use for. Until 0.13.1 it kept such things for good.
+	presses.append_array([Handling.Deed.PUT_DOWN_DIRT, Handling.Deed.PRESS_CLAY, Handling.Deed.BUILD_WALL, Handling.Deed.PUT_DOWN_LITTER, Handling.Deed.PUT_DOWN_ANT, Handling.Deed.PUT_DOWN_WASTE, Handling.Deed.PUT_DOWN_PEBBLE, Handling.Deed.PUT_DOWN_RESIN, Handling.Deed.STICK_RESIN,
+		Handling.Deed.PUT_DOWN_APHID, Handling.Deed.PUT_DOWN_APHID_EGGS, Handling.Deed.PUT_DOWN_NEEDLES, Handling.Deed.LAY_ROOF])
+	if ant.scene_id == 0: presses.append(Handling.Deed.PUT_DOWN_LARVA)
 	if input.is_away: return input
 	if ant.insect_id >= 0:
 		helped += 1
