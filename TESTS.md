@@ -107,6 +107,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.11.5, not handed over | With a player no scout of the rivals ever got home, so no raid ever came. The workers on the hill chased her away by themselves | Three games with a scripted player | She comes back until she has been chased three times or bitten |
 | 0.11.5, not handed over | A queen that had been bitten never got over it, so the second raid would have killed her | Single raids, eight of each kind | Her wounds heal in two minutes, as those of any ant |
 | 0.10.12 | Worms of random strength wore every colony down in the end: 23 ants after 100 minutes | Eight nests for 100 minutes | How strong a worm can be goes by how many ants there are. 30 ants |
+| 0.13.1, not handed over | In four of eleven games with leaf-cutters the queen was killed, once after five and a half minutes. They began with two soldiers, and both fell against the first worm | Games of 40 minutes in the same eight nests | They begin with as many as the others |
 | 0.8 to 0.11.6 | You could not close the tunnel of a worm: the workers had it open again after 3 to 19 seconds | You: "Once a tunnel has been dug by a worm, other workers don't allow me to close it". Then five nests | It stays closed, unless they need what is behind it |
 | 0.11.5 and 0.11.6 | In a tunnel the button took an ant along instead of closing it, whenever one with nothing to do stood close by. With 24 ants that was so at every fifth moment | The same tunnels in eight nests, looked at once a second for four minutes | Closing comes first. A tap takes the ant along |
 | 0.10.5 to 0.11.6 | In three of twelve nests the button did not offer to close the tunnel of a worm anywhere: it runs into the shaft right below the top | Closing it in twelve nests | It can be closed right below its hole |
@@ -228,8 +229,8 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 | `garden` (25): strokes pull mould out, and do not dig | rubbing the thumb over a leaf chews it, and walking past does not |
 | ![The third piece makes a garden](docs/tests/garden-third.jpg) | ![The three sizes of leaf-cutters in their garden](docs/tests/leaf-cutters.jpg) |
 | With the third piece the others go on with a new garden | `leaf_cutters` (18): going on as each of the three sizes, and what a tiny gardener can do |
-| ![A leaf-cutter with a leaf beside a hazel](docs/tests/leaf-cutters-outside.jpg) | |
-| One of them with her leaf, full of sap | |
+| ![A leaf-cutter with a leaf beside a hazel](docs/tests/leaf-cutters-outside.jpg) | ![Your ant in the garden of the rivals](docs/tests/garden-theirs.jpg) |
+| One of them with her leaf, full of sap | Your ant in the garden of rivals who are leaf-cutters, too. One brings a leaf, and a tiny one takes a bit of fungus to the brood |
 
 **Dangers**
 

@@ -38,7 +38,7 @@ You said: "You can still ask me about previous assumptions as well." None of the
 - When a garden is nearly full the workers begin another one in the next chamber.
 - They leave a weak plant alone, so nobody eats the land bare.
 - Two in five of the leaf-cutters' workers are tiny gardeners. They stay at home unless you steer one.
-- Leaf-cutters begin with two soldiers instead of four.
+- Leaf-cutters begin with as many workers and soldiers as the others, and with four tiny ones besides.
 - Your followers do not take anything out of a garden of the rivals. Only you do.
 - A queen alone brings a bit of fungus along in the default game, too. Whatever kills her, the next one flies over another land.
 - There is a word below each picture of ants and below the ways to begin.

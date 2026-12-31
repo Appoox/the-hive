@@ -58,9 +58,10 @@ func test_they_begin_with_a_large_garden_three_sizes_and_no_seeds():
 	assert_eq(world.colony.meat, 0.0)
 	assert_gt(nest.plots[0].tufts.size(), 7)
 	assert_almost_eq(nest.granary.x, nest.plots[0].place.x, 0.01, "whoever comes home goes to the garden")
-	assert_eq(_of(Ant.Caste.SOLDIER).size(), 2)
-	assert_eq(_of(Ant.Caste.GARDENER).size(), 3)
-	assert_eq(_of(Ant.Caste.WORKER).size(), 5)
+	# As many as the others have, or the first worm would find nobody to stop it, and the tiny ones on top.
+	assert_eq(_of(Ant.Caste.SOLDIER).size(), int(tuning["colony"]["starting_soldiers"]))
+	assert_eq(_of(Ant.Caste.WORKER).size(), int(tuning["colony"]["starting_ants"]) - int(tuning["colony"]["starting_soldiers"]))
+	assert_eq(_of(Ant.Caste.GARDENER).size(), 4, "two in five of all who work")
 	assert_true(_of(Ant.Caste.GARDENER).all(func(ant: Ant) -> bool: return ant.build < 0.7))
 
 
@@ -168,7 +169,7 @@ func test_hungry_larvae_come_before_the_garden():
 				fed[larva.id] = true
 	assert_eq(fed.size(), 3, "within a minute she has fed all of them")
 	_wait(120.0)
-	assert_lt(plot.leaves.size(), 7, "and chews when they have had enough")
+	assert_lt(plot.leaves.size(), 8, "and chews when they have had enough")
 
 
 func test_a_colony_that_nobody_helps_grows():

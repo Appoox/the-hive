@@ -32,7 +32,7 @@ func run() -> void:
 	view._clear(); view._start(tuning, NestPlan.draw_up(4, false, tuning["nest_plan"], true), null, choice); await frames(5); world = view._driver.world; nest = world.nest; garden = world.garden(); var plot := nest.plots[0]
 	print("--- what there is"); ok(view._colony_numbers.lives_on_fungus and view._colony_numbers._said[20] == garden.to_spare and garden.to_spare > 0, "the garden is what they live on", garden.to_spare); var wide: float = view._colony_numbers.size.x
 	var by_caste := func(caste: Ant.Caste) -> Array: return world.living_ants().filter(func(a: Ant) -> bool: return a.caste == caste)
-	ok(by_caste.call(Ant.Caste.GARDENER).size() >= 2 and by_caste.call(Ant.Caste.SOLDIER).size() == 2, "there are tiny gardeners, workers and two soldiers", [by_caste.call(Ant.Caste.GARDENER).size(), by_caste.call(Ant.Caste.WORKER).size(), by_caste.call(Ant.Caste.SOLDIER).size()])
+	ok(by_caste.call(Ant.Caste.GARDENER).size() >= 2 and by_caste.call(Ant.Caste.SOLDIER).size() == 4, "there are tiny gardeners, workers and four soldiers", [by_caste.call(Ant.Caste.GARDENER).size(), by_caste.call(Ant.Caste.WORKER).size(), by_caste.call(Ant.Caste.SOLDIER).size()])
 	print("--- three sizes"); var worker := you(); var tiny: Ant = by_caste.call(Ant.Caste.GARDENER)[0]; var soldier: Ant = by_caste.call(Ant.Caste.SOLDIER)[0]
 	for a in world.living_ants(): if a != worker: a.busy_left = 1e9; a.plot = null; a.state = Ant.State.IDLE
 	for a: Ant in nest.ants.duplicate(): if a != worker and a != tiny and a != soldier: nest.ants.erase(a)

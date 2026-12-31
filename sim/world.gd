@@ -311,13 +311,13 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	# the granary, where they will come across a trail, and the soldiers with the brood.
 	var ant_count := int(tuning["colony"]["starting_ants"])
 	var worker_count := ant_count - int(tuning["colony"].get("starting_soldiers", roundi(ant_count * world.colony.soldier_ratio)))
-	# Of the workers of leaf-cutters some are tiny, and look after the garden.
-	var gardener_count := roundi(worker_count * world.colony.gardener_ratio)
-	for i in range(ant_count):
-		var place := world.nest.granary if i < worker_count else world.nest.nursery
+	# Leaf-cutters have tiny ones besides, who look after the garden: as many as are their share of all who work.
+	var gardener_count := roundi(worker_count * world.colony.gardener_ratio / maxf(1.0 - world.colony.gardener_ratio, 0.1))
+	for i in range(ant_count + gardener_count):
+		var place := world.nest.granary if i < worker_count or i >= ant_count else world.nest.nursery
 		if i == 0 and worker_count > 0:
 			place = _place(nest_map, "ant_start")
-		var caste := Ant.Caste.SOLDIER if i >= worker_count else Ant.Caste.GARDENER if i >= worker_count - gardener_count else Ant.Caste.WORKER
+		var caste := Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER if i < ant_count else Ant.Caste.GARDENER
 		var ant := world._add_colony_ant(caste, place)
 		if ant.life > 0.0:
 			ant.age = ant.life * world._rng.float_between(FIRST_AGES.x, FIRST_AGES.y)

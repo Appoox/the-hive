@@ -589,8 +589,8 @@
     "sees_from": 13.0
   },
   "leafcutters_start": {
-    "_comment": "What is different for leaf-cutters (DESIGN.md §15.12): these values take the place of those in the sections of the same name. They live on the fungus alone, and on what they drink. So there is no food in store to begin with, but a larger garden, and there are tiny ones who look after it.",
-    "colony": {"starting_soldiers": 2, "starting_food": 0, "gardener_ratio": 0.4},
+    "_comment": "What is different for leaf-cutters (DESIGN.md §15.12): these values take the place of those in the sections of the same name. They live on the fungus alone, and on what they drink. So there is no food in store to begin with, but a larger garden. They begin with as many workers and soldiers as the others, and with tiny ones besides who look after it: gardener_ratio of all who work.",
+    "colony": {"starting_food": 0, "gardener_ratio": 0.4},
     "foods": {"starting_meat": 0, "enough_meat": 0},
     "garden": {"starting_tufts": 9, "starting_pulp": 1.0},
     "harvest": {"cutters": 14, "per_plant": 4, "goes_out": 0.6, "begins": 0.5},
