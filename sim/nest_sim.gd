@@ -26,7 +26,7 @@ const NOSE_HEIGHT := 0.25
 const OTHER_WAYS := 4
 # So many ways to single places are kept at most (way_to_place), and one is worked out again
 # at the earliest after this many ticks, when the ground has changed.
-const MOST_ERRANDS := 8
+const MOST_ERRANDS := 32
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
@@ -52,6 +52,8 @@ class Errand:
 	var way: DistanceField
 	var changes: int  # Terrain.changes() as it was when the way was worked out
 	var ticks_ago := 0
+	# And for how many ticks nobody has asked for it.
+	var unasked_for := 0
 
 
 # A place where food is heaped up, on the floor, in tiles, and how much of the colony's food lies
@@ -420,9 +422,15 @@ func way_to_place(place: Vector2, movement: Movement) -> DistanceField:
 			continue
 		if errand.changes != terrain.changes() and errand.ticks_ago >= ERRAND_TICKS:
 			_plan(errand, movement)
+		errand.unasked_for = 0
 		return errand.way
 	if _errands.size() >= MOST_ERRANDS:
-		_errands.pop_front()
+		# The one that nobody has asked for the longest time is forgotten. Until v0.14 there were only eight, and always the first was forgotten. When
+		# ten nurses set out for ten larvae each of them had to find its way anew on every tick, and that stopped the game for a tenth of a second.
+		var idlest := 0
+		for i in range(1, _errands.size()):
+			idlest = i if _errands[i].unasked_for > _errands[idlest].unasked_for else idlest
+		_errands.remove_at(idlest)
 	var errand := Errand.new()
 	errand.place = place
 	_plan(errand, movement)
@@ -742,6 +750,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		return opened  # Nobody lives here.
 	for errand in _errands:
 		errand.ticks_ago += 1
+		errand.unasked_for += 1
 	if terrain.changes() != _ways_changes:
 		_ways_changes = terrain.changes()
 		if terrain.cells_opened_at_top != _top_cells_opened:

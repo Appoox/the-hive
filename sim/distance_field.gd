@@ -27,6 +27,8 @@ enum Way {
 
 # So much further away, in tiles, counts a place that can wait (to_dirt).
 const LATER := 80.0
+# All that are as far away as this, in tiles, wait for their turn on the same list (_flood).
+const LEVEL := 0.5
 
 # The places all ways lead to: points on the outline, in tiles. One, or the two
 # rims of an opening.
@@ -149,9 +151,10 @@ func landing_from(square: Vector2i, index: int) -> Dictionary:
 
 
 # Spreads outward from the goals. Each piece that has got a way, or a shorter one than it
-# had, offers its neighbours the way through it. They take turns in the order they got it.
-# So now and then one spreads that will get a shorter way later, and then it spreads
-# again. That is still much quicker than always looking for the nearest of all that wait.
+# had, offers its neighbours the way through it. Those that are nearest take their turn first: they
+# wait in lists, one for every LEVEL tiles of the way. So nearly every piece gets the shortest
+# way at once, and spreads only once. Until v0.14 they took turns in the order in which they had
+# got theirs, and each spread five to fifteen times, because a way across a gap was always there first.
 #
 # Loose dirt fills some of them. From there a way leads out, but none leads in from outside.
 #
@@ -176,51 +179,72 @@ func _flood(starts: PackedInt32Array, step_cost: float, goes_through_dirt := fal
 	var landings := PackedInt32Array()
 	landings.resize(count)
 	landings.fill(-1)
-	var waiting := PackedInt32Array()
-	var is_waiting := PackedByteArray()
-	is_waiting.resize(count)
-	is_waiting.fill(0)
+	# How far away each was when it had its last turn. If it is no nearer now it needs no other.
+	var spread_at := distances.duplicate()
+	var levels: Array[PackedInt32Array] = [starts.duplicate()]
 	for start in starts:
 		distances[start] = 0.0
 		ways[start] = Way.HERE
-		waiting.append(start)
-		is_waiting[start] = 1
-	for start in later:
-		distances[start] = LATER
-		ways[start] = Way.HERE
-		waiting.append(start)
-		is_waiting[start] = 1
-	var turn := 0
-	while turn < waiting.size():
-		var number := waiting[turn]
-		turn += 1
-		is_waiting[number] = 0
-		var to_end := distances[number] + half_lengths[number]
-		var is_in_dirt := is_filled[number] == 1 and not goes_through_dirt
-		# The piece ahead has to come backward to get here, and the one behind forward.
-		var other := ahead[number]
-		if other >= 0 and to_end + half_lengths[other] < distances[other] and not (is_in_dirt and is_filled[other] == 0):
-			distances[other] = to_end + half_lengths[other]
-			ways[other] = Way.BACKWARD
-			if is_waiting[other] == 0:
-				is_waiting[other] = 1
-				waiting.append(other)
-		other = behind[number]
-		if other >= 0 and to_end + half_lengths[other] < distances[other] and not (is_in_dirt and is_filled[other] == 0):
-			distances[other] = to_end + half_lengths[other]
-			ways[other] = Way.FORWARD
-			if is_waiting[other] == 0:
-				is_waiting[other] = 1
-				waiting.append(other)
-		# Whatever faces this piece straight across the open can step over to it.
-		other = facing[number]
-		if other >= 0 and distances[number] + gaps[number] + step_cost < distances[other] and not (is_in_dirt and is_filled[other] == 0):
-			distances[other] = distances[number] + gaps[number] + step_cost
-			ways[other] = Way.ACROSS
-			landings[other] = number
-			if is_waiting[other] == 0:
-				is_waiting[other] = 1
-				waiting.append(other)
+	if not later.is_empty():
+		levels.resize(int(LATER / LEVEL) + 1)
+		levels[-1] = later.duplicate()
+		for start in later:
+			distances[start] = LATER
+			ways[start] = Way.HERE
+	var last := levels.size() - 1
+	var level := 0
+	while level <= last:
+		# More of them may come into the same list while it is gone through.
+		var waiting := levels[level]
+		level += 1
+		var turn := 0
+		while turn < waiting.size():
+			var number := waiting[turn]
+			turn += 1
+			var distance := distances[number]
+			if spread_at[number] == distance:
+				continue
+			spread_at[number] = distance
+			var to_end := distance + half_lengths[number]
+			var is_in_dirt := is_filled[number] == 1 and not goes_through_dirt
+			var other := ahead[number]
+			# The piece ahead has to come backward to get here, and the one behind forward. The same is written out three
+			# times, because a loop or a call would take as long as all the rest.
+			if other >= 0:
+				var through := to_end + half_lengths[other]
+				if through < distances[other] and not (is_in_dirt and is_filled[other] == 0):
+					distances[other] = through
+					ways[other] = Way.BACKWARD
+					var on := int(through / LEVEL)
+					while on > last:
+						levels.append(PackedInt32Array())
+						last += 1
+					levels[on].append(other)
+			other = behind[number]
+			if other >= 0:
+				var through := to_end + half_lengths[other]
+				if through < distances[other] and not (is_in_dirt and is_filled[other] == 0):
+					distances[other] = through
+					ways[other] = Way.FORWARD
+					var on := int(through / LEVEL)
+					while on > last:
+						levels.append(PackedInt32Array())
+						last += 1
+					levels[on].append(other)
+			# Whatever faces this piece straight across the open can step over to it.
+			other = facing[number]
+			if other >= 0:
+				var through := distance + gaps[number] + step_cost
+				if through < distances[other] and not (is_in_dirt and is_filled[other] == 0):
+					distances[other] = through
+					ways[other] = Way.ACROSS
+					landings[other] = number
+					var on := int(through / LEVEL)
+					while on > last:
+						levels.append(PackedInt32Array())
+						last += 1
+					levels[on].append(other)
 	_distances = distances
 	_ways = ways
 	_landings = landings
+
