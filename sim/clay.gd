@@ -11,7 +11,7 @@ extends RefCounted
 
 # The keys this class reads from the "clay" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["covers", "press_speed"]
-const ZERO_OR_MORE: Array[String] = ["share_of_ground", "pressed", "holds_water", "worm_takes"]
+const ZERO_OR_MORE: Array[String] = ["share_of_ground", "pressed", "holds_water", "worm_takes", "next_takes"]
 # How far around its nose an ant presses it into the walls, in tiles: a worker on its way, and the player's.
 const BESIDE_WORKER := 0.5
 const BESIDE_YOURS := 0.75
@@ -40,6 +40,8 @@ var press_speed := 1.0
 # wall, in seconds.
 var holds_water := 0.0
 var worm_takes := 0.0
+# And each further wall takes it this share of the time that the one before has taken.
+var next_takes := 1.0
 var is_on := false
 
 # How much of the top of each shaft is coated, by the entrance's ID, and how much of the ground had changed when that was looked at.
@@ -162,11 +164,14 @@ func keeps_out(nest: NestSim, entrance: Entrance) -> float:
 
 
 # How long a worm that digs is held up by the wall right in front of it, in seconds. 0 if there is none, or it is hardly coated.
-func holds_worm(terrain: Terrain, place: Vector2, way: float, radius: float) -> float:
+#
+# `walls` is how many it has broken through already. Until v0.13 each held it up as long as the first. If its way lay along a coated shaft that began again every few steps, once for over two minutes, and all
+# the while the whole nest was in alarm.
+func holds_worm(terrain: Terrain, place: Vector2, way: float, radius: float, walls := 0) -> float:
 	if not is_on or terrain.clay.is_empty():
 		return 0.0
 	var share := terrain.coated_share(_in_front(place, way, radius))
-	return worm_takes * share if share >= HOLDS_FROM else 0.0
+	return worm_takes * share * pow(next_takes, walls) if share >= HOLDS_FROM else 0.0
 
 
 # It has broken through. The clay crumbles off there.

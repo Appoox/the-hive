@@ -588,6 +588,7 @@ const SLIDERS := {
 		"walls": [
 			["clay", "holds_water", 0.0, 1.0, 0.05, ""],
 			["clay", "worm_takes", 0.0, 60.0, 1.0, " s"],
+			["clay", "next_takes", 0.0, 1.0, 0.05, " times"],
 		],
 		"resin": [
 			["resin", "wounds", 0, 12, 1, ""],

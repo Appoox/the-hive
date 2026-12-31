@@ -355,13 +355,14 @@
     "loads_to_fill": 3
   },
   "clay": {
-    "_comment": "Clay from deep ground, and walls that ants coat with it (DESIGN.md §4.9). The lowest share_of_ground of the ground is clay, as a share of its height. A worker presses this much of its load into the walls on its way up: pressed, as a share. The player's ant presses hers for as long as the button is held. Each bit of clay covers `covers` times as much wall, and nobody coats more than press_speed tiles of wall a second. If all of the top of a shaft is coated, holds_water of the water that would run in there stays outside, as a share. A digging worm takes worm_takes seconds to break through a wall that is coated all over. Without this section there is no clay.",
+    "_comment": "Clay from deep ground, and walls that ants coat with it (DESIGN.md §4.9). The lowest share_of_ground of the ground is clay, as a share of its height. A worker presses this much of its load into the walls on its way up: pressed, as a share. The player's ant presses hers for as long as the button is held. Each bit of clay covers `covers` times as much wall, and nobody coats more than press_speed tiles of wall a second. If all of the top of a shaft is coated, holds_water of the water that would run in there stays outside, as a share. A digging worm takes worm_takes seconds to break through a wall that is coated all over, and for each further wall next_takes of the time that the one before has taken. Without this section there is no clay.",
     "share_of_ground": 0.34,
     "pressed": 0.4,
     "covers": 1.5,
     "press_speed": 6.0,
     "holds_water": 0.7,
-    "worm_takes": 15.0
+    "worm_takes": 15.0,
+    "next_takes": 0.5
   },
   "resin": {
     "_comment": "Resin from the pine at the edge of the map (DESIGN.md §4.9). It only comes out where the bark is hurt. There are this many `wounds` at a time, and each bleeds for about bleeds_for seconds, about a season. Then a new one opens somewhere else. In each a drop takes oozes_in seconds to grow. Stuck to the ceiling above a store it lasts for `lasts` seconds, and as long as there is any fresh food gets old there only ages_by times as fast. You bring home the first. Whoever follows your trail brings more, until the store has as many as `wanted`. Without this section there is none.",

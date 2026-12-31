@@ -958,8 +958,7 @@ func _dig(world: World, dt: float) -> void:
 	head.bearing = rotate_toward(head.bearing, head.wanted_bearing, GROUND_TURN_RATE * dt)
 	# A wall that ants have coated with clay does not give way at once.
 	if worm.closed == null and not worm.is_digging_out:
-		# Each further one takes it half as long as the one before. Where its way lay along a coated shaft it was held up again and again until v0.13, once for over two minutes.
-		var takes := world.clay().holds_worm(nest.terrain, head.position, head.bearing, worm.radius) * pow(0.5, worm.walls)
+		var takes := world.clay().holds_worm(nest.terrain, head.position, head.bearing, worm.radius, worm.walls)
 		if takes > 0.0:
 			worm.held_up += dt
 			if worm.held_up < takes:

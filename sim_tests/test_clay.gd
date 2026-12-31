@@ -24,7 +24,7 @@ func before_each():
 	tuning["nestwork"]["dig_chance"] = 0.0
 	tuning["nestwork"]["haul_chance"] = 0.0
 	tuning.erase("paving")
-	tuning["clay"].merge({"share_of_ground": 0.34, "pressed": 0.5, "covers": 2.0, "press_speed": 6.0, "holds_water": 0.7, "worm_takes": 15.0}, true)
+	tuning["clay"].merge({"share_of_ground": 0.34, "pressed": 0.5, "covers": 2.0, "press_speed": 6.0, "holds_water": 0.7, "worm_takes": 15.0, "next_takes": 0.5}, true)
 	_build()
 
 
@@ -250,7 +250,7 @@ func test_without_the_section_there_is_none():
 	assert_true(nest.terrain.clay_from.is_empty())
 	assert_eq(nest.terrain.count_clay(_dig(DEEP)), 0)
 	_tick(1.0)
-	tuning["clay"] = {"share_of_ground": 0.34, "pressed": 0.5, "covers": 2.0, "press_speed": 6.0, "holds_water": 0.7, "worm_takes": 15.0}
+	tuning["clay"] = {"share_of_ground": 0.34, "pressed": 0.5, "covers": 2.0, "press_speed": 6.0, "holds_water": 0.7, "worm_takes": 15.0, "next_takes": 0.5}
 	assert_true(world.retune(tuning))
 	assert_eq(nest.terrain.clay_from.size(), nest.terrain.width, "a colony from before gets some")
 	var cells := _dig(DEEP + Vector2(4.0, 0.0))
