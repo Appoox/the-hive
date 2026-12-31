@@ -1930,6 +1930,10 @@ Its question: *does it matter which ants you play?* Decided by cards on 31 Decem
 
 **In the game with leaf-cutters** the rivals are leaf-cutters in half of all games and black ones in the other half (`sim/rivals.gd`). A garden in their nest is as good a goal as their brood: the button takes a piece out of it, and at home that goes onto yours. Nobody else takes anything out of a garden, neither they out of yours nor your followers out of theirs.
 
+**The numbers.** The first ones for leaf-cutters were far too low, because nobody brought leaves. Then their colonies died out, each time for a reason of its own (`TESTS.md`): a hole through the garden, a gardener who never came to feed the brood. Now all three kinds do about equally well. In the same eight nests, with worms and rivals, a player has NUMBERS_HERE.
+
+Left alone and without worms, leaf-cutters had 33 ants after 40 minutes and 56 after 80. They leave the land as it was: after two years there were more plants around their nest than at the beginning, and their roots had seven to nine tenths of their strength. A nest that a queen alone has founded has 38 to 40 ants half an hour after her first worker in the default game, 28 with harvesters, and 25 to 30 with leaf-cutters.
+
 ---
 
 ## 16. Assumptions I have filled in

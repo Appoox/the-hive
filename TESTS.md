@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.11.7 (30 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.13.1 (31 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -38,7 +38,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 - **The buzz** while a plant is cut, and when an ant drums because there is danger. The tests only see that the app asks the phone for it.
 - **Phones with another shape of screen.** All checks run at the shape of the OnePlus 12.
 - **Colonies older than 100 minutes.** The longest games since v0.5 were that long.
-- **A player who uses everything.** The scripted player scouts, digs, eats and raises the alarm. It does not found stores, raise queens, look after aphids, steal larvae or sleep through the winter.
+- **A player who uses everything.** The scripted player scouts, digs, eats, cuts leaves and raises the alarm. It does not found stores or gardens, pull out mould, raise queens, look after aphids, steal larvae or sleep through the winter.
+- **Whether the garden is fun,** and whether leaf-cutters feel like other ants. The tests only say that a colony can live on it.
 
 ## What the tests have found
 
@@ -53,6 +54,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.11.1 | The game froze when one carried a crumb to the very rim of an entrance | The check of the hands hung | Mended in 0.11.2, with a unit test |
 | 0.11.5, not handed over | Every step took six seconds as soon as the scout of the rivals was in your nest: she was led along the walls of her own | A unit test that never came to an end | She goes by the walls of the nest that she is in |
 | 0.13.1, not handed over | On the new start pictures the phone's own way back led nowhere and only wrote errors | The check of the start | It waits until the app has been told, and the check goes that way too |
+| 0.10.10 to 0.11.7 | An error when an ant looked for the way to one with a drink whose ground had been dug away in the same moment | Once in 24 games of 40 minutes with two colonies | She looks again a moment later |
+| 0.13.1, not handed over | An error when a worker had cut a leaf off right at its stalk and fell down with it | Twice in the same 24 games | She falls, and goes home with it |
 | up to 0.10.5 | An error when an ant wanted to step across to a wall that had just been dug away | Once in 24 games of 80 minutes | The ant waits until it knows a new way |
 
 ### Ants that starved or stood still
@@ -79,6 +82,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.11.4 to 0.11.6 | Ants went on going in by the hole above a shaft that had been filled up with three loads of earth, and stood in it for up to four minutes | Four nests in which ants had used that hole before | Such a hole falls in as soon as everybody is out |
 | 0.11.7, not handed over | One ant with a larva that was just coming home by the hole of the worm was enough for the workers to open its tunnel again. Right after a raid that was so in five of seven nests | Colonies that 0.11.5 had kept | She goes out again with the larva, and home by another entrance |
 | 0.8 to 0.11.7 | Somebody had dug at the foot of the shaft, and there was more loose dirt in it than all who were shut in could take into their jaws. So thirteen workers stood there with a load each, and the colony starved beside a full store | One of twelve long games. The measuring tool warns when ants go hungry beside a full store | Whoever finds no way out presses her load into the walls after three seconds, and goes on clearing |
+| up to 0.11.7 | The way to the last bits of loose dirt ended on the wall across from them, a hair's breadth too far away. Two workers reached for them for ever, and would have starved there | A player who does anything at all, and a look at who had not moved for two minutes | She reaches a little further, and gives up after four tries |
+| 0.13.1, not handed over | In a nest that a leaf-cutter queen had founded alone no larva grew up. The only gardener chewed leaves all the time, beside a garden with plenty in it | Such games: three and five ants after half an hour | Hungry larvae come first. 25 and 30 ants |
 | 0.13.1, not handed over | A worm had come down through the garden. Single tufts lay at the bottom of its hole, and all gardeners stood where these had been, until the garden was eaten up and the colony starved | One of the first long games with leaf-cutters, followed minute by minute | What stands on one floor is a garden. A large part beyond the hole becomes one of its own, and what has fallen comes back to the rest |
 | 0.13.1, not handed over | Hardly any leaves came in: ants ran past a plant within a second and looked for one only now and then | The first games with leaf-cutters | They look four times a second, and go out by themselves when the garden is empty |
 
@@ -165,15 +170,19 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 ## Every screen, by touch
 
-A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, those of the rivals and of walls from 0.11.4 and 0.11.5, those of the patrol and the arrows from 0.11.6, and those of the worm's tunnel from 0.11.7.
+A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, those of the rivals and of walls from 0.11.4 and 0.11.5, those of the patrol and the arrows from 0.11.6, those of the worm's tunnel from 0.11.7, and those of the start, the garden, leaf-cutters and the queen alone from 0.13.1.
 
 **Beginning, end and help**
 
-| ![The start picture](docs/tests/start.jpg) | ![The page of twelve signs](docs/tests/choose.jpg) |
+| ![The first start picture](docs/tests/start.jpg) | ![The three kinds of ants](docs/tests/start-ants.jpg) |
 |---|---|
-| `start` (26): the four signs, a colony that is kept when the app is left, and tools that are hidden at first | `choose` (21): what is in the game, a colony without some of it, and a page that remembers what was chosen |
+| `start` (35): the three signs, a colony that is kept when the app is left, and tools that are hidden at first | then the ants, on three large pictures |
+| ![The three ways to begin](docs/tests/start-nests.jpg) | ![The page of twelve signs](docs/tests/choose.jpg) |
+| and then the ways to begin. An arrow goes one page back, and so does the phone | `choose` (24): what is in the game, a colony without some of it, and a page that remembers what was chosen |
+| ![A queen in the air](docs/tests/alone-air.jpg) | ![Her first worker beside her](docs/tests/alone-settled.jpg) |
+| `alone` (25): a queen alone comes flying in. If the bird catches her the next one is in the air at once | and her first worker, beside the garden that has grown from her bit of fungus |
 | ![A page of the book](docs/tests/book.jpg) | ![A hand that shows a stroke](docs/tests/hands.jpg) |
-| `book` (25): pages that come by themselves, turning them, the overview, and what it remembers | `hands` (25): when each hand comes, and that it goes for good |
+| `book` (25): pages that come by themselves, turning them, the overview, and what it remembers | `hands` (27): when each hand comes, and that it goes for good |
 | ![The end of a colony](docs/tests/end.jpg) | ![The tools for tuning](docs/tests/tools.jpg) |
 | `end` (11): a colony without its queen, and what is shown when its last ant is gone | `colony_view` (41) and `touch_tuning` (52): the Colony panel, time, and that every slider arrives in the game |
 
@@ -211,6 +220,16 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 | `on_plants` (28): up the stem, onto a leaf and below it, seeds, nectar, and falling | `cutting` (37): a half-moon out of a leaf, and gnawing through a stem until the plant falls |
 | ![A ladybird that flies off](docs/tests/aphids.jpg) | ![A plant that gets see-through](docs/tests/plants.jpg) |
 | `aphids` (31): drinking, carrying one to another plant, a ladybird that flies off, eggs, guards | `plants` (13): a seed that takes root, and leaves that turn see-through over your ant |
+
+**The garden**
+
+| ![Mould in the garden, and a hand that shows a stroke](docs/tests/garden-mould.jpg) | ![A hand that rubs over a leaf](docs/tests/garden-chew.jpg) |
+|---|---|
+| `garden` (25): strokes pull mould out, and do not dig | rubbing the thumb over a leaf chews it, and walking past does not |
+| ![The third piece makes a garden](docs/tests/garden-third.jpg) | ![The three sizes of leaf-cutters in their garden](docs/tests/leaf-cutters.jpg) |
+| With the third piece the others go on with a new garden | `leaf_cutters` (18): going on as each of the three sizes, and what a tiny gardener can do |
+| ![A leaf-cutter with a leaf beside a hazel](docs/tests/leaf-cutters-outside.jpg) | |
+| One of them with her leaf, full of sap | |
 
 **Dangers**
 
@@ -260,6 +279,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
+| The garden, leaf-cutters, a queen alone, and soldiers who help | GARDEN_TESTS | garden, harvest, leaf_cutters, alone, soldiers |
 | The ground, and how ants find their way | 174 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
 | Digging and building | 170 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
@@ -405,6 +425,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.5 | 28 | 1,224 | 50 | Ants that follow you, raids of the rivals, a border, one worm for both nests |
 | 0.11.6 | 29 | 1,252 | 50 | A patrol, and an arrow and a buzz when there is danger |
 | 0.11.7 | 30 | 1,272 | 51 | Tunnels of worms that stay closed |
+| 0.13.1 | 31 | UNITS_HERE | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 

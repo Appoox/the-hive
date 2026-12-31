@@ -290,9 +290,12 @@ const SLIDERS := {
 			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
 			["colony", "alert_alarm", 10.0, 2000.0, 10.0, ""],
 			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
+			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
+		],
+		"helpers": [
 			["colony", "soldiers_per_worker_most", 0.0, 2.0, 0.05, ""],
 			["colony", "soldiers_help_below", 0.0, 3.0, 0.1, ""],
-			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
+			["colony", "gardener_ratio", 0.0, 1.0, 0.05, ""],
 		],
 		"other": [
 			["movement", "climb_speed", 0.1, 1.0, 0.05, "x"],
@@ -639,6 +642,8 @@ const SLIDERS := {
 			["founding", "settled_food", 0.0, 60.0, 1.0, ""],
 			["founding", "settled_meat", 0.0, 60.0, 1.0, ""],
 			["founding", "settled_brood", 0, 12, 1, ""],
+		],
+		"her garden": [
 			["founding", "settled_garden", 0.0, 10.0, 0.5, " tiles"],
 			["founding", "settled_tufts", 0, 14, 1, ""],
 		],
@@ -759,14 +764,13 @@ const SLIDERS := {
 			["garden", "chew_rubs", 2, 40, 1, ""],
 			["garden", "tenders", 0, 8, 1, ""],
 			["garden", "care_lasts", 5.0, 300.0, 5.0, " s"],
-			["colony", "gardener_ratio", 0.0, 1.0, 0.05, ""],
+			["garden", "weed_time", 1.0, 60.0, 1.0, " s"],
 		],
 		"mould": [
 			["garden", "mould_every", 10.0, 900.0, 10.0, " s"],
 			["garden", "mould_grows_in", 5.0, 300.0, 5.0, " s"],
 			["garden", "mould_spreads_in", 5.0, 300.0, 5.0, " s"],
 			["garden", "mould_eats_in", 5.0, 300.0, 5.0, " s"],
-			["garden", "weed_time", 1.0, 60.0, 1.0, " s"],
 			["garden", "weed_strokes", 1, 20, 1, ""],
 		],
 		"for leaves": [
