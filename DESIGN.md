@@ -1852,6 +1852,22 @@ On 26 December 2026 the same place outside and the same nest were shown twice: a
 - **Drawn live instead of from pictures** (tried out on 27 December 2026): the game can draw the Blender ant as a real model, in a layer of its own with a camera that looks from above or from the side. That fits the view that tips over and climbing on plants, which show an ant from any angle, and needs no pictures at all. So that is what will be done for whatever moves.
 - **"All of it at once":** one patch when everything is done, so that one never sees old and new side by side. The other choices were the ants first, with a switch in Tune, or first the whole nest.
 
+### 15.12 v0.13 — a fungus, and a choice of ants
+
+Its question: *does it matter which ants you play?* Decided by cards on 31 December 2026, after "No information on how to set up the fungus farm" (§15.10) and "Species selection and both together as separate gameplay modes for now":
+
+- **Three kinds of game.** "Both options for harvester ants and leafcutter ants as separate game modes. But also a default game mode where we can use both." So the default is one colony whose ants can do both. Harvester ants live as ours have so far.
+- **What makes a larva grow.** In the default game "either will do", insects or fungus. In the game with leaf-cutters only it is as in nature: nothing but the fungus for larvae and queen, and sap for whoever is outside.
+- **Leaves come in "as with food now".** Now and then a scout begins at a plant by itself. A piece that you bring home sends many others along your trail to the same plant.
+- **Only mould harms the garden.** Plants that the fungus cannot stand, dry and cold air, and a worm or rivals that eat from it were offered as well, and left out. And **"a bit always stays"**: mould can eat most of a garden, but one healthy piece is always left and grows again.
+- **What you do in the garden yourself:** all four that were offered. You pull out mould with short strokes, plant new gardens with three pieces of fungus in another chamber, chew leaves by rubbing them, and take a bit of fungus to feed a larva or the queen. Workers do all of it too.
+- **What leaf-cutters look like:** "How is it in Nature?" Then: "Like in nature". Rust brown with spines, in three sizes, each with work of its own. You can go on as any of them, a tiny gardener too. With both, and with harvesters, they stay black.
+- **How a game begins: "One step after the other".** First to go on, a new colony, or to choose what is in the game. Then the ants: both, harvesters or leaf-cutters. Then a large nest, a small one, or alone as a queen. The two nests have a small garden beside the brood, in the default game too.
+- **Alone as a queen** it begins "with her flight", for all three kinds of ants: you fly over the land and choose where to settle. If the bird catches her you begin again at once.
+- **Soldiers,** for every game: "How does it work in nature?" Then: "Both, as in nature". The more soldiers there are the fewer are born, and when there are fewer workers than soldiers, those fetch food and look after the brood too. It was asked because a colony could end up with 15 soldiers and three workers, and starve.
+- **The rivals** in the game with leaf-cutters are leaf-cutters in one game and black ones in another, by chance. Leaf-cutters have a garden in their nest, and you can carry pieces of it home. "But later, if possible, I want multiple rival colonies" (§17).
+- **"All in one patch".**
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1936,5 +1952,6 @@ Recorded so they are not forgotten, and not built. What the user took off this l
   - A smaller step would do with the food there is: all the way if the granary is close to the entrance, and otherwise dropped just inside, for idle workers to carry down. Through an entrance dug 30 tiles toward a find that brought in 350 crumbs in 10 minutes instead of 209, not counting the carrying down (§15.3). It is left for v2 as well.
 - Levels of difficulty, from the two ways to begin (§15.5)
 - Rival colonies. Decided on 26 December 2026: in v0.11 (§15.10)
+- **Several rival colonies** on one land. "Later, if possible, I want multiple rival colonies" (31 December 2026)
 - Audio
 - Spoil as something that is counted

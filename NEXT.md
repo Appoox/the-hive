@@ -20,10 +20,10 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
    - Is a raid still exciting if you know of it a minute ahead?
    - Can you close every tunnel that a worm has dug, where you want to?
    - What do "ms a tick" and "fps" say in the Colony panel with two large colonies?
-2. **v0.13, a fungus, and a choice of ants at the beginning.** You chose it on 29 December as the next big thing. Workers cut leaves for a garden below, as leaf-cutting ants do. Decided so far: "Species selection and both together as separate gameplay modes for now". Its details are to be asked about before anything is built: who cuts the leaves, what can go wrong with the garden, what you do in it yourself, and what "both together" means.
+2. **v0.13, a fungus, and a choice of ants at the beginning.** Being built since 31 December 2026, all in one patch. Everything about it has been decided by cards (`DESIGN.md` §15.12).
 3. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
 4. **Your friend plays it** (v0.6, item 8).
-5. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
+5. **Some day:** several rival colonies on one land ("later, if possible"), multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
 
 ## What Claude decided alone
 
@@ -63,6 +63,4 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 ## Questions that are still open
 
-- Should there be a fourth way to begin: alone, with nothing but a queen?
-- **Too many soldiers.** After some alarms up to half of the new ants become soldiers. Soldiers rarely die and workers often do, so a colony can end up with 15 soldiers and three workers, and starve. In one of eight nests a colony died of that in 0.11.5. In real *Pheidole* ants [grown soldiers keep larvae from becoming soldiers](https://scholars.duke.edu/individual/pub901318) when there are many of them. Claude would do the same: the more soldiers there are, the fewer are born, and never more than one to two workers.
 - Should `tools/check.sh` run its tests side by side? It takes a quarter of an hour now, and would take about four minutes. And should it fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.
