@@ -173,23 +173,49 @@ func _spread(nest: NestSim, outside: float) -> void:
 		_find_ways_of_air(nest)
 	let_in.resize(nest.entrances.size())
 	let_in.fill(0)
-	var warmth := _warmth_of(nest.ants)
+	var warmth := _warmth_of(nest.ants, cold.size())
 	var getting_cold := 1.0 - exp(-LOOKS_EVERY / draught_takes)
 	var getting_warm := 1.0 - exp(-LOOKS_EVERY / thaws_in)
-	is_any = false
+	# Everything below is worked out for thousands of tiles once a second. So it is written out here instead of calling anything, and goes by local variables. An array is the same one under both names, not a copy.
+	var is_any_cold := false
+	var lies := cold
+	var size := lies.size()
+	var wide := _width
+	# How cold the ground itself is at each depth.
+	var ground := PackedFloat64Array()
+	ground.resize(ceili(size / float(wide)))
+	for y in range(ground.size()):
+		ground[y] = clampf((front - y - 0.5) / SOFT, 0.0, 1.0)
+	var draughts := PackedFloat64Array()
+	for entrance in nest.entrances:
+		# A roof keeps most of the cold out (Roof).
+		draughts.append(outside * entrance.draught)
 	var has_air := PackedByteArray()
-	has_air.resize(cold.size())
+	has_air.resize(size)
+	var inside_from := INSIDE * wide
 	for i in range(_air_tiles.size() if outside > 0.0 else 0):
 		var index := _air_tiles[i]
 		has_air[index] = 1
-		# A roof keeps most of the cold out (Roof).
-		var air := outside * nest.entrances[_air_by[i]].draught if _air_from[i] < 0 else cold[_air_from[i]] - draught_loses
-		_take(index, maxf(air, _in_ground(index)) - float(warmth.get(index, 0.0)), getting_cold, getting_warm)
-		if cold[index] >= FROZEN and index >= INSIDE * _width:
-			let_in[_air_by[i]] += 1
-	for index in range(cold.size()):
-		if has_air[index] == 0 and (cold[index] > 0.0 or index < (front + 1.0) * _width):
-			_take(index, _in_ground(index) - float(warmth.get(index, 0.0)), getting_cold, getting_warm)
+		var from := _air_from[i]
+		var target := draughts[_air_by[i]] if from < 0 else lies[from] - draught_loses
+		var here := ground[floori(index / float(wide))]
+		target = maxf((target if target > here else here) - warmth[index], 0.0)
+		var before := lies[index]
+		var now := before + (target - before) * (getting_cold if target > before else getting_warm)
+		lies[index] = now if now > 0.005 else 0.0
+		if lies[index] > 0.0:
+			is_any_cold = true
+			if lies[index] >= FROZEN and index >= inside_from:
+				let_in[_air_by[i]] += 1
+	var frozen_until := (front + 1.0) * wide
+	for index in range(size):
+		if has_air[index] == 0 and (lies[index] > 0.0 or index < frozen_until):
+			var target := maxf(ground[floori(index / float(wide))] - warmth[index], 0.0)
+			var before := lies[index]
+			var now := before + (target - before) * (getting_cold if target > before else getting_warm)
+			lies[index] = now if now > 0.005 else 0.0
+			is_any_cold = is_any_cold or lies[index] > 0.0
+	is_any = is_any_cold
 	_feel(terrain.open_tiles)
 	changes += 1
 
@@ -197,13 +223,25 @@ func _spread(nest: NestSim, outside: float) -> void:
 # Makes every wall as cold as the coldest air beside it.
 func _feel(open: PackedByteArray) -> void:
 	felt = cold.duplicate()
-	for index in range(open.size()):
-		if open[index] == 0 or cold[index] <= 0.0:
+	var lies := cold
+	var walls := felt
+	var size := open.size()
+	var wide := _width
+	for index in range(size):
+		if open[index] == 0:
 			continue
-		var x := index % _width
-		for other: int in [index - _width, index + _width, index - 1 if x > 0 else -1, index + 1 if x < _width - 1 else -1]:
-			if other >= 0 and other < open.size() and open[other] == 0 and felt[other] < cold[index]:
-				felt[other] = cold[index]
+		var here := lies[index]
+		if here <= 0.0:
+			continue
+		if index >= wide and open[index - wide] == 0 and walls[index - wide] < here:
+			walls[index - wide] = here
+		if index + wide < size and open[index + wide] == 0 and walls[index + wide] < here:
+			walls[index + wide] = here
+		var x := index % wide
+		if x > 0 and open[index - 1] == 0 and walls[index - 1] < here:
+			walls[index - 1] = here
+		if x < wide - 1 and open[index + 1] == 0 and walls[index + 1] < here:
+			walls[index + 1] = here
 
 
 # Where air from outside gets to now, and by which entrance.
@@ -228,32 +266,25 @@ func _find_ways_of_air(nest: NestSim) -> void:
 			gets_to_them[by[tile]] = 1
 
 
-func _take(index: int, target: float, getting_cold: float, getting_warm: float) -> void:
-	var before := cold[index]
-	target = maxf(target, 0.0)
-	var now := before + (target - before) * (getting_cold if target > before else getting_warm)
-	cold[index] = now if now > 0.005 else 0.0
-	is_any = is_any or cold[index] > 0.0
-
-
-# How cold the ground itself is at this depth.
-func _in_ground(index: int) -> float:
-	return clampf((front - floorf(index / float(_width)) - 0.5) / SOFT, 0.0, 1.0)
-
-
-# How much warmer the ants make each tile, by its place in open_tiles.
-func _warmth_of(ants: Array[Ant]) -> Dictionary[int, float]:
-	var warmth: Dictionary[int, float] = {}
+# How much warmer the ants make each tile, by its place in open_tiles. There are so many of those.
+func _warmth_of(ants: Array[Ant], size: int) -> PackedFloat64Array:
+	var warmth := PackedFloat64Array()
+	warmth.resize(size)
 	if ant_warms <= 0.0:
 		return warmth
 	var reach := floori(WARMS)
+	var around: Array[Vector2i] = []
+	for y in range(-reach, reach + 1):
+		for x in range(-reach, reach + 1):
+			if Vector2(x, y).length() <= WARMS:
+				around.append(Vector2i(x, y))
 	for ant in ants:
 		var tile := Vector2i(floori(ant.position.x), floori(ant.position.y))
-		for y in range(-reach, reach + 1):
-			for x in range(-reach, reach + 1):
-				if Vector2(x, y).length() <= WARMS and tile.x + x >= 0 and tile.x + x < _width:
-					var index := (tile.y + y) * _width + tile.x + x
-					warmth[index] = minf(float(warmth.get(index, 0.0)) + ant_warms, MOST_WARMTH)
+		for off in around:
+			var x := tile.x + off.x
+			var index := (tile.y + off.y) * _width + x
+			if x >= 0 and x < _width and index >= 0 and index < size:
+				warmth[index] = minf(warmth[index] + ant_warms, MOST_WARMTH)
 	return warmth
 
 

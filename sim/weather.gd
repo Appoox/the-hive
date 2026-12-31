@@ -139,10 +139,13 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		open_shares.resize(world.nest.entrances.size())
 		openings.resize(world.nest.entrances.size() * DIRECTIONS)
 		for entrance in world.nest.entrances:
+			var open := 0.0
 			for i in range(DIRECTIONS):
-				openings[entrance.id * DIRECTIONS + i] = opening(entrance, i, world.surface.earth) if not entrance.is_fallen_in else 0.0
+				var here := opening(entrance, i, world.surface.earth) if not entrance.is_fallen_in else 0.0
+				open += here
+				openings[entrance.id * DIRECTIONS + i] = here
 				has_gaps = has_gaps or openings[entrance.id * DIRECTIONS + i] > GAP
-			open_shares[entrance.id] = open_share(entrance, world.surface.earth) if not entrance.is_fallen_in else 0.0
+			open_shares[entrance.id] = open / DIRECTIONS  # As open_share() says.
 	_run_in(world, dt)
 	_let_rot(world, dt)
 	_shape(world, dt)

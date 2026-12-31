@@ -113,10 +113,12 @@ static func from_dict(map: Dictionary, terrain_tuning: Dictionary) -> Terrain:
 	terrain._dig_progress.fill(0.0)
 	terrain._set_dig_times(terrain_tuning)
 	terrain.open_tiles.resize(terrain.width_tiles() * terrain.height_tiles())
-	for i in range(terrain._materials.size()):
-		if terrain._materials[i] == TileMaterial.OPEN:
-			terrain._open_cells += 1
-			terrain.open_tiles[terrain._tile_index(Vector2i(i % terrain.width, floori(float(i) / terrain.width)))] = 1
+	# Most of it is soil, and find() jumps over that.
+	var i := terrain._materials.find(TileMaterial.OPEN)
+	while i >= 0:
+		terrain._open_cells += 1
+		terrain.open_tiles[terrain._tile_index(Vector2i(i % terrain.width, floori(float(i) / terrain.width)))] = 1
+		i = terrain._materials.find(TileMaterial.OPEN, i + 1)
 	return terrain
 
 
