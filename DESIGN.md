@@ -1945,6 +1945,51 @@ No colony died out, and three of 24 queens were killed. Leaf-cutters are more be
 
 Left alone and without worms, leaf-cutters had 33 ants after 40 minutes and 56 after 80. They leave the land as it was: after two years there were more plants around their nest than at the beginning, and their roots had seven to nine tenths of their strength. A nest that a queen alone has founded has 38 to 40 ants half an hour after her first worker in the default game, 28 with harvesters, and 25 to 30 with leaf-cutters.
 
+### 15.13 v0.14 — one beginning without a break, and several nests on your land
+
+Its question: *is it one game from the first flight to the third nest?* It comes from what was said on 31 December 2026 after playing 0.13.1:
+
+| Said | What came of it |
+|---|---|
+| "When the alate queen digs there is no loose dirt to remove" | "As in nature": it lies there, she carries it out, and three loads of it close the shaft (§8.7) |
+| "The move from alate queen to normal queen is a cutseen, better if that's continuous" | Nothing changes when her first worker hatches. "Queen whenever you like": a button leads to that worker, and back to her as often as you want |
+| "When a new queen lands, 4 random ants appear from the edge of the screen to kill her, why?" | They were Claude's own idea and had never been asked about. "Only ants that live there": the workers of the rivals, where they come across her |
+| "Currently the new queen feels like a seperate game before the main game" | The same |
+| "New queen doesn't need to go to a new map. I want satelite colonies on the same map" | Several nests of your own on your land (§8.12) |
+| "Total disregard to what I built as the alate queen when normal game starts" | All of it stays as you have dug it, and nothing appears out of nowhere |
+| "fluid dinamics is broken" | Water that really runs (§10.5) |
+| "Can't change the location of meat storage" | Three pieces of meat in another chamber, as with seeds, larvae and fungus (§8.8) |
+
+**Decided by cards on the same day:**
+
+- **As the queen, once she has workers: "Walk and lay".** You lead her through the nest and lay eggs wherever you want the brood to be. She gets her eggs from what workers feed her. That is closest to nature, where she then does nothing else.
+- **She raises her first workers on her own body: "about ten".** Until then it was six, and the nest was swapped for a ready one at that moment: a wide level chamber, six larvae, 15 seeds, 18 pieces of meat and a garden. "isnt A closer to nature?" was asked about nothing being given to her any more. It is: [a real founding queen shuts herself in and raises the first of them from what she has in her](https://antwiki.org/wiki/Colony_Foundation), up to 30 of them in [a study of fire ants](https://www.bio.fsu.edu/~tschink/publications/1993-4.pdf).
+- **Her dirt: "As in nature".** Real leaf-cutter queens [dig a shaft, carry the soil out and pile it around the hole, and close the shaft from inside with what they dig out of the chamber](https://cob.silverchair.com/jeb/article/215/10/1642/10736/The-determination-of-nest-depth-in-founding-queens).
+- **What ties your nests together: "All of it by themselves".** They are one colony. Workers carry food and brood from nest to nest without you beginning it. In real ants [with several nests](https://ueaeprints.uea.ac.uk/id/eprint/61797/) workers, brood and food go to and fro between them.
+- **How a new nest begins: "Both ways".** By a young queen, who lands on your own land now and founds there just as at the beginning of a game. Or on foot, as [carpenter ants](https://extension.psu.edu/carpenter-ants) do it: you dig a hole far from home and lay three larvae down in it, and workers move in. Such a nest has no queen, and its brood comes from the others.
+- **You go from one to the other "only on foot".** The button leads to the queen of the nest that you are in, and to no other.
+- **As many nests as fit,** which is about five. "Graphic intensive games like Asphalt can run on a smartphone, why can't a calculation intense game?" It can: what slows this one down is GDScript, on one core. Eight ways out of that were measured and listed ("think thoroughly and list the options"), and three of them were taken: a release build for playing, leaner GDScript, and half as many steps for nests that you are not in. The other five are in §15.14.
+- **"All in one patch",** and the check before a commit is to become "only faster": all tests every time, but on all cores at once.
+
+### 15.14 The same game with its simulation in C++
+
+"do 6 as the seperate version of the game" (31 December 2026), and for how: "Written by hand", although a tool that translates GDScript was offered as well. It becomes a second app beside this one, with a name and a colony of its own, and begins once v0.14 is there. So the rule "GDScript only" (`CLAUDE.md`) goes on holding for this version of the game, and not for that one.
+
+What had been measured before that, on a server core and in the debug build unless it says otherwise:
+
+| Option | What it brings |
+|---|---|
+| Release build instead of debug | a fifth less time |
+| Leaner GDScript | about half in a late colony (estimate from the profile), and none of the single steps of over 30 ms |
+| Half as many steps for nests that you are not in | half of each further nest |
+| Several cores in GDScript | up to twice as fast from three nests on, nothing with one |
+| C++ for the plain sums only (scent, ways) | 8 to 31% less |
+| The whole simulation in C++ | perhaps ten times as fast (estimate). One plain sum took a hundredth of the time |
+| The whole simulation in C# | several times as fast (estimate), with another edition of Godot |
+| 10 steps a second instead of 20 | half, but your ant reacts later |
+
+Drawing costs the processor about as much as the simulation, so C++ in the simulation leaves about half of the work as it is.
+
 ---
 
 ## 16. Assumptions I have filled in
