@@ -142,7 +142,7 @@ func test_a_wall_of_earth_keeps_it_out():
 	_let_it_rain()
 	_tick(30.0)
 	assert_gt(_water(), 300, "without one the nest is flooded")
-	assert_lt(with_wall, _water() / 10.0)
+	assert_lt(float(with_wall), _water() / 10.0)
 
 
 func test_a_gap_in_the_wall_lets_some_in():

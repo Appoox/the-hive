@@ -96,7 +96,7 @@ func test_in_autumn_there_is_more_that_keeps():
 		for i in range(600):
 			kept += 0 if Crumb.is_fresh(Crumb.pick(i / 600.0, rng, surface.pulls)) else 1
 		keeps.append(kept)
-	assert_gt(keeps[1], keeps[0] * 1.15)
+	assert_gt(float(keeps[1]), keeps[0] * 1.15)
 
 
 # --- Winter --------------------------------------------------------------------------------------

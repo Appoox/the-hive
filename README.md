@@ -26,7 +26,8 @@ Do not upgrade Godot mid-milestone. `tools/check.sh` refuses any other version.
 - anything under `sim/` references presentation: `Node`, `get_node`, `$`,
   `_process`, `_physics_process`, `res://game`, `PackedScene`, `SceneTree`,
   `get_tree` or `.tscn` (`#` comments are ignored); or
-- the headless GUT run over `sim_tests/` fails or reports a script error.
+- a test in `sim_tests/` fails, a file of them cannot be read or has none in it, or
+  the engine reports an error that no test expects.
 
 It needs the Godot 4.8 binary, through `$GODOT` or as `godot` on `PATH`:
 
@@ -42,10 +43,12 @@ git config core.hooksPath tools/git-hooks
 ```
 
 The check starts a headless Godot import before running the tests, which
-rebuilds caches under `.godot/` but changes no tracked file. It takes about a
-quarter of an hour by now, because it runs all tests one after another. For a few
-files of them there is `tools/checks/tests.sh`, which is much faster. Hosted CI is
-deferred; the same script will move onto a runner unchanged.
+rebuilds caches under `.godot/` but changes no tracked file. Every file of tests
+runs in a Godot of its own, and as many at the same time as your computer has
+cores. With four cores that takes about seven minutes, where one after the other
+took 26. `CORES=2 tools/check.sh` leaves the rest of them to you. For a few files
+there is `tools/checks/tests.sh`. Hosted CI is deferred; the same script will move
+onto a runner unchanged.
 
 `tools/checks/` holds Claude's own checks: the game tried by touch on a screen
 that nobody sees, colonies with a scripted player, and what things cost. They

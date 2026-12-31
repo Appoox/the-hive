@@ -6,11 +6,12 @@
 #      (DESIGN.md §2.1, CLAUDE.md hard rule 1).
 #   2. Nothing that the game loads is left out of the app
 #      (DESIGN.md §2.7).
-#   3. The GUT suite in sim_tests/, run headless on the pinned Godot.
+#   3. The GUT suite in sim_tests/, run headless on the pinned Godot: every file by
+#      itself, and as many at the same time as there are cores.
 #
 # Runs before every commit through tools/git-hooks/pre-commit, and can be
 # run by hand from anywhere in the repo. Exits non-zero if any check
-# fails. It assumes nothing about the machine beyond bash, awk, find and a
+# fails. It assumes nothing about the machine beyond bash, awk, find, xargs and a
 # Godot binary, so it can move onto a self-hosted runner unchanged.
 #
 # Godot is found through $GODOT, falling back to `godot` on PATH.
@@ -234,61 +235,118 @@ find_godot() {
 	echo "$godot"
 }
 
+# How many tests run at the same time: one on each core. CORES=1 tools/check.sh runs them one after the other.
+cores() {
+	echo "${CORES:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
+}
+
+# One file of tests, in a Godot of its own with a user folder of its own, so that none gets in the way of
+# another. Prints one line, and leaves everything that Godot has said in a log. Returns whether all is well.
+run_test_file() {
+	local file="$1" name log began status passed asserts wrong
+	name="$(basename "$file" .gd)"
+	log="$CHECK_OUT/$name.log"
+	began="$(date +%s)"
+	mkdir -p "$CHECK_OUT/$name"
+	status=0
+	XDG_DATA_HOME="$CHECK_OUT/$name" "$CHECK_GODOT" --headless --path "$CHECK_ROOT" \
+		-s res://addons/gut/gut_cmdln.gd -gconfig= -gtest="res://$file" -gexit >"$log.raw" 2>&1 || status=$?
+	sed "s/$(printf '\033')\[[0-9;]*m//g" "$log.raw" >"$log"
+	rm -f "$log.raw"
+	echo "$(($(date +%s) - began)) $name" >"$CHECK_OUT/$name.time"
+	passed="$(sed -n 's/^Passing Tests *\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)"
+	asserts="$(sed -n 's/^Asserts *\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)"
+
+	wrong=""
+	[ "$status" -eq 0 ] || wrong="a test failed (GUT exited with status $status)"
+	# GUT exits 0 when a test file fails to parse: it skips the file with a
+	# warning and carries on. Scan the output so a broken test file cannot
+	# pass the check by being ignored.
+	#
+	# If a test ever deliberately triggers a runtime script error and asserts
+	# it with assert_engine_error, the SCRIPT ERROR marker will fail it and
+	# needs revisiting. push_error prints "ERROR:", not "SCRIPT ERROR:", so
+	# assert_push_error is unaffected.
+	if grep -qE 'SCRIPT ERROR|Parse Error|does not extend GutTest' "$log"; then
+		wrong="${wrong:+$wrong, }script errors, or a file that was skipped"
+	elif [ -z "$wrong$passed" ]; then
+		wrong="nothing was run"
+	fi
+	# Many tests hand in wrong numbers on purpose, and check that they are refused. GUT says of each of those errors that
+	# it was expected. One that nobody expects is a fault, even if every test passes.
+	local errors expected
+	errors="$(grep -c '^ERROR:' "$log" || true)"
+	expected="$(grep -c '^\[ExpectedError\]' "$log" || true)"
+	if [ "$errors" -gt "$expected" ]; then
+		wrong="${wrong:+$wrong, }$((errors - expected)) errors that no test expects"
+	fi
+
+	if [ -n "$wrong" ]; then
+		echo "$wrong" >"$CHECK_OUT/$name.wrong"
+		echo "  $name: WRONG, $wrong"
+		return 0  # The others go on, and all of it is told at the end.
+	fi
+	echo "$passed ${asserts:-0}" >"$CHECK_OUT/$name.sum"
+	echo "  $name: $passed passed, $(cut -d' ' -f1 "$CHECK_OUT/$name.time") s"
+}
+
 run_gut() {
 	local godot
 	godot="$(find_godot)"
 
-	local log
-	log="$(mktemp)"
-	# shellcheck disable=SC2064 # expand $log now; it is local to this function
-	trap "rm -f '$log'" EXIT
+	local out
+	out="$(mktemp -d)"
+	# shellcheck disable=SC2064 # expand $out now; it is local to this function
+	trap "rm -rf '$out'" EXIT
 
 	# .godot/ is not committed, so a fresh clone has no global class cache and
 	# GUT's own classes (GutTest and friends) do not exist yet. Importing first
 	# builds that cache and keeps it current when sim/ gains a new class_name.
 	# It does not modify any tracked file. Output is only shown on failure;
 	# it is progress bars otherwise.
-	if ! "$godot" --headless --path "$ROOT" --import >"$log" 2>&1; then
-		cat "$log" >&2
+	if ! "$godot" --headless --path "$ROOT" --import >"$out/import.log" 2>&1; then
+		cat "$out/import.log" >&2
 		fail "headless import failed."
 	fi
 
-	# Output streams through tee so the run is visible, and is kept for the
-	# marker scan below.
-	set +e
-	"$godot" --headless --path "$ROOT" \
-		-s res://addons/gut/gut_cmdln.gd \
-		-gdir="res://$TEST_DIR" \
-		-ginclude_subdirs \
-		-gexit 2>&1 | tee "$log"
-	local gut_status="${PIPESTATUS[0]}"
-	set -e
-
-	if [ "$gut_status" -ne 0 ]; then
-		fail "GUT exited with status $gut_status."
+	# The tests that took longest the last time come first, so that none of them is left over at the end when the
+	# other cores have nothing more to do. How long each takes is remembered beside Godot's own cache.
+	local times="$ROOT/.godot/check_times" files
+	files="$(find "$TEST_DIR" -type f -name 'test_*.gd' | sort)"
+	if [ -z "$files" ]; then
+		echo "check.sh: GUT — ok, there are no tests"
+		return
 	fi
+	local began
+	began="$(date +%s)"
+	echo "check.sh: $(echo "$files" | wc -l | tr -d ' ') files of tests, $(cores) at a time"
+	export CHECK_OUT="$out" CHECK_GODOT="$godot" CHECK_ROOT="$ROOT"
+	export -f run_test_file
+	# shellcheck disable=SC2016 # it is for the shell that xargs starts
+	echo "$files" |
+		awk -v times="$times" '
+			BEGIN { while ((getline line < times) > 0) { split(line, parts, " "); took[parts[2]] = parts[1] } }
+			{ name = $0; sub(/^.*\//, "", name); sub(/[.]gd$/, "", name); print (name in took ? took[name] : 1000), $0 }' |
+		sort -k1,1nr -k2 | cut -d' ' -f2- |
+		xargs -P "$(cores)" -I{} bash -c 'run_test_file "$1"' _ {}
 
-	# GUT exits 0 when a test file fails to parse: it skips the file with a
-	# warning and carries on. Scan the output so a broken test file cannot
-	# pass the check by being ignored.
-	#
-	# "[GUT ERROR]: Nothing was run." is deliberately not a marker: an empty
-	# sim_tests/ must pass (DESIGN.md §15 item 3).
-	#
-	# If a test ever deliberately triggers a runtime script error and asserts
-	# it with assert_engine_error, the SCRIPT ERROR marker will fail it and
-	# needs revisiting. push_error prints "ERROR:", not "SCRIPT ERROR:", so
-	# assert_push_error is unaffected.
-	local markers
-	local esc
-	esc="$(printf '\033')"
-	markers="$(sed "s/${esc}\[[0-9;]*m//g" "$log" |
-		grep -E 'SCRIPT ERROR|Parse Error|does not extend GutTest' || true)"
-	if [ -n "$markers" ]; then
-		echo "$markers" | sed 's/^/  /' >&2
-		fail "GUT output shows script errors or skipped test files (see above), although GUT exited 0."
+	cat "$out"/*.time >"$times" 2>/dev/null || true
+	local wrong
+	wrong="$(find "$out" -maxdepth 1 -name '*.wrong' | sort)"
+	if [ -n "$wrong" ]; then
+		local one name
+		for one in $wrong; do
+			name="$(basename "$one" .wrong)"
+			echo "--- $name: $(cat "$one") ---" >&2
+			# What went wrong, with the test that it was in, or all of it if that says nothing.
+			grep -E '^\* test|\[Failed\]|at line|SCRIPT ERROR|Parse Error|does not extend|^ERROR:' "$out/$name.log" |
+				grep -B 1 -A 1 -E 'Failed|SCRIPT ERROR|Parse Error|does not extend|^ERROR:' >&2 || cat "$out/$name.log" >&2
+		done
+		fail "$(echo "$wrong" | wc -l | tr -d ' ') files of tests have something wrong with them (see above)."
 	fi
-	echo "check.sh: GUT — ok"
+	local sums
+	sums="$(cat "$out"/*.sum | awk '{ passed += $1; asserts += $2 } END { print passed " tests passed, " asserts " asserts" }')"
+	echo "check.sh: GUT — ok, $sums, in $(($(date +%s) - began)) s"
 }
 
 check_sim_boundary

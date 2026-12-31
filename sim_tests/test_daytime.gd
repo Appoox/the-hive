@@ -85,7 +85,7 @@ func test_in_the_dark_few_go_out_and_they_see_less_far():
 		world.tick(TickInput.away())
 		var worm := world.raids().worm
 		assert_eq(world.raids().is_seen_from(worm.mouth() + Vector2(2.0, 0.0), SceneSim.SceneId.SURFACE), hour < 0.5, "from 3 tiles away by day, and 1.5 at night")
-	assert_lt(outside[1], outside[0] * 0.7, "%d ticks outside by day, %d at night" % outside)
+	assert_lt(float(outside[1]), outside[0] * 0.7, "%d ticks outside by day, %d at night" % outside)
 
 
 func test_the_hour_is_kept():

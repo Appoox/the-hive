@@ -363,7 +363,7 @@ func test_it_comes_by_chance_and_less_where_somebody_licks():
 					count += 1
 		begun.append(count)
 	assert_gt(begun[0], 5)
-	assert_lt(begun[1], begun[0] * 0.6)
+	assert_lt(float(begun[1]), begun[0] * 0.6)
 
 
 func test_a_garden_with_only_a_few_tufts_gets_none():
