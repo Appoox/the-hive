@@ -943,6 +943,12 @@ func _steer(ant: Ant, movement: Movement, dt: float, events: Array[SimEvent]) ->
 # load, on its way to the next, or gathering it. Returns whether it is at the entrance.
 func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, events: Array[SimEvent]) -> bool:
 	if ant.carried == Ant.Carried.SPOIL:
+		if ant.is_on_surface() and distance_to(entrance_of(ant), ant) == INF:
+			var nearest := nearest_entrance(ant)
+			if distance_to(nearest, ant) == INF:
+				hauling.press_into_wall(ant, self, foraging.stride, dt)
+				return false
+			ant.entrance_id = nearest.id  # The one that it wanted to go out by is closed.
 		return movement.follow(ant, terrain, entrance_of(ant).way, dt)
 	if not has_dirt_to_fetch():
 		hauling.go_on(ant, self, foraging.stride)

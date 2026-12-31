@@ -141,6 +141,50 @@ func test_whoever_is_cut_off_clears_the_way_however_hungry_it_is():
 	assert_lt(others[0].hunger(), 0.6, "and to the food")
 
 
+# As it was in a colony that starved beside a full store: somebody had dug at the foot of the shaft, and there was more dirt in it than all who were shut in could take into their jaws.
+func test_whoever_is_shut_in_with_more_than_all_can_carry_gets_out():
+	tuning["colony"]["starting_food"] = 400
+	_build()
+	nest.put_dirt(Vector2(30.1, 11.5), 420)
+	_tick(0.5)
+	var others := nest.ants.filter(func(other: Ant) -> bool: return other.caste == Ant.Caste.WORKER)
+	for other: Ant in others:
+		world._movement.place(other, nest.terrain, nest.nursery)
+	_tick(0.2)
+	assert_true(others.all(func(other: Ant) -> bool: return nest.distance_to(nest.entrances[0], other) == INF), "nobody gets out")
+	assert_gt(nest.dirt_area() * 64.0, others.size() * world.hauling().cells_per_load(nest.terrain) + 100.0, "and that is more than they can carry")
+	_tick(100.0)
+	assert_false(others.any(func(other: Ant) -> bool: return other.scene_id == nest.id and other.is_on_surface() and nest.distance_to(nest.entrances[0], other) == INF), "they have got through")
+	assert_false(others.any(func(other: Ant) -> bool: return other.scene_id == nest.id and other.is_on_surface() and other.carried == Ant.Carried.SPOIL and nest.distance_to(nest.entrance_of(other), other) == INF), "nobody stands there with full jaws")
+
+
+func test_a_load_goes_out_by_another_hole_if_the_first_is_closed():
+	# A second shaft, from the far end of the top chamber.
+	for i in range(40):
+		nest.terrain.hollow_out(Vector2(37.0, 4.6).lerp(Vector2(44.0, -0.5), i / 39.0), 0.65)
+	_tick(0.5)
+	assert_eq(nest.entrances.size(), 2)
+	nest.spoil.clear()
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	world._movement.place(other, nest.terrain, TOP_FLOOR)
+	other.state = Ant.State.HAULING_SPOIL
+	other.carried = Ant.Carried.SPOIL
+	other.load_cells = 30
+	other.entrance_id = 0
+	# From wall to wall.
+	for i in range(5):
+		nest.put_dirt(Vector2(nest.entrances[0].x, 1.6 + i * 0.4), 160)
+	_tick(0.5)
+	assert_eq(nest.distance_to(nest.entrances[0], other), INF, "it is closed")
+	_tick(1.0)
+	assert_eq(other.entrance_id, 1, "it goes to the other")
+	for i in range(40):
+		_tick(1.0)
+		if other.scene_id == SceneSim.SceneId.SURFACE:
+			break
+	assert_eq(other.scene_id, SceneSim.SceneId.SURFACE, "and out there")
+
+
 func test_dirt_across_from_where_one_stands_can_be_got_at():
 	# It lies along one wall of the shaft. An ant on the other wall can step over into it.
 	var wall := Surface.nearest(nest.terrain, Vector2(29.0, 7.0))

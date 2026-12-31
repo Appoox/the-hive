@@ -22,6 +22,8 @@ const GRASP := 1.4
 # Heaps are measured in handfuls of so many square tiles of ground, however much anybody carries
 # at a time.
 const HANDFUL := 0.2
+# Whoever is shut in with a load waits for so long until it presses that into the walls, in seconds.
+const WAITS_WITH_LOAD := 3.0
 
 
 # The spoil of one bite, where it was dug.
@@ -134,6 +136,18 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 	ant.clay_to_press = Clay.NOT_DECIDED
 	ant.entrance_id = nest.nearest_entrance(ant).id
 	return {"place": nest.terrain.cell_centre(taken[0])}
+
+
+# One tick of an ant with a load that has no way out at all: there is loose dirt in it, or somebody has closed it. With full jaws nobody can clear the way, and once every ant that is
+# shut in had some they all stood there until they starved. So after a moment it presses its load into the walls, as a young queen does who has shut herself in (Founding), and goes on with the rest.
+func press_into_wall(ant: Ant, nest: NestSim, stride: float, dt: float) -> void:
+	ant.work_left -= dt
+	if ant.work_left > -WAITS_WITH_LOAD:
+		return
+	ant.carried = Ant.Carried.NOTHING
+	ant.load_cells = 0
+	ant.work_left = spoil_haul_time
+	go_on(ant, nest, stride)
 
 
 # Puts an ant that has just come out with a load at the edge of its entrance. It is going
