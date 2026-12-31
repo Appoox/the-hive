@@ -126,6 +126,8 @@ func _would_come(ant: Ant, host: Ant, world: World) -> bool:
 
 # Turns an ant to where the outline leads to the other one soonest. Returns whether it does at all, without going a long way round.
 func _finds_way(ant: Ant, host: Ant, terrain: Terrain) -> bool:
+	if not host.is_on_surface() or host.segment_index >= Surface.segments_in(terrain, host.square).size():
+		return false  # Somebody has just dug away the ground that she stands on. She will be on the new one in a moment.
 	var goal := {"square": host.square, "index": host.segment_index, "point": host.position}
 	var nearest := INF
 	for forward: bool in [true, false]:

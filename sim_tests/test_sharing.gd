@@ -106,6 +106,20 @@ func test_whoever_has_some_already_does_not_come():
 	assert_almost_eq(yours.crop, fill, 0.01)
 
 
+# Once in twenty long games: the ground below somebody who had come home with a drink was dug away in the same moment in which another one looked for the way to her.
+func test_nobody_sets_out_to_one_whose_ground_has_just_been_dug_away():
+	var host := others[0]
+	_full(host)
+	assert_true(sharing._finds_way(others[1], host, nest.terrain))
+	var was := host.segment_index
+	host.segment_index = 40
+	assert_false(sharing._finds_way(others[1], host, nest.terrain))
+	host.segment_index = -1
+	assert_false(sharing._finds_way(others[1], host, nest.terrain), "nor to one that is falling")
+	host.segment_index = was
+	assert_true(sharing._finds_way(others[1], host, nest.terrain))
+
+
 func test_nobody_comes_from_far_away_or_while_there_is_alarm():
 	for ant in others:
 		world.movement().place(ant, nest.terrain, Vector2(nest.layout.shaft_x(2.0), 2.0))
