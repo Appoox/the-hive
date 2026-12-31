@@ -595,7 +595,8 @@ func _choose_seed(ant: Ant, limbs: Limbs, plant: Plant, rng: Rng) -> void:
 func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world: World, rng: Rng) -> void:
 	ant.work_left -= dt
 	if ant.errand == Errand.LEAF:
-		if world.harvest().goes_on(ant, limbs, plant, speed, dt, world):
+		# If nothing is left of the leaf she comes down together with her piece.
+		if world.harvest().goes_on(ant, limbs, plant, speed, dt, world) or ant.fall_speed > 0.0:
 			return
 		ant.errand = Errand.SEED
 		ant.seed_wanted = -1

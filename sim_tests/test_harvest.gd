@@ -94,6 +94,22 @@ func test_a_narrow_leaf_she_cuts_right_across():
 	assert_eq(plant.bites.size(), 0)
 
 
+# As it was once in twelve hours of play: somebody else had cut the same leaf meanwhile, so nothing was left of it to stand on.
+func test_where_nothing_is_left_of_the_leaf_she_falls_with_her_piece():
+	var plant := _plant(8.0, Plant.Species.DANDELION)
+	var one := _looking(plant.place + Vector2(-1.5, 0.0))
+	assert_lt(_until(func() -> bool: return one.is_slicing, 40.0), INF)
+	one.slice_side = 0
+	one.slice_at = 0.06
+	plant.cut[one.limb] = 0.5
+	plant.cuts += 1
+	assert_lt(_until(func() -> bool: return one.carried == Ant.Carried.SNIPPET, 20.0), INF)
+	assert_gt(one.fall_speed, 0.0, "down it goes")
+	assert_lt(_until(func() -> bool: return one.plant_id < 0, 10.0), INF)
+	assert_eq(one.carried, Ant.Carried.SNIPPET)
+	assert_lt(_until(func() -> bool: return one.state == Ant.State.RETURNING, 5.0), INF, "and home with it")
+
+
 func test_others_follow_to_the_same_plant():
 	tuning["harvest"]["begins"] = 0.0
 	_build()
