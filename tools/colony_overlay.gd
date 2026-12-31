@@ -221,6 +221,8 @@ func _reading() -> String:
 		"seed %d    %.2f ms a tick    %d fps%s" % [world.world_seed, driver.tick_msec, Engine.get_frames_per_second(),
 			"    only %dx" % roundi(_reached_speed) if _reached_speed < driver.speed * 0.9 else ""],
 	]
+	if world.garden().is_on:
+		lines.append(_garden_reading(world))
 	if driver.kin.rivals != null:
 		var rivals := driver.kin.rivals
 		lines.append("rivals: %d ants    strength %d of 10    fallen: %d of yours, %d of theirs" % [rivals.world.living_ants().size(), roundi(rivals.luck * 10.0), rivals.brawl.lost[0], rivals.brawl.lost[1]])
@@ -233,6 +235,18 @@ func _reading() -> String:
 func _reading_of_raids(raiding: Raiding, patrol: Patrol) -> String:
 	return "%s, for %s%s    patrol %d\nreckoned with %d of yours    raids %d    scouts %d back, %d lost" % [Raiding.Stage.keys()[raiding.stage].to_lower().replace("_", " "), Raiding.Want.keys()[raiding.want].to_lower(),
 		"    you are weak" if raiding.weak_for > 0.0 else "", patrol.rounds.size(), roundi(raiding.reckoned), raiding.raids, raiding.scouts_home, raiding.scouts_lost]
+
+
+# How much fungus there is to be had, how many leaves wait to be chewed, and where there is mould.
+func _garden_reading(world: World) -> String:
+	var tufts := 0
+	var mouldy := 0
+	var leaves := 0
+	for plot in world.nest.plots:
+		tufts += plot.tufts.size()
+		leaves += plot.leaves.size()
+		mouldy += plot.tufts.filter(func(tuft: Garden.Tuft) -> bool: return not tuft.is_healthy()).size()
+	return "garden: %d to eat    %d leaves to chew    mould on %d of %d" % [world.garden().to_spare, leaves, mouldy, tufts]
 
 
 func _worm_reading(world: World) -> String:
