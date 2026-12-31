@@ -159,6 +159,8 @@ const KEEPS_EVERY := 60.0
 @export var kin_colour := Color(1.0, 0.72, 0.3)
 # Workers of other colonies, which hunt a young queen on the ground.
 @export var stranger_colour := Color(0.42, 0.13, 0.06)
+# Leaf-cutters where they are lit: rust brown, as the Texas leaf-cutting ant is.
+@export var cutter_colour := Color(0.56, 0.24, 0.1)
 # The haze around an ant of another colony, close by, and the trails of that colony, while scent is shown plainly.
 @export var rival_colour := Color(0.42, 0.22, 1.0, 0.36)
 # The ground of that colony, and the border, while scent is shown plainly.
@@ -1315,6 +1317,12 @@ func _build_nest(world: World, in_pieces := false) -> NestLayer:
 	made.colony_renderer.tile_render_size = _tile_size
 	made.colony_renderer.meat_colour = meat_colour
 	layer.add_child(made.colony_renderer)
+	made.garden_renderer = GardenRenderer.new()
+	made.garden_renderer.driver = _driver
+	made.garden_renderer.world = world
+	made.garden_renderer.scene_sim = nest
+	made.garden_renderer.tile_render_size = _tile_size
+	layer.add_child(made.garden_renderer)
 	_add_resin(layer, nest)
 	_add_waste(layer, nest, world)
 	var queen_renderer := QueenRenderer.new()
@@ -1343,6 +1351,7 @@ func _build_nest(world: World, in_pieces := false) -> NestLayer:
 	_add_finds(layer, nest)
 	made.worm_renderer = _add_worm(layer, nest, world)
 	made.ant_renderer = _add_ants(layer, nest)
+	made.ant_renderer.garden = made.garden_renderer
 	var water_renderer := WaterRenderer.new()
 	water_renderer.driver = _driver
 	water_renderer.scene_sim = nest
@@ -1677,6 +1686,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.kin_colour = kin_colour
 	renderer.queen_colour = queen_colour
 	renderer.stranger_colour = stranger_colour
+	renderer.cutter_colour = cutter_colour
 	if _driver.rivals() != null and scene_sim == _driver.home.surface:
 		renderer.others = _driver.rivals().world.surface
 	renderer.haze_colour = rival_colour

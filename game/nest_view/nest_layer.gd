@@ -10,6 +10,7 @@ var terrain_renderer: TerrainRenderer
 var pebbles_on_cut: PebbleRenderer
 var roofs_on_cut: RoofRenderer
 var colony_renderer: ColonyRenderer
+var garden_renderer: GardenRenderer
 var queen_renderer: QueenRenderer
 var brood_renderer: BroodRenderer
 var worm_renderer: WormRenderer

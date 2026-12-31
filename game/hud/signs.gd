@@ -144,6 +144,11 @@ func draw_season(canvas: CanvasItem, middle: Vector2, season: Seasons.Season) ->
 						canvas.draw_line(at, at + (way * end).normalized().rotated(side * 0.8) * 6.0, SNOW_COLOUR, 2.5, true)
 
 
+# A piece of the fungus that grows in a garden (Garden). Whoever draws it needs texture_filter LINEAR_WITH_MIPMAPS.
+static func draw_fungus(canvas: CanvasItem, middle: Vector2, half: float, opacity := 1.0) -> void:
+	GardenPictures.draw(canvas, GardenPictures.Cell.PIECE, middle, Vector2.ONE * half, Color(1.0, 1.0, 1.0, opacity))
+
+
 # A half-moon that has been cut out of a leaf (Cutting), standing on its straight side.
 static func draw_half_moon(canvas: CanvasItem, middle: Vector2, radius: float, colour: Color) -> void:
 	var points := PackedVector2Array()

@@ -30,6 +30,36 @@ const SOLDIER_HEAD: Array[float] = [0.40, 0.33, 0.155, 0.13, 0.15]
 const SOLDIER_LENGTH := 1.12
 const SOLDIER_JAWS := 1.6
 const SOLDIER_JAWS_AHEAD := 0.07
+# LEAF-CUTTERS (Choice.Ants) have a head like a heart, with a round lobe to each side of the back of it, longer legs, a rather small hind part behind a waist with two knots, and spines that stand up from
+# them: three pairs on the thorax, and one at the back of the head. The lobes are parts with a sixth number: how far to the side they are.
+const CUTTER_BODY: Array[Array] = [
+	[0.12, 0.295, 0.15, 0.07, 0.06],
+	[-0.045, 0.285, 0.035, 0.04, 0.033],
+	[-0.105, 0.29, 0.035, 0.046, 0.042],
+	[-0.26, 0.315, 0.155, 0.12, 0.115],
+]
+const CUTTER_HEAD: Array[float] = [0.365, 0.32, 0.105, 0.1, 0.12]
+const CUTTER_LOBE: Array[float] = [0.292, 0.362, 0.072, 0.066, 0.062, 0.062]
+const CUTTER_SOLDIER_HEAD: Array[float] = [0.415, 0.345, 0.16, 0.15, 0.185]
+const CUTTER_SOLDIER_LOBE: Array[float] = [0.3, 0.42, 0.115, 0.105, 0.1, 0.095]
+const CUTTER_LEGS: Array[Array] = [
+	[Vector3(0.21, 0.245, 0.04), Vector3(0.375, 0.455, 0.23), Vector3(0.535, 0.0, 0.36)],
+	[Vector3(0.12, 0.245, 0.05), Vector3(0.07, 0.475, 0.3), Vector3(0.02, 0.0, 0.48)],
+	[Vector3(0.03, 0.245, 0.04), Vector3(-0.19, 0.455, 0.255), Vector3(-0.465, 0.0, 0.42)],
+]
+# From their root to their tip.
+const SPINES: Array[Array] = [
+	[Vector3(0.22, 0.345, 0.03), Vector3(0.272, 0.46, 0.066)],
+	[Vector3(0.115, 0.355, 0.032), Vector3(0.1, 0.485, 0.072)],
+	[Vector3(0.005, 0.33, 0.03), Vector3(-0.078, 0.455, 0.068)],
+	[Vector3(0.275, 0.41, 0.055), Vector3(0.235, 0.49, 0.09)],
+]
+const SPINE_WIDTH := 0.021
+# How light their parts are in their middle and at their edge, and their legs and whatever else is thin, as shares of the colour that they have. The middle of what is lit lies a little higher.
+const CUTTER_LIGHT := Vector2(1.18, 0.66)
+const CUTTER_HIND_LIGHT := Vector2(1.0, 0.5)
+const CUTTER_THIN_LIGHT := 0.66
+const LIT_HIGHER := 0.3
 # One side's legs, front, middle and hind: hip, knee and foot as (ahead, height, to the side).
 # The knees rise above the body, so the legs read as bent legs rather than sticks under it.
 const LEGS: Array[Array] = [
@@ -93,8 +123,9 @@ const ELLIPSE_POINTS := 20
 # So many meshes are made in one frame at most, or the picture would stick when a whole colony
 # sets off. Beyond that an ant is drawn in its plainest pose for a moment.
 const MOST_NEW := 4
-# In a key, that it is without its legs.
+# In a key, that it is without its legs, and that it is a leaf-cutter.
 const WITHOUT_LEGS := 4
+const CUTTER := 8
 
 # How an ant lies to someone who looks on from anywhere, between the side and above: while the view tips over
 # (Tipping). At either end of that it looks just like its mesh.
@@ -129,7 +160,7 @@ class Seen:
 			wide += axis.dot(across) * axis.dot(across)
 			both += axis.dot(along) * axis.dot(across)
 		var reach := sqrt(maxf(long, 1e-6))
-		return Transform2D(along * reach + across * both / reach, across * sqrt(maxf(wide - both * both / (reach * reach), 1e-6)), at(Vector3(of[0], float(of[1]) + bob, 0.0)))
+		return Transform2D(along * reach + across * both / reach, across * sqrt(maxf(wide - both * both / (reach * reach), 1e-6)), at(Vector3(of[0], float(of[1]) + bob, AntShape.aside_of(of))))
 
 
 # A worker's length on screen, in pixels, and in tiles. A new size drops every mesh, because
@@ -149,7 +180,7 @@ var _made := 0
 # Which mesh an ant needs, as a key. `frame` counts within its pose. `yaw` is how far it has
 # turned round, from 0 for facing +x to PI for facing the other way; `roll` how far it is from
 # standing upright, up to PI for upside down; and `lean`, from 0 to 1, how steeply it digs.
-static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, yaw := 0.0, roll := 0.0, lean := 0.0) -> Vector3i:
+static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, yaw := 0.0, roll := 0.0, lean := 0.0, is_cutter := false) -> Vector3i:
 	var yaw_step := 0 if is_from_above else roundi(yaw / PI * YAWS)
 	var roll_step := 0 if is_from_above else roundi(roll / PI * ROLLS)
 	var lean_step := roundi(lean * (LEANS - 1)) if pose == Pose.DIG else 0
@@ -164,7 +195,7 @@ static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, 
 		var skipped := frames_in(pose) / FRAMES_WHILE_TURNING
 		@warning_ignore("integer_division")
 		frame = frame / skipped * skipped
-	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
+	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0) + (CUTTER if is_cutter else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
 
 
 # The same look, but without its legs. On a slope those are drawn one by one (AntRenderer).
@@ -194,7 +225,7 @@ func mesh(of_look: Vector3i, edge_px := 0.0) -> ArrayMesh:
 		return found
 	if _made >= MOST_NEW:
 		var view := _view(of_look)
-		var plain := look(of_look.x & 1 == 1, of_look.x & 2 == 2, Pose.REST, 0, 0.0 if view.x * 2.0 <= PI else PI)
+		var plain := look(of_look.x & 1 == 1, of_look.x & 2 == 2, Pose.REST, 0, 0.0 if view.x * 2.0 <= PI else PI, 0.0, 0.0, of_look.x & CUTTER != 0)
 		plain.x |= of_look.x & WITHOUT_LEGS
 		found = _meshes.get(Vector4i(plain.x, plain.y, plain.z, key.w))
 		if found != null:
@@ -233,7 +264,7 @@ func legs(of_look: Vector3i) -> Array[PackedVector3Array]:
 	var pose := of_look.y / 100 as Pose
 	for side: float in [1.0, -1.0]:
 		for i in range(LEGS.size()):
-			var leg := _leg(i, side, pose, of_look.y % 100)
+			var leg := _leg(i, side, pose, of_look.y % 100, of_look.x & CUTTER != 0)
 			all.append(PackedVector3Array([(leg[0] + bob) * _scale(of_look), (leg[1] + bob * 0.5) * _scale(of_look), leg[2] * _scale(of_look)]))
 	return all
 
@@ -242,7 +273,7 @@ func legs(of_look: Vector3i) -> Array[PackedVector3Array]:
 # an ant has drunk shines through there.
 func hind_part(of_look: Vector3i) -> Transform2D:
 	var view := _view(of_look)
-	var part: Array = BODY[-1]
+	var part: Array = _body(of_look)[-1]
 	var ellipse_there := _seen_ellipse(part, of_look, view, Vector3(0.0, _bob(of_look), 0.0), 0.0)
 	return Transform2D(ellipse_there[2], ellipse_there[1], 0.0, ellipse_there[0])
 
@@ -270,7 +301,7 @@ func draw_from(canvas: CanvasItem, of_look: Vector3i, seen: Seen, tint: Color, e
 
 # Its hind part as seen from there, like hind_part().
 func hind_part_from(of_look: Vector3i, seen: Seen) -> Transform2D:
-	return seen.part(BODY[-1], _bob(of_look))
+	return seen.part(_body(of_look)[-1], _bob(of_look))
 
 
 # How many pixels one of its body lengths is: a soldier is larger.
@@ -284,10 +315,10 @@ func leg_width(edge_px := 0.0) -> float:
 
 
 # A worker or a soldier seen from above, standing still, as a sign: white, and `length` pixels long.
-static func sign_from_above(length: float, is_soldier := false) -> ArrayMesh:
+static func sign_from_above(length: float, is_soldier := false, is_cutter := false) -> ArrayMesh:
 	var shape := AntShape.new()
 	shape.length_px = length
-	return shape.mesh(look(true, is_soldier, Pose.REST, 0))
+	return shape.mesh(look(true, is_soldier, Pose.REST, 0, 0.0, 0.0, 0.0, is_cutter))
 
 
 # The outline of a body part. The queen is made of these too (QueenRenderer).
@@ -302,18 +333,36 @@ static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
 
 func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 	var view := _view(of_look)
+	# A black one is black all over. Of a brown one one sees that it is round.
+	var is_lit := of_look.x & CUTTER != 0 and edge <= 0.0
 	for line: Array in _lines(of_look, view.z):
 		var points := PackedVector2Array()
 		for point: Vector3 in line[0]:
 			points.append(_seen_upright(point, of_look, view))
-		shape.add_line(points, _width(line[1], edge))
-	for part: Array in _parts(of_look):
-		_add_part(shape, part, of_look, view, Vector3(0.0, _bob(of_look), 0.0), edge)
+		shape.add_line(points, _width(line[1], edge), CUTTER_THIN_LIGHT if is_lit else 1.0)
+	var parts := _parts(of_look)
+	for i in range(parts.size()):
+		_add_part(shape, parts[i], of_look, view, Vector3(0.0, _bob(of_look), 0.0), edge, Vector2.ONE if not is_lit else CUTTER_HIND_LIGHT if i == CUTTER_BODY.size() - 1 else CUTTER_LIGHT)
 
 
-# The parts of its body.
+# The parts of its body, the hind part last, and then its head.
+static func _body(of_look: Vector3i) -> Array[Array]:
+	return CUTTER_BODY if of_look.x & CUTTER != 0 else BODY
+
+
 static func _parts(of_look: Vector3i) -> Array:
-	return BODY + [SOLDIER_HEAD if of_look.x & 2 == 2 else HEAD]
+	var is_soldier := of_look.x & 2 == 2
+	if of_look.x & CUTTER == 0:
+		return BODY + [SOLDIER_HEAD if is_soldier else HEAD]
+	var lobe: Array = CUTTER_SOLDIER_LOBE if is_soldier else CUTTER_LOBE
+	var other := lobe.duplicate()
+	other[5] = -float(lobe[5])
+	return CUTTER_BODY + [other, lobe, CUTTER_SOLDIER_HEAD if is_soldier else CUTTER_HEAD]
+
+
+# How far to the side of its middle a part is.
+static func aside_of(part: Array) -> float:
+	return part[5] if part.size() > 5 else 0.0
 
 
 # Its legs, feelers and jaws, where they are in space when it leans into the ground by so much. Each is a line
@@ -325,10 +374,18 @@ func _lines(of_look: Vector3i, lean: float) -> Array[Array]:
 	var frame := of_look.y % 100
 	var bob := Vector3(0.0, _bob(of_look), 0.0)
 	var jaws := SOLDIER_JAWS if is_soldier else 1.0
+	var is_cutter := of_look.x & CUTTER != 0
 	var lines: Array[Array] = []
 	for side: float in [1.0, -1.0]:
+		for spine: Array in SPINES if is_cutter else [] as Array[Array]:
+			var points := PackedVector3Array()
+			for point: Vector3 in spine:
+				# Those on its head go with that.
+				var with_head := Vector3(0.02, 0.055, 0.03) if is_soldier and spine == SPINES[-1] else Vector3.ZERO
+				points.append(_leaned(Vector3(point.x + with_head.x, point.y + with_head.y, (point.z + with_head.z) * side) + bob, lean))
+			lines.append([points, SPINE_WIDTH])
 		for i in range(LEGS.size() if of_look.x & WITHOUT_LEGS == 0 else 0):
-			var leg := _leg(i, side, pose, frame)
+			var leg := _leg(i, side, pose, frame, is_cutter)
 			# The body rises and leans, and the feet stay on the ground.
 			var hip := _leaned(leg[0] + bob, lean)
 			var knee := leg[1] + bob * 0.5
@@ -353,17 +410,19 @@ func _lines(of_look: Vector3i, lean: float) -> Array[Array]:
 
 
 # One part of the body: an ellipsoid, and so an ellipse from any side.
-func _add_part(shape: Silhouette, part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float) -> void:
+func _add_part(shape: Silhouette, part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float, light := Vector2.ONE) -> void:
 	var seen := _seen_ellipse(part, of_look, view, bob, edge)
 	var outline := PackedVector2Array()
 	for unit in _circle:
 		outline.append(seen[0] + (unit * seen[1] as Vector2).rotated(seen[2]))
-	shape.add_shape(outline, seen[0])
+	# The light comes from above and a little from the left.
+	var lit: Vector2 = seen[0] if light == Vector2.ONE else seen[0] + Vector2(-0.12, 0.0 if of_look.x & 1 == 1 else -LIT_HIGHER) * minf(seen[1].x, seen[1].y)
+	shape.add_shape(outline, lit, light)
 
 
 # Its middle, half its length and height, and how far it is tilted, in pixels and radians.
 func _seen_ellipse(part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, edge: float) -> Array:
-	var centre := _seen(Vector3(part[0], part[1], 0.0) + bob, of_look, view)
+	var centre := _seen(Vector3(part[0], part[1], aside_of(part)) + bob, of_look, view)
 	var half_length: float = part[2]
 	var half_height: float = part[3]
 	var half_width: float = part[4]
@@ -378,9 +437,9 @@ func _seen_ellipse(part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, 
 
 
 # A leg as hip, knee and foot, where it is in this frame of what the ant does.
-func _leg(i: int, side: float, pose: Pose, frame: int) -> Array[Vector3]:
+func _leg(i: int, side: float, pose: Pose, frame: int, is_cutter := false) -> Array[Vector3]:
 	var leg: Array[Vector3] = []
-	for point: Vector3 in LEGS[i]:
+	for point: Vector3 in CUTTER_LEGS[i] if is_cutter else LEGS[i]:
 		leg.append(Vector3(point.x, point.y, point.z * side))
 	# Which of the two threes it belongs to.
 	var is_second := (i % 2 == 0) != (side > 0.0)

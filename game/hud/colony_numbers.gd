@@ -1,6 +1,6 @@
 # game/hud/colony_numbers.gd
 # How the colony is doing, always on the screen (DESIGN.md §11.2): how many crumbs are in
-# the granary and how many pieces of meat in the larder, how much all ants have in their crops together, how many ants and larvae there are, what the
+# the granary and how many pieces of meat in the larder, how many pieces of fungus there are to be had in the garden, how much all ants have in their crops together, how many ants and larvae there are, what the
 # player's ant has in its jaws, and how far the day has got. In signs and numbers, without a word (NOT_IN_V1 #25).
 #
 # A number changes colour if that is what holds the colony back: food and meat when there is
@@ -73,11 +73,20 @@ var has_foods: bool:
 	get:
 		return driver.home.foods().is_on
 
+# Whether they grow a garden, and whether that is all they live on. Then there are no seeds and no meat.
+var has_garden: bool:
+	get:
+		return driver.home.garden().is_on
+
+var lives_on_fungus: bool:
+	get:
+		return driver.home.nest.lives_on_fungus
+
 # What it says now: crumbs, ants, larvae, what the ant has in its jaws, whether anybody
 # goes hungry, whether it is crowded, whether there can be no more larvae, whether it is night,
 # how far the sun or the moon has got, pieces of meat, what kind of crumb the ant has, how thick the clouds are,
 # whether it rains, what season it is, whether it snows, whether the dirt that the ant has is clay, and how many crumbs' worth there is in all
-# crops. And for a young queen how many meals she has left to give, and whether that is not enough for her brood.
+# crops. And for a young queen how many meals she has left to give, and whether that is not enough for her brood. How much fat they have on them, and how many pieces of fungus there are to be had.
 var _said: Array = []
 var _signs := Signs.new()
 var _stiff_sign: ArrayMesh
@@ -105,7 +114,7 @@ func _ready() -> void:
 # As long as what it has to say.
 func fit() -> void:
 	_is_founder = driver.home.founding != null
-	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3)
+	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3) + (1 if has_garden else 0) - (2 if lives_on_fungus else 0)
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * numbers + (0.0 if _is_founder else SIGN_SIZE) \
 		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
 	queue_redraw()
@@ -164,7 +173,7 @@ func _read() -> void:
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
 		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false,
 		world.crumbs_in_crops(), floori(world.founding.body_left) if world.founding != null else 0,
-		world.founding != null and world.founding.is_short(world), _fat_to_show()]
+		world.founding != null and world.founding.is_short(world), _fat_to_show(), world.garden().to_spare]
 	if says != _said:
 		_said = says
 		queue_redraw()
@@ -186,13 +195,19 @@ func _draw() -> void:
 		middle.x += step - SIGN_SIZE - SKY_GAP
 		_draw_time(middle)
 		return
-	_signs.draw_crumbs(self, middle)
-	_draw_number(middle, _said[0], _said[4])
-	middle.x += step
-	if has_foods:
+	if not lives_on_fungus:
+		_signs.draw_crumbs(self, middle)
+		_draw_number(middle, _said[0], _said[4])
+		middle.x += step
+	if has_foods and not lives_on_fungus:
 		_signs.draw_meat(self, middle)
 		_draw_number(middle, _said[9], _said[9] == 0)
 		middle.x += step
+	if has_garden:
+		Signs.draw_fungus(self, middle, SIGN_SIZE * 0.62)
+		_draw_number(middle, _said[20], _said[20] == 0 and lives_on_fungus)
+		middle.x += step
+	if has_foods:
 		# That is no store that could be empty, so nobody lacks anything if it is.
 		Signs.draw_drop(self, middle + Vector2(0.0, SIGN_SIZE * 0.17), SIGN_SIZE * 0.27, drop_colour)
 		_draw_number(middle, _said[16], false)
@@ -215,6 +230,10 @@ func _draw() -> void:
 		FoodPictures.draw(self, _said[10], 0, middle, CARRIED_RADIUS)
 	elif _said[3] == Ant.Carried.MEAT:
 		_signs.draw_piece(self, middle, CARRIED_RADIUS * 1.2, meat_colour)
+	elif _said[3] == Ant.Carried.FUNGUS:
+		Signs.draw_fungus(self, middle, SIGN_SIZE * 0.52)
+	elif _said[3] == Ant.Carried.SNIPPET:
+		Signs.draw_half_moon(self, middle + Vector2(0.0, SIGN_SIZE * 0.22), SIGN_SIZE * 0.42, DeedButton.SNIPPET_COLOUR)
 	elif _said[3] == Ant.Carried.LARVA:
 		_signs.draw_larva(self, middle, CARRIED_LARVA_SCALE)
 	elif _said[3] == Ant.Carried.SPOIL:

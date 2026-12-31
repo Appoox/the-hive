@@ -66,6 +66,10 @@ func feel(event: SimEvent) -> void:
 			_buzz(TUGS)
 		SimEvent.Type.EARTH_LAID when is_its_own:
 			_buzz(LAYS)
+		SimEvent.Type.LEAF_CHEWED when is_its_own:
+			_buzz(SLICES)
+		SimEvent.Type.MOULD_PULLED when is_its_own:
+			_buzz(GNAWS)
 		SimEvent.Type.POSSESSED_ANT_CALLED:
 			_beats_left = 1 if driver.world.messenger().told == Messenger.News.SCOUT else BEATS
 			_until_beat = 0.0

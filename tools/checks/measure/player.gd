@@ -1,5 +1,6 @@
 # Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
 # Each has a nest of its own, as in the game (NestPlan). own=0: the hand-made one for all. rivals=1: with another colony on the land, as in the game since 0.11.4
+# ants=0|1|2: some who do both, harvesters, or leaf-cutters (Choice.Ants). The player then cuts leaves for the garden, too.
 # warnings=1 or 2, with rivals=1: whether the player hears of their scouts and raids in time (warnings.gd)
 extends SceneTree
 var world: World
@@ -20,6 +21,7 @@ var prey: Insect = null  # the insect that it has bitten a piece off, and goes b
 var starving := 0; var starving_at := -1; var warnings: RefCounted
 var raid_log := []; var raid_of := -1; var before := [0, 0]
 var meat_mine := 0; var meat_theirs := 0; var insects_home := 0; var helped := 0; var drunk := 0; var up_there := 0
+var leaves_mine := 0; var leaves_theirs := 0; var mould_out := 0; var kind := 0; var known_plant: Plant = null; var gives_up_at := 0
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
@@ -38,6 +40,7 @@ func _init() -> void:
 			"alarm": alarm = int(v)
 			"own": own = int(v)
 			"founds": founds = int(v)
+			"ants": kind = int(v)
 			"rivals": rivals = int(v) > 0
 			"warnings": warnings = load(get_script().resource_path.get_base_dir() + "/warnings.gd").new(); warnings.sends = int(v) == 1
 			"small":  # a new colony with a small nest
@@ -51,8 +54,10 @@ func _init() -> void:
 			"worms": tuning["worm"]["first_arrival"] = tuning["worm"]["first_arrival"] if int(v) > 0 else 1e9
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
 	rng.seed = int(tuning["sim"]["default_seed"]) * 77
-	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"])
-	var family := Kin.begin(map, tuning, null if rivals else Choice.without([Choice.Of.RIVALS]), small)  # So that it raises a young queen, as in the game.
+	var whats_in := Choice.with(kind as Choice.Ants)
+	if not rivals: whats_in.left_out.append(Choice.Of.RIVALS)
+	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"], whats_in.has_garden())
+	var family := Kin.begin(map, tuning, whats_in, small)  # So that it raises a young queen, as in the game.
 	world = family.worlds[0]
 	if founds != 0:
 		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
@@ -115,6 +120,10 @@ func _init() -> void:
 					if e.subject_id == world.possessed_id: meat_mine += 1
 					else: meat_theirs += 1
 				elif e.type == SimEvent.Type.INSECT_HOME: insects_home += 1
+				elif e.type == SimEvent.Type.LEAF_LAID:
+					if e.subject_id == world.possessed_id: leaves_mine += 1
+					else: leaves_theirs += 1
+				elif e.type == SimEvent.Type.MOULD_GONE: mould_out += 1
 				elif e.type == SimEvent.Type.QUEEN_FED: queen_fed += 1
 				elif e.type == SimEvent.Type.LARVA_LAID: laid += 1
 				elif e.type == SimEvent.Type.FOOD_TAKEN: taken += 1
@@ -131,6 +140,7 @@ func _init() -> void:
 		if (tick + 1) % (1200 * every) == 0:
 			line += "  %d:%d(%d+%d)" % [(tick + 1) / 1200, world.living_ants().size(), theirs, mine]
 			var fighters := world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size(); line += "s%dl%d" % [fighters, world.colony.larvae.size()]
+			if world.garden().is_on: line += "g%d%%" % (100.0 * world.nest.plots.reduce(func(sum: float, p: Garden.Plot) -> float: return sum + world.garden().fullness(p), 0.0) / maxi(world.nest.plots.size(), 1))
 	var all := 0.0
 	for k in spent: all += spent[k]
 	line += "  [time: idle %d%% out %d%% home %d%% dig %d%% haul %d%%]" % [100 * spent.get(0, 0) / all, 100 * spent.get(1, 0) / all, 100 * spent.get(2, 0) / all, 100 * spent.get(3, 0) / all, 100 * spent.get(4, 0) / all]
@@ -141,6 +151,7 @@ func _init() -> void:
 	if world.roof().is_on: line += "  [roof every 5 min: %s, ants at it %.1f]" % [", ".join(roofs), roofing / (minutes * 30.0)]
 	if world.aphids().is_on: line += "  [aphids every 5 min: %s, tapped %d, chased off %d, eggs kept %d, ants up there %.1f]" % [", ".join(aphids), tapped, chased, most_eggs, herding / (minutes * 30.0)]
 	if world.foods().is_on: line += "  [meat %d+%d, insects home %d, pulled %d s, drunk %d, seeds %d, meat left %d]" % [meat_theirs, meat_mine, insects_home, helped / 20, drunk, world.colony.crumbs_stored(), world.colony.pieces_stored()]
+	if world.garden().is_on: line += "  [garden: %d plots with %d tufts and %.0f pieces, leaves %d+%d, mould out %d, tiny ones %d]" % [world.nest.plots.size(), world.nest.plots.reduce(func(sum: int, p: Garden.Plot) -> int: return sum + p.tufts.size(), 0), world.nest.plots.reduce(func(sum: float, p: Garden.Plot) -> float: return sum + p.total(), 0.0), leaves_theirs, leaves_mine, mould_out, world.colony.gardeners]
 	if family.rivals != null: line += "  [rivals: %d ants, strength %.2f, fallen %d of yours, %d of theirs, raids %d, scouts home %d and lost %d, taken %d, queen %s]" % [family.rivals.world.living_ants().size(), family.rivals.luck, family.rivals.brawl.lost[0], family.rivals.brawl.lost[1],
 		family.rivals.raiding.raids, family.rivals.raiding.scouts_home, family.rivals.raiding.scouts_lost, family.rivals.visits.taken[1], "DEAD" if family.rivals.world.colony.is_queen_dead else "lives"]
 	if warnings != null: line += warnings.says()
@@ -153,9 +164,11 @@ func _with_buttons(input: TickInput) -> TickInput:
 	var ant := world.find_ant(world.possessed_id)
 	if ant == null: return input
 	var deed := world.deed()
-	var presses := [Handling.Deed.STORE_FOOD, Handling.Deed.STORE_MEAT, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE]
+	var presses := [Handling.Deed.LAY_LEAF, Handling.Deed.STORE_FOOD, Handling.Deed.STORE_MEAT, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE]
 	if ant.scene_id == 1: presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_MEAT, Handling.Deed.TAKE_HOLD, Handling.Deed.DRINK]
 	if ant.scene_id == 1 and not _wants_meat(): presses = [Handling.Deed.TAKE_FOOD, Handling.Deed.DRINK]
+	if ant.scene_id == 1 and world.nest.lives_on_fungus: presses = [Handling.Deed.DRINK]
+	if input.is_away: return input
 	if ant.insect_id >= 0:
 		helped += 1
 		for i in world.surface.insects: if i.id == ant.insect_id and i.still_for > 6.0: presses = [Handling.Deed.LET_GO]  # They have all gone away.
@@ -180,6 +193,9 @@ func _with_buttons(input: TickInput) -> TickInput:
 func _steer(trips: int) -> TickInput:
 	var ant := world.find_ant(world.possessed_id)
 	if ant == null: return TickInput.new()
+	# It climbs and cuts as the others do.
+	if ant.state == Ant.State.CLIMBING and ant.errand == Climbing.Errand.LEAF and world.tick_count < gives_up_at and ant.carried == Ant.Carried.NOTHING: return TickInput.away()
+	if ant.plant_id >= 0 and ant.carried == Ant.Carried.SNIPPET and world.tick_count < gives_up_at + 400: return TickInput.away()
 	if ant.plant_id >= 0:
 		# It has climbed a plant by accident. On a leaf that hangs down it would not get down like that, so after ten seconds it falls.
 		up_there += 1
@@ -203,6 +219,7 @@ func _steer(trips: int) -> TickInput:
 		return TickInput.new()
 	if ant.scene_id == SceneSim.SceneId.NEST:
 		var field := world.nest.way_in if ant.carried == Ant.Carried.FOOD or (ant.has_drunk and ant.carried == Ant.Carried.NOTHING) else world.nest.entrances[out_by % world.nest.entrances.size()].way
+		if ant.carried == Ant.Carried.SNIPPET and world.garden().is_on: field = world.nest.way_to_place(world.nest.plots[0].place, world._movement)
 		if ant.carried == Ant.Carried.MEAT: field = world.nest.way_to_place(world.foods().larder_of(world.nest).place, world._movement)
 		if ant.crossing or ant.segment_index < 0 or field.way_from(ant.square, ant.segment_index) != DistanceField.Way.HERE:
 			# In the nest it goes as the colony's ants do, at its own speed.
@@ -222,6 +239,23 @@ func _steer(trips: int) -> TickInput:
 	if ant.carried != Ant.Carried.NOTHING: return _round(ant, home.normalized())
 	# What a phone's screen shows: 13 x 6 tiles around the ant.
 	var target := Vector2.INF
+	if _wants_leaves():
+		var goes_to: Plant = known_plant if known_plant != null and known_plant in world.surface.plants.all and world.harvest().has_leaves(known_plant) else null
+		if goes_to == null:
+			for plant: Plant in world.surface.plants.all:
+				var d := plant.place - ant.position
+				if world.harvest().has_leaves(plant) and absf(d.x) < 6.5 and absf(d.y) < 3.0 and (goes_to == null or d.length() < goes_to.place.distance_to(ant.position)): goes_to = plant
+		if goes_to != null:
+			known_plant = goes_to
+			if ant.position.distance_to(goes_to.place) < 1.3 + goes_to.stem():
+				world.foraging().take_over(ant); world.climbing().send(ant, goes_to, Climbing.Errand.LEAF); gives_up_at = world.tick_count + 700
+				return TickInput.away()
+			return _round(ant, (goes_to.place - ant.position).normalized())
+	if world.nest.lives_on_fungus:
+		heading += rng.randf_range(-0.05, 0.05)
+		var on := ant.position + Vector2.from_angle(heading) * 5.0
+		if not Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(on): heading = (world.surface.size / 2.0 - ant.position).angle() + rng.randf_range(-1.2, 1.2)
+		return _round(ant, Vector2.from_angle(heading), true)
 	if prey != null and (not prey in world.surface.insects or prey.pieces <= 0 or not _wants_meat()): prey = null
 	for i in world.surface.insects:
 		var d := i.position - ant.position
@@ -247,6 +281,10 @@ func _steer(trips: int) -> TickInput:
 	var ahead := ant.position + Vector2.from_angle(heading) * 5.0
 	if not Rect2(Vector2(3, 3), world.surface.size - Vector2(6, 6)).has_point(ahead): heading = (world.surface.size / 2.0 - ant.position).angle() + rng.randf_range(-1.2, 1.2)
 	return _round(ant, Vector2.from_angle(heading), true)
+# In the game with leaf-cutters it cuts whenever the garden has room, and in the one with both when there is less for the larvae than for the others.
+func _wants_leaves() -> bool:
+	if not world.garden().is_on or world.garden().leaves_wanted(world.nest) <= 0: return false
+	return world.nest.lives_on_fungus or (world.colony.pieces_stored() < 8 and world.garden().fullness(world.nest.plots[0]) < 0.6)
 # It goes by the two numbers at the top: for meat if there is less of that than of the rest.
 func _wants_meat() -> bool:
 	return world.foods().is_on and (world.colony.pieces_stored() < 12 or world.colony.pieces_stored() < world.colony.crumbs_stored() * 0.5)

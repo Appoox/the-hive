@@ -47,6 +47,7 @@ const EGG := Vector2(21.0, 13.0)
 # When her wings have less strength left than this the ring says so.
 const SOON_TIRED := 0.25
 const SNIPPET_COLOUR := Color(0.4, 0.62, 0.24)
+const FUNGUS_SIZE := 42.0
 const STICK_LENGTH := 82.0
 # And how large a small stone is, from the middle to the side.
 const PEBBLE_SIZE := 32.0
@@ -99,6 +100,7 @@ var _thief_sign: ArrayMesh
 var _beetle_sign: ArrayMesh
 var _stiff_sign: ArrayMesh
 var _small_sign: ArrayMesh
+var _gives_fungus := false
 
 
 func _init() -> void:
@@ -140,6 +142,7 @@ func _read() -> void:
 		_row = row
 		queue_redraw()  # Also while a finger is on it: then every ant that it comes past comes along.
 	var gives_meat := ant != null and ant.carried == Ant.Carried.MEAT
+	var gives_fungus := ant != null and ant.carried == Ant.Carried.FUNGUS
 	var kind := driver.world.crumb_kind_here(deed)
 	var is_stick := ant != null and (ant.carried == Ant.Carried.STICK or (deed == Handling.Deed.TAKE_LITTER and driver.world.surface.litter.has_stick_at(ant.position)))
 	var piece := ant.piece if ant != null else null
@@ -155,7 +158,7 @@ func _read() -> void:
 	if deed == Handling.Deed.RAISE_QUEEN:
 		laid = driver.world.rearing().larva_for(ant, driver.world).pieces
 	var taker := driver.world.sharing().taker_for(ant, driver.world) if deed == Handling.Deed.GIVE_SIP else Sharing.Taker.NOBODY
-	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark and laid == _laid) or _is_held:
+	if (deed == _deed and gives_meat == _gives_meat and kind == _kind and is_stick == _is_stick and piece == _piece and is_clay == _is_clay and taker == _taker and is_dark == _is_dark and laid == _laid and gives_fungus == _gives_fungus) or _is_held:
 		return
 	_taker = taker
 	_laid = laid
@@ -166,6 +169,7 @@ func _read() -> void:
 	_deed = deed
 	_kind = kind
 	_gives_meat = gives_meat
+	_gives_fungus = gives_fungus
 	visible = deed != Handling.Deed.NONE
 	queue_redraw()
 
@@ -281,6 +285,26 @@ func _draw() -> void:
 			_draw_arrow(middle, 1.0)
 			for crumb in HEAP:
 				_draw_piece(middle + crumb, HEAP_CRUMB_RADIUS * 1.2, meat_colour.darkened(0.12))
+		Handling.Deed.TAKE_FUNGUS:
+			Signs.draw_fungus(self, middle + Vector2(0.0, 18.0), FUNGUS_SIZE)
+			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)
+		Handling.Deed.PUT_DOWN_FUNGUS, Handling.Deed.FOUND_GARDEN when _laid >= 0:
+			# With the third the others go on there. Those that are still to come are pale.
+			Signs.draw_fungus(self, middle - Vector2(0.0, 40.0), FUNGUS_SIZE * 0.72)
+			_draw_arrow(middle, 1.0)
+			for i in range(_wanted()):
+				Signs.draw_fungus(self, middle + Vector2((i - (_wanted() - 1) / 2.0) * LAID_APART, 38.0), FUNGUS_SIZE * 0.5, 1.0 if i < _laid else 0.3)
+		Handling.Deed.PUT_DOWN_FUNGUS:
+			Signs.draw_fungus(self, middle - Vector2(0.0, 18.0), FUNGUS_SIZE)
+			_draw_arrow(middle + Vector2(0.0, 44.0), 1.0)
+		Handling.Deed.LAY_LEAF:
+			Signs.draw_half_moon(self, middle - Vector2(0.0, 26.0), SNIPPET_SIZE * 0.72, SNIPPET_COLOUR)
+			_draw_arrow(middle - Vector2(0.0, 6.0), 1.0)
+			_draw_garden(middle + Vector2(0.0, 58.0), 1.0)
+		Handling.Deed.PLANT_FUNGUS:
+			Signs.draw_fungus(self, middle - Vector2(0.0, 36.0), FUNGUS_SIZE * 0.62)
+			_draw_arrow(middle - Vector2(0.0, 2.0), 1.0)
+			_draw_garden(middle + Vector2(0.0, 56.0), 0.3)
 		Handling.Deed.TAKE_LITTER:
 			_draw_litter(middle + Vector2(0.0, 22.0))
 			_draw_arrow(middle - Vector2(0.0, 36.0), -1.0)
@@ -399,6 +423,12 @@ func _draw_litter(at: Vector2) -> void:
 		Signs.draw_leaf(self, at + Vector2(-0.46, 0.2) * LEAF_LENGTH, Vector2.from_angle(-0.4), LEAF_LENGTH, leaf_colour)
 
 
+# Three tufts of a garden beside each other, with their feet there.
+func _draw_garden(foot: Vector2, opacity: float) -> void:
+	for i in range(3):
+		GardenPictures.stand(self, GardenPictures.Cell.FUNGUS + i, foot + Vector2((i - 1) * 31.0, 0.0), Vector2(24.0, 27.0 if i == 1 else 21.0), Color(1.0, 1.0, 1.0, opacity))
+
+
 # A dead ant lies on its side, so to speak: seen from above it is as good as any other, but pale.
 func _draw_waste(at: Vector2) -> void:
 	if _piece == null:
@@ -449,8 +479,12 @@ func _draw_rearing(middle: Vector2) -> void:
 	_draw_arrow_ahead(middle + Vector2(-2.0, -20.0))
 	_signs.draw_young_queen(self, middle + Vector2(36.0, -18.0), 44.0, Color(TEXT_COLOUR, lerpf(0.4, 1.0, _laid / float(needed))), lerpf(0.3, 0.9, _laid / float(needed)))
 	for i in range(needed):
+		var there := middle + Vector2((i - (needed - 1) / 2.0) * minf(22.0, 100.0 / needed), 34.0)
+		if _gives_fungus:
+			Signs.draw_fungus(self, there, 15.0, 1.0 if i < _laid else 0.3)
+			continue
 		var piece_colour := meat_colour if i < _laid else Color(meat_colour, 0.3)
-		_draw_piece(middle + Vector2((i - (needed - 1) / 2.0) * minf(22.0, 100.0 / needed), 34.0), 9.0, piece_colour)
+		_draw_piece(there, 9.0, piece_colour)
 
 
 # A dot for every ant that walks behind the player's. From so many on they are closer together.
@@ -484,6 +518,8 @@ func _draw_egg(at: Vector2, large: float) -> void:
 func _draw_food(at: Vector2) -> void:
 	if driver.world.founding != null:
 		Signs.draw_drop(self, at + Vector2(0.0, 6.0), DROP_RADIUS * 0.8, drop_colour)
+	elif _gives_fungus:
+		Signs.draw_fungus(self, at, FUNGUS_SIZE * 0.72)
 	elif _gives_meat:
 		_draw_piece(at, PIECE_RADIUS * 0.9)
 	else:

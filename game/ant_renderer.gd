@@ -164,6 +164,8 @@ const TAKES_IN := Vector2(0.08, 0.26)
 const LARGEST_LOAD := 1.9
 # A piece of meat is so much larger than a crumb.
 const MEAT_LARGER := 1.35
+# And a piece of fungus: its picture has some room around it.
+const FUNGUS_LARGER := 1.75
 # STIFF. So much paler than the living, and where snow lies on its back: ahead of its middle, aside, and how large, in
 # body lengths.
 const STIFF_PALER := 0.5
@@ -254,6 +256,8 @@ var kin_colour := Color.WHITE
 # What young queens have something of, and what ants of other colonies look like (Founding).
 var queen_colour := Color.BLACK
 var stranger_colour := Color.BLACK
+# Of leaf-cutters (Choice.Ants), where they are lit.
+var cutter_colour := Color.BROWN
 # The same scene as another colony has it that lives on the same land, or null: its stiff ants lie there as well. All other ants of theirs the scene knows (SceneSim.others).
 # They are as black as yours, but there is a haze of this colour around those that the player's ant can smell, which is from so close, in tiles.
 var others: SceneSim
@@ -341,6 +345,8 @@ class Gait:
 enum Shows { ALL, ON_GROUND, UP }
 
 var shows := Shows.ALL
+# The gardens in this nest, which ants walk over, or null.
+var garden: GardenRenderer
 
 
 class DrawnAnt:
@@ -441,6 +447,8 @@ func _process(delta: float) -> void:
 			pose.position += Vector2(sin(_seconds * WRESTLES_FAST.x + ant.id), cos(_seconds * WRESTLES_FAST.y + ant.id * 1.7)) * WRESTLES_FAR
 			pose.bearing += sin(_seconds * WRESTLES_FAST.y + ant.id * 2.3) * WRESTLES_TURNED
 		var drop := _step_up_to_the_other(ant, pose)
+		if garden != null and pose.normal.y < -0.7:
+			pose.position.y -= garden.height_at(pose.position)
 		if ant.afloat:
 			pose.position.y += WaterRenderer.bobs(pose.position.x, _seconds)
 		var gait: Gait = _gaits.get(ant.id)
@@ -498,7 +506,7 @@ func _process(delta: float) -> void:
 		if ant.meal_left > 0.0:
 			drawn.meal = ant.meal_left / driver.world.eating().meal_time
 			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
-		drawn.is_winged = ant.caste >= Ant.Caste.WINGED and not ant.is_wingless
+		drawn.is_winged = (ant.caste == Ant.Caste.WINGED or ant.caste == Ant.Caste.MALE) and not ant.is_wingless
 		drawn.flight = ant.flight
 		drawn.size = _size_of(ant)
 		if drawn.is_marked:
@@ -633,7 +641,15 @@ func _look(gait: Gait, ant: Ant) -> Vector3i:
 		round_share = _seconds * FEELS_PER_SECOND * (FEELS_FASTER if ant.share_left > 0.0 else 1.0) + sin(_seconds * UNEVEN_RHYTHM + ant.id * 1.7) * FEELS_UNEVENLY + ant.id * 0.37
 	var frame := floori(fposmod(round_share, 1.0) * AntShape.frames_in(pose))
 	return AntShape.look(scene_sim.id == SceneSim.SceneId.SURFACE, ant.caste == Ant.Caste.SOLDIER, pose, frame,
-		gait.yaw, acos(clampf(gait.pose.height, -1.0, 1.0)), gait.work_lean)
+		gait.yaw, acos(clampf(gait.pose.height, -1.0, 1.0)), gait.work_lean, _is_cutter(ant))
+
+
+# Whether it is a leaf-cutter, and so looks different: one of yours, or of the rivals (Choice.Ants).
+func _is_cutter(ant: Ant) -> bool:
+	if ant.id < 0:
+		return false
+	var rivals := driver.rivals()
+	return rivals != null and rivals.world.nest.lives_on_fungus if ant.id >= World.FIRST_OF_GUESTS else driver.home.nest.lives_on_fungus
 
 
 func _draw() -> void:
@@ -896,13 +912,14 @@ func _size_of(ant: Ant) -> float:
 func _tint(ant: Ant) -> Color:
 	if ant.id < 0:
 		return colour if ant.caste == Ant.Caste.MALE else stranger_colour
+	var own := cutter_colour if _is_cutter(ant) else colour
 	if ant.caste == Ant.Caste.WINGED:
-		return colour.lerp(queen_colour, QUEENLY)
-	var tint := colour
+		return own.lerp(queen_colour, QUEENLY)
+	var tint := own
 	if ant.life > 0.0 and ant.age < YOUNG_FOR:
-		tint = colour.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
+		tint = own.lerp(young_colour, YOUNG_PALER * (1.0 - ant.age / YOUNG_FOR))
 	elif ant.life > 0.0:
-		tint = colour.lerp(spoil_colour, OLD_GREYER * smoothstep(OLD_FROM, 1.0, ant.age_share()))
+		tint = own.lerp(spoil_colour, OLD_GREYER * smoothstep(OLD_FROM, 1.0, ant.age_share()))
 	return tint.lerp(frosty_colour, STIFF_PALER * 0.75 * ant.chill) if ant.chill > 0.0 else tint
 
 
@@ -953,7 +970,7 @@ func _draw_the_stiff(zoom: float, length_px: float) -> void:
 
 # One of them around the origin, or `there`. `snowed_on` is how much snow lies on it, from 0 to 1.
 func _draw_stiff(ant: Ant, is_from_above: bool, length_px: float, snowed_on: float, there := Transform2D.IDENTITY) -> void:
-	var look := AntShape.look(is_from_above, ant.caste == Ant.Caste.SOLDIER, AntShape.Pose.REST, 0, 0.0 if ant.facing_sign > 0 else PI)
+	var look := AntShape.look(is_from_above, ant.caste == Ant.Caste.SOLDIER, AntShape.Pose.REST, 0, 0.0 if ant.facing_sign > 0 else PI, 0.0, 0.0, _is_cutter(ant))
 	draw_mesh(_shape.mesh(look), null, there, colour.lerp(frosty_colour, STIFF_PALER))
 	for flake: Vector3 in SNOWED_ON if snowed_on > 0.0 else []:
 		var half := Vector2(flake.z, flake.z * 0.72) * length_px * snowed_on
@@ -1212,6 +1229,9 @@ func _draw_load(drawn: DrawnAnt, length_px: float, edge_px: float) -> void:
 	if drawn.carried == Ant.Carried.SNIPPET:
 		_raise_sail(drawn)
 		return
+	if drawn.carried == Ant.Carried.FUNGUS:
+		GardenPictures.draw(self, GardenPictures.Cell.PIECE, centre, Vector2.ONE * CRUMB_RADIUS * FUNGUS_LARGER * length_px * drawn.load_share)
+		return
 	if drawn.carried == Ant.Carried.RESIN:
 		ResinShape.draw(self, centre, RESIN_RADIUS / body_length * length_px, Vector2.RIGHT * (signf(centre.x) if centre.x != 0.0 else 1.0))
 		return
@@ -1417,7 +1437,9 @@ func _draw_meal(drawn: DrawnAnt, length_px: float) -> void:
 	var in_jaws := smoothstep(TAKES_IN.x, TAKES_IN.y, gone * driver.world.eating().meal_time)
 	var left := 1.0 - floorf(gone * BITES) / BITES
 	var radius := CRUMB_RADIUS * length_px * sqrt(left) * in_jaws
-	if drawn.kind == Ant.MEAT_MEAL:
+	if drawn.kind == Ant.FUNGUS_MEAL:
+		GardenPictures.draw(self, GardenPictures.Cell.PIECE, _held(drawn), Vector2.ONE * radius * FUNGUS_LARGER)
+	elif drawn.kind == Ant.MEAT_MEAL:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(_held(drawn), radius * MEAT_LARGER), false, meat_colour)
 	else:
 		FoodPictures.draw(self, drawn.kind, drawn.number, _held(drawn), radius)

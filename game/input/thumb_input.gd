@@ -16,6 +16,8 @@
 #
 # And while strangers have hold of the ant (Brawl) the thumb still steers, but each time that it is jerked to or fro the ant tugs as well, to get loose.
 #
+# In the garden (Garden) strokes into the ground pull out mould instead of digging, where there is some, and a thumb that rubs to and fro where a leaf lies chews that.
+#
 # Which one is settled once and then kept until the thumb lifts. So a drag brought back to
 # its centre stops the ant without starting a dig, and a thumb that strays while it rubs
 # does not make the ant run off.
@@ -264,9 +266,12 @@ func _go_on_stroking(to: Vector2) -> void:
 
 
 # A stroke any way at all while the ant is held. The next one has to go back again, or a long one would be many.
+#
+# Over a leaf that lies in the garden the same is rubbing (Garden): the first stroke of it only says which way, because whoever just walks past makes one as well.
 func _may_jerk(to: Vector2) -> void:
 	var ant := driver.possessed_ant()
-	if ant == null or not ant.was_held:
+	var is_rubbing := ant != null and not ant.was_held and driver.world.garden().can_rub(ant, driver.world.nest)
+	if ant == null or not (ant.was_held or is_rubbing):
 		_jerk_from = to
 		_jerk_way = Vector2.ZERO
 		return
@@ -274,9 +279,11 @@ func _may_jerk(to: Vector2) -> void:
 	if way.dot(_jerk_way) > 0.0:
 		_jerk_from = to
 	elif way.length() >= stroke_length:
+		var is_first := _jerk_way == Vector2.ZERO
 		_jerk_way = way.normalized()
 		_jerk_from = to
-		driver.tug()
+		if ant.was_held or not is_first:
+			driver.tug()
 
 
 func _is_on_plant() -> bool:

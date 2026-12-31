@@ -1,6 +1,6 @@
 # game/hud/caste_button.gd
 # The button that makes the player go on as another ant (DESIGN.md §7.4): from a worker as a soldier
-# that is near, and from a soldier as a worker. Its sign shows which. It has a place of its own beside
+# that is near, and from a soldier as a worker, or among leaf-cutters as each of the three sizes in turn. Its sign shows which. It has a place of its own beside
 # the button for everything else (DeedButton), because soldiers are mostly with the larvae, and there
 # that one is for taking up a larva.
 class_name CasteButton
@@ -10,6 +10,8 @@ extends TouchControl
 const SIZE := Vector2(120.0, 120.0)
 const RING_WIDTH := 5.0
 const ANT_LENGTH := 70.0
+# The tiny ones of leaf-cutters are as much smaller here as they are in the nest, or nearly so.
+const TINY := 0.66
 # Ants come and go. It stays for so long after the last one has gone, in seconds.
 const STAYS_FOR := 0.6
 
@@ -17,7 +19,9 @@ const STAYS_FOR := 0.6
 var driver: WorldDriver
 var mark_colour := Color.WHITE
 
-var _is_soldier_near := false
+# As which it would be, and whether those are leaf-cutters.
+var _next := Ant.Caste.WORKER
+var _are_cutters := false
 var _gone_for := INF
 var _worker_sign: ArrayMesh
 var _soldier_sign: ArrayMesh
@@ -30,8 +34,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_worker_sign = AntShape.sign_from_above(ANT_LENGTH)
-	_soldier_sign = AntShape.sign_from_above(ANT_LENGTH, true)
+	_are_cutters = driver.home.nest.lives_on_fungus
+	_worker_sign = AntShape.sign_from_above(ANT_LENGTH, false, _are_cutters)
+	_soldier_sign = AntShape.sign_from_above(ANT_LENGTH, true, _are_cutters)
 	driver.ticked.connect(_read)
 	_read()
 
@@ -42,7 +47,7 @@ func _has_point(point: Vector2) -> bool:
 
 
 func shows_soldier() -> bool:
-	return visible and _is_soldier_near
+	return visible and _next == Ant.Caste.SOLDIER
 
 
 func _read() -> void:
@@ -53,9 +58,8 @@ func _read() -> void:
 		return
 	_gone_for = 0.0
 	visible = true
-	var is_soldier := other.caste == Ant.Caste.SOLDIER
-	if is_soldier != _is_soldier_near:
-		_is_soldier_near = is_soldier
+	if other.caste != _next:
+		_next = other.caste
 		queue_redraw()
 
 
@@ -73,4 +77,5 @@ func _draw() -> void:
 	var middle := size / 2.0
 	draw_circle(middle, size.x / 2.0, LIT_FILL_COLOUR if _is_held else DARK_FILL_COLOUR, true, -1.0, true)
 	draw_arc(middle, size.x / 2.0 - RING_WIDTH, 0.0, TAU, 48, Color(mark_colour, 0.5), RING_WIDTH, true)
-	draw_mesh(_soldier_sign if _is_soldier_near else _worker_sign, null, Transform2D(-PI / 2.0, middle + Vector2(0.0, 5.0)), mark_colour)
+	var large := TINY if _next == Ant.Caste.GARDENER else 1.0
+	draw_mesh(_soldier_sign if _next == Ant.Caste.SOLDIER else _worker_sign, null, Transform2D(-PI / 2.0, Vector2.ONE * large, 0.0, middle + Vector2(0.0, 5.0)), mark_colour)
