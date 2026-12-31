@@ -3,6 +3,9 @@
 # large or a small nest. A picture and no words (NOT_IN_V1 #25). The third way to begin (§15.9) has
 # one too, for the page where one chooses what is in the game, and that has one that goes back.
 #
+# Since v0.13 (§15.12) there is one for any new colony, which leads to the ants and then to the nests, and beside those of the two nests one for a queen alone in the air. Those three
+# have a word below them, as the ants before them do.
+#
 # If there is something to lose, a tap is not enough: a finger has to stay on it until the ring
 # around it is full. A quick tap makes the ring jump, to show that.
 class_name StartSign
@@ -10,7 +13,7 @@ extends TouchControl
 
 signal chosen
 
-enum Kind { GO_ON, LARGE_NEST, SMALL_NEST, CHOOSE, GO_BACK }
+enum Kind { GO_ON, LARGE_NEST, SMALL_NEST, CHOOSE, GO_BACK, NEW, ALONE, FURTHER }
 
 # In design pixels: how large it is, how thick the ring around it is, and how large the picture
 # in it is, as a share.
@@ -19,6 +22,8 @@ const RING_WIDTH := 9.0
 const PICTURE := 0.62
 # How long a finger has to stay on it, in seconds, and how far a tap makes the ring jump.
 const HOLD_TIME := 1.2
+const WORDS: Dictionary[Kind, String] = {Kind.LARGE_NEST: "Large nest", Kind.SMALL_NEST: "Small nest", Kind.ALONE: "Queen alone"}
+const FONT_SIZE := 38
 const JUMPS_TO := 0.3
 const FALLS_BACK := 1.6
 # What there is on the sign for the page where one chooses: which of it, and whether that is lit.
@@ -34,11 +39,20 @@ const GROUND := -0.62
 const SHAFTS := {
 	Kind.LARGE_NEST: [Vector2(-0.1, -0.7), Vector2(-0.22, -0.25), Vector2(-0.05, 0.2), Vector2(-0.18, 0.72)],
 	Kind.SMALL_NEST: [Vector2(-0.1, -0.7), Vector2(-0.22, -0.3), Vector2(-0.12, 0.05)],
+	Kind.NEW: [Vector2(-0.1, -0.7), Vector2(-0.22, -0.3), Vector2(-0.12, 0.05)],
+	Kind.ALONE: [],
 }
 const CHAMBERS := {
 	Kind.LARGE_NEST: [Vector3(0.24, -0.2, 0.46), Vector3(-0.42, 0.28, 0.42), Vector3(0.22, 0.8, 0.5)],
 	Kind.SMALL_NEST: [Vector3(0.1, 0.12, 0.5)],
+	Kind.NEW: [Vector3(0.1, 0.12, 0.5)],
+	Kind.ALONE: [],
 }
+# On the sign for any new colony there is a plus: where it is, and how long its arms are. And on the one for a queen alone the land lies far below her.
+const PLUS_AT := Vector2(0.58, 0.62)
+const PLUS := 0.3
+const LAND_FROM := 0.34
+const QUEEN_LONG := 1.12
 const SHAFT_WIDTH := 0.17
 const CHAMBER_HEIGHT := 0.27
 
@@ -50,7 +64,8 @@ var is_there := true
 var soil_colour := Color.BLACK
 var air_colour := Color.WHITE
 var sky_colour := Color.WHITE
-# For the sign for the page where one chooses.
+var queen_colour := Color.WHITE
+# For the sign for the page where one chooses, and for the queen.
 var signs: Signs
 
 # How full the ring is.
@@ -63,6 +78,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if kind != Kind.CHOOSE:
 		return
 	for i in range(TO_CHOOSE.size()):
@@ -114,6 +130,10 @@ func _lifted(at: Vector2, canceled: bool) -> void:
 func _draw() -> void:
 	var middle := size / 2.0
 	var brightness := 1.0 if is_there else 0.28
+	if WORDS.has(kind):
+		var font := ThemeDB.fallback_font
+		var wide := font.get_string_size(WORDS[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+		draw_string(font, Vector2((SIZE - wide) / 2.0, SIZE + font.get_ascent(FONT_SIZE) + 6.0), WORDS[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, TEXT_COLOUR)
 	draw_circle(middle, SIZE / 2.0, Color(DARK_FILL_COLOUR, 0.72), true, -1.0, true)
 	if _is_held and is_there:
 		draw_circle(middle, SIZE / 2.0, LIT_FILL_COLOUR, true, -1.0, true)
@@ -128,13 +148,35 @@ func _draw() -> void:
 		draw_colored_polygon(triangle, Color(TEXT_COLOUR, brightness))
 		triangle.append(triangle[0])
 		draw_polyline(triangle, Color(TEXT_COLOUR, brightness), 3.0, true)
-	elif kind == Kind.GO_BACK:
+	elif kind == Kind.GO_BACK or kind == Kind.FURTHER:
 		var arrow := PackedVector2Array()
 		for corner in ARROW:
-			arrow.append(middle + corner * scale_to)
+			arrow.append(middle + corner * scale_to * Vector2(1.0 if kind == Kind.GO_BACK else -1.0, 1.0))
 		draw_colored_polygon(arrow, Color(TEXT_COLOUR, brightness))
+	elif kind == Kind.ALONE:
+		_draw_flight(middle, scale_to)
 	elif kind != Kind.CHOOSE:
 		_draw_nest(middle, scale_to, brightness)
+		if kind == Kind.NEW:
+			var plus := middle + PLUS_AT * scale_to
+			draw_circle(plus, PLUS * 1.35 * scale_to, Color(DARK_FILL_COLOUR, 0.92), true, -1.0, true)
+			for arm: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+				draw_line(plus - arm * PLUS * 0.8 * scale_to, plus + arm * PLUS * 0.8 * scale_to, TEXT_COLOUR, scale_to * 0.13, true)
+
+
+# A young queen with her wings, high over the land.
+func _draw_flight(middle: Vector2, scale_to: float) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = sky_colour
+	box.set_corner_radius_all(roundi(scale_to * 0.16))
+	draw_style_box(box, Rect2(middle - Vector2.ONE * scale_to, Vector2.ONE * scale_to * 2.0))
+	box.bg_color = soil_colour
+	box.corner_radius_top_left = 0
+	box.corner_radius_top_right = 0
+	draw_style_box(box, Rect2(middle + Vector2(-1.0, 1.0 - LAND_FROM) * scale_to, Vector2(2.0, LAND_FROM) * scale_to))
+	draw_set_transform(middle + Vector2(0.0, -0.18) * scale_to, 0.62)
+	signs.draw_young_queen(self, Vector2.ZERO, QUEEN_LONG * scale_to, queen_colour)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_nest(middle: Vector2, scale_to: float, brightness: float) -> void:

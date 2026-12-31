@@ -1,14 +1,14 @@
 # game/start/choice_page.gd
 # The third way to begin (DESIGN.md §15.9): the player chooses what is in the game. A page of signs that are tapped on and off, each
-# with a word below it, over the picture of the nest. The two signs for a large and a small nest below them begin the game, and the
-# arrow beside them goes back.
+# with a word below it, over the picture of the nest. The arrow to the right below them leads on, to the ants and then to the nests (StartPicture), and the
+# one to the left goes back.
 #
 # What was chosen last is lit when the page opens again, also the next day.
 class_name ChoicePage
 extends Control
 
 signal goes_back
-signal begins_anew(is_small: bool, whats_in: Choice)
+signal goes_further(whats_in: Choice)
 
 # Where this device remembers what was chosen last.
 const PATH := "user://choice.save"
@@ -30,8 +30,7 @@ const LOWEST_SCALE := 0.8
 const LOWEST_GAP := 64.0
 const LOWEST_FROM_GROUPS := 32.0
 
-# Set by the owner before this enters the tree: whether there is a colony that would be lost, and the colours for the signs.
-var has_colony := false
+# Set by the owner before this enters the tree: the colours for the signs.
 var soil_colour := Color.BLACK
 var air_colour := Color.WHITE
 var sky_colour := Color.WHITE
@@ -47,7 +46,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	get_tree().quit_on_go_back = false  # On a phone that leads to the start picture from here, not out of the game.
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_choice.left_out.assign(_remembered())
 	for group: Array in GROUPS:
@@ -61,7 +59,7 @@ func _ready() -> void:
 			one.tapped.connect(_turn.bind(of))
 			add_child(one)
 			_signs.append(one)
-	for kind: StartSign.Kind in [StartSign.Kind.GO_BACK, StartSign.Kind.LARGE_NEST, StartSign.Kind.SMALL_NEST]:
+	for kind: StartSign.Kind in [StartSign.Kind.GO_BACK, StartSign.Kind.FURTHER]:
 		var one := StartSign.new()
 		one.kind = kind
 		one.soil_colour = soil_colour
@@ -71,21 +69,11 @@ func _ready() -> void:
 		if kind == StartSign.Kind.GO_BACK:
 			one.chosen.connect(func() -> void: goes_back.emit())
 		else:
-			one.has_to_be_held = has_colony
-			one.chosen.connect(func() -> void: begins_anew.emit(kind == StartSign.Kind.SMALL_NEST, _choice))
+			one.chosen.connect(func() -> void: goes_further.emit(_choice))
 		add_child(one)
 		_lowest.append(one)
 	resized.connect(_lay_out)
 	_lay_out()
-
-
-func _exit_tree() -> void:
-	get_tree().quit_on_go_back = true
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		goes_back.emit()
 
 
 # What is in the game now, for the checks.

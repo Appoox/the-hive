@@ -11,7 +11,7 @@ func _init() -> void:
 			"after": after = int(v)
 			"shows": shows = int(v)
 			_: tuning[key.get_slice(".", 0)][key.get_slice(".", 1)] = float(v)
-	var world := World.from_dict(NestPlan.draw_up(int(tuning["sim"]["default_seed"]), false, tuning["nest_plan"]), tuning); var kin := Kin.of(world, tuning)
+	var world := World.from_dict(NestPlan.draw_up(int(tuning["sim"]["default_seed"]), false, tuning["nest_plan"], true), tuning); var kin := Kin.of(world, tuning)
 	var founder := Founder.new(kin); founder.eggs = eggs; Founder.at_edge(kin); world.swarming().bird_in = 1e9
 	var i := 0; var line := ""
 	while i < 20 * 400 and founder.go_on():

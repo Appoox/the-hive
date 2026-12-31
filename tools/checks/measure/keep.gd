@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var a := {"seed": 5.0, "minutes": 14.0, "second": 0.0}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = float(s.get_slice("=", 1))
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json")); tuning["sim"]["default_seed"] = int(a["seed"])
-	var nest_map := NestPlan.draw_up(int(a["seed"]), false, tuning["nest_plan"]); var family: GDScript = load("res://sim/kin.gd")
+	var nest_map := NestPlan.draw_up(int(a["seed"]), false, tuning["nest_plan"], true); var family: GDScript = load("res://sim/kin.gd")
 	# Since 0.11.4 a game begins with rivals. Older versions do not know of that.
 	var has_rivals: bool = family.get_script_method_list().any(func(method: Dictionary) -> bool: return method["name"] == "begin")
 	var kin: Kin = family.call("begin", nest_map, tuning) if has_rivals else Kin.of(World.from_dict(nest_map, tuning), tuning)

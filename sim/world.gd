@@ -1513,7 +1513,7 @@ func take_stranger_id() -> int:
 # The player goes on here as whoever is nearest to the entrance.
 func take_anybody() -> void:
 	var entrance := nest.entrances[0]
-	for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.SOLDIER]:
+	for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER]:
 		var next := SpatialIndex.nearest(nest.ants, caste, Vector2(entrance.x, 0.0))
 		if next == null:
 			next = SpatialIndex.nearest(surface.ants, caste, entrance.place)
@@ -1635,6 +1635,8 @@ func _possess_another(dead: Ant) -> void:
 	if next == null:
 		# There are only soldiers left.
 		next = SpatialIndex.nearest(living_ants(), Ant.Caste.SOLDIER, dead.position)
+	if next == null:
+		next = SpatialIndex.nearest(living_ants(), Ant.Caste.GARDENER, dead.position)
 	possessed_id = next.id if next != null else -1
 
 

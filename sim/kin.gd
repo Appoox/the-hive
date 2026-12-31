@@ -143,6 +143,11 @@ static func _with_seed_of(one: World, tuning: Dictionary) -> Dictionary:
 	return own
 
 
+# Whether this began with a young queen alone (begin_alone), and she has died before there was a colony. Then there is nothing left to go on with.
+func is_lost() -> bool:
+	return worlds[0].founding != null and worlds[0].find_ant(worlds[0].founding.queen_id) == null
+
+
 # The one where the player is.
 func world() -> World:
 	return rivals.world if is_abroad() else worlds[here]

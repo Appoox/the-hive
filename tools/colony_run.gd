@@ -12,6 +12,7 @@
 #   famine=N           from minute N on, no food grows back outside
 #   own_nests=0        all of them in the hand-made nest, instead of each in one of its own
 #   small=1            each begins with a small nest
+#   ants=0|1|2         some who do both, harvesters, or leaf-cutters (Choice.Ants)
 #   section.key=value  another number for this run only, for anything in tuning.json
 extends SceneTree
 
@@ -23,7 +24,7 @@ const ROWS := 12
 # The options and what they are when not given. The last two are for the processes
 # this one starts: which part of the colonies to play, out of how many. Given only
 # part=0, this one plays them all itself, slowly, and shows any error they run into.
-var _options := {"colonies": 12, "minutes": 60, "famine": -1, "own_nests": 1, "small": 0, "part": -1, "parts": 1}
+var _options := {"colonies": 12, "minutes": 60, "famine": -1, "own_nests": 1, "small": 0, "ants": 0, "part": -1, "parts": 1}
 var _nest_map: Dictionary
 var _tuning: Dictionary
 var _minutes_per_row: int
@@ -111,9 +112,10 @@ func _play(number: int) -> Dictionary:
 	var tuning := _tuning.duplicate(true)
 	tuning["sim"]["default_seed"] = int(tuning["sim"]["default_seed"]) + number
 	var nest_map := _nest_map
+	var whats_in := Choice.with(_options["ants"] as Choice.Ants)
 	if _options["own_nests"] > 0 or _options["small"] > 0:
-		nest_map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), _options["small"] > 0, tuning["nest_plan"])
-	var world := World.from_dict(nest_map, tuning)
+		nest_map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), _options["small"] > 0, tuning["nest_plan"], whats_in.has_garden())
+	var world := World.from_dict(nest_map, tuning, whats_in)
 	var nobody_steers := TickInput.away()
 	var events: Array[SimEvent] = []
 	var rows := [_standing(world, events)]

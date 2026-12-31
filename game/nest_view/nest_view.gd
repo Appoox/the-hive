@@ -190,6 +190,8 @@ const KEEPS_EVERY := 60.0
 # The mist at the edge of the land, for a young queen who flies over it, and how long it takes to clear once she is through, in seconds.
 @export var mist_colour := Color(0.93, 0.95, 0.96)
 @export_range(0.0, 3.0) var mist_clears_in := 0.9
+# How long one sees what has become of a queen alone who has died, before the next one is in the air, in seconds.
+@export_range(0.0, 10.0) var tries_again_after := 2.5
 # The debug tools (DESIGN.md §12): on by default until ship. Off, the game runs
 # on tuning.json alone. On, they are still hidden until the numbers at the top have been
 # held for a while (ColonyNumbers).
@@ -304,6 +306,8 @@ var _fade: ColorRect
 # The mist right around her, and how much of what she has just come through is still left, from 1 to 0.
 var _haze: ColorRect
 var _haze_left := 0.0
+# How long a queen alone has been dead, in seconds.
+var _lost_for := 0.0
 var _mist_renderer: MistRenderer
 # How high the player's ant is in the air, as it was shown last, in tiles.
 var _altitude := 0.0
@@ -361,6 +365,8 @@ func _open() -> void:
 	_start_picture.soil_colour = soil_colour
 	_start_picture.air_colour = open_colour
 	_start_picture.sky_colour = sky_colour
+	_start_picture.ant_colour = ant_colour
+	_start_picture.cutter_colour = cutter_colour
 	_start_picture.signs.larva_colour = larva_colour
 	_start_picture.signs.meat_colour = meat_colour
 	_start_picture.signs.worm_colour = worm_colour
@@ -395,9 +401,19 @@ func _look_after_colony() -> void:
 	_again_button.visible = _driver.home.colony.is_queen_dead and not is_founding
 	# Nobody would hear a young queen who raises the alarm, nor an ant that is alone in the nest of others.
 	var ant := _driver.possessed_ant()
-	_alarm_button.visible = ant == null or (ant.caste != Ant.Caste.WINGED and not ant.is_abroad)
+	_alarm_button.visible = not is_founding and (ant == null or (ant.caste != Ant.Caste.WINGED and not ant.is_abroad))
 	if not is_founding and _driver.home.colony.is_dead and _driver.kin.home() == _driver.home and _end_picture == null:
 		_end()
+	if _driver.kin.is_lost():
+		_lost_for += _driver.world.tick_seconds
+		if _lost_for >= tries_again_after:
+			_try_again.call_deferred()  # The driver is one of the things to go.
+
+
+# A game that began with a queen alone (DESIGN.md §15.12), and she is dead. Of a thousand young queens only a few ever have a nest, so the next one is in the air at once, over another land.
+func _try_again() -> void:
+	var whats_in := _driver.home.choice
+	_begin_alone(_load_json(TUNING_PATH), _new_seed(), whats_in)
 
 
 # The first worker of a young queen is there, and it is as if some days had gone by: her chamber looks different, there is food in it, and the numbers at
@@ -488,25 +504,43 @@ func _nest_extent() -> Rect2:
 
 
 # Begins another colony in place of the old one.
-func _begin_anew(is_small: bool, whats_in: Choice = null) -> void:
+func _begin_anew(start: StartPicture.Start, whats_in: Choice = null) -> void:
+	var is_small := start == StartPicture.Start.SMALL_NEST
 	_is_small = is_small
 	var tuning := _load_json(TUNING_PATH)
 	# The nest that is behind the signs is the one that you get, unless somebody lives there.
 	var world_seed := _new_seed() if _start_picture == null or _start_picture.has_colony else _driver.home.world_seed
+	if start == StartPicture.Start.ALONE:
+		_begin_alone(tuning, world_seed, whats_in)
+		return
 	if is_small:
 		for section: String in tuning["small_start"]:
 			if tuning["small_start"][section] is Dictionary:
 				tuning[section].merge(tuning["small_start"][section], true)
 	_clear()
-	_start(tuning, _new_nest(tuning, world_seed, is_small), null, whats_in)
+	_start(tuning, _new_nest(tuning, world_seed, is_small, whats_in), null, whats_in)
 	_fade.color.a = 1.0
 	_keep()
 
 
-# The map of a nest that nobody has lived in yet (NestPlan), for a colony with this seed.
-func _new_nest(tuning: Dictionary, world_seed: int, is_small := false) -> Dictionary:
+# With a young queen who comes flying over land where nobody lives yet (Kin.begin_alone).
+func _begin_alone(tuning: Dictionary, world_seed: int, whats_in: Choice) -> void:
 	tuning["sim"]["default_seed"] = world_seed
-	return NestPlan.draw_up(world_seed, is_small, tuning["nest_plan"])
+	var kin := Kin.begin_alone(tuning, whats_in)
+	if kin == null:
+		return  # It has been reported.
+	_clear()
+	_start(tuning, {}, kin)
+	_fade.color.a = 1.0
+	_haze_left = 1.0
+	_fly_along(0.0)
+	_keep()
+
+
+# The map of a nest that nobody has lived in yet (NestPlan), for a colony with this seed.
+func _new_nest(tuning: Dictionary, world_seed: int, is_small := false, whats_in: Choice = null) -> Dictionary:
+	tuning["sim"]["default_seed"] = world_seed
+	return NestPlan.draw_up(world_seed, is_small, tuning["nest_plan"], (whats_in if whats_in != null else Choice.new()).has_garden())
 
 
 # Every colony is another one. The Colony panel says which seed it has.
@@ -520,7 +554,7 @@ func _keep() -> void:
 	_until_keep = KEEPS_EVERY
 	if begins_at_once or _start_picture != null or not is_instance_valid(_driver) or _driver.world == null:
 		return
-	if _driver.home.colony.is_dead:
+	if _driver.home.colony.is_dead or _driver.kin.is_lost():
 		ColonyFile.erase()
 	else:
 		ColonyFile.write(_driver.kin)
@@ -552,9 +586,9 @@ func _toggle_tools() -> void:
 # same again. For the debug tools.
 func _restart() -> void:
 	var tuning := _load_json(TUNING_PATH)
-	var nest_map := _new_nest(tuning, _driver.home.world_seed + 1) if not begins_at_once else _load_json(MAP_PATH)
-	tuning["sim"]["default_seed"] = _driver.home.world_seed + 1
 	var whats_in := _driver.home.choice
+	var nest_map := _new_nest(tuning, _driver.home.world_seed + 1, false, whats_in) if not begins_at_once else _load_json(MAP_PATH)
+	tuning["sim"]["default_seed"] = _driver.home.world_seed + 1
 	_clear()
 	_start(tuning, nest_map, null, whats_in)
 
@@ -599,6 +633,7 @@ func _clear() -> void:
 	_book_button = null
 	_book_view = null
 	_new_page = null
+	_lost_for = 0.0
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()

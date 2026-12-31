@@ -237,7 +237,7 @@ func want_of(theirs: World) -> Want:
 	var ants := theirs.living_ants().size()
 	if grudge >= GRUDGE:
 		return Want.REVENGE
-	if theirs.colony.crumbs_stored() < ants * food_low:
+	if not theirs.nest.lives_on_fungus and theirs.colony.crumbs_stored() < ants * food_low:
 		return Want.FOOD
 	return Want.BROOD if theirs.colony.larvae.size() < ants * brood_low else Want.NOTHING
 
@@ -466,7 +466,7 @@ func _march(scout: Ant, yours: World, theirs: World, dt: float) -> void:
 		_were = theirs.living_ants().size()
 		_at_brood = 0.0
 		_at_queen = 0.0
-		_at_store = 0.0
+		_at_store = 0.0 if _has_use_for_food(yours, theirs) else AT_STORE
 		_queen_at = Vector2.INF
 		_enter(Stage.RAIDS)
 		return
@@ -497,7 +497,7 @@ func _raid(scout: Ant, yours: World, theirs: World, dt: float) -> void:
 	var nest := yours.nest
 	var is_for_food := want == Want.FOOD and _at_store < AT_STORE
 	var is_at_end := _at_brood >= AT_BROOD and _at_queen >= bites_queen_for and _at_store >= AT_STORE
-	leading.takes_food = is_for_food or (_at_brood >= AT_BROOD and _at_queen >= bites_queen_for)
+	leading.takes_food = (is_for_food or (_at_brood >= AT_BROOD and _at_queen >= bites_queen_for)) and _has_use_for_food(yours, theirs)
 	if is_at_end or _for > stays_for or leading.row.size() < _set_out * TOO_FEW * 0.5 or _were - theirs.living_ants().size() >= maxf(_set_out * gives_up_at, 2.0) or _stuck_for > PATIENCE:
 		_leave(scout, yours, theirs, dt)
 		return
@@ -528,6 +528,11 @@ func _raid(scout: Ant, yours: World, theirs: World, dt: float) -> void:
 		_at_brood += dt if is_any_left else dt * 5.0
 	else:
 		_at_queen += dt
+
+
+# Leaf-cutters have no use for what is in your stores, and nobody takes anything out of your garden: only mould can do harm there (Garden).
+static func _has_use_for_food(yours: World, theirs: World) -> bool:
+	return not yours.nest.lives_on_fungus and not theirs.nest.lives_on_fungus
 
 
 # Out by the nearest hole. The others get out by themselves, each with what it has.

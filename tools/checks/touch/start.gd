@@ -14,7 +14,9 @@ func shot(name: String) -> void: if out != "": await frames(3); root.get_texture
 func launch() -> void:
 	if view != null: root.remove_child(view); view.queue_free(); await frames(2)
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(40)
-func at(kind: StartSign.Kind) -> Vector2: return view._start_picture._signs[kind].position + Vector2.ONE * StartSign.SIZE / 2.0
+func at(kind: StartSign.Kind) -> Vector2: return view._start_picture.sign_of(kind).get_global_rect().get_center()
+# From the first picture over the ants to the one with the nests.
+func to_nests(ants := Choice.Ants.BOTH) -> void: await hold(at(StartSign.Kind.NEW), 5); await frames(3); await hold(view._start_picture.ants_sign(ants).get_global_rect().get_center(), 5); await frames(3)
 # In the middle of a chamber, just above its floor. Every game has a nest of its own.
 func floor_of(i: int) -> Vector2: var chamber: Digging.Chamber = view._driver.world.nest.layout.chambers[i]; return Vector2((view._driver.world.nest.layout.shaft_x(chamber.floor_y) + chamber.far_end) / 2.0, chamber.floor_y - 0.3)
 func _initialize() -> void: run()
@@ -31,9 +33,12 @@ func run() -> void:
 	await hold(at(StartSign.Kind.GO_ON), 5); ok(view._start_picture != null, "there is nothing to go on with")
 	await hold(Vector2(300, 900), 5); ok(view._driver.input.move == Vector2.ZERO and view._start_picture != null, "a touch beside the signs does nothing")
 	var shown: PackedByteArray = world.nest.terrain.materials_snapshot()
+	var p: StartPicture = view._start_picture; ok(quit_on_go_back, "from the first picture the phone's own way back ends the game"); await hold(at(StartSign.Kind.NEW), 5); await frames(40); ok(p.page() == StartPicture.Page.ANTS and p.ants_sign(Choice.Ants.LEAF_CUTTERS) != null, "a tap on the new colony shows three kinds of ants"); await shot("start_ants")
+	var area := TouchControl.safe_area(root); ok(p._signs.all(func(one): return area.encloses(one.get_global_rect())), "all of them on the screen"); ok(not quit_on_go_back, "from here the way back does not end the game"); root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); await frames(4); ok(p.page() == StartPicture.Page.FIRST and quit_on_go_back, "but leads to the first picture")
+	await to_nests(Choice.Ants.LEAF_CUTTERS); ok(p.page() == StartPicture.Page.NESTS and p.sign_of(StartSign.Kind.ALONE) != null, "after the ants come the ways to begin"); await frames(30); await shot("start_nests"); ok(p._signs.all(func(one): return area.encloses(one.get_global_rect().grow_individual(0.0, 0.0, 0.0, 60.0))), "with room for their words"); await hold(at(StartSign.Kind.GO_BACK), 5); await frames(3); ok(p.page() == StartPicture.Page.ANTS, "the arrow goes one step back"); await hold(p.ants_sign(Choice.Ants.BOTH).get_global_rect().get_center(), 5); await frames(3)
 	await hold(at(StartSign.Kind.LARGE_NEST), 5); await frames(10); world = view._driver.world
-	ok(view._start_picture == null and world.living_ants().size() == 10 and world.nest.layout.chambers.size() == 3, "a tap on the large nest begins a colony with 10 ants and 3 chambers", world.living_ants().size())
-	ok(world.chronicle.first_ground == shown, "in the nest that was behind the signs")
+	ok(view._start_picture == null and world.living_ants().size() == 10 and world.nest.layout.chambers.size() == 4, "a tap on the large nest begins a colony with 10 ants and 3 chambers, and one for the garden", world.living_ants().size())
+	ok(world.chronicle.first_ground == shown, "in the nest that was behind the signs"); ok(world.garden().is_on and world.nest.plots.size() == 1 and not world.nest.lives_on_fungus and world.choice.ants == Choice.Ants.BOTH, "with a garden, and with the ants that were chosen last", world.choice.ants)
 	ok(FileAccess.file_exists(ColonyFile.PATH), "which is kept at once")
 	ok(view._hud.visible and view._driver.speed == 1 and view._thumb_input.is_steering, "and the game is on")
 	print("--- the tools")
@@ -58,9 +63,9 @@ func run() -> void:
 	view._driver.speed = 60; await frames(120); view._driver.speed = 1; ok(world.living_ants().size() >= 3, "and lives", world.living_ants().size())
 	print("--- another colony")
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); await launch(); world = view._driver.world
-	await hold(at(StartSign.Kind.SMALL_NEST), 6); ok(view._start_picture != null and view._driver.world == world and view._start_picture._signs[2]._share > 0.05, "a tap is not enough to give up a colony that lives")
+	await to_nests(); await hold(at(StartSign.Kind.SMALL_NEST), 6); ok(view._start_picture != null and view._driver.world == world and view._start_picture.sign_of(StartSign.Kind.SMALL_NEST)._share > 0.05, "a tap is not enough to give up a colony that lives")
 	await frames(40); touch(true, at(StartSign.Kind.SMALL_NEST)); await frames(40); await shot("start_held"); await frames(50); touch(false, Vector2(1200, 500)); await frames(10); world = view._driver.world
-	ok(view._start_picture == null and world.living_ants().size() == 6 and world.colony.larvae.size() == 2 and world.nest.layout.chambers.size() == 1, "held, the sign for a small nest begins one with 6 ants, 2 larvae and 1 chamber", [world.living_ants().size(), world.colony.larvae.size()])
+	ok(view._start_picture == null and world.living_ants().size() == 6 and world.colony.larvae.size() == 2 and world.nest.layout.chambers.size() == 2, "held, the sign for a small nest begins one with 6 ants, 2 larvae and 1 chamber, and one for the garden", [world.living_ants().size(), world.colony.larvae.size()])
 	ok(world.nest.terrain.materials_snapshot() != shown and world.world_seed != seed_before, "in a nest of its own")
 	ok(world.living_ants().filter(func(a): return a.caste == Ant.Caste.SOLDIER).size() == 2, "two of them soldiers")
 	view._fade.color.a = 0.0; await frames(3); await shot("start_small_nest")

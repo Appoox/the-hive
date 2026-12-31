@@ -15,7 +15,7 @@ func _initialize() -> void:
 		for a in OS.get_cmdline_user_args(): if "." in a.get_slice("=", 0): tuning[a.get_slice("=", 0).get_slice(".", 0)][a.get_slice("=", 0).get_slice(".", 1)] = float(a.get_slice("=", 1))
 		for section in ["waste", "paving", "roof", "resin", "aphids", "litter"]: tuning.erase(section)
 		tuning["worm"]["first_arrival"] = 1e9; tuning["thieves"]["first_arrival"] = 1e9; tuning["foraging"]["scout_chance"] = 0.0; tuning["weather"]["first_rain"] = 1e9; tuning["nestwork"]["dig_chance"] = 0.0; tuning["raiding"]["fills_chance"] = 0.0; tuning["raiding"]["from_day"] = 0; tuning["sim"]["default_seed"] = 100 + time
-		kin = Kin.begin(NestPlan.draw_up(100 + time, false, tuning["nest_plan"]), tuning); yours = kin.worlds[0]; theirs = kin.rivals.world; r = kin.rivals.raiding
+		kin = Kin.begin(NestPlan.draw_up(100 + time, false, tuning["nest_plan"], true), tuning); yours = kin.worlds[0]; theirs = kin.rivals.world; r = kin.rivals.raiding
 		for w: World in [yours, theirs]: w.surface.entrances[0].roof.clear(); w.surface.entrances[0].lid = 0.0; w.colony.food = 400.0
 		for i in range(4): yours.colony.add_larva()
 		for i in range(2): kin.tick(TickInput.away())

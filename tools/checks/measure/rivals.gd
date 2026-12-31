@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var a := {"seed": 3.0, "minutes": 40.0}; for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = float(s.get_slice("=", 1))
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json")); tuning["sim"]["default_seed"] = int(a["seed"])
 	for s in OS.get_cmdline_user_args(): if "." in s.get_slice("=", 0): tuning[s.get_slice("=", 0).get_slice(".", 0)][s.get_slice("=", 0).get_slice(".", 1)] = float(s.get_slice("=", 1))
-	var kin := Kin.begin(NestPlan.draw_up(int(a["seed"]), false, tuning["nest_plan"]), tuning); var out := ""; var was := 0; var r := kin.rivals.raiding; var one := kin.worlds[0]; var began := 0; var larvae := 0; var food := 0.0; var taken := 0; var lost := [0, 0]; var filled := false; var raid_yours := 0; var raid_theirs := 0
+	var kin := Kin.begin(NestPlan.draw_up(int(a["seed"]), false, tuning["nest_plan"], true), tuning); var out := ""; var was := 0; var r := kin.rivals.raiding; var one := kin.worlds[0]; var began := 0; var larvae := 0; var food := 0.0; var taken := 0; var lost := [0, 0]; var filled := false; var raid_yours := 0; var raid_theirs := 0
 	for i in range(int(a["minutes"] * 1200)):
 		kin.tick(TickInput.away()); r = kin.rivals.raiding; var two := kin.rivals.world
 		if r.stage != was:

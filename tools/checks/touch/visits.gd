@@ -45,7 +45,7 @@ func run() -> void:
 	touch(true, button(), 1); await frames(4); touch(false, button(), 1); await frames(8); ok(ant.carried == Ant.Carried.LARVA, "and it has it", says()); var mine := world.colony.larvae.size(); await shot("theft")
 	print("--- the app is left in there, and opened again"); ColonyFile.write(view._driver.kin); root.remove_child(view); view.queue_free(); await frames(2)
 	view = load("res://game/nest_view/nest_view.tscn").instantiate(); root.add_child(view); await frames(40); ok(view._nest_of == view._driver.home and view.terrain == view._driver.home.nest.terrain, "the picture behind the signs is one of your own nest"); await shot("left")
-	var go_on: Vector2 = view._start_picture._signs[StartSign.Kind.GO_ON].position + Vector2.ONE * StartSign.SIZE / 2.0; touch(true, go_on); await frames(5); touch(false, go_on); await frames(20); view._fade.color.a = 0.0; ColonyFile.erase()
+	var go_on: Vector2 = view._start_picture.sign_of(StartSign.Kind.GO_ON).get_global_rect().get_center(); touch(true, go_on); await frames(5); touch(false, go_on); await frames(20); view._fade.color.a = 0.0; ColonyFile.erase()
 	world = view._driver.home; theirs = view._driver.rivals().world; hole = theirs.surface.entrances[0]; ant = (world.abroad + world.living_ants())[0]
 	ok(ant.id == world.possessed_id and ant.carried == Ant.Carried.LARVA and view._driver.world == theirs and view._nest_of == theirs and not view._alarm_button.visible, "and then one is in theirs again, with the larva"); await shot("back")
 	print("--- caught"); var other := one_of_theirs(ant.position + Vector2(-1.3, 0.0)); var n := 0
