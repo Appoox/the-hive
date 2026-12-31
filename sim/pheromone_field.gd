@@ -12,8 +12,8 @@ extends RefCounted
 
 enum Kind { FORAGE, ALARM_OUTSIDE, ALARM_IN_NEST, WORM_OUTSIDE, WORM_IN_NEST, FORAGE_IN_NEST }
 
-# What WorldState leaves out: that is the terrain's own (spread_in).
-const NOT_KEPT: Array[String] = ["_open_tiles"]
+# What WorldState leaves out: that is the terrain's own (spread_in), and where there is any scent is found out again.
+const NOT_KEPT: Array[String] = ["_open_tiles", "_first", "_last", "_above_first", "_above_last"]
 # The keys this class reads from the "pheromone" section of data/tuning.json: those
 # that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["forage_half_life", "forage_half_life_in_nest", "alarm_half_life", "worm_half_life"]
@@ -60,6 +60,13 @@ var _next_row := 0
 var _row_above := PackedFloat32Array()
 # Whether this round has come across any scent so far.
 var _found_any := false
+# In which tiles of each row there is any scent, from the first to the last. Nobody has to look at the others: most of
+# the ground has none. Where a row has none at all the first is `width` and the last -1.
+var _first := PackedInt32Array()
+var _last := PackedInt32Array()
+# The same for the row above the next one, as it was before its turn.
+var _above_first := 0
+var _above_last := -1
 
 
 # Builds an empty field from the "pheromone" tuning section. Returns null after
@@ -115,13 +122,18 @@ func lay(place: Vector2, amount: float) -> void:
 		return
 	is_empty = false
 	_found_any = true
+	_note(own)
 	var corner := (place - Vector2(0.5, 0.5)).floor()
 	var part := place - Vector2(0.5, 0.5) - corner
 	for i in range(4):
 		var weight := (part.x if i % 2 == 1 else 1.0 - part.x) * (part.y if i >= 2 else 1.0 - part.y)
 		var tile := _index(int(corner.x) + i % 2, int(corner.y) + floori(i / 2.0))
 		# What would go into the ground stays where the ant is.
-		_values[tile if _is_open(tile) else own] += amount * weight
+		if not _is_open(tile):
+			tile = own
+		elif tile != own:
+			_note(tile)
+		_values[tile] += amount * weight
 
 
 # How strong the scent is at a place, in tiles: between the middles of tiles it
@@ -171,7 +183,10 @@ func share_with(other: PheromoneField, here: Vector2, there: Vector2, share: flo
 		var over := (_values[own] - other._values[tile]) * share * 0.5
 		_values[own] -= over
 		other._values[tile] += over
-		is_any = is_any or over != 0.0
+		if over != 0.0:
+			is_any = true
+			_note(own)
+			other._note(tile)
 	if not is_any:
 		return
 	for field: PheromoneField in [self, other]:
@@ -210,35 +225,111 @@ func snapshot() -> PackedFloat32Array:
 # This is done in place: the rows above have had their turn already, so of the last
 # one the values from before are kept.
 func _update_row(y: int) -> void:
+	if _first.size() != height:
+		_look_where_it_is()
+	# Only where there is any in this row or in those beside it, and one tile further.
+	var from := _first[y]
+	var to := _last[y]
+	if y > 0:
+		from = mini(from, _above_first)
+		to = maxi(to, _above_last)
+	if y < height - 1:
+		from = mini(from, _first[y + 1])
+		to = maxi(to, _last[y + 1])
+	_above_first = _first[y]
+	_above_last = _last[y]
 	var start := y * width
 	var here := _values.slice(start, start + width)
+	if to < 0:
+		_row_above = here
+		return
+	from = maxi(from - 1, 0)
+	to = mini(to + 1, width - 1)
 	var above := _row_above if y > 0 else here
 	var below := _values.slice(start + width, start + 2 * width) if y < height - 1 else here
+	# All of it is in local variables, because there are thousands of tiles: that is quicker. The array is the same one, not a copy.
+	var values := _values
 	var kept := _kept * rained_on
-	for x in range(width):
-		var value := here[x]
-		if _open_tiles.is_empty():
-			var left := here[x - 1] if x > 0 else value
-			var right := here[x + 1] if x < width - 1 else value
-			value += _share * (left + right + above[x] + below[x] - 4.0 * value)
-		elif _open_tiles[start + x] == 1:
-			var gained := 0.0
-			if x > 0 and _open_tiles[start + x - 1] == 1:
-				gained += here[x - 1] - value
-			if x < width - 1 and _open_tiles[start + x + 1] == 1:
-				gained += here[x + 1] - value
-			if y > 0 and _open_tiles[start + x - width] == 1:
-				gained += above[x] - value
-			if y < height - 1 and _open_tiles[start + x + width] == 1:
-				gained += below[x] - value
-			value += _share * gained
-		value *= kept
-		if value >= FAINTEST:
-			_found_any = true
-			_values[start + x] = value
-		else:
-			_values[start + x] = 0.0
+	var share := _share
+	var first := width
+	var last := -1
+	if _open_tiles.is_empty():
+		var left := here[from - 1] if from > 0 else here[from]
+		for x in range(from, to + 1):
+			var was := here[x]
+			var right := here[x + 1] if x < width - 1 else was
+			var value := (was + share * (left + right + above[x] + below[x] - 4.0 * was)) * kept
+			left = was
+			if value >= FAINTEST:
+				values[start + x] = value
+				if last < 0:
+					first = x
+				last = x
+			elif was != 0.0:
+				values[start + x] = 0.0
+	else:
+		var open := _open_tiles
+		for x in range(from, to + 1):
+			var value := here[x]
+			if open[start + x] == 1:
+				var gained := 0.0
+				if x > 0 and open[start + x - 1] == 1:
+					gained += here[x - 1] - value
+				if x < width - 1 and open[start + x + 1] == 1:
+					gained += here[x + 1] - value
+				if y > 0 and open[start + x - width] == 1:
+					gained += above[x] - value
+				if y < height - 1 and open[start + x + width] == 1:
+					gained += below[x] - value
+				value += share * gained
+			elif value == 0.0:
+				continue  # That is ground.
+			value *= kept
+			if value >= FAINTEST:
+				values[start + x] = value
+				if last < 0:
+					first = x
+				last = x
+			else:
+				values[start + x] = 0.0
+	_found_any = _found_any or last >= 0
+	_first[y] = first
+	_last[y] = last
 	_row_above = here
+
+
+# There is scent on this tile from now on.
+func _note(tile: int) -> void:
+	if _first.size() != height:
+		return  # It is found out soon.
+	var y := floori(float(tile) / width)
+	var x := tile - y * width
+	if x < _first[y]:
+		_first[y] = x
+	if x > _last[y]:
+		_last[y] = x
+
+
+# Goes through everything once, for a field that is new or has been taken up again.
+func _look_where_it_is() -> void:
+	_first.resize(height)
+	_last.resize(height)
+	for y in range(height):
+		var ends := _ends(_values.slice(y * width, (y + 1) * width))
+		_first[y] = ends.x
+		_last[y] = ends.y
+	var above := _ends(_row_above)
+	_above_first = above.x
+	_above_last = above.y
+
+
+# The first tile of a row that has any scent, and the last.
+func _ends(row: PackedFloat32Array) -> Vector2i:
+	var ends := Vector2i(width, -1)
+	for x in range(row.size()):
+		if row[x] != 0.0:
+			ends = Vector2i(mini(ends.x, x), x)
+	return ends
 
 
 # The index of the tile a place is in, or -1 if it is off the map or in the ground.

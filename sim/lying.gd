@@ -6,6 +6,9 @@
 class_name Lying
 extends RefCounted
 
+# What WorldState leaves out: it is laid out again as it is asked for.
+const NOT_KEPT: Array[String] = ["where_crumbs_lie"]
+
 var crumbs := PackedVector2Array()
 var kinds := PackedByteArray()
 var ages := PackedFloat32Array()
@@ -15,3 +18,5 @@ var remains: Array[Remains] = []
 var pebbles: Array[Vector2] = []
 var pebble_changes := 0
 var lumps: Array[Vector2] = []
+# Finds the crumbs that lie near a place. There can be hundreds of them outside.
+var where_crumbs_lie := SpatialIndex.new()

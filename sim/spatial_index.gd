@@ -8,7 +8,9 @@
 # saves.
 #
 # For what stands still, such as plants, there is such a grid (`over`). There can be many hundreds of
-# them, and each looks at its neighbours every second.
+# them, and each looks at its neighbours every second. There is another for small things that lie about
+# (`numbers_near`): seeds that have fallen from the plants, for one. Every ant outside looks for them on
+# every tick, and hardly ever does one more lie there than on the tick before.
 class_name SpatialIndex
 extends RefCounted
 
@@ -53,6 +55,56 @@ func around(place: Vector2, reach: float) -> Array:
 
 func _square(place: Vector2) -> int:
 	return clampi(floori(place.y / _side), 0, _down - 1) * _across + clampi(floori(place.x / _side), 0, _across - 1)
+
+
+# --- What lies about ------------------------------------------------------------------------------
+
+# If there are no more than so many it is quicker to look at every one of them.
+const FEW := 8
+
+# The places that are on the grid, each on the tile that it is on: which is the first on a tile, by its number, or -1,
+# and which comes after each. It is laid out again whenever one of them has changed.
+var _places := PackedVector2Array()
+var _first_on := PackedInt32Array()
+var _next_on := PackedInt32Array()
+
+
+# Which of these places are no further than `reach` tiles from a place: their numbers, the lowest first. It is always for
+# the same list of places that a grid is asked.
+func numbers_near(places: PackedVector2Array, place: Vector2, reach: float) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	if places.size() <= FEW:
+		for number in range(places.size()):
+			if places[number].distance_to(place) <= reach:
+				found.append(number)
+		return found
+	if places != _places:
+		_lay_out(places)
+	for y in range(maxi(floori(place.y - reach), 0), mini(floori(place.y + reach), _down - 1) + 1):
+		for x in range(maxi(floori(place.x - reach), 0), mini(floori(place.x + reach), _across - 1) + 1):
+			var number := _first_on[y * _across + x]
+			while number >= 0:
+				if places[number].distance_to(place) <= reach:
+					found.append(number)
+				number = _next_on[number]
+	found.sort()
+	return found
+
+
+func _lay_out(places: PackedVector2Array) -> void:
+	_places = places.duplicate()
+	_across = 1
+	_down = 1
+	for place in places:
+		_across = maxi(_across, floori(place.x) + 1)
+		_down = maxi(_down, floori(place.y) + 1)
+	_first_on.resize(_across * _down)
+	_first_on.fill(-1)
+	_next_on.resize(places.size())
+	for number in range(places.size()):
+		var tile := maxi(floori(places[number].y), 0) * _across + maxi(floori(places[number].x), 0)
+		_next_on[number] = _first_on[tile]
+		_first_on[tile] = number
 
 
 # --- Ants -------------------------------------------------------------------------------------------

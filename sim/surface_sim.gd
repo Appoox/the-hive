@@ -472,11 +472,18 @@ func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 			strongest = insect_smell_at(insect, place)
 			found = insect.position
 	if plants != null and (ant == null or not wants_only_sweet):
-		# So do the seeds that have fallen from them.
-		for i in range(loose_crumbs.size()):
-			if not is_left_alone(i) and food_smell_at(loose_crumbs[i], place) > strongest:
-				strongest = food_smell_at(loose_crumbs[i], place)
-				found = loose_crumbs[i]
+		# So do the seeds that have fallen from them. There can be hundreds, and nearly all are too far away or upwind: those are out at once.
+		var crumbs := lying.crumbs
+		var way := Vector2.from_angle(wind)
+		var near_squared := food_smell_near * food_smell_near
+		for i in range(crumbs.size()):
+			var away := place - crumbs[i]
+			var along := away.dot(way)
+			if (along <= 0.0 or along >= food_smell_reach or absf(away.cross(way)) >= SMELL_HALF_WIDTH + along * food_smell_widening) and away.length_squared() >= near_squared:
+				continue
+			if not is_left_alone(i) and food_smell_at(crumbs[i], place) > strongest:
+				strongest = food_smell_at(crumbs[i], place)
+				found = crumbs[i]
 	return found
 
 
@@ -487,11 +494,12 @@ func is_left_alone(index: int) -> bool:
 
 # The nearest crumb that lies about within `reach` tiles for a worker to take: its place in loose_crumbs, or -1.
 func crumb_for_worker(place: Vector2, reach: float) -> int:
+	var crumbs := lying.crumbs
 	var found := -1
-	for i in range(loose_crumbs.size()):
-		if loose_crumbs[i].distance_to(place) <= reach and not is_left_alone(i):
-			reach = loose_crumbs[i].distance_to(place)
-			found = i
+	for number in lying.where_crumbs_lie.numbers_near(crumbs, place, reach):
+		if crumbs[number].distance_to(place) <= reach and not is_left_alone(number):
+			reach = crumbs[number].distance_to(place)
+			found = number
 	return found
 
 

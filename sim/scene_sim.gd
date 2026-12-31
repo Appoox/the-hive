@@ -149,7 +149,13 @@ func drop_meat(place: Vector2) -> void:
 
 # The nearest crumb that lies about within `reach` tiles: its place in loose_crumbs, or -1.
 func loose_crumb_near(place: Vector2, reach: float) -> int:
-	return _nearest_of(loose_crumbs, place, reach)
+	var crumbs := lying.crumbs
+	var found := -1
+	for number in lying.where_crumbs_lie.numbers_near(crumbs, place, reach):
+		if crumbs[number].distance_to(place) <= reach:
+			reach = crumbs[number].distance_to(place)
+			found = number
+	return found
 
 
 # The same with a piece of meat, in loose_meat.
