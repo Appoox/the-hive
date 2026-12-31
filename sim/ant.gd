@@ -250,6 +250,8 @@ var load_kind := Crumb.Kind.GRASS_SEED
 var loses_after := INF
 # If that is loose dirt: how many cells of ground it was.
 var load_cells := 0
+# How often it has reached for some in vain (Hauling).
+var missed := 0
 # How many of those are clay, and how many it still wants to press into the walls on its way (Clay). How many cells of wall it could coat by
 # now, and how much of a cell of clay it has used for that and not taken off its load yet. And whether the player's ant does so now.
 var load_clay := 0

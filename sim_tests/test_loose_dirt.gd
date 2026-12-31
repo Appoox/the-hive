@@ -196,6 +196,29 @@ func test_dirt_across_from_where_one_stands_can_be_got_at():
 	assert_lt(nest.way_to_spoil.distance_from(across["square"], across["index"]), 0.3)
 
 
+# As it was in a game with a player who did anything at all: the way to the last bits of dirt ended on the wall across from them, a hair's breadth too far away. Two workers reached for them for ever.
+func test_nobody_reaches_for_ever_for_what_is_out_of_reach():
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	var wall := Surface.nearest(nest.terrain, Vector2(29.0, 7.0))
+	world._movement.place(other, nest.terrain, wall["point"])
+	var nose := NestSim.nose_of(other)
+	# So far along the shaft that it is a little out of reach.
+	nest.put_dirt(nose + Vector2(0.4, 1.75), 5)
+	other.state = Ant.State.HAULING_SPOIL
+	other.work_left = 0.0
+	assert_eq(nest.take_dirt(nose, 10, Hauling.GRASP, false).size(), 0)
+	assert_false(world.hauling().gather(other, nest, 0.05).is_empty(), "she reaches further")
+	assert_eq(other.carried, Ant.Carried.SPOIL)
+	# And what is really too far away she leaves alone in the end.
+	other.carried = Ant.Carried.NOTHING
+	nest.put_dirt(nose + Vector2(0.4, 3.4), 5)
+	for i in range(Hauling.TRIES):
+		assert_eq(other.state, Ant.State.HAULING_SPOIL)
+		other.work_left = 0.0
+		assert_true(world.hauling().gather(other, nest, 0.05).is_empty())
+	assert_eq(other.state, Ant.State.IDLE)
+
+
 func test_the_worm_does_not_get_through_either():
 	nest.put_dirt(Vector2(30.7, 11.0), 140)
 	_tick(0.5)

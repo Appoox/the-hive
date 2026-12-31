@@ -19,6 +19,9 @@ const CLEAR_OF_HOLE := 0.5
 const WALL_DEPTH := 0.7
 # An ant gets at loose dirt that is no further from its nose than this, in tiles.
 const GRASP := 1.4
+# The way to it may end on the wall across from it, and then the next bit can be this far away. After so many tries in vain an ant leaves off.
+const GRASP_ACROSS := 2.1
+const TRIES := 4
 # Heaps are measured in handfuls of so many square tiles of ground, however much anybody carries
 # at a time.
 const HANDFUL := 0.2
@@ -126,10 +129,17 @@ func gather(ant: Ant, nest: NestSim, dt: float) -> Dictionary:
 	# What is nearest to it, so that the way gets free from the outside in.
 	var taken := nest.take_dirt(NestSim.nose_of(ant), cells_per_load(nest.terrain), GRASP, false)
 	if taken.is_empty():
-		# Somebody else was quicker.
+		taken = nest.take_dirt(NestSim.nose_of(ant), cells_per_load(nest.terrain), GRASP_ACROSS, false)
+	if taken.is_empty():
+		# Somebody else was quicker. Or she cannot get at it, and then she would stand there until she starves.
 		nest.way_to_spoil = null
 		ant.work_left = spoil_haul_time
+		ant.missed += 1
+		if ant.missed >= TRIES:
+			ant.missed = 0
+			ant.state = Ant.State.IDLE
 		return {}
+	ant.missed = 0
 	ant.carried = Ant.Carried.SPOIL
 	ant.load_cells = taken.size()
 	ant.load_clay = nest.clay_taken
