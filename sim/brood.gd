@@ -263,6 +263,17 @@ func leave_yours(larva: Colony.Larva, world: World) -> void:
 		larva.yours_for = LEFT_ALONE_FOR
 
 
+# The queen has laid here because the player has led her here. In the nursery somebody puts it to bed. Anywhere else it is left where it lies for a while, and once so many lie there that they
+# tip the balance (Hoarding) this is where all of the brood goes.
+func keep_there(larva: Colony.Larva, world: World) -> void:
+	var her := world.nest.queen
+	if not her.is_led() or is_in_nursery(larva.place, world.nest):
+		return
+	leave_yours(larva, world)
+	if larva.yours_for > 0.0 and laid_here(her.walker, world) >= int(world.hoarding().tips_from):
+		found_nursery(her.walker, world)
+
+
 # From now on this is where the brood lies. The workers bring the others.
 func found_nursery(ant: Ant, world: World) -> void:
 	# Without that rule: deeper down the workers know themselves where it is best.

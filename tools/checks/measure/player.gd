@@ -64,9 +64,10 @@ func _init() -> void:
 	var family := Kin.begin(map, tuning, whats_in, small) if not alone else Kin.begin_alone(tuning, whats_in)  # So that it raises a young queen, as in the game.
 	world = family.worlds[0]
 	if alone:
-		var founder: RefCounted = load("res://sim_tests/founder.gd").new(family); founder.eggs = 6; world.swarming().bird_in = 1e9
-		while founder.go_on(): world.swarming().bird_in = 1e9
+		var founder: RefCounted = load("res://sim_tests/founder.gd").new(family); founder.eggs = 10; world.swarming().bird_in = 1e9
+		while world.founding != null and founder.go_on(): world.swarming().bird_in = 1e9
 		if world.founding != null: print("player seed %d: she has died" % world.world_seed); quit(); return
+		world.go_on_as(world.handling().other_to_go_on_as(world.find_ant(world.possessed_id), world))
 	if founds != 0:
 		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
 		var kin := Kin.of(world, tuning)

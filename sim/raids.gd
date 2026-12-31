@@ -736,8 +736,7 @@ func _swallow(world: World) -> void:
 		Worm.Prey.QUEEN:
 			worm.queen_bites += 1
 			if worm.queen_bites >= QUEEN_BITES:
-				world.colony.lose_queen()
-				world.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, world.nest.queen.place)
+				world.lose_queen()
 				worm.eaten = worm.meal
 	if worm.eaten >= worm.meal:
 		worm.state = Worm.State.LEAVING

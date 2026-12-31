@@ -617,6 +617,15 @@ static func worth(snippet: Cutting.Snippet) -> float:
 	return clampf(snippet.reach() / LEAF_LENGTH, WORTH.x, WORTH.y) if snippet != null else 1.0
 
 
+# A queen who is still alone gives it something of her own body, where there is least. It grows on that as on pulp.
+func manure(plot: Plot, amount: float, nest: NestSim) -> void:
+	var tuft := _tuft_at(plot, int(_emptiest(plot).x), nest)
+	if tuft == null:
+		return
+	tuft.pulp += amount
+	_plant_on(tuft, plot)
+
+
 # Somebody chews at it. Returns whether nothing is left of it now but pulp.
 func chew(leaf: Leaf, plot: Plot, by: float) -> bool:
 	leaf.chewed = minf(leaf.chewed + by, 1.0)
@@ -624,13 +633,18 @@ func chew(leaf: Leaf, plot: Plot, by: float) -> bool:
 		return false
 	plot.leaves.erase(leaf)
 	leaf.tuft.pulp += worth(leaf.snippet)
-	if leaf.tuft.fungus < PLANTED:
-		# Real ones plant a little of the fungus on fresh pulp.
-		var richest := _richest(plot)
-		if richest != null and richest != leaf.tuft and richest.fungus > PLANTED * 2.0:
-			richest.fungus -= PLANTED
-			leaf.tuft.fungus += PLANTED
+	_plant_on(leaf.tuft, plot)
 	return true
+
+
+# Real ones plant a little of the fungus on fresh pulp.
+func _plant_on(tuft: Tuft, plot: Plot) -> void:
+	if tuft.fungus >= PLANTED:
+		return
+	var richest := _richest(plot)
+	if richest != null and richest != tuft and richest.fungus > PLANTED * 2.0:
+		richest.fungus -= PLANTED
+		tuft.fungus += PLANTED
 
 
 func leaf_near(nest: NestSim, place: Vector2, reach := REACH) -> Leaf:

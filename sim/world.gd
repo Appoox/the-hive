@@ -89,6 +89,8 @@ var chronicle := Chronicle.new()
 var choice := Choice.new()
 # If a young queen is still to found a nest here: how far she has got. Then there is no colony yet, and no worm and no thieves come. Else null.
 var founding: Founding
+# Once there is one, the rest of the first brood of the queen who has founded it, as long as there is any or she still has something of her own to give. Else null.
+var first_brood: Founding
 
 var _movement: Movement
 var _foraging: Foraging
@@ -168,6 +170,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world.is_guest = host != null
 	if world.is_guest:
 		world._next_ant_id = maxi(first_id, FIRST_OF_GUESTS)
+	var queens_id := world._next_ant_id + Queen.IDS_FROM
 
 	# Each of these reports what is wrong with its own part.
 	var terrain_tuning: Dictionary = tuning.get("terrain", {})
@@ -244,6 +247,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world.nest.queen = Queen.from_dict(tuning.get("queen", {}), _place(nest_map, "queen"), world.nest)
 	if world.nest.queen == null:
 		return null
+	world.nest.queen.ant_id = queens_id
 	world.nest.layout = Digging.layout_of(nest_map)
 	# The one that the map names is the first.
 	if world.nest.open_entrance(_place(nest_map, "entrance").x) == null:
@@ -405,103 +409,55 @@ func break_ground(queen: Ant) -> void:
 	come_in(queen)
 
 
-# The first worker of a young queen comes out of its pupa (Founding), and the player goes on as that one. From now on she is the queen of a nest like any
-# other.
-#
-# It is as if some days had gone by meanwhile. The other pupae have hatched too, the chamber that has been dug for her is wide and level now, and there is a
-# little food in it. Without that such a nest had 11 ants after half an hour, and one that she founds without the player had 39.
-func settle(grown: Colony.Larva) -> void:
-	var founder := find_ant(founding.queen_id)
+# The first worker of a young queen comes out of its pupa (Founding). From now on this is a colony like any other, in just the nest that she has dug, and nothing appears in it out of nowhere.
+# If the player steers her that goes on, and there is somebody else to go on as.
+func begin_colony(grown: Colony.Larva) -> void:
 	var how := founding
 	founding = null
-	var at := nest.floor_below(founder.position + founder.normal * 0.2) if founder.scene_id == nest.id else nest.floor_below(grown.place - Vector2(0.0, 0.2))
-	var ends := _widen_first_chamber(nest.floor_ends(at), at.y, how.settled_width + (how.settled_garden if _garden.is_on else 0.0))
-	scenes[founder.scene_id].ants.erase(founder)
-	surface.strangers.clear()  # They have long gone home.
+	first_brood = how
 	colony.is_queen_dead = false
-	nest.queen.settle_at(Vector2(clampf(at.x, ends.x, ends.y), at.y), nest)
-	nest.queen.reserve = nest.queen.lasts * maxf(how.body_left / how.queen_body, Founding.STARTS_AT_LEAST)
-	nest.queen.eggs = mini(floori(how.body_left / Founding.MEALS_PER_EGG), Queen.MOST_EGGS)
+	var her := nest.queen
+	her.reserve = her.lasts * maxf(how.body_left / how.queen_body, Founding.STARTS_AT_LEAST)
+	her.health = maxf(how.health, 0.1)
+	her.time_left = 0.0
+	# Her chamber is the floor that the brood lies on.
+	var at := nest.floor_below(grown.place - Vector2(0.0, 0.2))
+	var ends := nest.floor_ends(at)
 	nest.layout = _digging.layout_around(nest.terrain, nest.entrances[0].x, ends, at.y)
-	# The store at the end that is further from the shaft, and the brood in between.
-	nest.granary = Vector2(ends.x + 0.7 if nest.layout.chambers[0].side < 0 else ends.y - 0.7, at.y - 0.4)
-	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
-	if _garden.is_on:
-		_settle_garden(ends, at.y, how)
+	# The store is at the end that is further from the shaft, and she has her own place at the other. The brood lies where she has laid it.
+	var far := -1.0 if nest.layout.chambers[0].side < 0 else 1.0
+	nest.granary = Vector2(ends.x + 0.6 if far < 0.0 else ends.y - 0.6, at.y - 0.4)
+	her.home = Vector2(clampf(ends.y - 0.7 if far < 0.0 else ends.x + 0.7, ends.x, ends.y), at.y)
+	var middle := 0.0
+	var laid := colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_at_home())
+	for larva: Colony.Larva in laid:
+		middle += larva.place.x / laid.size()
+	nest.nursery = Vector2(clampf(middle, ends.x + 0.5, ends.y - 0.5), at.y - 0.4)
+	if nest.lives_on_fungus and not nest.plots.is_empty():
+		nest.granary = nest.plots[0].place - Vector2(0.0, 0.4)
 	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
 	nest.larders.clear()
+	nest.share_out(0.0)
 	nest.build_ways(_movement)
+	for i in range(colony.larvae.size()):
+		colony.larvae[i].bed = i  # Nobody has to carry them anywhere.
 	chronicle.first_ground = nest.terrain.materials_snapshot()
 	_raids.comes = choice.has(Choice.Of.WORM)
 	_raids.next_in = how.worm_in
-	nest.plugs.clear()  # They have opened the shaft, too.
-	nest.bites.clear()
-	nest.terrain.hollow_out(Vector2(nest.entrances[0].x, 0.0), Founding.HOLE_RADIUS)
-	possessed_id = -1
-	for larva: Colony.Larva in colony.larvae.duplicate():
-		larva.hunger = 0.0
-		larva.place = nest.floor_below(Vector2(clampf(larva.place.x, ends.x + 0.3, ends.y - 0.3), at.y - 0.3))
-		if larva == grown or colony.stage_of(larva) == Colony.Stage.PUPA:
-			colony.larvae.erase(larva)
-			# Among leaf-cutters some of the first are tiny ones.
-			colony.count_castes(living_ants())
-			var is_tiny := larva != grown and colony.gardener_ratio > 0.0 and colony.gardeners < colony.workers
-			var worker := _add_colony_ant(Ant.Caste.GARDENER if is_tiny else Ant.Caste.WORKER, larva.place)
-			# Those that she has raised alone are smaller than others if they have gone hungry, and live a shorter life.
-			worker.build *= how.build_after(larva.went_without)
-			worker.life *= worker.build
-			report(SimEvent.Type.ANT_BORN, nest.id, worker.position, worker.id)
-			if larva == grown:
-				possessed_id = worker.id
-	# And she has laid again: these are half grown, one a little further than the other.
-	for i in range(how.settled_brood):
-		var larva := colony.add_larva()
-		larva.place = nest.floor_below(Vector2(lerpf(ends.x + 1.5, ends.y - 1.5, (i + 0.5) / how.settled_brood), at.y - 0.3))
-		colony.give_growth(larva, lerpf(0.3, 0.6, i / float(maxi(how.settled_brood - 1, 1))))
-		colony.give_first_meal(larva)
-	_brood.settle(colony, nest)
-	colony.food = how.settled_food * colony.food_per_crumb()
-	colony.meat = how.settled_meat * colony.food_per_crumb() if _foods.is_on else 0.0
-	nest.share_out(colony.food)
-	if _foods.is_on:
-		_foods.larder_of(nest).food = colony.meat
-	var first := find_ant(possessed_id)
 	report(SimEvent.Type.NEST_FOUNDED, surface.id, surface.entrances[0].place)
-	report(SimEvent.Type.POSSESSED_ANT_CHANGED, first.scene_id, first.position, first.id)
+	let_first_hatch(grown, how)
 
 
-# The garden that she has planted has got larger meanwhile. It lies at the end of the floor where the store is not, or if there is none because they live on it, where that would be. The brood
-# makes room for it.
-func _settle_garden(ends: Vector2, floor_y: float, how: Founding) -> void:
-	var side := 1.0 if nest.layout.chambers[0].side < 0 else -1.0
-	if nest.lives_on_fungus:
-		side = -side
-	var place := Vector2(ends.y if side > 0.0 else ends.x, floor_y) - Vector2(side * how.settled_garden * 0.55, 0.0)
-	nest.nursery.x -= side * how.settled_garden * 0.3
-	nest.queen.settle_at(Vector2(clampf(nest.queen.place.x, ends.x, place.x - how.settled_garden) if side > 0.0 else clampf(nest.queen.place.x, place.x + how.settled_garden, ends.y), floor_y), nest)
-	_garden.begin_with(place, how.settled_tufts, nest)
-	if nest.lives_on_fungus:
-		nest.granary = nest.plots[0].place - Vector2(0.0, 0.4)
-
-
-# Makes the chamber of a young queen as wide as this, to both sides of what has been dug, as high as any and with a level floor. Stones stay where they are.
-# Also opens the shaft down to it. Returns where the floor ends then, on the left and on the right.
-func _widen_first_chamber(dug: Vector2, floor_y: float, wide: float) -> Vector2:
-	var middle := clampf((dug.x + dug.y) / 2.0, wide / 2.0 + 2.0, nest.terrain.width_tiles() - wide / 2.0 - 2.0)
-	var from := minf(dug.x, middle - wide / 2.0)
-	var to := maxf(dug.y, middle + wide / 2.0)
-	var x := from + Digging.CHAMBER_RADIUS
-	while x < to - Digging.CHAMBER_RADIUS + Founding.HOLE_STEP:
-		var centre := Vector2(minf(x, to - Digging.CHAMBER_RADIUS), floor_y - Digging.CHAMBER_RADIUS)
-		nest.terrain.clear_spoil(nest.terrain.apply_bite(centre, Digging.CHAMBER_RADIUS * 1.3, INF, Digging.CHAMBER_RADIUS))
-		report(SimEvent.Type.TILE_DUG, nest.id, centre)
-		x += Founding.HOLE_STEP * 2.0
-	for plug: Closing.Plug in nest.plugs:
-		nest.terrain.hollow_out(plug.middle, plug.width / 2.0 + Closing.OPENED_WIDER)
-		report(SimEvent.Type.TILE_DUG, nest.id, plug.middle)
-	nest.terrain.level(floor_y, Vector2(from, to), Founding.LEVELS)
-	report(SimEvent.Type.TILE_COLLAPSED, nest.id, Vector2(middle, floor_y))
-	return nest.floor_ends(Vector2(middle, floor_y))
+# One of those that a queen has raised alone comes out of its pupa. It is smaller than others if it has gone hungry, and lives a shorter life.
+func let_first_hatch(larva: Colony.Larva, how: Founding) -> void:
+	colony.larvae.erase(larva)
+	# Among leaf-cutters some of the first are tiny ones.
+	colony.count_castes(living_ants())
+	var is_tiny := colony.gardener_ratio > 0.0 and colony.gardeners < colony.workers
+	var worker := _add_colony_ant(Ant.Caste.GARDENER if is_tiny else Ant.Caste.WORKER, larva.place)
+	worker.build *= how.build_after(larva.went_without)
+	worker.life *= worker.build
+	report(SimEvent.Type.ANT_BORN, nest.id, worker.position, worker.id)
 
 
 # What WorldState has left out, after it has given this world back: whatever can be worked out
@@ -523,6 +479,17 @@ func take_up_again() -> void:
 		field.spread_in(nest.terrain.open_tiles)
 	if not nest.notes_worms:
 		nest.recall_worms(chronicle)
+	if nest.queen.ant_id < 0:
+		# A colony from before the player could steer her.
+		nest.queen.ant_id = floori(_next_ant_id / float(FIRST_OF_GUESTS)) * FIRST_OF_GUESTS + Queen.IDS_FROM
+		nest.queen.filled_out = 1.0
+		if founding != null:
+			for larva in colony.larvae:
+				larva.is_first = true
+			for ant: Ant in nest.ants.duplicate():
+				if ant.id == founding.queen_id:
+					nest.ants.erase(ant)
+					nest.queen.begin_with(ant)
 	nest.build_ways(_movement)
 
 
@@ -606,6 +573,10 @@ func tick(input: TickInput) -> void:
 	_swarming.update(self, tick_seconds, _rng)
 	if founding != null:
 		founding.update(self, tick_seconds, _rng)
+	elif first_brood != null and not first_brood.go_on_raising(self, tick_seconds):
+		first_brood = null
+	if nest.queen.is_led():
+		nest.queen.be_led(self, tick_seconds)
 	_fat.update(self)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
@@ -644,7 +615,7 @@ func tick(input: TickInput) -> void:
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
 	if not colony.is_dead and founding == null:
-		if not colony.is_queen_dead:
+		if not colony.is_queen_dead and not nest.queen.is_led():
 			nest.queen.update(self, tick_seconds, _rng)
 		_update_colony()
 	# 8. Check fail conditions. Without its queen a colony lives on for a while, but there will
@@ -863,7 +834,9 @@ func find_ant(ant_id: int) -> Ant:
 	for ant in nest.visitors:
 		if ant.id == ant_id:
 			return ant
-	return null
+	# Or the queen, who has a place of her own.
+	var her := nest.queen.walker
+	return her if her != null and her.id == ant_id else null
 
 
 # Every ant of this colony alive: those in the nest, in id order, then those on the surface, and those that are in the nest of the other colony.
@@ -911,7 +884,10 @@ func deed() -> Handling.Deed:
 func closing_share() -> float:
 	var ant := find_ant(possessed_id)
 	if ant != null and founding != null:
-		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id else clampf(ant.closing_time / _closing.close_time, 0.0, 1.0)
+		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id \
+			else (founding.share_closed() if deed() == Handling.Deed.CLOSE_TUNNEL and nest.plugs.is_empty() else 0.0)
+	if ant != null and ant == nest.queen.walker:
+		return 0.0
 	if ant != null and ant.scene_id == surface.id and not ant.is_abroad and Plugging.hole_for(ant, self) != null:
 		return Plugging.hole_for(ant, self).filled
 	if ant != null and _leading.has_leader(ant) and deed() == Handling.Deed.SEND_HOME:
@@ -1044,6 +1020,34 @@ func roof() -> Roof:
 	return _roof
 
 
+# Whoever raises the first brood of a queen who has founded this nest herself, alone or among her first workers, or null.
+func founder() -> Founding:
+	return founding if founding != null else first_brood
+
+
+# Whether the queen can lay here now that the player steers: one of the eggs that she has for what she has been fed.
+func can_queen_lay(her: Ant) -> bool:
+	return nest.queen.eggs > 0 and nest.queen.doing == Queen.Doing.MOVING and her.is_on_surface() and her.normal.y < -0.7 and not her.is_on_its_way() \
+		and not nest.terrain.is_under_water(nest.queen.place) and Founding.place_for_egg(her.position, her.along(), self) != Vector2.INF
+
+
+# She lays where the player has led her. That is where the brood is to lie (Brood.keep_there).
+func let_queen_lay(her: Ant) -> void:
+	var alone := founder()
+	if alone != null and alone.can_lay(her, self):
+		alone.lay_egg(her, self)
+		return
+	if not can_queen_lay(her):
+		return
+	var laid := colony.add_larva()
+	laid.place = Founding.place_for_egg(her.position, her.along(), self)
+	laid.is_royal = _is_queen_due(living_ants())
+	nest.queen.eggs -= 1
+	nest.queen.lay(laid.id)
+	_brood.keep_there(laid, self)
+	report(SimEvent.Type.LARVA_LAID, nest.id, laid.place, laid.id)
+
+
 # How much food all ants have in their crops together, in crumbs.
 func crumbs_in_crops() -> int:
 	var food := 0.0
@@ -1141,12 +1145,21 @@ func store_crumb(ant: Ant) -> void:
 # is written onto the player's ant before anything moves.
 func _apply_input(input: TickInput) -> void:
 	var ant := find_ant(possessed_id)
+	if ant == null and possessed_id == nest.queen.ant_id and not colony.is_queen_dead and not input.is_away:
+		ant = nest.queen.begin_to_be_led(self)  # The player has only been away.
 	if ant == null:
 		return
 	if input.is_away:
 		if ant.is_steered:
 			ant.digs_by_strokes = false
-			_foraging.take_over(ant)
+			if ant == nest.queen.walker:
+				ant.is_steered = false
+				ant.move_intent = Vector2.ZERO
+				ant.dig_intent = false
+				if founding == null:
+					nest.queen.leave(self)
+			else:
+				_foraging.take_over(ant)
 		return
 	if not ant.is_steered:
 		ant.is_steered = true
@@ -1161,8 +1174,8 @@ func _apply_input(input: TickInput) -> void:
 	var is_weeding := input.dig and _garden.is_weeding(ant, nest)
 	if is_weeding and input.strokes > 0:
 		_garden.pull(ant, input.strokes, self)
-	# Soldiers do not dig, and a young queen only does in a nest of her own.
-	ant.dig_intent = input.dig and not is_weeding and (ant.caste == Ant.Caste.WORKER or (founding != null and ant.is_wingless))
+	# Soldiers do not dig, and a queen only does in a nest that she has founded herself, until the player leaves her for the first time.
+	ant.dig_intent = input.dig and not is_weeding and (ant.caste == Ant.Caste.WORKER or (ant.is_wingless and (founding != null or nest.queen.is_founder)))
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
@@ -1196,6 +1209,11 @@ func _held_on(ant: Ant, drag: Vector2) -> Vector2:
 # that is open at its entrance has walls there.
 func _enter_nest(ant: Ant, place: Vector2) -> void:
 	_movement.place(ant, nest.terrain, place)
+	if founding != null and ant.id == founding.queen_id:
+		# She is the queen here, even if nobody else lives here yet.
+		ant.scene_id = nest.id
+		nest.queen.begin_with(ant)
+		return
 	nest.add_ant(ant)
 
 
@@ -1266,6 +1284,8 @@ func _arrive(ant: Ant) -> void:
 # out on the side that the thumb points to.
 func go_out(ant: Ant) -> void:
 	nest.ants.erase(ant)
+	if ant == nest.queen.walker:
+		nest.queen.walker = null
 	nest.entrance_of(ant).passages += 1
 	_movement.leave(ant)
 	ant.drag_in = Vector2.ZERO
@@ -1394,8 +1414,7 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 	if not choice.has(Choice.Of.HUNGRY_QUEEN):
 		queen.reserve = maxf(queen.reserve, tick_seconds)  # She is as hungry as she can be, and lives on.
 	if queen.reserve <= 0.0:
-		colony.lose_queen()
-		report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
+		lose_queen()
 		return null
 	nest.is_queen_hungry = queen.crumbs == 0 and queen.hunger() >= _eating.queen_due_from
 	# What there is of meat goes to the larvae first.
@@ -1518,6 +1537,19 @@ func welcome(ant: Ant, place: Vector2, larva: Colony.Larva) -> void:
 		larva.carrier_id = ant.id
 
 
+# The queen has died, of hunger, by a worm or by strangers. If the player has steered her the next ant is the one to go on as.
+func lose_queen() -> void:
+	var her := nest.queen
+	var was_led := her.is_led()
+	colony.lose_queen()
+	report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, her.place)
+	if was_led:
+		var dead := her.walker
+		her.walker = null
+		go_on_after(dead)
+	her.walker = null
+
+
 # A bird has caught the young queen, or strangers have killed her. Nothing is left of her.
 func lose_young_queen(queen: Ant) -> void:
 	_die(queen, true)
@@ -1553,6 +1585,8 @@ func _die(ant: Ant, is_eaten := false) -> void:
 	_paving.let_go(ant, self)
 	_resin.let_go(ant, self)
 	scenes[ant.scene_id].ants.erase(ant)
+	if ant == nest.queen.walker:
+		nest.queen.walker = null
 	if ant.caste == Ant.Caste.WINGED and ant.mated >= 1.0:
 		queens_lost += 1  # She had set out already, so the next one flies only in another year (Kin).
 	if colony.crumbs_per_dead_ant > 0 and not is_eaten and not _waste.is_meat_short(colony):
@@ -1612,7 +1646,16 @@ func go_on_as(other: Ant) -> void:
 		return
 	before.is_biting = false
 	before.was_acting = false
-	_foraging.take_over(before)
+	if before == nest.queen.walker:
+		if before.carried == Ant.Carried.SPOIL:
+			nest.put_dirt(NestSim.nose_of(before), before.load_cells, before.load_clay)
+			before.carried = Ant.Carried.NOTHING
+		before.is_steered = false
+		nest.queen.leave(self)
+	else:
+		_foraging.take_over(before)
+	if other.id == nest.queen.ant_id:
+		other = nest.queen.begin_to_be_led(self)
 	possessed_id = other.id
 	_leading.hand_over(before, other)
 	# The button is still held.

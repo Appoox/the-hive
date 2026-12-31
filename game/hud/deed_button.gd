@@ -521,7 +521,8 @@ func _draw_egg(at: Vector2, large: float) -> void:
 
 # What the ant has in its jaws to give away. A young queen has only what is in her own body.
 func _draw_food(at: Vector2) -> void:
-	if driver.world.founding != null:
+	var giver := driver.possessed_ant()
+	if giver != null and giver.caste == Ant.Caste.WINGED:
 		Signs.draw_drop(self, at + Vector2(0.0, 6.0), DROP_RADIUS * 0.8, drop_colour)
 	elif _gives_fungus:
 		Signs.draw_fungus(self, at, FUNGUS_SIZE * 0.72)

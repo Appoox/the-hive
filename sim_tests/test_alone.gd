@@ -14,7 +14,7 @@ func before_each():
 	tuning["sim"]["default_seed"] = 5
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["flight"]["bird_every"] = 1e9
-	tuning["founding"].merge({"hunters": 0, "first_eggs_take": 6.0, "first_meals": 2, "meal_keeps": 8.0, "goes_without": 15.0, "first_pupae_take": 6.0}, true)
+	tuning["founding"].merge({"eggs_ripen_in": 3.0, "first_eggs_take": 6.0, "first_meals": 2, "meal_keeps": 8.0, "goes_without": 15.0, "first_pupae_take": 6.0}, true)
 
 
 func _begin(ants := Choice.Ants.LEAF_CUTTERS) -> void:
@@ -22,11 +22,14 @@ func _begin(ants := Choice.Ants.LEAF_CUTTERS) -> void:
 	land = kin.worlds[0]
 
 
-func _found() -> void:
+func _found() -> Founder:
 	var founder := Founder.new(kin)
-	founder.eggs = 3
+	founder.eggs = 4
 	founder.lands_at = Vector2(45.0, 40.0)
-	founder.run(200.0)
+	for i in range(20 * 200):
+		if land.founding == null or not founder.go_on():
+			break
+	return founder
 
 
 func test_she_comes_flying_over_the_edge_that_is_far_from_the_rivals():
@@ -67,23 +70,21 @@ func test_beside_the_rivals_there_is_no_place_for_a_nest():
 
 func test_leaf_cutters_plant_the_fungus_first_and_then_lay():
 	_begin()
-	var founder := Founder.new(kin)
-	founder.eggs = 3
-	founder.lands_at = Vector2(45.0, 40.0)
-	founder.run(200.0)
+	var founder := _found()
 	assert_null(land.founding, "it is a nest like any other now")
 	var did := founder.did.map(func(line: String) -> String: return line.get_slice(" ", 0))
 	assert_true("plants" in did)
 	assert_lt(did.find("plants"), did.find("lays"))
 	assert_true(land.nest.lives_on_fungus)
-	assert_gt(land.nest.plots[0].tufts.size(), 5)
-	assert_gt(land.nest.plots[0].room.y - land.nest.plots[0].room.x, land.nest.plots[0].tufts.size(), "and there is room for more")
+	assert_gt(land.nest.plots[0].tufts.size(), 1, "it has grown on what she has given it")
 	assert_eq(land.colony.food, 0.0)
 	assert_eq(land.colony.meat, 0.0)
+	land.go_on_as(land.other_to_go_on_as())
+	for i in range(20 * 60):
+		kin.tick(TickInput.away())
 	var castes := land.living_ants().map(func(ant: Ant) -> Ant.Caste: return ant.caste)
 	assert_true(Ant.Caste.GARDENER in castes)
 	assert_true(Ant.Caste.WORKER in castes)
-	assert_eq(land.find_ant(land.possessed_id).caste, Ant.Caste.WORKER)
 
 
 func test_harvesters_have_no_garden_and_the_others_both():
@@ -92,16 +93,13 @@ func test_harvesters_have_no_garden_and_the_others_both():
 	_found()
 	assert_null(land.founding)
 	assert_true(land.nest.plots.is_empty())
-	assert_gt(land.colony.food, 0.0)
+	assert_eq(land.nest.stores.size(), 1, "there is a place for what they will bring")
 	_begin(Choice.Ants.BOTH)
 	_found()
 	assert_null(land.founding)
 	assert_eq(land.nest.plots.size(), 1)
-	assert_gt(land.colony.food, 0.0)
-	assert_gt(land.colony.meat, 0.0)
-	assert_eq(land.nest.larders.size(), 1)
-	assert_gt(absf(land.nest.larders[0].place.x - land.nest.plots[0].place.x), 1.5)
-	assert_gt(Brood.room_in(land.nest), 5)
+	assert_eq(land.colony.food, 0.0, "but nothing comes out of nowhere")
+	assert_eq(land.colony.meat, 0.0)
 
 
 func test_the_colony_goes_on_from_there():

@@ -93,7 +93,7 @@ const BESIDE_HEAP := 0.25
 # Whoever has not got further than this since the finger landed only wanted to put the earth down, in tiles.
 const A_TAP := 0.9
 # As which of them the player goes on, one after the other.
-const IN_TURN: Array[Ant.Caste] = [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER]
+const IN_TURN: Array[Ant.Caste] = [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER, Ant.Caste.WINGED]
 # And whoever has let go of the button before this did not want to close the tunnel, in seconds.
 const A_SHORT_TAP := 0.3
 
@@ -126,7 +126,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.insect_id >= 0:
 		return Deed.LET_GO
 	if ant.caste == Ant.Caste.WINGED:
-		return world.swarming().deed_for(ant, world)
+		return _deed_for_queen(ant, world) if world.founding == null and ant == world.nest.queen.walker else world.swarming().deed_for(ant, world)
 	if Brawl.stranger_in_reach(ant, _strangers_of(ant, world)) != null or Brawl.can_bite_queen(ant, world):
 		return Deed.BITE
 	if ant.is_abroad:
@@ -267,6 +267,20 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	return _deed_for_row(ant, world)
 
 
+# A queen among her workers lays, and gives the first of her brood what she still has of her own. One that the player has steered ever since she founded the nest carries earth as well.
+func _deed_for_queen(ant: Ant, world: World) -> Deed:
+	if ant.carried == Ant.Carried.SPOIL:
+		return Deed.PUT_DOWN_DIRT
+	var alone := world.first_brood
+	if alone != null:
+		var deed := alone.deed_inside(ant, world)
+		if deed != Deed.NONE and (deed != Deed.TAKE_DIRT or world.nest.queen.is_founder):
+			return deed
+	if world.can_queen_lay(ant):
+		return Deed.LAY_EGG
+	return Deed.TAKE_DIRT if world.nest.queen.is_founder and world.nest.has_dirt_near(NestSim.nose_of(ant), take_reach) else Deed.NONE
+
+
 # Where there is nothing else to do it takes others along, or sends them home.
 func _deed_for_row(ant: Ant, world: World) -> Deed:
 	if world.leading().who_could_come(ant, world) != null:
@@ -300,7 +314,7 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 		var deed := deed_for(ant, world)
 		if deed == Deed.TAKE_ALONG:
 			ant.is_calling = true
-		if deed == Deed.CLOSE_TUNNEL or deed == Deed.BREAK_GROUND or deed == Deed.SEND_HOME or (deed == Deed.FILL_HOLE and ant.carried == Ant.Carried.NOTHING):
+		if (deed == Deed.CLOSE_TUNNEL and ant.caste != Ant.Caste.WINGED) or deed == Deed.BREAK_GROUND or deed == Deed.SEND_HOME or (deed == Deed.FILL_HOLE and ant.carried == Ant.Carried.NOTHING):
 			ant.closing_time = 1e-6
 		elif deed == Deed.FILL_HOLE:
 			world.plugging.drop_in(ant, Plugging.hole_for(ant, world), world.hauling())
@@ -313,9 +327,7 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 		else:
 			_do(deed, ant, world)
 	elif ant.closing_time > 0.0 and ant.caste == Ant.Caste.WINGED:
-		if world.founding != null and ant.scene_id == SceneSim.SceneId.NEST:
-			world.founding.close_shaft(ant, world, world.tick_seconds)
-		elif deed_for(ant, world) == Deed.BREAK_GROUND:
+		if deed_for(ant, world) == Deed.BREAK_GROUND:
 			world.founding.break_ground(ant, world, world.tick_seconds)
 	elif ant.is_calling:
 		var other := world.leading().who_could_come(ant, world)
@@ -350,9 +362,11 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 		Deed.SHED_WINGS:
 			world.founding.shed_wings(ant, world)
 		Deed.LAY_EGG:
-			world.founding.lay_egg(ant, world)
+			world.let_queen_lay(ant)
 		Deed.FEED_LARVAE when ant.caste == Ant.Caste.WINGED:
-			world.founding.feed(ant, world)
+			world.founder().feed(ant, world)
+		Deed.CLOSE_TUNNEL when ant.caste == Ant.Caste.WINGED:
+			world.founding.fill_shaft(ant, world)
 		Deed.TAKE_LARVA:
 			var larva := world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach)
 			world.brood().take(ant, larva)
@@ -401,7 +415,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 					world.report(SimEvent.Type.GARDEN_BEGUN, ant.scene_id, NestSim.nose_of(ant), ant.id)
 			world.report(SimEvent.Type.FUNGUS_LAID, ant.scene_id, scene.nose_place(ant), ant.id)
 		Deed.PLANT_FUNGUS:
-			world.founding.plant(ant, world)
+			world.founder().plant(ant, world)
 		Deed.TAKE_SNIPPET:
 			world.cutting().take(ant, world.surface)
 		Deed.PUT_DOWN_SNIPPET:
@@ -485,7 +499,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			scene.drop_crumb(scene.jaws_place(ant), ant.load_kind, true)
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
-			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP)
+			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP, world.founding == null)
 			if not taken.is_empty():
 				ant.carried = Ant.Carried.SPOIL
 				ant.load_cells = taken.size()
@@ -606,12 +620,35 @@ func _deed_abroad(ant: Ant, world: World) -> Deed:
 func other_to_go_on_as(ant: Ant, world: World) -> Ant:
 	if ant.carried != Ant.Carried.NOTHING or ant.altitude > 0.0:
 		return null
+	if ant == world.nest.queen.walker:
+		return _next_after_queen(ant, world) if world.founding == null else null
 	if ant.caste == Ant.Caste.WINGED:
 		return _nearest_of_caste(Ant.Caste.WORKER, ant, world)
 	for i in range(1, IN_TURN.size()):
-		var other := _nearest_of_caste(IN_TURN[(IN_TURN.find(ant.caste) + i) % IN_TURN.size()], ant, world)
+		var caste := IN_TURN[(IN_TURN.find(ant.caste) + i) % IN_TURN.size()]
+		# Their queen is there for them from anywhere in the nest.
+		var other := _nearest_of_caste(caste, ant, world) if caste != Ant.Caste.WINGED else _queen_for(ant, world)
 		if other != null:
 			return other
+	return null
+
+
+# The queen of the nest that an ant is in, or null.
+func _queen_for(ant: Ant, world: World) -> Ant:
+	if ant.scene_id != world.nest.id or ant.is_abroad or world.founding != null or world.colony.is_queen_dead or world.nest.queen.doing == Queen.Doing.BITTEN:
+		return null
+	return world.nest.queen.as_ant()
+
+
+# The nearest to the queen, however far away: rather somebody with nothing in her jaws, and rather one that is at home.
+func _next_after_queen(her: Ant, world: World) -> Ant:
+	for scene: SceneSim in world.scenes:
+		for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.GARDENER, Ant.Caste.SOLDIER]:
+			for is_free: bool in [true, false]:
+				var place := her.position if scene == world.nest else (scene as SurfaceSim).entrances[0].place
+				var other := SpatialIndex.nearest_of(scene.ants, place, INF, func(one: Ant) -> bool: return one.caste == caste and (not is_free or one.carried == Ant.Carried.NOTHING))
+				if other != null:
+					return other
 	return null
 
 

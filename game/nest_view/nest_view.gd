@@ -59,8 +59,6 @@ const LOAD_SPREADS := 0.4
 const YOUR_LOAD_SPREADS := 0.75
 # How much further away the view is when a young queen flies as high as she gets, as a share: on a phone 36 tiles of the land are to be seen across then.
 const FROM_THE_AIR := 0.36
-# When her first worker is there it is dark for a while, as if some days went by: so many times as long as when the view changes to another ant.
-const DAYS_GO_BY := 3.0
 # So long it takes until it is dark when the colony goes to rest, in seconds.
 const REST_FADES_IN := 1.2
 # How much further toward the middle of the screen her button is than the one below it, in design pixels.
@@ -396,7 +394,7 @@ func _go_on() -> void:
 func _look_after_colony() -> void:
 	var is_founding := _driver.home.founding != null
 	if _is_founding and not is_founding:
-		_show_settled()
+		_colony_numbers.fit()  # They are those of a colony from now on. Nothing else changes.
 	_is_founding = is_founding
 	_again_button.visible = _driver.home.colony.is_queen_dead and not is_founding
 	# Nobody would hear a young queen who raises the alarm, nor an ant that is alone in the nest of others.
@@ -414,17 +412,6 @@ func _look_after_colony() -> void:
 func _try_again() -> void:
 	var whats_in := _driver.home.choice
 	_begin_alone(_load_json(TUNING_PATH), _new_seed(), whats_in)
-
-
-# The first worker of a young queen is there, and it is as if some days had gone by: her chamber looks different, there is food in it, and the numbers at
-# the top are those of a colony.
-func _show_settled() -> void:
-	_stop_tipping()
-	_terrain_renderer.rebuild()
-	_colony_numbers.fit()
-	_fit_view()
-	_camera.jump()
-	_fade.color.a = DAYS_GO_BY
 
 
 # Where another colony is chosen. For the checks it begins at once.
@@ -1373,6 +1360,10 @@ func _build_nest(world: World, in_pieces := false) -> NestLayer:
 	queen_renderer.meat_colour = meat_colour
 	queen_renderer.dead_colour = spoil_load_colour
 	queen_renderer.wound_colour = worm_bite_colour.darkened(0.75)
+	queen_renderer.young_colour = (cutter_colour if world.choice.ants == Choice.Ants.LEAF_CUTTERS else ant_colour).lerp(queen_colour, AntRenderer.QUEENLY)
+	queen_renderer.spoil_colour = spoil_load_colour
+	queen_renderer.mark_colour = possessed_colour
+	queen_renderer.alarm_colour = alarm_colour
 	layer.add_child(queen_renderer)
 	var thief_renderer := ThiefRenderer.new()
 	thief_renderer.driver = _driver
@@ -1818,10 +1809,6 @@ func _show_events(events: Array[SimEvent]) -> void:
 		if event.type == SimEvent.Type.TILE_DUG or event.type == SimEvent.Type.SPOIL_TAKEN \
 				or event.type == SimEvent.Type.DIRT_PUT_DOWN:
 			_terrain_renderer.rebuild_around(event.position, _driver.world.dig_bite_radius())
-			if event.type == SimEvent.Type.SPOIL_TAKEN and _driver.world.founding != null:
-				# A young queen throws it out of the hole behind her.
-				_ground_renderer.earth_has_moved()
-				_terrain_renderer.earth_has_moved()
 		elif event.type == SimEvent.Type.WORM_BROKE_GROUND:
 			_ground_renderer.show_burst(event.position)
 			_terrain_renderer.earth_has_moved()
@@ -1869,12 +1856,8 @@ func _show_events(events: Array[SimEvent]) -> void:
 			_snippet_renderer.show_fall(event.position, event.subject_id / 100.0)
 		elif event.type == SimEvent.Type.CRUMB_DROPPED:
 			_brood_renderers[event.scene_id].show_drop(_jaws_of(event))
-		elif event.type == SimEvent.Type.LARVA_LAID and _driver.world.founding != null:
-			_ant_renderers[event.scene_id].show_deed(_driver.world.founding.queen_id, true)
 		elif event.type == SimEvent.Type.LARVA_FED:
 			_show_larva_fed(event)
-			if _driver.world.founding != null:
-				_ant_renderers[event.scene_id].show_deed(_driver.world.founding.queen_id, false)
 		elif event.type == SimEvent.Type.LARVA_ROYAL:
 			_brood_renderers[event.scene_id].show_royal(event.position)
 		elif event.type == SimEvent.Type.ANT_DIED:
@@ -1890,8 +1873,12 @@ func _show_events(events: Array[SimEvent]) -> void:
 func _show_larva_fed(event: SimEvent) -> void:
 	var nurse := SpatialIndex.nearest_of(_driver.world.scenes[event.scene_id].ants, event.position, Nursing.FEEDS_WITHIN + 0.5,
 		func(ant: Ant) -> bool: return ant.busy_left > 0.0 or ant.is_steered)
-	# A young queen gives something from her own body, which looks the same.
-	var is_from_crop := nurse != null and (_driver.world.founding != null or (nurse.is_giving and nurse.share_left > 0.0))
+	# A queen who raises her first brood gives something from her own body, which looks the same.
+	if nurse == null and _driver.world.founder() != null:
+		_queen_renderer.feed()
+		_brood_renderers[event.scene_id].show_meal(event.subject_id, _driver.world.nest.queen.mouth(), true, false, Crumb.Kind.GRASS_SEED)
+		return
+	var is_from_crop := nurse != null and nurse.is_giving and nurse.share_left > 0.0
 	# If it has just had meat it has enough of that.
 	var has_meat := not is_from_crop and _driver.world.foods().is_on and _driver.world.colony.larvae.any(func(larva: Colony.Larva) -> bool:
 		return larva.id == event.subject_id and not _driver.world.colony.lacks_meat(larva, 0.9))

@@ -510,8 +510,7 @@ func bite_queen(ant: Ant, host: World, dt: float) -> void:
 	ant.is_biting = true
 	queen.health -= (soldier_bite if ant.caste == Ant.Caste.SOLDIER else worker_bite) / queen_lasts * dt
 	if queen.health <= 0.0:
-		host.colony.lose_queen()
-		host.report(SimEvent.Type.QUEEN_DIED, SceneSim.SceneId.NEST, queen.place)
+		host.lose_queen()
 
 
 static func can_bite_queen(ant: Ant, host: World) -> bool:

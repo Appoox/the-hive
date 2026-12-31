@@ -12,6 +12,8 @@ const NEAR := 2.2
 const THEIRS_FROM := 0.25
 # The first pages do not come all at once: these need so many seconds since the player's first step.
 const DIGS_AFTER := 40.0
+# And that they could be the queen before this.
+const KNOWS_ITS_WAY_AFTER := 240.0
 
 
 # `played` is for how long this device has been playing in this sitting, in seconds.
@@ -43,6 +45,9 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return not is_outside and not nest.lives_on_fungus
 		"cutters":
 			return not is_outside and nest.lives_on_fungus
+		"as_queen":
+			# Whoever has begun as one hears of it when there is somebody else to go on as, and anybody else once they know their way about.
+			return nest.queen.is_led() or (world.first_brood != null and not is_outside) or (played > KNOWS_ITS_WAY_AFTER and not is_outside and nest.queen.place.distance_to(at) < SEES_IN_NEST and not world.colony.is_queen_dead)
 		"trail":
 			return is_outside and ant.carried in [Ant.Carried.FOOD, Ant.Carried.MEAT, Ant.Carried.SNIPPET]
 		"garden":

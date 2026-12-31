@@ -9,10 +9,14 @@ var kin: Kin
 # How many eggs she lays, and where on the other land she wants to land, in tiles from the edge that she comes over and from the top.
 var eggs := 5
 var lands_at := Vector2(30.0, 40.0)
+# How many she has laid, and how much wider than it has to be she makes her chamber, in tiles.
+var laid := 0
+var wider := 1.0
 # What she has done so far, with the second when, for whoever wants to know.
 var did: Array[String] = []
 var _digs_for := 0
 var _is_deep_enough := false
+var _is_wide_enough := false
 var _was_on_floor := false
 var _was_held := false
 var _way := 1.0
@@ -111,11 +115,17 @@ func _what_next(she: Ant, world: World) -> TickInput:
 
 func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> TickInput:
 	var founding := world.founding
-	if not founding.is_shut_in(she, world) and deed == Handling.Deed.CLOSE_TUNNEL:
-		_note("closes")
-		input.act = true
+	if she.carried == Ant.Carried.SPOIL:
+		# Into the shaft with it, from right below.
+		if deed == Handling.Deed.CLOSE_TUNNEL:
+			_note("fills")
+			return _press(input)
+		input.move = _toward(she, Vector2(world.nest.entrances[0].x, 2.6), world)
+		_was_held = false
 		return input
-	if world.colony.larvae.is_empty() and founding.floor_length(she, world) < Founding.FLOOR_TO_LAY + 1.0:
+	if founding.floor_length(she, world) >= Founding.FLOOR_TO_LAY + wider:
+		_is_wide_enough = true
+	if not _is_wide_enough and world.colony.larvae.is_empty():
 		_is_deep_enough = _is_deep_enough or she.position.y >= CHAMBER_AT
 		if not _is_deep_enough:
 			_note("digs down")
@@ -143,6 +153,29 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 		else:
 			input.move = Vector2.DOWN
 		return input
+	# What she has dug out lies all around her.
+	var is_any_left := world.nest.spoil.any(func(pile: Hauling.Pile) -> bool: return not pile.is_yours)
+	if is_any_left and world.nest.plugs.is_empty():
+		if deed == Handling.Deed.TAKE_DIRT:
+			_note("takes")
+			return _press(input)
+		_was_held = false
+		var nearest := Vector2.INF
+		for pile in world.nest.spoil:
+			for cell in pile.cells if not pile.is_yours else ([] as Array[Vector2i]):
+				var place := world.nest.terrain.cell_centre(cell)
+				if place.distance_to(she.position) < nearest.distance_to(she.position):
+					nearest = place
+		input.move = _toward(she, nearest, world)
+		return input
+	if not world.nest.plugs.is_empty() and not founding.is_shut_in(she, world):
+		return input  # It has only just been closed.
+	if not founding.is_shut_in(she, world):
+		# There was not enough of it. She digs a little more.
+		_note("digs more")
+		wider += 0.4
+		_is_wide_enough = false
+		return input
 	if deed == Handling.Deed.PLANT_FUNGUS:
 		_note("plants")
 		return _press(input)
@@ -151,16 +184,44 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 	if founding.hungry_larva_near(she, world) != null:
 		_note("feeds")
 		return _press(input)
-	if not wanted.is_empty():
+	if not wanted.is_empty() and founding.body_left >= 1.0:
 		var to: float = wanted[0].place.x - she.position.x
 		input.move = Vector2(signf(to), 0.0) if she.normal.y < -0.6 else Vector2(signf(to), 1.0).normalized()
 		_was_held = false
 		return input
-	if world.colony.larvae.size() < eggs and deed == Handling.Deed.LAY_EGG and world.tick_count % 12 == 0 and not did.any(func(line: String) -> bool: return line.begins_with("feeds")):
+	if laid < eggs and deed == Handling.Deed.LAY_EGG and not founding.is_short(world, founding.first_meals + 1):
 		_note("lays")
-		_was_held = false
+		if not _was_held:
+			laid += 1
 		return _press(input)
+	_was_held = false
 	if she.normal.y > -0.6:
 		input.move = Vector2(0.0, 1.0)
-	_was_held = false
+	elif founding.has_bit or (laid < eggs and founding.ripe_in <= 0.0 and world.nest.queen.doing == Queen.Doing.MOVING):
+		# There is no room here. She goes to and fro.
+		var ends := world.nest.floor_ends(world.nest.floor_below(she.position - Vector2(0.0, 0.2)))
+		if she.position.x < ends.x + 0.8:
+			_way = 1.0
+		elif she.position.x > ends.y - 0.8:
+			_way = -1.0
+		input.move = Vector2(_way, 0.0)
 	return input
+
+
+# Which way the thumb has to point so that she gets to a place in the nest.
+func _toward(she: Ant, place: Vector2, world: World) -> Vector2:
+	if not she.is_on_surface():
+		return Vector2.ZERO
+	var way := world.nest.way_to_place(place.snapped(Vector2(0.5, 0.5)), world.movement())
+	var segments := Surface.segments_in(world.nest.terrain, she.square)
+	if she.segment_index >= segments.size():
+		return Vector2.DOWN
+	var segment: Surface.Segment = segments[she.segment_index]
+	match way.way_from(she.square, she.segment_index):
+		DistanceField.Way.FORWARD:
+			return segment.direction()
+		DistanceField.Way.BACKWARD:
+			return -segment.direction()
+		DistanceField.Way.ACROSS:
+			return segment.normal()
+	return (place - she.position).normalized()

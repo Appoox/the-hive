@@ -66,6 +66,15 @@ func draw_larva(canvas: CanvasItem, middle: Vector2, share := 1.0) -> void:
 	canvas.draw_mesh(_larva, null, Transform2D(-PI / 8.0, Vector2.ONE * share, 0.0, middle), larva_colour)
 
 
+# Some eggs, as many as a queen might have in her.
+func draw_eggs(canvas: CanvasItem, middle: Vector2) -> void:
+	for at: Vector2 in [Vector2(-11.0, 8.0), Vector2(11.0, 8.0), Vector2(0.0, -9.0)]:
+		var outline := AntShape.ellipse(middle + at, Vector2(12.0, 8.0))
+		canvas.draw_colored_polygon(outline, larva_colour)
+		outline.append(outline[0])
+		canvas.draw_polyline(outline, larva_colour.darkened(0.35), 2.0, true)
+
+
 # The canvas needs mipmaps for them (TEXTURE_FILTER_LINEAR_WITH_MIPMAPS).
 func draw_crumbs(canvas: CanvasItem, middle: Vector2) -> void:
 	for i in range(CRUMBS.size()):

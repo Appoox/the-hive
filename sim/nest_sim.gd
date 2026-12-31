@@ -900,9 +900,9 @@ func is_unfit(place: Vector2) -> bool:
 
 
 # Whether there is any loose dirt within reach of a place.
-func has_dirt_near(place: Vector2, reach: float) -> bool:
+func has_dirt_near(place: Vector2, reach: float, counts_yours := true) -> bool:
 	for pile in spoil:
-		if pile.place.distance_to(place) > reach + PILE_REACH:
+		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not counts_yours):
 			continue
 		for cell in pile.cells:
 			if terrain.cell_centre(cell).distance_to(place) <= reach:
@@ -1098,6 +1098,14 @@ func update_ants(movement: Movement, foraging: Foraging, hauling: Hauling, diggi
 			if entrance_at(ant) != null and movement.is_going_out(ant, terrain):
 				arrived.append(ant)
 	return arrived
+
+
+# The same for the queen, who has no place among the ants. What she digs is reported to the world that she lives in.
+func lead(her: Ant, movement: Movement, dt: float, world: World) -> void:
+	var events: Array[SimEvent] = []
+	_steer(her, movement, dt, events)
+	for event in events:
+		world.pass_on(event)
 
 
 # One tick of the ant that a thumb steers.

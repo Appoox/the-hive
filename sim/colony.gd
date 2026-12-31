@@ -81,6 +81,8 @@ class Larva:
 	var digests := 0.0
 	# For how long it has gone hungry in all, in seconds, if a young queen raises it (Founding).
 	var went_without := 0.0
+	# Whether it is one of those that she raises on what her own body gives, and not on what comes into the nest.
+	var is_first := false
 
 	func _init(larva_id: int) -> void:
 		id = larva_id
@@ -435,7 +437,7 @@ func needs_nurses() -> bool:
 func is_due(larva: Larva, share: float) -> bool:
 	if not needs_nurses() or not larva.is_at_home() or stage_of(larva) != Stage.LARVA:
 		return false
-	return larva.fed_for <= _fed_lasts * share or (has_piece() and lacks_meat(larva, share))
+	return larva.fed_for <= _fed_lasts * share or (not larva.is_first and has_piece() and lacks_meat(larva, share))
 
 
 # Whether a larva has room for something to eat that is no meat.
@@ -620,18 +622,18 @@ func spread_ages() -> void:
 func take_grown() -> Array[Larva]:
 	var grown: Array[Larva] = []
 	for larva in larvae:
-		if larva.growth >= _larva_maturation_time and larva.is_at_home():
+		if larva.growth >= _larva_maturation_time and larva.is_at_home() and not larva.is_first:
 			grown.append(larva)
 	for larva in grown:
 		larvae.erase(larva)
 	return grown
 
 
-# Takes the larvae that have starved out of the brood, and returns them.
-func take_starved() -> Array[Larva]:
+# Takes the larvae that have starved out of the brood, and returns them: those of the first brood of a queen who has founded this nest, or all others.
+func take_starved(of_first := false) -> Array[Larva]:
 	var starved: Array[Larva] = []
 	for larva in larvae:
-		if larva.hunger >= _larva_starve_time:
+		if larva.hunger >= _larva_starve_time and larva.is_first == of_first:
 			starved.append(larva)
 	for larva in starved:
 		larvae.erase(larva)
@@ -668,8 +670,8 @@ func _feed_larvae(dt: float) -> void:
 	dt *= brood_pace
 	var eaters: Array[Larva] = []
 	for larva in larvae:
-		if larva.frozen_for > 0.0:
-			pass  # It neither grows nor eats, until it has got over that.
+		if larva.is_first or larva.frozen_for > 0.0:
+			pass  # It neither grows nor eats, until it has got over that. Or it is up to Founding.
 		elif not larva.is_at_home():
 			larva.hunger += dt
 		elif stage_of(larva) != Stage.LARVA:

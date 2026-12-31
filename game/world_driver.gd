@@ -325,6 +325,9 @@ func _physics_process(_delta: float) -> void:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 			for ant in scene_sim.others:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
+		var her := world.nest.queen.walker
+		if her != null and world.nest.queen.is_led():
+			poses[her.id] = drawn_pose(her) if _is_held else AntPose.of(her)
 	_previous_poses = poses
 	_is_held = false
 	var started := Time.get_ticks_usec()

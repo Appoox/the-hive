@@ -9,6 +9,9 @@
 # She only leaves it when most of the brood lies in another one: then she goes there, along the walls as everybody else, with some workers around her (since v0.11).
 #
 # How often she lays is up to Colony, and who bites her up to Raids.
+#
+# The player can go on as her (since v0.14). Then she goes along the walls wherever the thumb points, and lays where the button is touched. One who has founded
+# her nest herself (Founding) is steered like that from the beginning, and digs and carries earth as well until the player leaves her for the first time.
 class_name Queen
 extends RefCounted
 
@@ -21,12 +24,12 @@ enum Doing {
 	EATING,
 	LAYING,
 	BITTEN,   # The worm has got hold of her.
-	MOVING,   # To the chamber where the brood lies now.
+	MOVING,   # To the chamber where the brood lies now, or wherever the player leads her.
 }
 
 # The keys this class reads from the "queen" section of data/tuning.json: those that must be
 # above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["hurry_speed"]
+const ABOVE_ZERO: Array[String] = ["hurry_speed", "led_pace", "fills_out_in"]
 const ZERO_OR_MORE: Array[String] = ["stroll_speed", "rest_time", "sees_worm_from", "sees_crumb_from", "moves_speed"]
 # How long she is, in tiles, and how much room she needs above the floor. She never comes
 # closer to a wall, or to a hole in the floor, than half her length.
@@ -81,6 +84,10 @@ const RETINUE: Array[float] = [1.7, -1.6, -2.5]
 const CALLS_FROM := 14.0
 # She is heavy. So stepping across to another wall is as far for her as so many tiles of walking, and she goes round by the wall where that is not too long.
 const STEPS_ACROSS_LIKE := 8.0
+# One who has founded her nest alone is as slender as when she came flying, and gets as large as any queen once her workers feed her: so long she is at first, as a share of LENGTH.
+const SLENDER := 0.63
+# While she is not steered her id as an ant is this much above the first that her colony has (World.from_dict).
+const IDS_FROM := 999_999
 # What is worked out anew when a kept colony is taken up again (WorldState).
 const NOT_KEPT: Array[String] = ["_way", "_way_is_for"]
 
@@ -112,6 +119,12 @@ var eggs := 0
 var reserve := 600.0
 # How much more she can take from strangers of another colony that bite her, from 1 to 0 (Brawl).
 var health := 1.0
+# Her id for when the player steers her. If she has founded this nest it is the one that she came with.
+var ant_id := -1
+# How far she has filled out since she was a young queen, from 0 to 1.
+var filled_out := 1.0
+# Whether she has founded this nest and the player has steered her ever since. As long as that is so she can do whatever she could then.
+var is_founder := false
 var lasts := 600.0
 var eggs_per_crumb := 0
 # The larva that she has laid last: its id.
@@ -119,6 +132,9 @@ var larva_id := -1
 
 var stroll_speed: float
 var hurry_speed: float
+# How fast she is when the player steers her, as a share of what an ant is, and how long it takes until she has filled out, in seconds.
+var led_pace := 1.0
+var fills_out_in := 1.0
 # How fast she goes to another chamber, or 0 if she never does (DESIGN.md §7.2).
 var moves_speed := 0.0
 var rest_time: float
@@ -142,6 +158,8 @@ var _stuck_for := 0.0
 # Her way there, and what it was worked out for: where the brood is, and Terrain.changes().
 var _way: DistanceField
 var _way_is_for := Vector3.INF
+# Whether the player has steered her just before: then she may stay where she is.
+var _was_led := false
 var _until_look := LOOKS_AFTER_BROOD
 
 
@@ -184,22 +202,33 @@ func retune(queen_tuning: Dictionary) -> void:
 	sees_worm_from = float(queen_tuning["sees_worm_from"])
 	sees_crumb_from = float(queen_tuning["sees_crumb_from"])
 	moves_speed = float(queen_tuning["moves_speed"])
+	led_pace = float(queen_tuning["led_pace"])
+	fills_out_in = float(queen_tuning["fills_out_in"])
+
+
+# How large she is, as a share of a queen that has filled out, and how long she is then, in tiles.
+func size() -> float:
+	return lerpf(SLENDER, 1.0, filled_out)
+
+
+func length() -> float:
+	return LENGTH * size()
 
 
 # Where her mouth is, in tiles. While she turns round it comes past her middle.
 func mouth() -> Vector2:
-	return place + Vector2(facing * MOUTH_AHEAD, -MOUTH_HEIGHT).rotated(leans)
+	return place + Vector2(facing * MOUTH_AHEAD, -MOUTH_HEIGHT * rolled).rotated(leans) * size()
 
 
 # Where the end of her abdomen is, close to the floor.
 func tail() -> Vector2:
-	return place + Vector2(-facing * LAID_BEHIND, -0.1).rotated(leans)
+	return place + Vector2(-facing * LAID_BEHIND * size(), -0.1 * rolled).rotated(leans)
 
 
 # How far somewhere is from her, in tiles, measured to the middle line of her body.
 func distance_to(other: Vector2) -> float:
 	var along := (other - place).rotated(-leans)
-	return along.distance_to(Vector2(clampf(along.x, -LENGTH / 2.0, LENGTH / 2.0), -BODY_HEIGHT))
+	return along.distance_to(Vector2(clampf(along.x, -length() / 2.0, length() / 2.0), -BODY_HEIGHT * size() * rolled))
 
 
 func is_starved() -> bool:
@@ -211,9 +240,9 @@ func hunger() -> float:
 	return clampf(1.0 - reserve / lasts, 0.0, 1.0) if eggs_per_crumb > 0 else 0.0
 
 
-# Whether she could lay now. She stands still for it, and nobody lays while they eat or run.
+# Whether she could lay now. She stands still for it, and nobody lays while they eat or run. As long as the player steers her she only lays when the button is touched.
 func can_lay() -> bool:
-	return doing <= Doing.COMING and facing == side and crumbs == 0
+	return doing <= Doing.COMING and facing == side and crumbs == 0 and walker == null
 
 
 # She lays this larva.
@@ -245,8 +274,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_look_at_floor(world.nest)
 	time_left = maxf(time_left - dt, 0.0)
 	_meets_in = maxf(_meets_in - dt, 0.0)
-	var worm := world.raids().worm
-	if worm != null and worm.state == Worm.State.EATING and worm.prey == Worm.Prey.QUEEN:
+	filled_out = minf(filled_out + dt / fills_out_in, 1.0)
+	if _is_held_by_worm(world):
 		doing = Doing.BITTEN
 		return
 	if lift > 0.05:
@@ -257,12 +286,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	if (doing == Doing.LAYING or doing == Doing.EATING) and time_left > 0.0:
 		return
 	if doing == Doing.EATING:
-		crumbs = maxi(crumbs - 1, 0)
-		if seeds > 0:
-			seeds -= 1
-		else:
-			eggs = mini(eggs + eggs_per_crumb, MOST_EGGS)
-		reserve = lasts
+		_swallow()
 		_rest(rng)
 	var danger := _danger(world)
 	if danger != Vector2.INF:
@@ -315,6 +339,140 @@ func update(world: World, dt: float, rng: Rng) -> void:
 func _rest(rng: Rng) -> void:
 	doing = Doing.STANDING
 	time_left = rest_time * rng.float_between(REST_VARIES.x, REST_VARIES.y)
+
+
+# She has finished the crumb in front of her.
+func _swallow() -> void:
+	crumbs = maxi(crumbs - 1, 0)
+	if seeds > 0:
+		seeds -= 1
+	else:
+		eggs = mini(eggs + eggs_per_crumb, MOST_EGGS)
+	reserve = lasts
+
+
+func _is_held_by_worm(world: World) -> bool:
+	var worm := world.raids().worm
+	return worm != null and worm.state == Worm.State.EATING and worm.prey == Worm.Prey.QUEEN
+
+
+# --- When the player steers her ----------------------------------------------------------------
+
+func is_led() -> bool:
+	return walker != null and walker.is_steered
+
+
+# She as an ant, for whoever wants to know what the player could go on as. Where nobody steers her this is only a picture of her: be_led() makes an ant of her.
+func as_ant() -> Ant:
+	if walker != null and walker.id == ant_id:
+		return walker
+	var ant := Ant.new(ant_id)
+	ant.caste = Ant.Caste.WINGED
+	ant.is_wingless = true
+	ant.scene_id = SceneSim.SceneId.NEST
+	ant.position = place
+	ant.normal = Vector2.UP.rotated(leans)
+	return ant
+
+
+# The player goes on as her. For that the body of an ant goes along the walls for her, as when she moves to another chamber.
+func begin_to_be_led(world: World) -> Ant:
+	if walker == null:
+		walker = as_ant()
+		world.movement().place(walker, world.nest.terrain, place)
+		walker.facing_sign = 1 if side > 0.0 else -1
+		walker.heading = 0.0 if side > 0.0 else PI
+	_dismiss(world.nest)
+	walker.id = ant_id
+	walker.caste = Ant.Caste.WINGED
+	walker.is_wingless = true
+	walker.scene_id = world.nest.id
+	walker.entrance_id = world.nest.entrances[0].id if walker.entrance_id < 0 else walker.entrance_id
+	doing = Doing.MOVING
+	_way = null
+	return walker
+
+
+# A young queen has come in who founds a nest here (Founding): from now on she is the queen of it, whether anybody else lives here yet or not.
+func begin_with(ant: Ant) -> void:
+	walker = ant
+	ant_id = ant.id
+	is_founder = true
+	filled_out = 0.0
+	doing = Doing.MOVING
+	eggs = 0
+	crumbs = 0
+	seeds = 0
+	_follow_walker()
+
+
+# The player goes on as somebody else. She stays where she is if she has room there, and otherwise goes to where the brood is.
+func leave(world: World) -> void:
+	is_founder = false
+	_was_led = true
+	_closest = INF
+	_stuck_for = 0.0
+	_find_way(world)
+
+
+# One tick of `dt` seconds in which the thumb says where she goes.
+func be_led(world: World, dt: float) -> void:
+	time_left = maxf(time_left - dt, 0.0)
+	if world.founding == null:
+		filled_out = minf(filled_out + dt / fills_out_in, 1.0)
+		walker.full_reserve = maxf(lasts, 1.0)
+		walker.reserve = walker.full_reserve if eggs_per_crumb == 0 else reserve
+	if _is_held_by_worm(world):
+		doing = Doing.BITTEN
+		return
+	if lift > 0.05:
+		doing = Doing.MOVING
+		return
+	var wants_on := walker.move_intent != Vector2.ZERO
+	if doing == Doing.LAYING and time_left > 0.0:
+		return  # It does not take long.
+	if doing == Doing.EATING and not wants_on:
+		if time_left <= 0.0:
+			_swallow()
+			doing = Doing.MOVING
+		return
+	doing = Doing.MOVING
+	if crumbs > 0 and not wants_on:
+		doing = Doing.EATING
+		time_left = EATS_FOR
+		return
+	# The larger she is the slower.
+	walker.vigour = lerpf(1.0, led_pace, filled_out)
+	var was := [walker.position, walker.facing_sign]
+	world.nest.lead(walker, world.movement(), dt, world)
+	if world.nest.entrance_at(walker) != null and world.movement().is_going_out(walker, world.nest.terrain):
+		if world.founding != null and not world.nest.plugs.is_empty():
+			pass
+		elif world.founding != null:
+			_follow_walker()
+			world.go_out(walker)
+			return
+		# A queen who has workers never leaves the nest again.
+		world.movement().place(walker, world.nest.terrain, was[0])
+		walker.facing_sign = was[1]
+	_follow_walker()
+
+
+# She is where the ant is that goes along the walls for her.
+func _follow_walker() -> void:
+	place = walker.position
+	facing = walker.facing()
+	side = 1.0 if facing >= 0.0 else -1.0
+	leans = walker.display_normal.angle() + PI / 2.0
+	rolled = walker.height()
+
+
+# Whether she stands on a floor on which she could live, in tiles.
+func _has_room_here(nest: NestSim) -> bool:
+	if not walker.is_on_surface() or walker.normal.y > -0.9:
+		return false
+	var ends := nest.floor_ends(nest.floor_below(place - Vector2(0.0, 0.2)))
+	return ends.y - ends.x >= length() + 0.6
 
 
 # --- Getting about --------------------------------------------------------------------------
@@ -391,7 +549,7 @@ func _wants_to_move(world: World) -> bool:
 	if in_it <= all * MOVES_FROM or nest.is_unfit(there):
 		return false
 	var ends := nest.floor_ends(there)
-	if ends.y - ends.x < LENGTH + 0.6:
+	if ends.y - ends.x < length() + 0.6:
 		return false
 	var here := Surface.nearest(nest.terrain, place)
 	return not here.is_empty() and nest.way_to_brood.distance_from(here["square"], here["index"]) < INF
@@ -407,6 +565,7 @@ func _begin_to_move(world: World) -> void:
 	doing = Doing.MOVING
 	_closest = INF
 	_stuck_for = 0.0
+	_was_led = false
 	retinue.clear()
 	for keeps in RETINUE:
 		var ant := SpatialIndex.nearest_of(nest.ants, place, CALLS_FROM, func(one: Ant) -> bool:
@@ -423,13 +582,13 @@ func _go_on_moving(world: World, dt: float, rng: Rng) -> void:
 	var nest := world.nest
 	var movement := world.movement()
 	_find_way(world)
-	var speed := hurry_speed if world.raids().is_about() or nest.is_alarmed else moves_speed
+	var speed := hurry_speed if world.raids().is_about() or nest.is_alarmed else maxf(moves_speed, 0.1)
+	if _was_led and _has_room_here(nest):
+		_settle_here(world, rng)  # Where the player has left her.
+		return
+	walker.vigour = 1.0
 	var is_there := movement.follow(walker, nest.terrain, _way, dt, speed / movement.full_speed(walker))
-	place = walker.position
-	facing = walker.facing()
-	side = 1.0 if facing >= 0.0 else -1.0
-	leans = walker.display_normal.angle() + PI / 2.0
-	rolled = walker.height()
+	_follow_walker()
 	var to_go := _way.distance_from(walker.square, walker.segment_index) if walker.is_on_surface() else _closest
 	_stuck_for = 0.0 if to_go < _closest - 0.05 else _stuck_for + dt
 	_closest = minf(_closest, to_go)
@@ -460,17 +619,23 @@ func _settle_here(world: World, rng: Rng) -> void:
 	leans = 0.0
 	rolled = 1.0
 	facing = side
+	_was_led = false
 	_floor_changes = -1
 	_look_at_floor(nest)
 	home = Vector2(left + 0.2 if _way_out_from(left, nest) > _way_out_from(right, nest) else right - 0.2, place.y)
 	home.x = clampf(home.x, left, right)
+	_dismiss(nest)
+	_rest(rng)
+
+
+# Those that went with her have nothing more to do here.
+func _dismiss(nest: NestSim) -> void:
 	for id in retinue:
 		var ant := nest.find_ant(id)
 		if ant != null and ant.state == Ant.State.ESCORTING:
 			ant.state = Ant.State.IDLE
 			ant.stride_left = 0.0
 	retinue.clear()
-	_rest(rng)
 
 
 func _way_out_from(x: float, nest: NestSim) -> float:
@@ -577,8 +742,8 @@ func _look_at_floor(nest: NestSim) -> void:
 		left = place.x
 		right = place.x
 		return
-	left = _end_of_floor(terrain, footing, -1.0) + LENGTH / 2.0
-	right = _end_of_floor(terrain, footing, 1.0) - LENGTH / 2.0
+	left = _end_of_floor(terrain, footing, -1.0) + length() / 2.0
+	right = _end_of_floor(terrain, footing, 1.0) - length() / 2.0
 	if left > right:
 		left = (left + right) / 2.0
 		right = left

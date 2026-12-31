@@ -12,6 +12,9 @@ const RING_WIDTH := 5.0
 const ANT_LENGTH := 70.0
 # The tiny ones of leaf-cutters are as much smaller here as they are in the nest, or nearly so.
 const TINY := 0.66
+# The queen: her front, as a share of a worker, and half how wide and how long the rest of her is, in design pixels.
+const QUEENS_FRONT := 0.92
+const QUEENS_BODY := Vector2(13.5, 21.0)
 # Ants come and go. It stays for so long after the last one has gone, in seconds.
 const STAYS_FOR := 0.6
 
@@ -77,5 +80,19 @@ func _draw() -> void:
 	var middle := size / 2.0
 	draw_circle(middle, size.x / 2.0, LIT_FILL_COLOUR if _is_held else DARK_FILL_COLOUR, true, -1.0, true)
 	draw_arc(middle, size.x / 2.0 - RING_WIDTH, 0.0, TAU, 48, Color(mark_colour, 0.5), RING_WIDTH, true)
+	if _next == Ant.Caste.WINGED:
+		_draw_queen(middle)
+		return
 	var large := TINY if _next == Ant.Caste.GARDENER else 1.0
 	draw_mesh(_soldier_sign if _next == Ant.Caste.SOLDIER else _worker_sign, null, Transform2D(-PI / 2.0, Vector2.ONE * large, 0.0, middle + Vector2(0.0, 5.0)), mark_colour)
+
+
+# The queen, from above like the others: one knows her by her large body, with the stripes across it.
+func _draw_queen(middle: Vector2) -> void:
+	draw_mesh(_worker_sign, null, Transform2D(-PI / 2.0, Vector2.ONE * QUEENS_FRONT, 0.0, middle - Vector2(0.0, 8.0)), mark_colour)
+	var at := middle + Vector2(0.0, 19.0)
+	draw_colored_polygon(AntShape.ellipse(at, QUEENS_BODY), mark_colour)
+	for i in range(3):
+		var off := (i - 1) * 0.42
+		var half := QUEENS_BODY.x * sqrt(1.0 - off * off) * 0.94
+		draw_line(at + Vector2(-half, off * QUEENS_BODY.y), at + Vector2(half, off * QUEENS_BODY.y), DARK_FILL_COLOUR, 3.0, true)

@@ -1,24 +1,21 @@
 # sim/founding.gd
 # A young queen on her own (DESIGN.md §8.7), on land where nobody lives yet: from when she gets there (Kin) until her first worker comes out of its pupa.
 #
-# She lands, throws off her wings and breaks the ground open, while workers of other colonies hunt her. Below she digs a chamber and closes the shaft behind
-# her. Then she lays eggs, and feeds the larvae from her own body. There is nothing else to eat for minutes: what she gives to one of them the others do not
-# get. When the first worker is there the player goes on as that one, and it is a nest like any other from then on (World.settle).
+# She lands, throws off her wings and breaks the ground open. Below she digs a chamber, and what comes out of that she carries into the shaft until it is closed, as real ones do. Then she lays eggs, one
+# after the other, and feeds the larvae from her own body. There is nothing else to eat for minutes: what she gives to one of them the others do not get.
+#
+# When the first worker is there it is a colony, in just the nest that she has dug (World.begin_colony), and nothing appears out of nowhere. This class goes on raising the rest of her first brood on what she has left
+# (go_on_raising), also while the player is somebody else. When that is used up it is over.
+#
+# Nobody hunts her but the ants that really live there: the workers of another colony, if she comes too close to them (Brawl).
 class_name Founding
 extends RefCounted
 
 # The keys this class reads from the "founding" section of data/tuning.json: those that must be above 0, those that may be 0 too, and those that are whole
 # numbers.
-const ABOVE_ZERO: Array[String] = ["breaks_in", "stranger_pace", "queen_body", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take"]
-const ZERO_OR_MORE: Array[String] = ["rich_softer", "hunters", "hunters_after", "hunters_bite", "settled_width", "settled_food", "settled_meat", "settled_brood", "settled_garden", "settled_tufts"]
-const WHOLE: Array[String] = ["hunters", "queen_body", "first_meals", "settled_brood", "settled_tufts"]
-# STRANGERS come from so far away, in tiles, between these. They see her from so far, and go to where they saw her last when they do not. They bite when they
-# are so close. When she is below the ground they stand about for so many seconds and go away.
-const HUNTERS_FROM := Vector2(14.0, 18.0)
-const HUNTERS_SEE := 10.0
-const BITES_WITHIN := 0.85
-const GIVES_UP_AFTER := 9.0
-const IS_FAR_AWAY := 26.0
+const ABOVE_ZERO: Array[String] = ["breaks_in", "queen_body", "eggs_ripen_in", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take", "loads_to_close"]
+const ZERO_OR_MORE: Array[String] = ["rich_softer", "manures"]
+const WHOLE: Array[String] = ["queen_body", "first_meals", "loads_to_close"]
 # Her nest needs so much room around it: from stones, twigs, trees and puddles, and from the edge of the land, in tiles.
 const FROM_THINGS := 1.7
 const FROM_EDGE := Vector2(9.0, 6.0)
@@ -30,14 +27,23 @@ const SAME_HOLE := 1.0
 const FIRST_HOLE := 2.1
 const HOLE_RADIUS := 0.62
 const HOLE_STEP := 0.3
-# She can close the shaft from wherever she is below it: at this depth at first, and in such steps further down, but at least so far above her, in tiles.
+# She closes the shaft above her: at this depth at first, and in such steps further down, but at least so far above her, in tiles. For that she has to be no further away from there than this.
 const CLOSES_FROM := 1.4
 const CLOSES_STEP := 0.25
 const CLOSES_ABOVE := 0.9
+const REACHES := 2.7
+const LOWEST_PLUG := 5.0
+# Earth that she puts down there belongs to what is there already if that is so close, in tiles. And only what is at least such a share of a full load counts as one.
+const SAME_PLACE := 1.3
+const COUNTS_FROM := 0.3
+# She lays no egg into loose dirt: none may lie so close to it, in tiles.
+const CLEAR_OF_DIRT := 0.3
 # She lays once her chamber has so much floor, in tiles. Eggs lie so far apart, no more than so many of them.
 const FLOOR_TO_LAY := 3.2
 const EGGS_APART := 0.45
 const MOST_EGGS := 12
+# And an egg comes to lie no further from the end of her body than this, in tiles.
+const LAID_WITHIN := 1.0
 # A larva takes something when what she has given it last is down to this share. And she feeds the one that is this close to her, in tiles.
 const HUNGRY_FROM := 0.4
 const FEEDS_WITHIN := 1.1
@@ -47,16 +53,11 @@ const MEAL_OF_DEAD := 1.0
 const LIVES_ON_FOR := 25.0
 # How large and how strong the first workers are: one that has gone hungry all the time as a larva, as a share of one that never has.
 const SMALLEST := 0.72
-# As a queen among her workers she is as well fed as she has something left, but no worse than this, as a share. And she has an egg left for so many meals.
+# As a queen among her workers she is as well fed as she has something left, but no worse than this, as a share.
 const STARTS_AT_LEAST := 0.45
-# So deep below its floor the chamber is filled in when it is made level, in tiles.
-const LEVELS := 1.6
-const MEALS_PER_EGG := 4.0
+# When the player is somebody else she looks after her first brood herself, and does something so often at most, in seconds.
+const TENDS_EVERY := 1.0
 
-var hunters := 0
-var hunters_after := 0.0
-var hunters_bite := 0.0
-var stranger_pace := 1.0
 var breaks_in := 1.0
 var rich_softer := 0.0
 var queen_body := 1
@@ -65,14 +66,11 @@ var first_meals := 1
 var meal_keeps := 1.0
 var goes_without := 1.0
 var first_pupae_take := 1.0
-var settled_width := 0.0
-var settled_food := 0.0
-var settled_meat := 0.0
-var settled_brood := 0
-
-# So much wider is the chamber if there is a garden in it as well, in tiles, and so many tufts there are then.
-var settled_garden := 0.0
-var settled_tufts := 0
+# An egg is ripe in her so many seconds after the last one, and it takes so many loads of earth to close her shaft.
+var eggs_ripen_in := 1.0
+var loads_to_close := 1
+# How much of a meal she gives the fungus that she has planted in a second, as long as nobody brings it any leaves. Real ones manure it, too.
+var manures := 0.0
 # Whether she still has the bit of fungus that she has brought along in her mouth, as young queens of leaf-cutters do (Garden).
 var has_bit := false
 
@@ -83,15 +81,18 @@ var health := 1.0
 # Where her wings lie since she has thrown them off, and which way they point (z), or Vector3.INF. And how far she has got with breaking the ground, from 0
 # to 1, and where that is.
 var wings_at := Vector3.INF
+# How much longer until the next egg is ripe, in seconds. And how many loads of earth she has put into the shaft, and where they lie.
+var ripe_in := 0.0
+var loads := 0
+var loads_at := Vector2.INF
 var broken := 0.0
 var broken_at := Vector2.INF
 var is_open := false
-# How long she has been on the ground, in seconds, and where strangers have seen her last. How long they have been looking for her in vain.
-var on_ground_for := 0.0
-var seen_at := Vector2.INF
-var looked_for := 0.0
-var _have_come := false
 var _starves_for := 0.0
+var _until_tends := 0.0
+# What goal_for_dirt() has found out, and Terrain.changes() as it was then.
+var _goal := Vector2.INF
+var _goal_for := -1
 # How long after her first worker is there the first worm comes, in seconds.
 var worm_in := 0.0
 
@@ -119,18 +120,60 @@ func retune(founding_tuning: Dictionary) -> void:
 
 
 # One tick of `dt` seconds.
-func update(world: World, dt: float, rng: Rng) -> void:
+func update(world: World, dt: float, _rng: Rng) -> void:
 	var queen := world.find_ant(queen_id)
 	if queen == null:
 		return
 	queen.reserve = queen.full_reserve  # She lives on her own body, and how much of that is left is counted in meals.
-	if queen.scene_id == world.nest.id:
-		on_ground_for = 0.0
-		_sweep(world)
-		_raise(queen, world, dt)
-	elif queen.altitude <= 0.0:
-		on_ground_for += dt
-	_hunt(queen, world, dt, rng)
+	health = clampf(queen.health / world.raids().soldier_health, 0.0, 1.0)
+	if queen.scene_id != world.nest.id:
+		return
+	ripe_in = maxf(ripe_in - dt, 0.0)
+	_manure(world, dt)
+	var grown := _raise(world, dt)
+	if not grown.is_empty():
+		world.begin_colony(grown[0])
+		for i in range(1, grown.size()):
+			world.let_first_hatch(grown[i], self)
+	elif body_left < 1.0 and world.colony.larvae.is_empty():
+		_starves_for += dt
+		if _starves_for >= LIVES_ON_FOR:
+			world.lose_young_queen(queen)
+
+
+# One tick once there is a colony. The rest of her first brood goes on growing on what she gives it. Returns false when there is nothing left of that.
+func go_on_raising(world: World, dt: float) -> bool:
+	ripe_in = maxf(ripe_in - dt, 0.0)
+	for larva in _raise(world, dt):
+		world.let_first_hatch(larva, self)
+	if world.colony.is_queen_dead:
+		body_left = 0.0
+	elif not world.nest.queen.is_led():
+		_until_tends -= dt
+		if _until_tends <= 0.0:
+			_until_tends = TENDS_EVERY
+			_tend(world)
+	var is_any_left := world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.is_first)
+	if body_left < 1.0 and is_any_left:
+		for larva in world.colony.larvae:
+			if larva.is_first and world.colony.stage_of(larva) == Colony.Stage.LARVA and larva.fed_for <= 0.0:
+				larva.is_first = false  # From now on it takes whatever the workers bring, as any other.
+	return is_any_left or body_left >= 1.0
+
+
+# While the player is somebody else she feeds the hungriest one herself, and lays another egg if she has enough for all of them.
+func _tend(world: World) -> void:
+	var queen := world.nest.queen
+	if body_left < 1.0 or queen.doing == Queen.Doing.FLEEING or queen.doing == Queen.Doing.BITTEN or queen.lift > 0.05:
+		return
+	var hungriest: Colony.Larva = null
+	for larva in world.colony.larvae:
+		if larva.is_first and larva.is_at_home() and absf(larva.place.y - queen.place.y) <= Queen.SAME_CHAMBER and world.colony.is_due(larva, HUNGRY_FROM) and (hungriest == null or larva.fed_for < hungriest.fed_for):
+			hungriest = larva
+	if hungriest != null:
+		_give(hungriest, world)
+	elif ripe_in <= 0.0 and queen.can_lay() and not is_short(world, first_meals + 1):
+		lay_egg(null, world)
 
 
 func is_shut_in(queen: Ant, world: World) -> bool:
@@ -141,16 +184,28 @@ func is_shut_in(queen: Ant, world: World) -> bool:
 # What the button does for her on her own land.
 func deed_for(queen: Ant, world: World) -> Handling.Deed:
 	if queen.scene_id == world.surface.id:
+		if queen.carried == Ant.Carried.SPOIL:
+			return Handling.Deed.PUT_DOWN_DIRT
 		if is_open or not has_room_for_nest(queen.position, world.surface):
 			return Handling.Deed.NONE  # She has a nest already, or it is no good place for one.
 		return Handling.Deed.BREAK_GROUND if queen.is_wingless else Handling.Deed.SHED_WINGS
-	if not is_shut_in(queen, world):
-		return Handling.Deed.CLOSE_TUNNEL if plug_above(queen, world) != null else Handling.Deed.NONE
-	if has_bit:
-		return Handling.Deed.PLANT_FUNGUS if floor_length(queen, world) >= FLOOR_TO_LAY and not queen.is_on_its_way() else Handling.Deed.NONE
-	if hungry_larva_near(queen, world) != null:
-		return Handling.Deed.FEED_LARVAE if body_left >= 1.0 else Handling.Deed.NONE
-	return Handling.Deed.LAY_EGG if can_lay(queen, world) else Handling.Deed.NONE
+	if queen.carried == Ant.Carried.SPOIL:
+		# Into the shaft with it, or onto what closes that already.
+		return Handling.Deed.CLOSE_TUNNEL if place_in_shaft(queen, world) != Vector2.INF else Handling.Deed.PUT_DOWN_DIRT
+	return deed_inside(queen, world)
+
+
+# What she can do inside with nothing in her jaws, also later among her workers as long as the player has been steering her ever since.
+func deed_inside(queen: Ant, world: World) -> Handling.Deed:
+	if world.founding == null or is_shut_in(queen, world):
+		if has_bit:
+			if floor_length(queen, world) >= FLOOR_TO_LAY and not queen.is_on_its_way() and _is_clear(queen.position, world):
+				return Handling.Deed.PLANT_FUNGUS
+		elif hungry_larva_near(queen, world) != null:
+			return Handling.Deed.FEED_LARVAE if body_left >= 1.0 else Handling.Deed.NONE
+		elif can_lay(queen, world):
+			return Handling.Deed.LAY_EGG
+	return Handling.Deed.TAKE_DIRT if world.nest.has_dirt_near(NestSim.nose_of(queen), world.handling().take_reach, false) else Handling.Deed.NONE
 
 
 # Whether there is room for a nest here: no stone, no tree and no water close by, and not the edge of the land.
@@ -208,87 +263,84 @@ func plug_above(queen: Ant, world: World) -> Closing.Plug:
 	return null
 
 
-# One tick with the button held in the open nest.
-func close_shaft(queen: Ant, world: World, dt: float) -> void:
-	queen.closing_time += dt
-	if queen.closing_time < world.closing().close_time:
-		return
-	queen.closing_time = 0.0
-	var plug := plug_above(queen, world)
-	if plug != null:
-		world.closing().close(plug, world, queen.id)
-
-
-# --- The strangers --------------------------------------------------------------------------------
-
-# They come once she has been on the ground for a while, run to her when they see her, and bite. Once she is below the ground they lose her.
-func _hunt(queen: Ant, world: World, dt: float, rng: Rng) -> void:
-	var surface := world.surface
-	var is_outside := queen.scene_id == surface.id and queen.altitude <= 0.0
-	# If she comes out again later there will be others.
-	_have_come = _have_come and (is_outside or surface.strangers.any(func(one: Ant) -> bool: return one.caste != Ant.Caste.MALE))
-	if not _have_come and is_outside and on_ground_for >= hunters_after:
-		_have_come = true
-		looked_for = 0.0
-		seen_at = queen.position
-		var way := rng.float_between(-PI, PI)
-		for i in range(hunters):
-			var one := Ant.new(world.take_stranger_id())
-			one.scene_id = surface.id
-			way += TAU / hunters * rng.float_between(0.6, 1.4)
-			one.position = (queen.position + Vector2.from_angle(way) * rng.float_between(HUNTERS_FROM.x, HUNTERS_FROM.y)).clamp(Vector2.ZERO, surface.size)
-			one.bearing = (queen.position - one.position).angle()
-			surface.strangers.append(one)
-	var is_seen := false
-	for one: Ant in surface.strangers.duplicate():
-		if one.caste == Ant.Caste.MALE:
-			continue
-		one.is_biting = false
-		var far := one.position.distance_to(queen.position) if is_outside else INF
-		if far <= BITES_WITHIN:
-			one.is_biting = true
-			one.bearing = rotate_toward(one.bearing, (queen.position - one.position).angle(), 6.0 * dt)
-			health -= hunters_bite * dt
-			is_seen = true
-			continue
-		is_seen = is_seen or far <= HUNTERS_SEE
-		if looked_for >= GIVES_UP_AFTER:
-			one.wanted_bearing = (one.position - queen.position).angle() if is_outside else (one.position - seen_at).angle()
-			if one.position.distance_to(seen_at) > IS_FAR_AWAY or not Rect2(Vector2.ONE, surface.size - Vector2.ONE * 2.0).has_point(one.position):
-				surface.strangers.erase(one)
-				continue
-		elif far <= HUNTERS_SEE:
-			one.wanted_bearing = (queen.position - one.position).angle()
-		elif one.position.distance_to(seen_at) > 1.6:
-			one.wanted_bearing = (seen_at - one.position).angle()
-		elif one.stride_left <= 0.0:
-			one.stride_left = rng.float_between(0.5, 2.0)
-			one.wanted_bearing = one.bearing + rng.float_between(-1.5, 1.5)
-		world.movement().walk(one, stranger_pace, dt, surface)
-		one.position = surface.beside_trunks(one.position.clamp(Vector2.ZERO, surface.size), one.bearing)
-	if is_seen:
-		seen_at = queen.position
-		looked_for = 0.0
+# Where the load that she has goes if she puts it into the shaft from where she is, or Vector2.INF if she is not right below that.
+func place_in_shaft(queen: Ant, world: World) -> Vector2:
+	var place := Vector2.INF
+	if not world.nest.plugs.is_empty():
+		place = world.nest.plugs[0].middle
 	else:
-		looked_for += dt
-	if health <= 0.0:
-		world.lose_young_queen(queen)
+		var plug := plug_above(queen, world)
+		if plug != null:
+			place = plug.middle
+	return place if place != Vector2.INF and queen.position.y > place.y and queen.position.distance_to(place) <= REACHES else Vector2.INF
+
+
+# Where she is to bring the earth that she has dug, as long as the shaft is open: Vector2.INF if it cannot be closed anywhere. For whoever shows it to the player.
+func goal_for_dirt(world: World) -> Vector2:
+	if not world.nest.plugs.is_empty():
+		return Vector2.INF
+	if loads > 0:
+		return loads_at
+	if _goal_for != world.nest.terrain.changes():
+		_goal_for = world.nest.terrain.changes()
+		_goal = Vector2.INF
+		var depth := CLOSES_FROM
+		while _goal == Vector2.INF and depth < LOWEST_PLUG:
+			var plug := world.closing().plug_in_shaft(world.nest.entrances[0], depth, world, true)
+			_goal = plug.middle if plug != null else Vector2.INF
+			depth += CLOSES_STEP
+	return _goal
+
+
+# She pushes what she has in her jaws into the shaft above her. It lies there loosely until there is enough of it. Then it is closed. Whatever comes later makes it only thicker.
+func fill_shaft(queen: Ant, world: World) -> void:
+	var nest := world.nest
+	var place := place_in_shaft(queen, world)
+	if place == Vector2.INF:
+		return
+	var is_worth_it := queen.load_cells >= COUNTS_FROM * world.hauling().cells_per_load(nest.terrain, true)
+	if nest.plugs.is_empty():
+		if not nest.put_dirt(place, queen.load_cells, queen.load_clay).is_empty():
+			nest.spoil.back().is_yours = true  # She does not want to take it up again.
+		if loads == 0 or loads_at.distance_to(place) > SAME_PLACE:
+			loads = 0
+			loads_at = place
+		loads += 1 if is_worth_it else 0
+	queen.carried = Ant.Carried.NOTHING
+	queen.load_cells = 0
+	world.report(SimEvent.Type.DIRT_PUT_DOWN, nest.id, place, queen.id)
+	if not nest.plugs.is_empty() or loads < loads_to_close:
+		return
+	loads = 0
+	world.closing().close(plug_above(queen, world), world, queen.id)
+	# All of it is in there now, and what is too much is pressed into the walls.
+	nest.take_dirt(place, 100_000, SAME_PLACE + world.closing().plug_radius)
+	for pile in nest.spoil:
+		if pile.is_yours:
+			nest.terrain.clear_spoil(pile.cells)
+			world.report(SimEvent.Type.SPOIL_TAKEN, nest.id, pile.place)
+	nest.spoil = nest.spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.is_yours)
+
+
+# How far she has got with closing the shaft, from 0 to 1.
+func share_closed() -> float:
+	return clampf(float(loads) / loads_to_close, 0.0, 1.0)
 
 
 # --- Below the ground -----------------------------------------------------------------------------
 
-# What she digs out she throws out behind her as long as the shaft is open, and presses into the walls afterwards. So nothing lies in her way.
-func _sweep(world: World) -> void:
-	var nest := world.nest
-	if nest.spoil.is_empty():
+# Whether no loose dirt lies at a place on the floor.
+static func _is_clear(place: Vector2, world: World) -> bool:
+	return not world.nest.has_dirt_near(place - Vector2(0.0, 0.15), CLEAR_OF_DIRT)
+
+
+# The fungus that she has planted grows on what she gives it, until there are workers who bring leaves.
+func _manure(world: World, dt: float) -> void:
+	if manures <= 0.0 or has_bit or world.nest.plots.is_empty() or body_left < 1.0:
 		return
-	for pile in nest.spoil:
-		var area := pile.cells.size() / float(nest.terrain.cells_per_tile * nest.terrain.cells_per_tile)
-		nest.terrain.clear_spoil(pile.cells)
-		if nest.plugs.is_empty():
-			world.hauling().throw_out(nest.entrances[0], area, world.surface)
-		world.report(SimEvent.Type.SPOIL_TAKEN, nest.id, pile.place)
-	nest.spoil.clear()
+	var given := manures * dt
+	body_left -= given
+	world.garden().manure(world.nest.plots[0], given, world.nest)
 
 
 # The larva beside her that wants something most, or null.
@@ -300,10 +352,10 @@ func hungry_larva_near(queen: Ant, world: World) -> Colony.Larva:
 	return found
 
 
-# She lays on the floor of a chamber that is large enough, as long as she has something left.
+# She lays on the floor of a chamber that is large enough, as long as she has something left, and once the next egg is ripe.
 func can_lay(queen: Ant, world: World) -> bool:
-	return body_left >= 1.0 and world.colony.larvae.size() < MOST_EGGS and queen.normal.y < -0.7 and not queen.is_on_its_way() \
-		and floor_length(queen, world) >= FLOOR_TO_LAY and _place_for_egg(queen, world) != Vector2.INF
+	return body_left >= 1.0 and ripe_in <= 0.0 and world.colony.larvae.size() < MOST_EGGS and queen.normal.y < -0.7 and not queen.is_on_its_way() \
+		and floor_length(queen, world) >= FLOOR_TO_LAY and place_for_egg(queen.position, queen.along(), world) != Vector2.INF
 
 
 # How long the floor is that she stands on, in tiles, or 0 if she does not. The rim of the hole is none.
@@ -315,16 +367,16 @@ func floor_length(queen: Ant, world: World) -> float:
 
 
 # Right behind her, or as close to that as there is room between the others.
-func _place_for_egg(queen: Ant, world: World) -> Vector2:
+static func place_for_egg(stands: Vector2, along: Vector2, world: World) -> Vector2:
 	var nest := world.nest
-	var behind := queen.position - queen.along() * 0.5
-	var ends := nest.floor_ends(nest.floor_below(queen.position - Vector2(0.0, 0.2)))
+	var behind := stands - along * Queen.LAID_BEHIND * nest.queen.size()
+	var ends := nest.floor_ends(nest.floor_below(stands - Vector2(0.0, 0.2)))
 	for i in range(2 * MOST_EGGS):
 		var x := behind.x + ceili(i / 2.0) * EGGS_APART * (1.0 if i % 2 == 0 else -1.0)
-		if x < ends.x + 0.25 or x > ends.y - 0.25:
+		if absf(x - behind.x) > LAID_WITHIN or x < ends.x + 0.25 or x > ends.y - 0.25:
 			continue
-		var place := nest.floor_below(Vector2(x, queen.position.y - 0.25))
-		if not world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.place.distance_to(place) < EGGS_APART * 0.9):
+		var place := nest.floor_below(Vector2(x, stands.y - 0.25))
+		if not world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.place.distance_to(place) < EGGS_APART * 0.9) and _is_clear(place, world):
 			return place
 	return Vector2.INF
 
@@ -336,50 +388,64 @@ func plant(queen: Ant, world: World) -> void:
 	world.report(SimEvent.Type.GARDEN_BEGUN, world.nest.id, world.nest.plots[-1].place, queen.id)
 
 
+# She lays one. `queen` is null if nobody steers her.
 func lay_egg(queen: Ant, world: World) -> void:
-	var place := _place_for_egg(queen, world)
+	var her := world.nest.queen
+	var place := place_for_egg(queen.position if queen != null else her.place, queen.along() if queen != null else Vector2(her.side, 0.0), world)
+	if place == Vector2.INF:
+		return
 	var egg := world.colony.add_larva()
+	egg.is_first = true
 	egg.place = place
 	body_left -= 1.0
+	ripe_in = eggs_ripen_in
+	her.lay(egg.id)
+	if world.founding == null:
+		world.brood().keep_there(egg, world)
 	world.report(SimEvent.Type.LARVA_LAID, world.nest.id, place, egg.id)
 
 
 func feed(queen: Ant, world: World) -> void:
 	var larva := hungry_larva_near(queen, world)
-	if larva == null or body_left < 1.0:
-		return
+	if larva != null and body_left >= 1.0:
+		_give(larva, world)
+
+
+func _give(larva: Colony.Larva, world: World) -> void:
 	body_left -= 1.0
 	world.colony.give_first_meal(larva)
 	world.report(SimEvent.Type.LARVA_FED, world.nest.id, larva.place, larva.id)
 
 
-# Whether she has not enough left for all of her brood, because she has laid too many eggs.
-func is_short(world: World) -> bool:
-	var needed := 0
+# Whether she has not enough left for all of her brood, because she has laid too many eggs. Or whether she would not have if she gave so much more to somebody.
+func is_short(world: World, and_more := 0) -> bool:
+	var needed := and_more
 	for larva in world.colony.larvae:
-		needed += world.colony.meals_to_come(larva, first_meals * meal_keeps, meal_keeps)
+		if larva.is_first:
+			needed += world.colony.meals_to_come(larva, first_meals * meal_keeps, meal_keeps)
 	return body_left < needed
 
 
-# One tick in the lives of her brood. The first that is grown takes over.
-func _raise(queen: Ant, world: World, dt: float) -> void:
+# One tick in the lives of her brood. Returns those that are workers now.
+func _raise(world: World, dt: float) -> Array[Colony.Larva]:
 	var colony := world.colony
-	var grown: Colony.Larva = null
-	for larva: Colony.Larva in colony.larvae.duplicate():
-		# If she digs away the floor below it, it falls.
-		larva.place = world.nest.floor_below(larva.place - Vector2(0.0, 0.1))
-		if colony.grow_by_hand(larva, dt, first_eggs_take, first_meals * meal_keeps, meal_keeps, goes_without, first_pupae_take):
-			grown = larva if grown == null else grown
-	for larva in colony.take_starved():
-		body_left += MEAL_OF_DEAD  # She eats it, and has that for the others.
+	var grown: Array[Colony.Larva] = []
+	for larva: Colony.Larva in colony.larvae:
+		if not larva.is_first:
+			continue
+		if not larva.is_carried and larva.scene_id == world.nest.id and not larva.afloat:
+			# If she digs away the floor below it, it falls.
+			larva.place = world.nest.floor_below(larva.place - Vector2(0.0, 0.1))
+		if colony.grow_by_hand(larva, dt, first_eggs_take, first_meals * meal_keeps, meal_keeps, goes_without, first_pupae_take) and larva.is_at_home():
+			grown.append(larva)
+	for larva in colony.take_starved(true):
+		if not colony.is_queen_dead or world.founding != null:
+			body_left += MEAL_OF_DEAD  # She eats it, and has that for the others.
+		var carrier := world.find_ant(larva.carrier_id) if larva.is_carried else null
+		if carrier != null:
+			world.brood().let_go(carrier)
 		world.report(SimEvent.Type.LARVA_DIED, larva.scene_id, larva.place, larva.id)
-	if grown != null:
-		world.settle(grown)
-		return
-	if body_left < 1.0 and colony.larvae.is_empty():
-		_starves_for += dt
-		if _starves_for >= LIVES_ON_FOR:
-			world.lose_young_queen(queen)
+	return grown
 
 
 # How large a worker gets that has gone without food for so long as a larva, in seconds.

@@ -91,6 +91,8 @@ var _said: Array = []
 var _signs := Signs.new()
 var _stiff_sign: ArrayMesh
 var _is_founder := false
+# Whether there is one number more, because the player steers the queen.
+var _is_queens := false
 # Which finger rests on it, where it came down, and for how long it has been there, in seconds.
 var _finger := NOBODY
 var _came_down_at := Vector2.ZERO
@@ -114,7 +116,7 @@ func _ready() -> void:
 # As long as what it has to say.
 func fit() -> void:
 	_is_founder = driver.home.founding != null
-	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3) + (1 if has_garden else 0) - (2 if lives_on_fungus else 0)
+	var numbers := FOUNDER_NUMBERS if _is_founder else (5 if has_foods else 3) + (1 if has_garden else 0) - (2 if lives_on_fungus else 0) + (1 if _is_queens else 0)
 	size = Vector2(PADDING * 2.0 + (SIGN_SIZE + SIGN_GAP + _number_width() + NEXT_GAP) * numbers + (0.0 if _is_founder else SIGN_SIZE) \
 		+ (SIGN_SIZE + SKY_GAP if has_days else 0.0) + (SIGN_SIZE + SEASON_GAP if has_seasons else 0.0), HEIGHT)
 	queue_redraw()
@@ -173,10 +175,21 @@ func _read() -> void:
 		snappedf(world.daytime.way_across(), 0.01), world.colony.pieces_stored(), ant.load_kind if ant != null else 0,
 		snappedf(world.weather().clouds(), 0.05), world.weather().left > 0.0, world.seasons().current(), world.seasons().is_winter(), Clay.share_of(ant) > 0.5 if ant != null else false,
 		world.crumbs_in_crops(), floori(world.founding.body_left) if world.founding != null else 0,
-		world.founding != null and world.founding.is_short(world), _fat_to_show(), world.garden().to_spare]
+		world.founding != null and world.founding.is_short(world), _fat_to_show(), world.garden().to_spare, _queens_number()]
 	if says != _said:
 		_said = says
+		if (_said[21] >= 0) != _is_queens:
+			_is_queens = _said[21] >= 0
+			fit()
 		queue_redraw()
+
+
+# While the player steers the queen of a colony: what she still has of her own to give, or once that is gone how many eggs she could lay. Below 0 if nobody steers her.
+func _queens_number() -> int:
+	var world := driver.world
+	if world.founding != null or not world.nest.queen.is_led():
+		return -1
+	return floori(world.first_brood.body_left) if world.first_brood != null else world.nest.queen.eggs
 
 
 func _draw() -> void:
@@ -195,6 +208,13 @@ func _draw() -> void:
 		middle.x += step - SIGN_SIZE - SKY_GAP
 		_draw_time(middle)
 		return
+	if _is_queens:
+		if driver.world.first_brood != null:
+			Signs.draw_drop(self, middle + Vector2(0.0, SIGN_SIZE * 0.17), SIGN_SIZE * 0.27, drop_colour)
+		else:
+			_signs.draw_eggs(self, middle)
+		_draw_number(middle, _said[21], _said[21] == 0)
+		middle.x += step
 	if not lives_on_fungus:
 		_signs.draw_crumbs(self, middle)
 		_draw_number(middle, _said[0], _said[4])

@@ -9,6 +9,9 @@
 # cleans her feelers. And in the sim a larva is just there, and a crumb gone, from one tick to
 # the next. Here she bends down first, and the larva comes out of her (birth_share), or she
 # nibbles away at the crumb.
+#
+# A young queen who founds this nest herself is drawn here too, from when she goes below the ground: she is slender at first, and fills out over the minutes in which her
+# colony grows. So nobody takes her place. While the player steers her she has the same bright edge as any ant that the player steers.
 class_name QueenRenderer
 extends Node2D
 
@@ -123,6 +126,22 @@ const HANDED_OVER_IN := 0.3
 # lower, in body lengths, her head down, in radians, and her legs drawn in, before she fades.
 const THINNER := 0.32
 const THINNER_FROM := 0.35
+# One who has founded her nest herself has an abdomen that is only so high at first, as a share.
+const SLENDER := 0.72
+# STEERED by the player: how wide her edge is, in body lengths of a worker and at least, in pixels, as with any ant (AntRenderer).
+const MARK_WIDTH := 0.035
+const MIN_MARK_PX := 2.5
+# When she digs her head goes up and down so often in a second, and so far, in radians. And she bends down to a larva that she feeds, for so long, in seconds.
+const RAKES_PER_SECOND := 3.2
+const RAKES := 0.34
+const FEEDS_FOR := 0.55
+const FEEDS := 0.5
+# A load of earth in her jaws, half across, in tiles.
+const LOAD_RADIUS := 0.2
+# The lumps that show where to bring it: how large, how far apart, both in tiles, and by how much they swell, as a share.
+const LUMP_RADIUS := 0.13
+const LUMPS_APART := 0.36
+const LUMPS_BECKON := 0.18
 # How fast she fills out again when she has eaten, as a share of the whole in a second.
 const FILLS_OUT := 0.55
 const LIES_FOR := 90.0
@@ -173,6 +192,12 @@ var stripe_colour := Color.WHITE
 var meat_colour := Color.WHITE
 var wound_colour := Color.BLACK
 var dead_colour := Color.WHITE
+# While she is still slender she has the colour that a young queen has outside, and in her jaws there may be earth.
+var young_colour := Color.BLACK
+var spoil_colour := Color.WHITE
+# Her edge while the player steers her, and what that turns into the more she is hurt.
+var mark_colour := Color.WHITE
+var alarm_colour := Color.RED
 
 var _seconds := 0.0
 # Where she was before the last tick and is now, which way she faced, and how much longer she
@@ -212,8 +237,12 @@ var _handed_for := 0.0
 var _bites := 0
 var _wounds := 0.0
 var _flinches_for := 0.0
-# How long she is on screen, in pixels, while she is being drawn.
+# How long she is, in tiles, and on screen, in pixels, while she is being drawn.
+var _length := Queen.LENGTH
 var _length_px := 0.0
+# How much longer she bends down to a larva, in seconds. And whether only her bright edge is being drawn, so many pixels wide, or 0.
+var _feeds_for := 0.0
+var _edge_px := 0.0
 # How hungry she looks, from 0 to 1.
 var _hunger := 0.0
 # How long she has been lying there dead, in seconds, and what colour she has.
@@ -224,6 +253,7 @@ var _tint := Color.BLACK
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # For the crumb.
 	driver.ticked.connect(_look)
+	_length = world.nest.queen.length()
 	_look()
 	_look()
 	_at = world.nest.queen.place
@@ -279,12 +309,14 @@ func _process(delta: float) -> void:
 		return
 	_seconds += delta
 	var queen := world.nest.queen
+	_length = queen.length()
+	_feeds_for = maxf(_feeds_for - delta, 0.0)
 	var drawn := _before.lerp(_now, driver.blend())
 	var was_at := _at
 	_at = _places[0].lerp(_places[1], driver.blend())
 	_leans = lerp_angle(_leaning[0], _leaning[1], driver.blend())
 	_rolled = lerpf(_rolling[0], _rolling[1], driver.blend())
-	var gone := (_at - was_at).dot(Vector2.from_angle(_leans)) if was_at.distance_to(_at) < Queen.LENGTH else 0.0
+	var gone := (_at - was_at).dot(Vector2.from_angle(_leans)) if was_at.distance_to(_at) < _length else 0.0
 	_along += gone
 	_at.y += WaterRenderer.bobs(_at.x, _seconds) - queen.lift if queen.lift > 0.05 else 0.0
 	_yaw = acos(clampf(drawn.y, -1.0, 1.0))
@@ -319,6 +351,11 @@ func take_crumb(from: Vector2) -> void:
 	_handed_for = 0.0
 
 
+# She gives something to a larva in front of her.
+func feed() -> void:
+	_feeds_for = FEEDS_FOR
+
+
 # How much of a larva is out of her, from 0 to 1.
 func birth_share(larva_id: int) -> float:
 	var queen := world.nest.queen
@@ -330,7 +367,7 @@ func birth_share(larva_id: int) -> float:
 # Where the end of her abdomen is now, in tiles.
 func birth_place() -> Vector2:
 	var end := _bent(Vector2(ABDOMEN[0] - ABDOMEN[2] * 0.9, ABDOMEN[1]))
-	return _at + (Vector2(end.x * cos(_yaw), -end.y) * Queen.LENGTH).rotated(_leans)
+	return _at + (Vector2(end.x * cos(_yaw), -end.y) * _length).rotated(_leans)
 
 
 func _laying_for() -> float:
@@ -355,7 +392,7 @@ func _step(delta: float) -> void:
 	for i in range(_legs.size()):
 		var leg := _legs[i]
 		var home := _home_of(leg, i)
-		if leg.home.distance_to(home) > Queen.LENGTH * 0.5:
+		if leg.home.distance_to(home) > _length * 0.5:
 			# She lives too fast to be seen stepping.
 			leg.foot = home
 			leg.home_speed = Vector2.ZERO
@@ -366,7 +403,7 @@ func _step(delta: float) -> void:
 		if leg.swung < 1.0:
 			leg.swung = minf(leg.swung + delta / leg.takes, 1.0)
 			# It comes down as far ahead of where it belongs as it was behind.
-			var ahead := leg.home_speed.limit_length(STEPS_AT_MOST * Queen.LENGTH * 4.0) * leg.takes * (1.6 - leg.swung)
+			var ahead := leg.home_speed.limit_length(STEPS_AT_MOST * _length * 4.0) * leg.takes * (1.6 - leg.swung)
 			leg.foot = leg.from.lerp(home + ahead, smoothstep(0.0, 1.0, leg.swung))
 			is_stepping = is_stepping or leg.swung < 1.0
 		var behind := leg.foot.distance_to(home)
@@ -375,11 +412,11 @@ func _step(delta: float) -> void:
 			next = leg
 	# Those that stand wait for the others to come down, unless one is so far behind that her leg
 	# would not reach it any more.
-	if next == null or next.swung < 1.0 or (is_stepping and longest < STEPS_AT_MOST * 1.2 * Queen.LENGTH):
+	if next == null or next.swung < 1.0 or (is_stepping and longest < STEPS_AT_MOST * 1.2 * _length):
 		return
-	var speed := next.home_speed.length() / Queen.LENGTH
+	var speed := next.home_speed.length() / _length
 	var is_moving := speed > 0.05
-	if longest / Queen.LENGTH < (minf(STEPS_AT + speed * STEPS_LATER, STEPS_AT_MOST) if is_moving else SHUFFLES_AT):
+	if longest / _length < (minf(STEPS_AT + speed * STEPS_LATER, STEPS_AT_MOST) if is_moving else SHUFFLES_AT):
 		return
 	for leg in _legs:
 		if leg == next or (is_moving and leg.is_second == next.is_second and leg.swung >= 1.0):
@@ -393,7 +430,7 @@ func _step(delta: float) -> void:
 func _home_of(leg: Leg, i: int) -> Vector2:
 	var ahead := leg.rest.x + SHUFFLE * sin(_seconds * TAU / SHUFFLE_TIME + i * 2.1)
 	var aside := leg.rest.z * leg.side
-	return Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
+	return Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * _length
 
 
 # She cleans herself when there is nothing else to do.
@@ -417,8 +454,8 @@ func _cleaning() -> float:
 func _look_about(delta: float) -> void:
 	var queen := world.nest.queen
 	var head_down := HEAD_IDLES * (sin(_seconds * 0.53) * 0.6 + sin(_seconds * 1.31 + 1.0) * 0.4)
-	var neck := _at + (Vector2(NECK.x * cos(_yaw), -NECK.y) * Queen.LENGTH).rotated(_leans)
-	var there := _somebody_near(neck + Vector2(cos(_yaw) * 0.2, 0.0) * Queen.LENGTH)
+	var neck := _at + (Vector2(NECK.x * cos(_yaw), -NECK.y) * _length).rotated(_leans)
+	var there := _somebody_near(neck + Vector2(cos(_yaw) * 0.2, 0.0) * _length)
 	_is_looking = there != Vector2.INF
 	if _is_looking:
 		var ahead := (there.x - neck.x) * signf(cos(_yaw))
@@ -426,7 +463,12 @@ func _look_about(delta: float) -> void:
 	if queen.doing == Queen.Doing.EATING:
 		head_down = 0.12 + absf(sin((Queen.EATS_FOR - _is_at) / Queen.EATS_FOR * BITES * PI)) * NOD
 	head_down = lerpf(head_down, 0.28, _cleaning())
-	_head_down = move_toward(_head_down, head_down, HEAD_RATE * delta * (4.0 if queen.doing == Queen.Doing.EATING else 1.0))
+	var is_digging := queen.walker != null and queen.walker.digging
+	if is_digging:
+		head_down = 0.1 + RAKES * sin(_seconds * RAKES_PER_SECOND * TAU)
+	if _feeds_for > 0.0:
+		head_down = FEEDS * sin(PI * _feeds_for / FEEDS_FOR)
+	_head_down = move_toward(_head_down, head_down, HEAD_RATE * delta * (4.0 if queen.doing == Queen.Doing.EATING or is_digging or _feeds_for > 0.0 else 1.0))
 	for i in range(_feelers.size()):
 		var goal := FEELS + Vector2(sin(_seconds * (1.1 + i * 0.37)), sin(_seconds * (1.7 - i * 0.29) + 0.8)) * FEELER_SWING
 		if queen.doing == Queen.Doing.FLEEING or queen.doing == Queen.Doing.BITTEN:
@@ -456,25 +498,56 @@ func _somebody_near(head: Vector2) -> Vector2:
 # --- Drawing her ----------------------------------------------------------------------------
 
 func _draw() -> void:
-	var is_starved := world.nest.queen.is_starved()
-	if (world.colony.is_queen_dead and not is_starved) or _dead_for >= LIES_FOR:
-		return  # The worm has eaten her, or she has been lying there for long enough.
-	_tint = colour
+	var queen := world.nest.queen
+	var is_starved := queen.is_starved() and world.founding == null
+	if _dead_for >= LIES_FOR or (queen.walker == null if world.founding != null else world.colony.is_queen_dead and not is_starved):
+		return  # The worm has eaten her, or she has been lying there for long enough. Or she has still to come.
+	_tint = young_colour.lerp(colour, queen.filled_out)
 	if is_starved:
 		_tint = Color(colour.lerp(dead_colour, DEAD_PALER * minf(_dead_for, 1.0)), clampf((LIES_FOR - _dead_for) / FADES_FOR, 0.0, 1.0))
 		_lie_down(minf(_dead_for * 1.5, 1.0))
 	# At the size she has on screen, then scaled back down, as in AntRenderer._draw_ant.
 	var zoom := get_canvas_transform().get_scale().x
-	_length_px = Queen.LENGTH * tile_render_size * zoom
+	_length_px = _length * tile_render_size * zoom
 	var flinch := sin(_flinches_for * FLINCHES_PER_SECOND * TAU) * FLINCH * _flinches_for / FLINCHES_FOR
-	draw_set_transform((_at + Vector2(flinch * Queen.LENGTH, 0.0)) * tile_render_size, _leans, Vector2(1.0, _rolled) / zoom)
-	var edge_colour := _tint.darkened(EDGE_SHADE)
+	draw_set_transform((_at + Vector2(flinch * _length, 0.0)) * tile_render_size, _leans, Vector2(1.0, _rolled) / zoom)
+	if queen.is_led():
+		# The bright edge first, all of it: the same as she is, only wider.
+		var hurt := 1.0 - (world.founding.health if world.founding != null else queen.health)
+		var own := _tint
+		_tint = mark_colour.lerp(alarm_colour, clampf(hurt, 0.0, 1.0))
+		_edge_px = maxf(MARK_WIDTH * _length_px * 0.5, MIN_MARK_PX)
+		_draw_all_of_her()
+		_edge_px = 0.0
+		_tint = own
+	_draw_all_of_her()
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if world.founding != null and queen.is_led() and queen.walker.carried == Ant.Carried.SPOIL:
+		_draw_where_it_goes()
+
+
+# With earth in her jaws, while the shaft over her chamber is still open: the place where that belongs, as so many lumps as it takes. Those that lie there already are full, and the others beckon.
+func _draw_where_it_goes() -> void:
+	var goal := world.founding.goal_for_dirt(world)
+	if goal == Vector2.INF:
+		return
+	var needed := world.founding.loads_to_close
+	for i in range(needed):
+		var at := (goal + Vector2((i - (needed - 1) / 2.0) * LUMPS_APART, 0.0)) * tile_render_size
+		var is_there := i < world.founding.loads
+		var radius := LUMP_RADIUS * tile_render_size * (1.0 if is_there else 1.0 + LUMPS_BECKON * sin(_seconds * 4.0 - i * 0.7))
+		draw_circle(at, radius, Color(mark_colour, 0.85 if is_there else 0.16), true, -1.0, true)
+		draw_arc(at, radius, 0.0, TAU, 24, Color(mark_colour, 0.9), 0.035 * tile_render_size, true)
+
+
+func _draw_all_of_her() -> void:
+	var edge_colour := _tint.darkened(EDGE_SHADE) if _edge_px == 0.0 else _tint
 	# Whether the side is the near one that counts as 1 (Leg.side).
 	var near := 1.0 if _yaw < PI / 2.0 else -1.0
 	for leg in _legs:
 		if leg.side != near:
-			_draw_leg(leg, _tint.darkened(FAR_SHADE), edge_colour)
-	_draw_feeler(1, -near, _tint.darkened(FAR_SHADE))
+			_draw_leg(leg, _tint.darkened(FAR_SHADE) if _edge_px == 0.0 else _tint, edge_colour)
+	_draw_feeler(1, -near, _tint.darkened(FAR_SHADE) if _edge_px == 0.0 else _tint)
 	_draw_abdomen(edge_colour)
 	_draw_part(WAIST, edge_colour)
 	_draw_part(THORAX, edge_colour)
@@ -483,13 +556,14 @@ func _draw() -> void:
 	for leg in _legs:
 		if leg.side == near and leg.hip != LEGS[0][0]:
 			_draw_leg(leg, _tint, edge_colour)
-	_draw_crumb()
+	if _edge_px == 0.0:
+		_draw_crumb()
+	_draw_load()
 	_draw_part(HEAD, edge_colour)
-	_draw_feeler(0, near, _tint.lightened(0.08))
+	_draw_feeler(0, near, _tint.lightened(0.08) if _edge_px == 0.0 else _tint)
 	for leg in _legs:
 		if leg.side == near and leg.hip == LEGS[0][0]:
 			_draw_leg(leg, _tint, edge_colour)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # She has starved: her body sinks to the ground, and her legs go under it. `share` is how far that
@@ -505,13 +579,13 @@ func _lie_down(share: float) -> void:
 		leg.swung = 1.0
 		var ahead := lerpf(leg.rest.x, lerpf(leg.rest.x, leg.hip.x, LEGS_DRAWN_IN), share)
 		var aside := lerpf(leg.rest.z, leg.rest.z * (1.0 - LEGS_DRAWN_IN), share) * leg.side
-		leg.foot = Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * Queen.LENGTH
+		leg.foot = Vector2(_along, 0.0) + Vector2(ahead * cos(_yaw) - aside * sin(_yaw), aside * cos(_yaw) + ahead * sin(_yaw)) * _length
 
 
 # A leg, with an edge, so that it can be told from the body behind it.
 func _draw_leg(leg: Leg, leg_colour: Color, edge_colour: Color) -> void:
 	var hip := _turned(_body(leg.hip.x, leg.hip.y, leg.hip.z * leg.side))
-	var foot := Vector3((leg.foot.x - _along) / Queen.LENGTH, LIFT * sin(PI * leg.swung) if leg.swung < 1.0 else 0.0, leg.foot.y / Queen.LENGTH)
+	var foot := Vector3((leg.foot.x - _along) / _length, LIFT * sin(PI * leg.swung) if leg.swung < 1.0 else 0.0, leg.foot.y / _length)
 	var is_cleaning := _cleaning() > 0.0 and leg.hip == LEGS[0][0] and leg.side == (1.0 if _yaw < PI / 2.0 else -1.0)
 	if is_cleaning:
 		# Down the feeler from its elbow to its tip, and quickly back up again.
@@ -564,7 +638,7 @@ func _draw_part(part: Array[float], edge_colour: Color, swell := 1.0, tilt := 0.
 	var half := Vector2(Vector2(part[2] * (1.0 - (swell - 1.0) * SHORTER) * cos(_yaw), part[4] * swell * sin(_yaw)).length(), part[3] * swell)
 	var middle := _seen(_body(centre.x, centre.y))
 	var outline := PackedVector2Array()
-	for point in AntShape.ellipse(Vector2.ZERO, half * _length_px):
+	for point in AntShape.ellipse(Vector2.ZERO, half * _length_px + Vector2.ONE * _edge_px):
 		outline.append(middle + point.rotated(tilt * cos(_yaw)))
 	draw_colored_polygon(outline, _tint)
 	outline.append(outline[0])
@@ -577,7 +651,10 @@ func _draw_abdomen(edge_colour: Color) -> void:
 	var swell := 1.0 + lerpf(sin(_seconds * BREATHS_PER_SECOND * TAU) * BREATH_DEPTH,
 		sin(_laying_for() * PRESSES_PER_SECOND * TAU) * PRESS_DEPTH, bend / BEND)
 	swell *= 1.0 - THINNER * smoothstep(THINNER_FROM, 1.0, _hunger)
+	swell *= lerpf(SLENDER, 1.0, world.nest.queen.filled_out)
 	_draw_part(ABDOMEN, edge_colour, swell, -bend)
+	if _edge_px > 0.0:
+		return
 	for along in STRIPES:
 		# It goes all the way round her, and what is seen of it is the half that faces us.
 		var ring := sqrt(1.0 - along * along) * 0.97
@@ -604,9 +681,9 @@ func _draw_crumb() -> void:
 	var held := _nodded(CRUMB)
 	var middle := _seen(_body(held.x, held.y))
 	if _handed_for < HANDED_OVER_IN and _handed_from != Vector2.INF:
-		var from := (_handed_from - _at).rotated(-_leans) * _length_px / Queen.LENGTH
+		var from := (_handed_from - _at).rotated(-_leans) * _length_px / _length
 		middle = from.lerp(middle, smoothstep(0.0, 1.0, _handed_for / HANDED_OVER_IN))
-	var radius := CRUMB_RADIUS / Queen.LENGTH * _length_px * sqrt(clampf(left, 0.0, 1.0))
+	var radius := CRUMB_RADIUS / _length * _length_px * sqrt(clampf(left, 0.0, 1.0))
 	# She eats the seeds first (Queen).
 	if world.foods().is_on and queen.seeds == 0:
 		draw_texture_rect(MorselTexture.get_texture(), MorselTexture.rect(middle, radius * 1.2), false, meat_colour)
@@ -614,8 +691,20 @@ func _draw_crumb() -> void:
 		FoodPictures.draw(self, queen.crumb_kind, 1, middle, radius)
 
 
+# The earth that she has dug, or taken up.
+func _draw_load() -> void:
+	var walker := world.nest.queen.walker
+	if walker == null or walker.carried != Ant.Carried.SPOIL:
+		return
+	var held := _nodded(CRUMB)
+	var full := clampf(sqrt(walker.load_cells / float(world.hauling().cells_per_load(world.nest.terrain, true))), 0.5, 1.0)
+	var middle := _seen(_body(held.x + 0.03, held.y))
+	var half := Vector2.ONE * (LOAD_RADIUS / _length * _length_px * full + _edge_px)
+	draw_texture_rect(CrumbTexture.get_texture(), Rect2(middle - half, half * 2.0), false, spoil_colour if _edge_px == 0.0 else _tint)
+
+
 func _draw_line(points: Array, line_colour: Color, width: float) -> void:
-	draw_polyline(PackedVector2Array(points), line_colour, maxf(width, AntShape.MIN_LINE_PX), true)
+	draw_polyline(PackedVector2Array(points), line_colour, maxf(width, AntShape.MIN_LINE_PX) + 2.0 * _edge_px, true)
 
 
 # --- Where things are on her ----------------------------------------------------------------
