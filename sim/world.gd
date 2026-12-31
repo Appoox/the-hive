@@ -266,6 +266,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	if world.surface == null or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) \
 			or not SurfaceSim.are_trees_valid(tuning.get("trees", {})):
 		return null
+	world.surface.wants_only_sweet = world.nest.lives_on_fungus
 	world._take_trees(tuning)
 	world._take_litter(tuning, true)
 	world._take_plants(tuning)

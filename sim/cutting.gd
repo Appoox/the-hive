@@ -272,6 +272,15 @@ func _begins(ant: Ant, limb: Limbs.Limb, plant: Plant) -> bool:
 	return true
 
 
+# Whether a leaf is so narrow everywhere that there is no room for a half-moon.
+func is_narrow(plant: Plant, leaf: Limbs.Limb) -> bool:
+	var blade := leaf.length() * (1.0 - leaf.blade_from()) * plant.grown
+	for i in range(1, 10):
+		if Limbs.edge_of_leaf(plant.species, i / 10.0) * blade > NARROW:
+			return false
+	return true
+
+
 # Whether there is room for a half-moon so far along the blade of a leaf, as a share, at either edge.
 func has_room_at(plant: Plant, leaf: Limbs.Limb, at: float) -> bool:
 	var blade := leaf.length() * (1.0 - leaf.blade_from()) * plant.grown

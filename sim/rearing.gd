@@ -46,7 +46,8 @@ func can_raise(world: World) -> bool:
 
 # The larva that a piece of meat in the ant's jaws would go to: one that has had some already, or else the nearest. Null if none is in reach or there is no use for a queen.
 func larva_for(ant: Ant, world: World) -> Colony.Larva:
-	if ant == null or ant.carried != Ant.Carried.MEAT or ant.scene_id != SceneSim.SceneId.NEST or not can_raise(world):
+	# Fungus from the garden is as good for that as meat.
+	if ant == null or (ant.carried != Ant.Carried.MEAT and ant.carried != Ant.Carried.FUNGUS) or ant.scene_id != SceneSim.SceneId.NEST or not can_raise(world):
 		return null
 	var found: Colony.Larva = null
 	var nearest := world.handling().take_reach
@@ -83,5 +84,5 @@ func share_of(larva: Colony.Larva) -> float:
 # An ant that has got some such pieces as a larva, but not enough for a queen, is larger than others and lives longer.
 func let_be_born(larva: Colony.Larva, ant: Ant) -> void:
 	if larva.pieces > 0 and not larva.is_royal:
-		ant.build = 1.0 + larger_by * larva.pieces
-		ant.life *= ant.build
+		ant.build *= 1.0 + larger_by * larva.pieces
+		ant.life *= 1.0 + larger_by * larva.pieces

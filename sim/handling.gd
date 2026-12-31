@@ -88,6 +88,8 @@ const HUNGRY_FROM := 0.8
 const BESIDE_HEAP := 0.25
 # Whoever has not got further than this since the finger landed only wanted to put the earth down, in tiles.
 const A_TAP := 0.9
+# As which of them the player goes on, one after the other.
+const IN_TURN: Array[Ant.Caste] = [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER]
 # And whoever has let go of the button before this did not want to close the tunnel, in seconds.
 const A_SHORT_TAP := 0.3
 
@@ -135,12 +137,17 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if world.raids().is_in_bite(ant):
 			return Deed.BITE
 		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else _deed_for_row(ant, world)
+	if ant.caste == Ant.Caste.GARDENER and not is_in_nest and ant.carried == Ant.Carried.NOTHING:
+		# She is too small for anything outside but for a drink, and a larva that somebody has lost there.
+		if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
+			return Deed.TAKE_LARVA
+		return Deed.DRINK if ant.plant_id < 0 and world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony) else Deed.NONE
 	if is_in_nest and ant.position.distance_to(world.thieves().mouth()) <= Thieves.CLOSES_WITHIN:
 		return Deed.CLOSE_GALLERY
 	if ant.carried == Ant.Carried.LARVA:
 		return Deed.FOUND_NURSERY if is_in_nest and world.brood().can_found_nursery(ant, world) else Deed.PUT_DOWN_LARVA
 	if ant.carried == Ant.Carried.FOOD:
-		if not is_in_nest:
+		if not is_in_nest or world.nest.lives_on_fungus:
 			return Deed.PUT_DOWN_FOOD
 		# If both are in reach it is the nearer one.
 		var to_store := ant.position.distance_to(world.nest.store_near(ant.position).place)
@@ -200,10 +207,13 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.TAKE_HOLD
 	if _meat_near(ant, world):
 		return Deed.TAKE_MEAT
-	if scene.loose_crumb_near(ant.position, take_reach) >= 0 or scene.remains_near(ant.position, food_reach) != null:
+	# For leaf-cutters nothing of that is food. But a seed can be planted, and what grows from it has leaves.
+	var is_any_good := not world.nest.lives_on_fungus
+	if is_any_good and (scene.loose_crumb_near(ant.position, take_reach) >= 0 or scene.remains_near(ant.position, food_reach) != null):
 		return Deed.TAKE_FOOD
 	if not is_in_nest:
-		if world.surface.food_near(ant.position, food_reach) != null:
+		var source := world.surface.food_near(ant.position, food_reach)
+		if source != null and (is_any_good or Plant.from_crumb(source.kind) >= 0):
 			return Deed.TAKE_FOOD
 		if world.surface.drop_near(ant.position, food_reach) != null and world.foods().is_thirsty(ant, world.colony):
 			return Deed.DRINK
@@ -453,6 +463,10 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			if ant.plant_id >= 0:
 				world.climbing().let_fall(scene.jaws_place(ant), ant.perch.z, ant.load_kind, world, true)
 				return
+			if scene == world.nest and world.nest.lives_on_fungus and world.waste().is_on:
+				# Nobody needs it here. It goes to the waste heap, and grows there.
+				world.waste().add(Waste.Of.SEED, scene, world.nest.floor_below(scene.jaws_place(ant)), ant.load_kind)
+				return
 			scene.drop_crumb(scene.jaws_place(ant), ant.load_kind, true)
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
@@ -511,7 +525,6 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 func _where_fungus_goes(ant: Ant, world: World) -> Deed:
 	if ant.scene_id == SceneSim.SceneId.SURFACE:
 		return Deed.PUT_DOWN_FUNGUS
-	var plot := world.garden().plot_at(ant, world.nest)
 	var to_larva := _to_hungry_larva(ant, world)
 	var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
 	var raised := world.rearing().larva_for(ant, world)
@@ -521,7 +534,7 @@ func _where_fungus_goes(ant: Ant, world: World) -> Deed:
 		return Deed.FEED_LARVAE
 	if to_queen <= granary_reach:
 		return Deed.FEED_QUEEN
-	if plot == null and world.garden().laid_here(ant, world.nest) >= _pieces_for_garden(world) - 1:
+	if world.garden().laid_here(ant, world.nest) >= _pieces_for_garden(world) - 1:
 		return Deed.FOUND_GARDEN
 	return Deed.PUT_DOWN_FUNGUS
 
@@ -574,11 +587,20 @@ func _deed_abroad(ant: Ant, world: World) -> Deed:
 
 # The ant that the player could go on as now, or null: for a worker the nearest soldier that is close
 # enough, and for a soldier the nearest worker. That has a button of its own (CasteButton). Whoever
-# has something in its jaws is left alone, the player's ant as well.
+# has something in its jaws is left alone, the player's ant as well. Among leaf-cutters it is a worker, a soldier and a tiny one in turn, and whichever of them is not there is left out.
 func other_to_go_on_as(ant: Ant, world: World) -> Ant:
 	if ant.carried != Ant.Carried.NOTHING or ant.altitude > 0.0:
 		return null
-	var caste := Ant.Caste.SOLDIER if ant.caste == Ant.Caste.WORKER else Ant.Caste.WORKER
+	if ant.caste == Ant.Caste.WINGED:
+		return _nearest_of_caste(Ant.Caste.WORKER, ant, world)
+	for i in range(1, IN_TURN.size()):
+		var other := _nearest_of_caste(IN_TURN[(IN_TURN.find(ant.caste) + i) % IN_TURN.size()], ant, world)
+		if other != null:
+			return other
+	return null
+
+
+func _nearest_of_caste(caste: Ant.Caste, ant: Ant, world: World) -> Ant:
 	return SpatialIndex.nearest_of(world.nest.visitors if ant.is_abroad else world.scenes[ant.scene_id].ants, ant.position, go_on_reach,
 		func(other: Ant) -> bool: return other != ant and other.caste == caste and other.carried == Ant.Carried.NOTHING)
 
@@ -596,7 +618,7 @@ func _to_hungry_larva(ant: Ant, world: World) -> float:
 # itself, or if there are others who pull as well. Else null: whoever finds one alone bites off a piece
 # and goes for help.
 func _insect_to_pull(ant: Ant, world: World) -> Insect:
-	if ant.scene_id != SceneSim.SceneId.SURFACE:
+	if ant.scene_id != SceneSim.SceneId.SURFACE or world.nest.lives_on_fungus:
 		return null
 	var insect := world.surface.insect_near(ant.position, take_reach)
 	if insect != null and Foods.is_others(insect, world):
@@ -609,7 +631,7 @@ func _insect_to_pull(ant: Ant, world: World) -> Insect:
 # Whether there is a piece of meat to be had here: from an insect, from something that has died, one
 # that lies about, or from the larder.
 func _meat_near(ant: Ant, world: World) -> bool:
-	if not world.foods().is_on:
+	if not world.foods().is_on or world.nest.lives_on_fungus:
 		return false
 	var scene := world.scenes[ant.scene_id]
 	var body := scene.remains_near(ant.position, food_reach)
@@ -673,7 +695,7 @@ func laid_here(deed: Deed, ant: Ant, world: World) -> int:
 		return -1
 	match deed:
 		Deed.PUT_DOWN_FUNGUS, Deed.FOUND_GARDEN:
-			return world.garden().laid_here(ant, world.nest) if ant.scene_id == SceneSim.SceneId.NEST and world.garden().plot_at(ant, world.nest) == null else -1
+			return world.garden().laid_here(ant, world.nest) if ant.scene_id == SceneSim.SceneId.NEST else -1
 		Deed.PUT_DOWN_LARVA, Deed.FOUND_NURSERY:
 			return world.brood().laid_here(ant, world) if ant.scene_id == SceneSim.SceneId.NEST else -1
 		Deed.FOUND_STORE:

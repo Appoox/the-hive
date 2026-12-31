@@ -10,8 +10,8 @@ extends RefCounted
 # The keys this class reads from the "harvest" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
 const ABOVE_ZERO: Array[String] = ["cuts_in", "sees_from"]
 const ZERO_OR_MORE: Array[String] = ["cutters", "per_plant", "goes_out", "begins", "sap", "leaves_be"]
-# How often it is looked for somebody who could go up, and after how long one gives up, both in seconds.
-const LOOKS_EVERY := 1.0
+# How often it is looked for somebody who could go up, and after how long one gives up, both in seconds. An ant runs past a plant in about one.
+const LOOKS_EVERY := 0.25
 const PATIENCE := 80.0
 # A plant counts as begun for so long after the last piece has been cut off it, and nobody goes up one where there was no room for another cut for so long, in seconds.
 const BEGUN_FOR := 240.0
@@ -20,6 +20,8 @@ const BARE_FOR := 60.0
 const PLACES := 5
 const FROM := 0.2
 const TO := 0.8
+# And a narrow one is cut across here.
+const ACROSS_AT := 0.4
 # A leaf that has lost this share of what there was is no good any more.
 const WITHERED := 0.35
 # Pieces that lie about are picked up from so far away, in tiles, unless they have wilted.
@@ -78,6 +80,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		return
 	world.nest.calls_for_leaves = _call
 	world.nest.has_urgent_work = _is_urgent
+	if not world.surface.snippets.is_empty():
+		_pick_up(world)
 	_until_look -= dt
 	if _until_look > 0.0:
 		return
@@ -148,15 +152,8 @@ func _send(world: World, rng: Rng) -> void:
 			return
 		if ant.is_steered or ant.state != Ant.State.FORAGING or ant.carried != Ant.Carried.NOTHING or ant.caste != Ant.Caste.WORKER or ant.busy_left > 0.0:
 			continue
-		var piece := world.cutting().piece_near(surface, ant.position, PICKS_UP)
-		if piece != null and piece.age < world.cutting().wilts_in:
-			world.cutting().take(ant, surface, PICKS_UP)
-			ant.state = Ant.State.RETURNING
-			ant.is_scouting = false
-			wanted -= 1
-			continue
 		if at_it >= roundi(cutters) or pours:
-			continue
+			return
 		var plant := _plant_for(ant, on, surface, rng)
 		if plant == null:
 			continue
@@ -165,6 +162,20 @@ func _send(world: World, rng: Rng) -> void:
 		on[plant.id] = int(on.get(plant.id, 0)) + 1
 		at_it += 1
 		wanted -= 1
+
+
+# Whoever looks for food and comes by a piece that somebody has let fall takes that home.
+func _pick_up(world: World) -> void:
+	var surface := world.surface
+	for ant in surface.ants:
+		if ant.is_steered or ant.state != Ant.State.FORAGING or ant.carried != Ant.Carried.NOTHING or ant.caste != Ant.Caste.WORKER or ant.busy_left > 0.0:
+			continue
+		var piece := world.cutting().piece_near(surface, ant.position, PICKS_UP)
+		if piece == null or piece.age >= world.cutting().wilts_in or piece.part != Limbs.Part.LEAF or world.garden().leaves_wanted(world.nest) <= 0:
+			continue
+		world.cutting().take(ant, surface, PICKS_UP)
+		ant.state = Ant.State.RETURNING
+		ant.is_scouting = false
 
 
 # Which plant she goes up now, or null. One who follows a trail goes to those that have been begun. If she comes by another one she may begin there, and so may a scout.
@@ -181,7 +192,7 @@ func _plant_for(ant: Ant, on: Dictionary[int, int], surface: SurfaceSim, rng: Rn
 			is_new = not is_known
 			nearest = off
 			found = plant
-	if found != null and is_new and rng.next_float() >= begins:
+	if found != null and is_new and rng.next_float() >= begins * LOOKS_EVERY:
 		return null
 	return found
 
@@ -211,11 +222,13 @@ func choose_leaf(ant: Ant, limbs: Limbs, plant: Plant, world: World, rng: Rng) -
 	_bare[plant.id] = BARE_FOR
 
 
-# How far along a leaf there is room for a half-moon, as a share of its length, or -1.
+# How far along a leaf there is room for a half-moon, as a share of its length, or -1. One that is too narrow for that, as a blade of grass is, she cuts right across, once.
 func _where_to_cut(leaf: Limbs.Limb, plant: Plant, world: World, rng: Rng) -> float:
 	if leaf.left < 1.0 and not leaf.is_new:
 		return -1.0
 	var from := leaf.blade_from()
+	if world.cutting().is_narrow(plant, leaf):
+		return from + ACROSS_AT * (1.0 - from) if leaf.left >= 1.0 else -1.0
 	var first := rng.int_between(0, PLACES - 1)
 	for i in range(PLACES):
 		var at := lerpf(FROM, TO, ((first + i) % PLACES) / (PLACES - 1.0))
@@ -234,7 +247,7 @@ func goes_on(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, worl
 	if not ant.is_slicing:
 		if not world.climbing().goes_toward(ant, limbs, plant, ant.climbs_to, ant.climbs_along, speed * dt):
 			return true
-		if not world.cutting().has_room_at(plant, leaf, (ant.climbs_along - leaf.blade_from()) / (1.0 - leaf.blade_from())):
+		if leaf.left < 1.0 or not (world.cutting().is_narrow(plant, leaf) or world.cutting().has_room_at(plant, leaf, (ant.climbs_along - leaf.blade_from()) / (1.0 - leaf.blade_from()))):
 			return false  # Somebody else has been quicker.
 		ant.limb_at = ant.climbs_along
 		ant.limb_side = 1
