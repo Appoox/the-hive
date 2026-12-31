@@ -35,7 +35,7 @@ const FIRST_OF_GUESTS := 1_000_000
 
 # How many tugs of the thumb wait at most until they count (Brawl).
 const MOST_TUGS_DUE := 6
-# Once in so many ticks it is counted how many workers and soldiers there are (Colony.count).
+# Once in so many ticks it is counted how many workers and soldiers there are (Colony.count_castes).
 const COUNTS_EVERY := 20
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
@@ -438,7 +438,7 @@ func settle(grown: Colony.Larva) -> void:
 		if larva == grown or colony.stage_of(larva) == Colony.Stage.PUPA:
 			colony.larvae.erase(larva)
 			# Among leaf-cutters some of the first are tiny ones.
-			colony.count(living_ants())
+			colony.count_castes(living_ants())
 			var is_tiny := larva != grown and colony.gardener_ratio > 0.0 and colony.gardeners < colony.workers
 			var worker := _add_colony_ant(Ant.Caste.GARDENER if is_tiny else Ant.Caste.WORKER, larva.place)
 			# Those that she has raised alone are smaller than others if they have gone hungry, and live a shorter life.
@@ -1315,7 +1315,7 @@ func come_in(ant: Ant) -> void:
 func _update_colony() -> void:
 	var ants := living_ants()
 	if tick_count % COUNTS_EVERY == 0:
-		colony.count(ants)
+		colony.count_castes(ants)
 		nest.has_gardeners = colony.gardeners > 0
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)

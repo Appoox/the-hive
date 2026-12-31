@@ -181,7 +181,7 @@ func _build_own(tufts: int) -> void:
 func test_where_a_hole_goes_through_it_there_are_two():
 	_build_own(11)
 	var there := _fungus()
-	var in_middle := plot.tufts[plot.tufts.size() / 2]
+	var in_middle := plot.tufts[floori(plot.tufts.size() / 2.0)]
 	var numbers := plot.tufts.map(func(tuft: Garden.Tuft) -> int: return tuft.number)
 	assert_gte(plot.tufts.size(), 9)
 	_dig_through(in_middle)

@@ -130,7 +130,7 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if world.plugging != null and Plugging.hole_for(ant, world) != null:
 		return Deed.FILL_HOLE
 	if ant.caste == Ant.Caste.SOLDIER and (not ant.helps_out or world.raids().is_in_bite(ant)) and ant.carried == Ant.Carried.NOTHING:
-		# A soldier carries nothing and closes nothing. It fights, and can pull. But if there are too few workers it does what they do (Colony.count), and whatever it has in
+		# A soldier carries nothing and closes nothing. It fights, and can pull. But if there are too few workers it does what they do (Colony.count_castes), and whatever it has in
 		# its jaws from that it can still put down later.
 		if world.aphids().larva_near(ant, world) != null:
 			return Deed.THROW_OFF

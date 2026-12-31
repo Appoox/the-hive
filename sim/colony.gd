@@ -267,7 +267,7 @@ func soldier_share() -> float:
 
 # Counts who is there. If there are fewer workers than soldiers, those go out for food as well and look after the brood, until there are enough workers again: so do
 # real ones, within an hour. World does this once a second.
-func count(ants: Array[Ant]) -> void:
+func count_castes(ants: Array[Ant]) -> void:
 	var soldiers := 0
 	workers = 0
 	gardeners = 0

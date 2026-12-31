@@ -69,7 +69,7 @@ func test_however_much_alarm_there_was_never_more_than_one_for_two_workers():
 		ants.append(colony.new_ant(i, Ant.Caste.WORKER, rng))
 	for i in range(300):
 		colony.alert = 1e6
-		colony.count(ants)
+		colony.count_castes(ants)
 		ants.append(colony.new_ant(8 + i, colony.next_caste(rng), rng))
 		var soldiers := ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER).size()
 		assert_lte(soldiers, ceili((ants.size() - soldiers) * 0.5) + 1)
@@ -78,7 +78,7 @@ func test_however_much_alarm_there_was_never_more_than_one_for_two_workers():
 
 func test_without_the_limit_it_is_as_it_was():
 	_build(4, 4, {"colony": {"soldiers_per_worker_most": 0.0}})
-	world.colony.count(world.living_ants())
+	world.colony.count_castes(world.living_ants())
 	assert_eq(world.colony.soldiers_per_worker, 1.0)
 	assert_almost_eq(world.colony.soldier_share(), 0.2, 1e-6)
 

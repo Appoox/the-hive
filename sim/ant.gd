@@ -61,7 +61,7 @@ var caste := Caste.WORKER
 var state := State.IDLE
 # Whether the player's thumb moves it. Then nothing else does, whatever its state.
 var is_steered := false
-# Whether this soldier does the work of workers now, because there are too few of those (Colony.count).
+# Whether this soldier does the work of workers now, because there are too few of those (Colony.count_castes).
 var helps_out := false
 
 # Which scene it is in. Set by the scene it is added to.

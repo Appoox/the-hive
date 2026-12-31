@@ -248,7 +248,7 @@ var chronicle: Chronicle
 var plots: Array[Garden.Plot] = []
 var garden: Garden
 var lives_on_fungus := false
-# Whether there are any tiny ones, who look after the garden and the brood (Colony.count).
+# Whether there are any tiny ones, who look after the garden and the brood (Colony.count_castes).
 var has_gardeners := false
 # How likely an idle worker is to go out for leaves by herself after a rest (Harvest).
 var calls_for_leaves := 0.0

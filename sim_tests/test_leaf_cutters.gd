@@ -77,9 +77,9 @@ func test_there_are_always_about_as_many_tiny_ones_as_there_should_be():
 	var rng := Rng.new(3)
 	var ants: Array[Ant] = []
 	for i in range(100):
-		world.colony.count(ants)
+		world.colony.count_castes(ants)
 		ants.append(world.colony.new_ant(i, world.colony.next_caste(rng), rng))
-	world.colony.count(ants)
+	world.colony.count_castes(ants)
 	var share := world.colony.gardeners / float(world.colony.gardeners + world.colony.workers)
 	assert_between(share, 0.36, 0.42)
 	assert_eq(ants[0].caste, Ant.Caste.WORKER, "and the first one can go out")
