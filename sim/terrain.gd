@@ -210,6 +210,21 @@ func is_solid(cell: Vector2i) -> bool:
 	return material == TileMaterial.SOIL or material == TileMaterial.ROCK
 
 
+# The ground straight below a place in the open, to within a small part of a cell. It looks at the array itself, because this is asked hundreds of times a tick.
+func ground_below(place: Vector2) -> Vector2:
+	var x := floori(place.x * cells_per_tile)
+	var row := maxi(floori(place.y * cells_per_tile), 0)
+	if x >= 0 and x < width:
+		var i := row * width + x
+		var end := _materials.size()
+		while i < end and _materials[i] >= TileMaterial.OPEN:
+			i += width
+		row = floori(float(i) / width)
+	while floori(place.y * cells_per_tile) < row:
+		place.y += 0.2 / cells_per_tile
+	return place
+
+
 func is_diggable(cell: Vector2i) -> bool:
 	return material_at(cell) == TileMaterial.SOIL
 

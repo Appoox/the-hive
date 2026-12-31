@@ -139,17 +139,30 @@ func lay(place: Vector2, amount: float) -> void:
 # How strong the scent is at a place, in tiles: between the middles of tiles it
 # changes gradually, just as it is laid.
 func at(place: Vector2) -> float:
-	var own := _own_tile(place)
+	var own := _own_tile(place) if not is_empty else -1
 	if own < 0:
 		return 0.0
 	var corner := (place - Vector2(0.5, 0.5)).floor()
 	var part := place - Vector2(0.5, 0.5) - corner
-	var value := 0.0
-	for i in range(4):
-		var weight := (part.x if i % 2 == 1 else 1.0 - part.x) * (part.y if i >= 2 else 1.0 - part.y)
-		var tile := _index(int(corner.x) + i % 2, int(corner.y) + floori(i / 2.0))
-		value += _values[tile if _is_open(tile) else own] * weight
-	return value
+	# Every ant smells the ground many times a second. So the four tiles are not gone through in a loop, and nobody is asked for each of them.
+	var values := _values
+	var x := int(corner.x)
+	var y := int(corner.y)
+	var tile := y * width + x
+	var is_left := x >= 0
+	var is_right := x + 1 < width
+	var is_above := y >= 0
+	var is_below := y + 1 < height
+	if _open_tiles.is_empty():
+		return values[tile if is_left and is_above else own] * ((1.0 - part.x) * (1.0 - part.y)) \
+				+ values[tile + 1 if is_right and is_above else own] * (part.x * (1.0 - part.y)) \
+				+ values[tile + width if is_left and is_below else own] * ((1.0 - part.x) * part.y) \
+				+ values[tile + width + 1 if is_right and is_below else own] * (part.x * part.y)
+	var open := _open_tiles
+	return values[tile if is_left and is_above and open[tile] == 1 else own] * ((1.0 - part.x) * (1.0 - part.y)) \
+			+ values[tile + 1 if is_right and is_above and open[tile + 1] == 1 else own] * (part.x * (1.0 - part.y)) \
+			+ values[tile + width if is_left and is_below and open[tile + width] == 1 else own] * ((1.0 - part.x) * part.y) \
+			+ values[tile + width + 1 if is_right and is_below and open[tile + width + 1] == 1 else own] * (part.x * part.y)
 
 
 # DESIGN.md §3.3 step 1: spreads and fades the rows that are due after `dt` seconds.

@@ -576,12 +576,16 @@ func plot_for_leaf(nest: NestSim, place: Vector2) -> Plot:
 # Where the next leaf goes: x is the number of the tuft, and z how much pulp there is already, with what lies there.
 func _emptiest(plot: Plot) -> Vector3:
 	var best := Vector3(0.0, 0.0, INF)
+	# How many leaves lie on each.
+	var lie_on: Dictionary[Tuft, int] = {}
+	for leaf in plot.leaves:
+		lie_on[leaf.tuft] = lie_on.get(leaf.tuft, 0) + 1
 	for tuft in plot.tufts:
 		if not tuft.is_healthy():
 			continue
 		var there := tuft.pulp
-		for leaf in plot.leaves:
-			there += 1.0 if leaf.tuft == tuft else 0.0
+		for i in range(lie_on.get(tuft, 0)):
+			there += 1.0
 		if there < best.z:
 			best = Vector3(tuft.at, 0.0, there)
 	for side: int in [-1, 1]:

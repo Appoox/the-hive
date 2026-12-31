@@ -138,20 +138,30 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		_look_at_trees(world.surface)
 	# Without any leaf there is nothing to look at.
 	_due = _due + leaves.size() * dt / ROUND if change > 0.0 or _is_any_leaf or _found_leaf or _next > 0 else 0.0
-	while _due >= 1.0:
-		_due -= 1.0
-		if change > 0.0 or leaves[_next] > 0.0:
+	var count := floori(_due)
+	_due -= count
+	# In local variables, because there are hundreds of tiles in every tick. The array is the same one, not a copy.
+	var lies := leaves
+	var next := _next
+	var size := lies.size()
+	for turn in range(count):
+		var here := lies[next]
+		if change > 0.0:
 			# They fall more thickly here than there.
-			var thick := (0.65 + 0.35 * sin(_next * 12.9898 + floori(_next / float(_width)) * 4.1414)) * (_thickness[_next] if not _thickness.is_empty() else 1.0)
-			leaves[_next] = clampf(leaves[_next] + change * (thick if change > 0.0 else 1.0), 0.0, 1.0)
-			_found_leaf = _found_leaf or leaves[_next] > 0.0
-		_next += 1
-		if _next >= leaves.size():
-			_next = 0
+			var thick := (0.65 + 0.35 * sin(next * 12.9898 + floori(next / float(_width)) * 4.1414)) * (_thickness[next] if not _thickness.is_empty() else 1.0)
+			lies[next] = clampf(here + change * thick, 0.0, 1.0)
+			_found_leaf = _found_leaf or lies[next] > 0.0
+		elif here > 0.0:
+			lies[next] = clampf(here + change, 0.0, 1.0)
+			_found_leaf = _found_leaf or lies[next] > 0.0
+		next += 1
+		if next >= size:
+			next = 0
 			if _is_any_leaf or _found_leaf:
 				leaf_changes += 1
 			_is_any_leaf = _found_leaf
 			_found_leaf = false
+	_next = next
 	_let_twigs_rot(world, dt, rng, falls)
 
 

@@ -19,7 +19,7 @@ const FALLS_IN_TO := 3.0
 const ROUND_IT := 0.3
 const WIDEST_SHAFT := 2.0
 const FEWEST_ROWS := 5
-const NOT_KEPT: Array[String] = ["way_to_visitors", "beds", "beds_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
+const NOT_KEPT: Array[String] = ["way_to_visitors", "beds", "beds_for", "beds_at", "beds_at_for", "_nursery_floor", "_nursery_floor_for", "way_in", "way_to_food", "_food_way_from", "_food_way_age", "way_to_brood", "way_to_alarm", "way_to_worm", "way_to_spoil", "way_to_bite", "way_to_remains", "_errands"]
 # How far off the ground an ant's nose is, in tiles.
 const NOSE_HEIGHT := 0.25
 # How many ways there are besides those to the entrances (_build_next_way).
@@ -219,6 +219,12 @@ var wards: Array[Colony.Larva] = []
 var is_nursery_full := false
 var beds := PackedVector2Array()
 var beds_for := Vector3.INF
+# The beds that there are in any chamber, by the middle of it, as long as nothing changes on which that depends (Brood).
+var beds_at: Dictionary[Vector2, PackedVector2Array] = {}
+var beds_at_for := PackedVector2Array()
+# What nursery_floor() has found out.
+var _nursery_floor := Vector2.ZERO
+var _nursery_floor_for := Vector3.INF
 # The nest's plan, as digging goes by it, and what is being dug at the moment: the bites
 # that are left of it, the next first, and the way to that one.
 var layout: Digging.Layout
@@ -432,9 +438,16 @@ func _plan(errand: Errand, movement: Movement) -> void:
 
 # The ground straight below a place in the open, to within a small part of a cell.
 func floor_below(place: Vector2) -> Vector2:
-	while not terrain.is_solid(terrain.cell_at(place)):
-		place.y += 0.2 / terrain.cells_per_tile
-	return place
+	return terrain.ground_below(place)
+
+
+# The floor of the nursery. In winter every ant asks for it on every tick.
+func nursery_floor() -> Vector2:
+	var key := Vector3(nursery.x, nursery.y, terrain.changes())
+	if _nursery_floor_for != key:
+		_nursery_floor_for = key
+		_nursery_floor = floor_below(nursery)
+	return _nursery_floor
 
 
 # --- Falling ----------------------------------------------------------------------------------------

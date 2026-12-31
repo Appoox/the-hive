@@ -185,7 +185,7 @@ func _huddles(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> bool:
 	if ant.id % 3 == 2 and nest.ants.size() > ON_THE_FLOOR_ONLY:
 		if way <= 1.0 + own * HUDDLE:
 			return false
-	elif way <= HUDDLE and ant.normal.y < -0.7 and absf(ant.position.y - nest.floor_below(nest.nursery).y) < 0.5:
+	elif way <= HUDDLE and ant.normal.y < -0.7 and absf(ant.position.y - nest.nursery_floor().y) < 0.5:
 		var off := lerpf(nest.huddle.x, nest.huddle.y, own) - ant.position.x
 		if absf(off) < 0.2 or nest.huddle.y <= nest.huddle.x:
 			return false

@@ -120,9 +120,25 @@ static func _beds_in(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 
 
 static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
+	# What it depends on: the ground, and where the queen and the stores are. While that is the same nobody has to look again.
+	var depends_on := PackedVector2Array([Vector2(nest.terrain.changes(), nest.stores.size()), nest.queen.home])
+	for store: NestSim.Store in nest.stores + nest.larders:
+		depends_on.append(store.place)
+	if nest.beds_at_for != depends_on:
+		nest.beds_at_for = depends_on
+		nest.beds_at.clear()
+	if not nest.beds_at.has(middle):
+		nest.beds_at[middle] = _find_beds(nest, middle)
+	return nest.beds_at[middle]
+
+
+static func _find_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 	var beds := PackedVector2Array()
 	var on_floor := nest.floor_below(middle)
 	var ends := nest.floor_ends(on_floor)
+	var below_stores := PackedVector2Array()
+	for store: NestSim.Store in nest.stores + nest.larders:
+		below_stores.append(nest.floor_below(store.place))
 	for i in range(2, 2 * ceili(NestSim.LONGEST_FLOOR / BED_SPACING)):
 		var x := on_floor.x + floori(i / 2.0) * BED_SPACING * (-1.0 if i % 2 == 0 else 1.0)
 		if x < ends.x + AT_THE_ENDS or x > ends.y - AT_THE_ENDS:
@@ -130,7 +146,10 @@ static func _look_for_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array
 		var place := nest.floor_below(Vector2(x, middle.y))
 		if place.distance_to(nest.queen.home) < QUEEN_ROOM and not nest.queen.home == Vector2.ZERO:
 			continue
-		if (nest.stores + nest.larders).any(func(store: NestSim.Store) -> bool: return nest.floor_below(store.place).distance_to(place) < STORE_ROOM):
+		var is_at_store := false
+		for below in below_stores:
+			is_at_store = is_at_store or below.distance_to(place) < STORE_ROOM
+		if is_at_store:
 			continue
 		if nest.terrain.material_at(nest.terrain.cell_at(place - Vector2(0.0, 0.2))) == Terrain.TileMaterial.SPOIL_PILE:
 			continue

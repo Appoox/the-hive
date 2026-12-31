@@ -82,10 +82,12 @@ func update(yours: World, theirs: World, dt: float) -> void:
 	for ant in theirs.surface.ants:
 		_tread(ant, -footprints * LOOKS_EVERY)
 	var share := 1.0 if is_new else LOOKS_EVERY / goes_back_in
+	var your_holes := _holes_of(yours)
+	var their_holes := _holes_of(theirs)
 	for y in range(down):
 		for x in range(across):
 			var i := y * across + x
-			ground[i] = clampf(lerpf(ground[i], _by_distance((Vector2(x, y) + Vector2(0.5, 0.5)) * SQUARE, yours, theirs), share), -1.0, 1.0)
+			ground[i] = clampf(lerpf(ground[i], _by_distance((Vector2(x, y) + Vector2(0.5, 0.5)) * SQUARE, your_holes, their_holes), share), -1.0, 1.0)
 	changes += 1
 
 
@@ -96,13 +98,30 @@ func _tread(ant: Ant, amount: float) -> void:
 	ground[i] = clampf(ground[i] + amount, -1.0, 1.0)
 
 
-# Whose a place is if nobody does anything about it. Where nobody lives any more it is the other's.
-static func _by_distance(place: Vector2, yours: World, theirs: World) -> float:
-	if theirs.colony.is_dead or yours.colony.is_dead:
-		return 0.0 if theirs.colony.is_dead == yours.colony.is_dead else (1.0 if theirs.colony.is_dead else -1.0)
-	var to_you := place.distance_to(yours.surface.nearest_entrance(place).place)
-	var to_them := place.distance_to(theirs.surface.nearest_entrance(place).place)
+# Whose a place is if nobody does anything about it, by the holes of both. Where nobody lives any more it is the other's.
+static func _by_distance(place: Vector2, your_holes: PackedVector2Array, their_holes: PackedVector2Array) -> float:
+	if their_holes.is_empty() or your_holes.is_empty():
+		return 0.0 if their_holes.is_empty() == your_holes.is_empty() else (1.0 if their_holes.is_empty() else -1.0)
+	var to_you := INF
+	for hole in your_holes:
+		to_you = minf(to_you, place.distance_to(hole))
+	var to_them := INF
+	for hole in their_holes:
+		to_them = minf(to_them, place.distance_to(hole))
 	return clampf((to_them - to_you) / maxf(to_them + to_you, 0.01) * SHARPNESS, -1.0, 1.0)
+
+
+# Where the entrances of a colony are, or the first of them if every one has fallen in, as SurfaceSim.nearest_entrance() has it. None if the colony is dead.
+static func _holes_of(world: World) -> PackedVector2Array:
+	var holes := PackedVector2Array()
+	if world.colony.is_dead:
+		return holes
+	for entrance in world.surface.entrances:
+		if not entrance.is_fallen_in:
+			holes.append(entrance.place)
+	if holes.is_empty():
+		holes.append(world.surface.entrances[0].place)
+	return holes
 
 
 # Somebody has given way there. `is_yours`: it was one of theirs, so the ground goes to you.

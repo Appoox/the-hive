@@ -53,7 +53,7 @@ func test_whoever_gives_way_loses_ground():
 	var before := border.at(middle)
 	border.win(middle, true)
 	assert_gt(border.at(middle), before + 0.3, "one of theirs has run")
-	assert_almost_eq(border.at(middle + Vector2(0.0, 25.0)), Border._by_distance(middle + Vector2(0.0, 25.0), yours, theirs), 0.1, "but not far away from there")
+	assert_almost_eq(border.at(middle + Vector2(0.0, 25.0)), Border._by_distance(middle + Vector2(0.0, 25.0), Border._holes_of(yours), Border._holes_of(theirs)), 0.1, "but not far away from there")
 	border.win(middle, false)
 	border.win(middle, false)
 	assert_lt(border.at(middle), before - 0.2)
