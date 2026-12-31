@@ -639,6 +639,12 @@ const SLIDERS := {
 			["queen", "led_pace", 0.1, 1.0, 0.05, "x"],
 			["queen", "fills_out_in", 10.0, 900.0, 10.0, " s"],
 		],
+		"several nests": [
+			["nests", "looks_every", 0.5, 60.0, 0.5, " s"],
+			["nests", "ants_per_mover", 1.0, 50.0, 1.0, " ants"],
+			["nests", "least_workers", 0, 20, 1, ""],
+			["nests", "differs_by", 0.0, 20.0, 0.5, " ants"],
+		],
 	},
 	"rivals": {
 		"their luck": [

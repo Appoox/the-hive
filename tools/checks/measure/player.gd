@@ -1,6 +1,7 @@
 # Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
 # Each has a nest of its own, as in the game (NestPlan). own=0: the hand-made one for all. rivals=1: with another colony on the land, as in the game since 0.11.4
 # ants=0|1|2: some who do both, harvesters, or leaf-cutters (Choice.Ants). The player then cuts leaves for the garden, too.
+# founds=N: with a second nest on the same land that a young queen has founded by hand with N eggs, or below 0 one that has founded it by herself. The player lives there then.
 # alone=1: begins with a queen alone in the air, who founds her nest first (sim_tests/founder.gd). The minutes count from her first worker on.
 # warnings=1 or 2, with rivals=1: whether the player hears of their scouts and raids in time (warnings.gd)
 # stands=1: who stands still for long although it has something to do (stands.gd)
@@ -72,11 +73,11 @@ func _init() -> void:
 		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
 		var kin := Kin.of(world, tuning)
 		if founds > 0:
-			var founder: RefCounted = load("res://sim_tests/founder.gd").new(kin); founder.eggs = founds; founder.at_edge(kin); world.swarming().bird_in = 1e9
-			while founder.go_on(): kin.world().swarming().bird_in = 1e9
+			var founder: RefCounted = load("res://sim_tests/founder.gd").new(kin); founder.eggs = founds; founder.in_the_air(kin); world.swarming().bird_in = 1e9
+			while founder.go_on() and (kin.nests.is_empty() or kin.nests[0].founding != null): kin.world().swarming().bird_in = 1e9
 		else: kin._found()
-		if kin.worlds.size() < 2: print("seed %d: she has died" % world.world_seed); quit(); return
-		world = kin.worlds[1]
+		if kin.nests.is_empty(): print("seed %d: she has died" % world.world_seed); quit(); return
+		world.possessed_id = -1; world = kin.nests[0]; kin.lives_with = world; world.take_anybody(); family = kin
 	var crowded := 0; var spent := {}
 	var line := "%s seed %d%s:" % ["player" if player else "alone ", world.world_seed, "" if founds == 0 else (" founded by hand with %d eggs" % founds if founds > 0 else " founded alone")]
 	var mine := 0; var theirs := 0; var died := 0; var outside := 0.0; var idle := 0.0; var n := 0; var first := -1
@@ -93,7 +94,7 @@ func _init() -> void:
 			world.nest.terrain.hollow_out(Vector2(4.0 + 1.4 * ((tick / 60) % 12), 27.0 - 1.4 * ((tick / 60 / 12) % 5)), 0.65)
 		crowded += 1 if world.nest.is_crowded else 0
 		var told := _with_buttons(_steer(trips)) if player else TickInput.away()
-		if family.rivals != null: told.tugs = 1 if tick % 3 == 0 else 0; family.tick(told)  # Whoever is held rubs the thumb.
+		if family.rivals != null or not family.nests.is_empty(): told.tugs = 1 if tick % 3 == 0 else 0; family.tick(told)  # Whoever is held rubs the thumb.
 		else: world.tick(told)
 		if warnings != null: warnings.note(family, tick)
 		if stands != null: stands.note(world, tick)

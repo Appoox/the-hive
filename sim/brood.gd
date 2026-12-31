@@ -17,6 +17,7 @@ const BED_ROW_HEIGHT := 0.35
 # in tiles.
 const ROWS := 1
 const AT_THE_ENDS := 0.4
+const NARROW := 0.2
 const STORE_ROOM := 1.0
 # A chamber that is at least so much deeper is a better nursery, in tiles, if it has at least so
 # many beds, and one for every larva there is. It is looked for once in so many seconds.
@@ -112,8 +113,11 @@ static func _beds_in(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 		return nest.beds
 	var beds := _look_for_beds(nest, middle)
 	if beds.is_empty():
-		# There is always some place.
-		beds = [nest.floor_below(middle - Vector2(BED_SPACING, 0.0)), nest.floor_below(middle + Vector2(BED_SPACING, 0.0))]
+		# There is always some place, and be it on top of each other at the bottom of a shaft that has only just been dug.
+		var ends := nest.floor_ends(nest.floor_below(middle))
+		var narrow := minf(NARROW, (ends.y - ends.x) / 2.0)
+		for side: float in [-BED_SPACING, BED_SPACING]:
+			beds.append(nest.floor_below(Vector2(clampf(middle.x + side, ends.x + narrow, ends.y - narrow), middle.y)))
 	nest.beds = beds
 	nest.beds_for = key
 	return beds

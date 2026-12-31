@@ -1,4 +1,4 @@
-# A young queen by a player's thumb, for the tests and for measuring: she flies over to the other land, lands, breaks the ground, digs a chamber, shuts
+# A young queen by a player's thumb, for the tests and for measuring: she flies to where there is room for a nest, lands, breaks the ground, digs a chamber, shuts
 # herself in, and raises her first brood (Swarming, Founding).
 extends RefCounted
 
@@ -6,9 +6,11 @@ extends RefCounted
 const CHAMBER_AT := 4.2
 
 var kin: Kin
-# How many eggs she lays, and where on the other land she wants to land, in tiles from the edge that she comes over and from the top.
+# How many eggs she lays, and where on wild land she wants to land, in tiles from the edge that she comes over and from the top.
 var eggs := 5
 var lands_at := Vector2(30.0, 40.0)
+# Where on the land of her own colony she wants to found one: the nearest place where there is room, unless somebody has said so already.
+var founds_at := Vector2.INF
 # How many she has laid, and how much wider than it has to be she makes her chamber, in tiles.
 var laid := 0
 var wider := 1.0
@@ -29,17 +31,15 @@ func _init(family: Kin) -> void:
 	kin = family
 
 
-# A young queen who has mated, in the air close to the edge beyond which the other land lies.
-static func at_edge(family: Kin) -> Ant:
+# A young queen who has mated and has just taken off from the hill of her nest.
+static func in_the_air(family: Kin) -> Ant:
 	var world := family.world()
 	var flyer := world._add_colony_ant(Ant.Caste.WINGED, world.nest.granary)
 	flyer.mated = 1.0
 	world.go_out(flyer)
 	world.go_on_as(flyer)
 	flyer.is_steered = true
-	var way := family.side_from(family.here)
-	flyer.position = Vector2(world.surface.size.x - 6.0 if way > 0 else 6.0, 30.0)
-	flyer.bearing = 0.0 if way > 0 else PI
+	flyer.position = world.surface.entrances[0].place + Vector2(0.0, 3.0)
 	world.swarming().take_off(flyer, world)
 	return flyer
 
@@ -78,10 +78,8 @@ func _press(input: TickInput) -> TickInput:
 
 func _what_next(she: Ant, world: World) -> TickInput:
 	var input := TickInput.new()
-	var way := float(kin.side_from(0))
 	if world.founding == null:
-		input.move = Vector2(way, 0.0)
-		return input
+		return _look_for_place(she, world, input)
 	if _came_from == 0:
 		_came_from = -1 if she.position.x < world.surface.size.x / 2.0 else 1
 	var deed := world.deed()
@@ -111,6 +109,32 @@ func _what_next(she: Ant, world: World) -> TickInput:
 		input.move = (world.surface.size / 2.0 - she.position).normalized()
 		return input
 	return _below(she, world, deed, input)
+
+
+# Over the land of her own colony: to the nearest place where there is room for another nest, and there she throws off her wings.
+func _look_for_place(she: Ant, world: World, input: TickInput) -> TickInput:
+	if founds_at == Vector2.INF:
+		for y in range(6, int(world.surface.size.y) - 6, 2):
+			for x in range(6, int(world.surface.size.x) - 6, 2):
+				var place := Vector2(x, y)
+				if place.distance_to(she.position) < founds_at.distance_to(she.position) and [Vector2.ZERO, Vector2(2.0, 0.0), Vector2(-2.0, 0.0), Vector2(0.0, 2.0), Vector2(0.0, -2.0)].all(
+						func(off: Vector2) -> bool: return Founding.has_room_for_nest(place + off, world.surface)):
+					founds_at = place
+	var deed := world.deed()
+	if deed != _last_deed:
+		_last_deed = deed
+		_was_held = false
+		return input
+	var to := founds_at - she.position
+	if she.altitude <= 0.0 and deed == Handling.Deed.SHED_WINGS:
+		_note("sheds")
+		return _press(input)
+	if deed == Handling.Deed.LAND and to.length() < 5.0:
+		_note("lands")
+		return _press(input)
+	_was_held = false
+	input.move = to.normalized()
+	return input
 
 
 func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> TickInput:

@@ -77,7 +77,7 @@ func test_from_further_off_nobody_can_tell():
 	var b := _outside(theirs, MIDDLE + Vector2(brawl.smelled_from + 3.0, 0.0))
 	a.state = Ant.State.RETURNING
 	b.state = Ant.State.RETURNING
-	brawl.update(yours, theirs, 0.05)
+	brawl.update([yours], theirs, 0.05)
 	assert_ne(a.state, Ant.State.BRAWLING)
 	assert_ne(b.state, Ant.State.BRAWLING)
 
@@ -87,7 +87,7 @@ func test_whoever_attacks_calls_those_who_are_close():
 	var near := _outside(yours, MIDDLE + Vector2(-4.0, 0.0))
 	var far := _outside(yours, MIDDLE + Vector2(-brawl.calls_from - 6.0, 0.0))
 	_outside(theirs, MIDDLE + Vector2(1.0, 0.0))
-	brawl.update(yours, theirs, 0.05)
+	brawl.update([yours], theirs, 0.05)
 	assert_eq(a.state, Ant.State.BRAWLING)
 	assert_eq(near.state, Ant.State.BRAWLING)
 	assert_ne(far.state, Ant.State.BRAWLING)
@@ -97,10 +97,10 @@ func test_whoever_is_alone_against_many_runs():
 	var a := _outside(yours, MIDDLE)
 	for i in range(4):
 		_outside(theirs, MIDDLE + Vector2(1.4, -0.9 + i * 0.6))
-	brawl.update(yours, theirs, 0.05)
+	brawl.update([yours], theirs, 0.05)
 	assert_eq(a.state, Ant.State.BRAWLING)
 	assert_gt(a.runs_for, 0.0)
-	assert_false(brawl.dares(a, yours, theirs))
+	assert_false(brawl.dares(a, yours))
 
 
 func test_one_is_bolder_at_home():
@@ -108,12 +108,12 @@ func test_one_is_bolder_at_home():
 	var at_home := _outside(yours, yours.surface.entrances[0].place + Vector2(3.0, 0.0))
 	_outside(theirs, at_home.position + Vector2(1.0, 0.0))
 	_outside(theirs, at_home.position + Vector2(1.0, 0.8))
-	assert_true(brawl.dares(at_home, yours, theirs), "against two")
+	assert_true(brawl.dares(at_home, yours), "against two")
 	var out_there := _outside(yours, theirs.surface.entrances[0].place + Vector2(3.0, 20.0))
 	_outside(theirs, out_there.position + Vector2(1.0, 0.0))
-	assert_true(brawl.dares(out_there, yours, theirs), "and out there against one")
+	assert_true(brawl.dares(out_there, yours), "and out there against one")
 	_outside(theirs, out_there.position + Vector2(1.0, 0.8))
-	assert_false(brawl.dares(out_there, yours, theirs), "but not against two")
+	assert_false(brawl.dares(out_there, yours), "but not against two")
 
 
 func test_a_soldier_counts_for_more_and_bites_harder():
@@ -132,7 +132,7 @@ func test_with_its_jaws_full_it_runs():
 	a.carried = Ant.Carried.FOOD
 	a.state = Ant.State.RETURNING
 	_outside(theirs, MIDDLE + Vector2(1.0, 0.0))
-	brawl.update(yours, theirs, 0.05)
+	brawl.update([yours], theirs, 0.05)
 	assert_gt(a.runs_for, 0.0)
 	assert_eq(a.carried, Ant.Carried.FOOD, "and keeps what it has")
 

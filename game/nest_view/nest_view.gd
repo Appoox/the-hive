@@ -323,6 +323,8 @@ var _is_portrait := false
 # What is shown when a colony has come to its end, and for that its nest as it was once, and how
 # many of the bites that were dug since are to be seen in it.
 var _end_picture: EndPicture
+# The nest whose life is told, and what it was like then.
+var _told_of: World
 var _past: Terrain
 var _past_bites := 0
 # Seconds until the colony is written to its file again.
@@ -393,19 +395,29 @@ func _go_on() -> void:
 # nothing left to do but to look back.
 func _look_after_colony() -> void:
 	var is_founding := _driver.home.founding != null
-	if _is_founding and not is_founding:
-		_colony_numbers.fit()  # They are those of a colony from now on. Nothing else changes.
+	if _is_founding != is_founding:
+		_colony_numbers.fit()  # They are those of a colony from now on, or those of a young queen alone. Nothing else changes.
 	_is_founding = is_founding
-	_again_button.visible = _driver.home.colony.is_queen_dead and not is_founding
+	_drop_what_is_gone()
+	_again_button.visible = not _driver.kin.has_queen()
 	# Nobody would hear a young queen who raises the alarm, nor an ant that is alone in the nest of others.
 	var ant := _driver.possessed_ant()
 	_alarm_button.visible = not is_founding and (ant == null or (ant.caste != Ant.Caste.WINGED and not ant.is_abroad))
-	if not is_founding and _driver.home.colony.is_dead and _driver.kin.home() == _driver.home and _end_picture == null:
+	if _driver.kin.is_over() and _end_picture == null:
 		_end()
 	if _driver.kin.is_lost():
 		_lost_for += _driver.world.tick_seconds
 		if _lost_for >= tries_again_after:
 			_try_again.call_deferred()  # The driver is one of the things to go.
+
+
+# What shows a nest that is no more goes with it.
+func _drop_what_is_gone() -> void:
+	var rivals := _driver.rivals()
+	for one: World in _nests.keys():
+		if one != _nest_of and one != _driver.land and not one in _driver.kin.nests and not one in _driver.kin.worlds and (rivals == null or one != rivals.world):
+			(_nests[one] as NestLayer).node.queue_free()
+			_nests.erase(one)
 
 
 # A game that began with a queen alone (DESIGN.md §15.12), and she is dead. Of a thousand young queens only a few ever have a nest, so the next one is in the air at once, over another land.
@@ -425,9 +437,11 @@ func _begin_again() -> void:
 # The life of a colony that is no more (EndPicture).
 func _end() -> void:
 	_keep()
-	_show_nest_of(_driver.home)
-	var nest := _driver.home.nest
-	_past = nest.terrain.as_it_was(_driver.home.chronicle.first_ground)
+	# If there have been several nests it is about the one that has been there for the longest.
+	_told_of = _driver.home if _driver.home.chronicle.seconds >= _driver.land.chronicle.seconds else _driver.land
+	_show_nest_of(_told_of)
+	var nest := _told_of.nest
+	_past = nest.terrain.as_it_was(_told_of.chronicle.first_ground)
 	_past_bites = 0
 	_terrain_renderer.terrain = _past
 	_terrain_renderer.rebuild()
@@ -435,7 +449,7 @@ func _end() -> void:
 		shown.visible = shown == _terrain_renderer
 	_end_picture = EndPicture.new()
 	_end_picture.layer = START_LAYER
-	_end_picture.chronicle = _driver.home.chronicle
+	_end_picture.chronicle = _told_of.chronicle
 	_end_picture.show_nest_at = _show_past
 	_end_picture.signs.larva_colour = larva_colour
 	_end_picture.signs.worm_colour = worm_colour
@@ -448,7 +462,7 @@ func _end() -> void:
 
 # Digs the nest again, up to what it was after so many seconds.
 func _show_past(seconds: float) -> void:
-	var chronicle := _driver.home.chronicle
+	var chronicle := _told_of.chronicle
 	var until := chronicle.bites_by(seconds)
 	if until == _past_bites:
 		return
@@ -541,7 +555,7 @@ func _keep() -> void:
 	_until_keep = KEEPS_EVERY
 	if begins_at_once or _start_picture != null or not is_instance_valid(_driver) or _driver.world == null:
 		return
-	if _driver.home.colony.is_dead or _driver.kin.is_lost():
+	if _driver.kin.is_over() or _driver.kin.is_lost():
 		ColonyFile.erase()
 	else:
 		ColonyFile.write(_driver.kin)
@@ -614,6 +628,7 @@ func _clear() -> void:
 	_follows = -1
 	_start_picture = null
 	_end_picture = null
+	_told_of = null
 	_hands = null
 	_is_portrait = false
 	_is_resting = false
@@ -735,7 +750,7 @@ func _rest(is_resting: bool) -> void:
 
 # It wakes up at once if something happens, or when spring has come. Meanwhile the screen is darker.
 func _look_after_rest(delta: float) -> void:
-	if _is_resting and _driver.speed > 0 and _driver.home.rest().look(_driver.home, true) != Rest.Matter.NONE:
+	if _is_resting and _driver.speed > 0 and _driver.kin.matter(true) != Rest.Matter.NONE:
 		_rest(false)
 	_shade.color.a = move_toward(_shade.color.a, rest_colour.a if _is_resting else 0.0, delta * rest_colour.a / REST_FADES_IN)
 
@@ -749,6 +764,8 @@ func _show_what_is_the_matter(is_shown := true) -> void:
 # The view goes where the player's ant is. When that has gone through the entrance, or
 # has died and the nearest worker is in the other scene, that is the other scene.
 func _go_along() -> void:
+	# There is one worm on this land. Outside it looks the same whichever nest of the colony it is after.
+	_worm_smell_renderer.worm_renderer.world = _driver.kin.with_worm()
 	var ant := _driver.possessed_ant()
 	if _is_watching or ant == null:
 		return
@@ -801,22 +818,39 @@ func _take_nest(shown: NestLayer) -> void:
 	_ant_renderers[SceneSim.SceneId.NEST] = shown.ant_renderer
 
 
-# On the way to the hill of the rivals their nest is made ready, a piece in every frame, so that nothing stutters when the ant goes in.
+# On the way to another hill, one of its own colony or that of the rivals, that nest is made ready, a piece in every frame, so that nothing stutters when the ant goes in.
 func _prepare_nest() -> void:
-	var rivals := _driver.rivals()
 	var ant := _driver.possessed_ant()
-	if rivals == null or ant == null or ant.scene_id != SceneSim.SceneId.SURFACE or _nest_of == rivals.world:
+	if ant == null or ant.scene_id != SceneSim.SceneId.SURFACE:
 		return
-	if rivals.world.surface.nearest_entrance(ant.position).place.distance_to(ant.position) > PREPARES_FROM:
+	var next := _nest_ahead(ant)
+	if next == null:
 		return
-	if not _nests.has(rivals.world):
-		var made := _build_nest(rivals.world, true)
+	if not _nests.has(next):
+		var made := _build_nest(next, true)
 		made.node.visible = false
 		made.node.process_mode = Node.PROCESS_MODE_DISABLED
-		_nests[rivals.world] = made
+		_nests[next] = made
 		_take_nest(_nests[_nest_of])  # The one on the screen is still the other one.
 		return
-	(_nests[rivals.world] as NestLayer).terrain_renderer.rebuild_a_piece()
+	(_nests[next] as NestLayer).terrain_renderer.rebuild_a_piece()
+
+
+# The nest that the ant is close to and that is not on the screen when it goes in, or null. A young queen who is alone will have hers right where she is.
+func _nest_ahead(ant: Ant) -> World:
+	if _driver.home.surface.is_wild:
+		return _driver.home if _driver.home != _nest_of else null
+	var all: Array[World] = _driver.kin.all_here() if _driver.kin.here == 0 else [_driver.home] as Array[World]
+	if _driver.rivals() != null:
+		all.append(_driver.rivals().world)
+	var nearest: World = null
+	var closest := PREPARES_FROM
+	for one in all:
+		var far := one.surface.nearest_entrance(ant.position).place.distance_to(ant.position)
+		if far <= closest and not one.surface.is_wild:
+			closest = far
+			nearest = one
+	return nearest if nearest != _nest_of else null
 
 
 # --- The view that tips over (Tipping) ----------------------------------------------------------
@@ -1044,7 +1078,8 @@ func _fly_along(delta: float) -> void:
 			_camera.zoom = _zoom()
 			_cover_view()
 	_haze_left = maxf(_haze_left - delta / mist_clears_in, 0.0) if mist_clears_in > 0.0 else 0.0
-	_mist_renderer.share = altitude / Swarming.HIGH if ant != null and ant.mated >= 1.0 else 0.0
+	# Beyond the edge there is only something in a family from before v0.14.
+	_mist_renderer.share = altitude / Swarming.HIGH if ant != null and ant.mated >= 1.0 and _driver.kin.worlds.size() > 1 else 0.0
 	_haze.color.a = maxf(_mist_renderer.depth_at(pose.position) * _mist_renderer.share if pose != null else 0.0, smoothstep(0.0, 1.0, _haze_left))
 
 
@@ -1075,9 +1110,9 @@ func _show_weather(delta: float) -> void:
 	_pebbles_on_cut.go_on(delta * _driver.speed)
 	_roof_renderer.go_on(delta * _driver.speed)
 	_roofs_on_cut.go_on(delta * _driver.speed)
-	if _driver.home.snow().pit_changes != _pits_show:
-		_pits_show = _driver.home.snow().pit_changes
-		_ground_renderer.take_pits(_driver.home.snow().pits)
+	if _driver.land.snow().pit_changes != _pits_show:
+		_pits_show = _driver.land.snow().pit_changes
+		_ground_renderer.take_pits(_driver.land.snow().pits)
 	var shows := Vector3(_driver.world.daytime.darkness(), weather.clouds(), weather.wet)
 	if (shows - _sky_shows).length() > 0.01 or (shows != _sky_shows and shows.y * shows.z == 0.0):
 		_sky_shows = shows
@@ -1392,7 +1427,7 @@ func _build_nest(world: World, in_pieces := false) -> NestLayer:
 
 # And on the surface.
 func _build_surface() -> void:
-	var surface := _driver.home.surface
+	var surface := _driver.land.surface
 	var layer := _add_layer(surface)
 	_ground_renderer = GroundRenderer.new()
 	_ground_renderer.scene_sim = surface
@@ -1545,7 +1580,7 @@ func _build_surface() -> void:
 func _add_rain(layer: Node2D, are_drops: bool) -> RainRenderer:
 	var renderer := RainRenderer.new()
 	renderer.driver = _driver
-	renderer.scene_sim = _driver.world.surface
+	renderer.scene_sim = _driver.land.surface
 	renderer.tile_render_size = _tile_size
 	renderer.are_drops = are_drops
 	renderer.water_colour = water_colour
@@ -1641,7 +1676,7 @@ func _add_worm_smell(layer: Node2D, surface: SurfaceSim) -> WormSmellRenderer:
 func _add_worm(layer: Node2D, scene_sim: SceneSim, world: World = null) -> WormRenderer:
 	var renderer := WormRenderer.new()
 	renderer.driver = _driver
-	renderer.world = world if world != null else _driver.home
+	renderer.world = world if world != null else _driver.land
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.colour = worm_colour
@@ -1670,7 +1705,7 @@ func _add_finds(layer: Node2D, scene_sim: SceneSim) -> void:
 func _add_waste(layer: Node2D, scene_sim: SceneSim, world: World = null) -> void:
 	var renderer := WasteRenderer.new()
 	renderer.scene_sim = scene_sim
-	renderer.world = world if world != null else _driver.home
+	renderer.world = world if world != null else _driver.land
 	renderer.tile_render_size = _tile_size
 	layer.add_child(renderer)
 
@@ -1678,7 +1713,7 @@ func _add_waste(layer: Node2D, scene_sim: SceneSim, world: World = null) -> void
 func _add_brood(layer: Node2D, scene_sim: SceneSim, world: World = null) -> BroodRenderer:
 	var renderer := BroodRenderer.new()
 	renderer.driver = _driver
-	renderer.world = world if world != null else _driver.home
+	renderer.world = world if world != null else _driver.land
 	renderer.scene_sim = scene_sim
 	renderer.tile_render_size = _tile_size
 	renderer.meat_colour = meat_colour
@@ -1714,7 +1749,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.queen_colour = queen_colour
 	renderer.stranger_colour = stranger_colour
 	renderer.cutter_colour = cutter_colour
-	if _driver.rivals() != null and scene_sim == _driver.home.surface:
+	if _driver.rivals() != null and scene_sim == _driver.land.surface:
 		renderer.others = _driver.rivals().world.surface
 	renderer.haze_colour = rival_colour
 	renderer.loose_earth_colour = heap_colour
@@ -1728,7 +1763,7 @@ func _show_scene(scene_id: SceneSim.SceneId) -> void:
 	_stop_tipping()
 	if scene_id == SceneSim.SceneId.NEST:
 		# A picture of the whole nest is always one of the player's own.
-		_show_nest_of(_driver.home if _is_portrait or _is_watching else _driver.world)
+		_show_nest_of(_told_of if _told_of != null else _driver.home if _is_portrait or _is_watching else _driver.world)
 	_shown_scene = scene_id
 	_show_only(scene_id)
 	_camera.has_sky = scene_id == SceneSim.SceneId.NEST

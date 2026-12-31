@@ -306,13 +306,13 @@ func come_home(ant: Ant, colony: Colony) -> void:
 
 # Whether ants of the other colony on this land have hold of it.
 static func is_others(insect: Insect, world: World) -> bool:
-	return insect.holders > 0 and insect.is_guests != world.is_guest
+	return insect.holders > 0 and insect.is_guests != world.is_rival()
 
 
 # Takes hold of an insect at the nearest place that is free. Returns whether there is one.
 func take_hold(ant: Ant, insect: Insect, surface: SurfaceSim) -> bool:
 	var taken := PackedInt32Array()
-	for other in surface.ants:
+	for other in surface.ants_of_colony():
 		if other.insect_id == insect.id:
 			taken.append(other.hold)
 	var nearest := -1
@@ -350,25 +350,33 @@ func is_light_enough(insect: Insect) -> bool:
 
 # One tick of everybody who has hold of it. The others pull toward the nearest entrance, and the
 # player's ant wherever the thumb points.
+#
+# Ants from other nests of the same colony help (Kin). They bring it to the nest whose ants had it first.
 func _drag(insect: Insect, world: World, dt: float) -> void:
-	if is_others(insect, world):
+	if is_others(insect, world) or (insect.holders > 0 and insect.nest != world.nest_number):
 		return
-	insect.is_guests = world.is_guest
+	insect.is_guests = world.is_rival()
+	insect.nest = world.nest_number
 	var surface := world.surface
 	var home := surface.nearest_entrance(insect.position)
 	var way := (home.place - insect.position).normalized()
 	var pull := Vector2.ZERO
 	var holders: Array[Ant] = []
-	for ant in surface.ants:
+	var are_ours := false
+	for ant in surface.ants_of_colony():
 		if ant.insect_id != insect.id:
 			continue
 		if not ant.is_steered and ant.state != Ant.State.PULLING:
 			ant.insect_id = -1  # Something more urgent has called it away.
 			continue
 		holders.append(ant)
+		are_ours = are_ours or surface.friends.is_empty() or ant in surface.ants
 		# However far the thumb is out, the ant pulls with all it has.
 		pull += ant.move_intent.normalized() * your_pull if ant.is_steered else way
 	insect.holders = holders.size()
+	if not holders.is_empty() and not are_ours:
+		insect.holders = 0  # From the next tick on it is up to the nest of those who still have it.
+		return
 	var strength := pull.length() / weight_of(insect)
 	insect.speed = Vector2.ZERO
 	if strength >= STARTS_AT and not insect.is_home:

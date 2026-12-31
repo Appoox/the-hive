@@ -113,20 +113,42 @@ static func settle(host: World, tuning: Dictionary, is_small := false) -> Rivals
 	rivals._take(own)
 	rivals._chance = chance
 	rivals.world.raids().comes = false
-	rivals.introduce(host)
+	rivals.introduce([host])
 	return rivals
 
 
-# Each colony knows which ants of the other are where its own are.
-func introduce(yours: World) -> void:
-	for pair: Array in [[yours, world], [world, yours]]:
-		var own: World = pair[0]
-		var other: World = pair[1]
-		own.surface.others = other.surface.ants
-		own.surface.others_entrances = other.nest.entrances
-		own.nest.others = own.nest.visitors
-		own.abroad = other.nest.visitors
-		own.plugging = plugging
+# Each colony knows which ants of the other are where its own are. `yours` are all nests of your colony on this land (Kin). As long as there is only one each has the very lists of the other, and otherwise those are put together
+# anew whenever anybody may have gone in or out.
+func introduce(yours: Array[World]) -> void:
+	for one in yours:
+		one.surface.others = world.surface.ants
+		one.surface.others_entrances = world.nest.entrances
+		one.nest.others = one.nest.visitors
+		one.plugging = plugging
+		one.abroad = world.nest.visitors
+	world.nest.others = world.nest.visitors
+	world.plugging = plugging
+	if yours.size() == 1:
+		world.surface.others = yours[0].surface.ants
+		world.surface.others_entrances = yours[0].nest.entrances
+		world.abroad = yours[0].nest.visitors
+		return
+	var ants: Array[Ant] = []
+	var holes: Array[Entrance] = []
+	var away: Array[Ant] = []
+	for one in yours:
+		ants.append_array(one.surface.ants)
+		if not one.surface.is_wild:
+			holes.append_array(one.nest.entrances)
+		away.append_array(one.nest.visitors)
+		var own: Array[Ant] = []
+		for ant in world.nest.visitors:
+			if ant.guest_of == one.nest_number:
+				own.append(ant)
+		one.abroad = own
+	world.surface.others = ants
+	world.surface.others_entrances = holes
+	world.abroad = away
 
 
 # Whether the player's ant is in their nest now.
@@ -191,67 +213,82 @@ static func _place_for_nest(host: World, distance: float, chance: Rng) -> Vector
 	return place
 
 
-# One tick of theirs, after yours has had its own, and then what happens between both. While the player's ant is in their nest `input` is for theirs.
-func tick(yours: World, input: TickInput) -> void:
-	world.weather().follow(yours.weather())  # It is the same sky.
-	var told := input if is_player_there(yours) else TickInput.away()
+# One tick of theirs, after yours has had its own, and then what happens between both. `yours` are all of your nests, and `home` is the one that the player's ant lives in. While that is in their nest `input` is for theirs.
+func tick(yours: Array[World], home: World, input: TickInput) -> void:
+	introduce(yours)
+	world.weather().follow(yours[0].weather())  # It is the same sky.
+	var told := input if is_player_there(home) else TickInput.away()
 	told.send_season = input.send_season
 	world.tick(told)
-	if is_player_there(yours):
-		var before := Leading.find(yours.possessed_id, yours)
-		var after := Leading.find(world.possessed_id, yours)
+	if is_player_there(home):
+		var before := Leading.find(home.possessed_id, home)
+		var after := Leading.find(world.possessed_id, home)
 		if before != after and before != null and after != null:
-			yours.leading().hand_over(before, after)
-		yours.possessed_id = world.possessed_id  # The player may go on as another one that has come along.
-	visits.update(yours, world, 0, brawl)
-	visits.update(world, yours, 1, brawl)
+			home.leading().hand_over(before, after)
+		home.possessed_id = world.possessed_id  # The player may go on as another one that has come along.
+	var last := yours[-1]
+	for one in yours:
+		visits.update(one, world, 0, brawl, one == last)
+	for one in yours:
+		visits.update(world, one, 1, brawl)
+	introduce(yours)
 	border.update(yours, world, world.tick_seconds)
 	brawl.update(yours, world, world.tick_seconds)
-	yours.leading().go_on_abroad(yours, world, brawl, world.tick_seconds)
-	world.leading().go_on_abroad(world, yours, brawl, world.tick_seconds)
-	plugging.update(yours, world.tick_seconds)
+	for one in yours:
+		one.leading().go_on_abroad(one, world, brawl, world.tick_seconds)
+		world.leading().go_on_abroad(world, one, brawl, world.tick_seconds)
+	for one in yours:
+		plugging.update(one, world.tick_seconds)
 	plugging.update(world, world.tick_seconds)
-	if yours.founding != null:
+	# Those that somebody lives in. A young queen alone and a hole that has only been begun are of no interest to them.
+	var lived_in: Array[World] = []
+	for one in yours:
+		if one.founding == null and not one.is_unsettled:
+			lived_in.append(one)
+	if lived_in.is_empty():
 		return  # There is nobody yet whom they could look for (Kin.begin_alone).
 	if input.send_scout or input.send_raid:
 		raiding.hurry(world, input.send_raid)
-	patrol.update(yours, world, border, raiding.from_day if raiding.is_on else INF, world.tick_seconds)
-	raiding.update(yours, world, plugging, visits.taken[0], _chance, world.tick_seconds, patrol)
-	raiding.keep_told(yours, world)
-	_lead_worm(yours)
-	_look_for_settlers(yours)
+	if patrol.rounds.is_empty() or _with_number(patrol.from_nest, lived_in) == null:
+		patrol.from_nest = _nearest_of(lived_in).nest_number
+	patrol.update(_with_number(patrol.from_nest, lived_in), world, border, raiding.from_day if raiding.is_on else INF, world.tick_seconds)
+	if _with_number(raiding.against, lived_in) == null:
+		raiding.call_off(world)
+	if raiding.stage == Raiding.Stage.NOTHING:
+		raiding.turn_against(_nearest_of(lived_in).nest_number)
+	var against := _with_number(raiding.against, lived_in)
+	raiding.update(against, world, plugging, visits.taken[0], _chance, world.tick_seconds, patrol, lived_in)
+	for one in lived_in:
+		raiding.keep_told(one.messenger(), against, world)
+	_look_for_settlers(yours, home)
 
 
-# One worm lives on this land. Whenever it is due it comes out of the ground somewhere on the edge, and goes to the nest that it smells more from there.
-func _lead_worm(yours: World) -> void:
-	var raids := yours.raids()
-	raids.asks_where = true
-	if raids.is_elsewhere:
-		if not world.raids().is_about():
-			world.raids().give_back(raids)
-	elif raids.is_to_be_sent():
-		var place := Raids.somewhere_on_edge(yours.surface.size, _chance)
-		smells_more(yours, place).take_worm(raids, place)
+# Your nest that is nearest to theirs, and where somebody still lives if there is any.
+func _nearest_of(yours: Array[World]) -> World:
+	var from := world.surface.entrances[0].place
+	var nearest: World = null
+	var closest := INF
+	for one in yours if yours.size() > 1 else [] as Array[World]:
+		var far := one.surface.nearest_entrance(from).place.distance_to(from)
+		if not one.colony.is_dead and far < closest:
+			closest = far
+			nearest = one
+	return nearest if nearest != null else yours[0]
 
 
-# Which of the two colonies a worm smells more from there.
-func smells_more(yours: World, place: Vector2) -> World:
-	return world if _smell_of(world, place) > _smell_of(yours, place) else yours
-
-
-# How much a worm smells of a colony from there. That goes by how many ants there are and how long their trails are, and by how far away it is.
-func _smell_of(colony: World, place: Vector2) -> float:
-	if colony.colony.is_dead:
-		return 0.0
-	var smells := colony.living_ants().size() + colony.surface.forage_scent.total() * trails_smell
-	return smells / maxf(place.distance_squared_to(colony.surface.nearest_entrance(place).place), 1.0)
+static func _with_number(number: int, yours: Array[World]) -> World:
+	for one in yours:
+		if one.nest_number == number:
+			return one
+	return null
 
 
 # --- Others who settle there ------------------------------------------------------------------------
 
 # Whoever has got rid of their queen has peace until the next summer. The last ants of the old colony are gone by then.
-func _look_for_settlers(yours: World) -> void:
-	var season := int(yours.seasons().current()) if yours.seasons().is_on else -1
+func _look_for_settlers(yours: Array[World], home: World) -> void:
+	var seasons := yours[0].seasons()
+	var season := int(seasons.current()) if seasons.is_on else -1
 	var summer_begins := season == Seasons.Season.SUMMER and _season >= 0 and _season != season
 	_season = season
 	if not world.colony.is_queen_dead and not world.colony.is_dead:
@@ -264,14 +301,17 @@ func _look_for_settlers(yours: World) -> void:
 			settled_in = float(_tuning.get("rivals", {}).get("settles_in", INF))
 		return
 	settled_in = maxf(settled_in - world.tick_seconds, 0.0)
-	if settled_in <= 0.0 and not is_player_there(yours):
-		_settle_anew(yours)
+	if settled_in <= 0.0 and not is_player_there(home):
+		_settle_anew(yours, home)
 
 
 # She has shut herself in and raised her first workers, and they open the nest now. It is another one than the old, close to it.
-func _settle_anew(yours: World) -> void:
-	var player := yours.find_ant(yours.possessed_id)
+func _settle_anew(all: Array[World], home: World) -> void:
+	var yours := all[0]
+	var player := home.find_ant(home.possessed_id)
 	var place := _place_for_nest(yours, float(_tuning["rivals"]["distance"]), _chance)
+	if all.any(func(one: World) -> bool: return not one.surface.is_wild and one.surface.nearest_entrance(place).place.distance_to(place) < Founding.FROM_OTHERS):
+		return  # Not that close to a nest of yours. She looks for another place on the next tick.
 	if player != null and player.scene_id == SceneSim.SceneId.SURFACE and minf(player.position.distance_to(place), player.position.distance_to(world.surface.entrances[0].place)) < OUT_OF_SIGHT:
 		return  # Later. Somebody would see it.
 	var theirs := _tuning_of(_tuning, yours.world_seed + NEXT_SEED * generation)
@@ -300,4 +340,4 @@ func _settle_anew(yours: World) -> void:
 	raiding = Raiding.new()
 	settled_in = -1.0
 	_take(_tuning["rivals"])
-	introduce(yours)
+	introduce(all)

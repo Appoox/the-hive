@@ -751,13 +751,14 @@ func _snap(world: World) -> void:
 	if worm.bite_rest > 0.0 or worm.state == Worm.State.SINKING or worm.state == Worm.State.DIGGING:
 		return
 	var scene := world.scenes[worm.head.scene_id]
+	var ours := world.surface.ants_of_colony() if scene == world.surface else scene.ants
 	# One that is up on a plant is out of its reach.
-	var caught := SpatialIndex.nearest_of(scene.ants if scene.others.is_empty() else scene.ants + scene.others, worm.mouth(), INF,
+	var caught := SpatialIndex.nearest_of(ours if scene.others.is_empty() else ours + scene.others, worm.mouth(), INF,
 		func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and ant.plant_id < 0 and not ant.was_eaten)
 	if caught == null or caught.position.distance_to(worm.mouth()) > float(_tuning["bite_reach"]) * SNAPS_WITHIN:
 		return
-	if caught in scene.others:
-		# One of the other colony on this land, which takes it away (Brawl, Visits).
+	if not caught in scene.ants:
+		# One of the other colony on this land, which takes it away (Brawl, Visits), or from another nest of the same one (Kin).
 		caught.was_eaten = true
 		caught.health = 0.0
 	else:
@@ -774,9 +775,9 @@ func _fight(world: World, dt: float) -> void:
 	worm.biters = 0
 	var victim: Ant = null
 	for scene in world.scenes:
-		for ant in scene.ants:
-			if not ant.is_biting:
-				continue
+		for ant in scene.ants if scene == world.nest else world.surface.ants_of_colony():
+			if not ant.is_biting or not is_in_bite(ant):
+				continue  # It may have hold of a stranger just as well (Brawl).
 			worm.biters += 1
 			worm.health -= float(_combat["soldier_damage_per_second"]) * dt
 			if victim == null or ant.position.distance_to(worm.mouth()) < victim.position.distance_to(worm.mouth()):
@@ -784,8 +785,8 @@ func _fight(world: World, dt: float) -> void:
 	worm.is_fighting = worm.biters > 0
 	if victim != null:
 		victim.health -= _bite_strength() * dt
-		if victim.health <= 0.0:
-			world.kill(victim)
+		if victim.health <= 0.0 and victim in world.scenes[victim.scene_id].ants:
+			world.kill(victim)  # One from another nest of this colony is up to that one (Kin).
 	if worm.health <= 0.0:
 		_die(world)
 	elif worm.health < worm.full_health * float(_tuning["retreat_health_pct"]) and worm.state != Worm.State.SINKING:

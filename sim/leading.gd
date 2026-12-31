@@ -8,6 +8,9 @@
 class_name Leading
 extends RefCounted
 
+# Whoever walks behind an ant that goes into another nest of its colony comes along if it is no further away, in tiles (Kin).
+const TOGETHER_OUTSIDE := 8.0
+
 # The keys this class reads from the "leading" section of data/tuning.json. Without it nobody comes along.
 const ABOVE_ZERO: Array[String] = ["touch_reach", "gap", "catches_up", "grabs_from", "fights_from"]
 const ZERO_OR_MORE: Array[String] = ["leaves_from"]
@@ -41,6 +44,8 @@ var row: Array[Ant] = []
 # By which hole it has gone out last, and by which of the others it has gone in, and whether it has been in there since somebody has joined it.
 var went_out_by := 0
 var went_in_by := 0
+# And where that hole is, because the others may have more than one nest (Kin). INF in a colony from before v0.14.
+var went_in_at := Vector2.INF
 var has_been_there := false
 # Whether the workers take food in there as well.
 var takes_food := false
@@ -280,7 +285,7 @@ func _go_outside(ant: Ant, leader: Ant, before: Ant, world: World, dt: float) ->
 		goal = leader.position + Vector2.from_angle(place * 2.4 + leader.bearing + PI) * gap * (1.0 + 0.55 * sqrt(place))
 		keeps = 0.2
 	elif leader.is_abroad:
-		goal = surface.others_entrances[went_in_by].place if went_in_by < surface.others_entrances.size() else ant.position
+		goal = went_in_at if went_in_at != Vector2.INF else surface.others_entrances[went_in_by].place if went_in_by < surface.others_entrances.size() else ant.position
 		keeps = 0.0
 	elif leader.scene_id == SceneSim.SceneId.NEST:
 		goal = surface.entrances[leader.entrance_id].place
@@ -323,6 +328,8 @@ func go_on_abroad(guests: World, host: World, brawl: Brawl, dt: float) -> void:
 	if leader != null and leader.is_abroad and not row.is_empty():
 		_look_for_way(leader, nest, host.movement(), dt)
 	for ant: Ant in nest.visitors.duplicate():
+		if ant.guest_of != guests.nest_number:
+			continue  # It has come from another nest of the same colony (Kin).
 		if ant.is_steered or ant.health <= 0.0 or ant.was_held or ant.dazed_left > 0.0 or ant.state == Ant.State.ERRAND:
 			continue
 		if ant.carried != Ant.Carried.NOTHING or leader == null or not leader.is_abroad or not ant in row or ant.hunger() >= leaves_from or brawl.is_badly_hurt(ant, guests):

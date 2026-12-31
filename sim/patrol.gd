@@ -64,6 +64,8 @@ var apart := 0.0
 var lookout := 1.0
 var sees_from := 1.0
 var is_on := false
+# The nest of yours that they come from: the one that is nearest to the others, but as long as any are on their round the one that has sent them (Rivals).
+var from_nest := 0
 
 var rounds: Array[Round] = []
 # How many have set out so far. Every second one goes the other way round.

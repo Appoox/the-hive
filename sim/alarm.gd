@@ -89,7 +89,7 @@ static func from_dict(pheromone_tuning: Dictionary) -> Alarm:
 func raise(ant: Ant, world: World) -> void:
 	ant.alarm_left = lay_time
 	ant.is_passing_on = false
-	var sees := world.raids().is_seen_from(ant.position, ant.scene_id)
+	var sees := world.raids_for(ant.scene_id).is_seen_from(ant.position, ant.scene_id)
 	_note(world, world.scenes[ant.scene_id], world.scenes[ant.scene_id].nose_place(ant), sees)
 
 

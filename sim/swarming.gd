@@ -163,6 +163,8 @@ func deed_for(ant: Ant, world: World) -> Handling.Deed:
 		return world.founding.deed_for(ant, world)
 	if ant.scene_id != SceneSim.SceneId.SURFACE:
 		return Handling.Deed.NONE
+	if ant.mated >= 1.0 and not ant.is_wingless and Kin.can_begin_nest(ant, world):
+		return Handling.Deed.SHED_WINGS  # Here she could have a nest of her own.
 	return Handling.Deed.TAKE_OFF if ant.mated >= 1.0 and ant.wing_strength > TOO_TIRED and not ant.is_wingless else Handling.Deed.NONE
 
 

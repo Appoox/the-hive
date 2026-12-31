@@ -75,7 +75,13 @@ func _draw_rills() -> void:
 	var pours := weather.pours()
 	if pours <= 0.0:
 		return
-	for entrance in scene_sim.entrances:
+	# Each nest of the colony knows how open its own holes are.
+	for one in driver.kin.all_here() if driver.kin.here == 0 else [driver.land] as Array[World]:
+		_draw_rills_into(one.surface.entrances, one.weather(), pours)
+
+
+func _draw_rills_into(entrances: Array[Entrance], weather: Weather, pours: float) -> void:
+	for entrance in entrances:
 		if entrance.is_fallen_in:
 			continue
 		for i in range(Weather.DIRECTIONS):

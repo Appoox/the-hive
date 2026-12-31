@@ -15,7 +15,7 @@ enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBL
 # WINGED is a young queen before she has flown off (Swarming), and until she has a nest of her own (Founding). A MALE has come from
 # another nest to mate with her, and is none of this colony. A GARDENER is one of the tiny ones that leaf-cutters have: she stays in the nest, and looks after the garden (Garden) and the brood.
 enum Caste { WORKER, SOLDIER, WINGED, MALE, GARDENER }
-# What it is doing (DESIGN.md §7.3). An ant in one of the last seventeen does not go about its
+# What it is doing (DESIGN.md §7.3). An ant in one of the last ones, from CARRYING_BROOD on, does not go about its
 # own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing, Aphids and Roof say what
 # it does.
 enum State {
@@ -49,6 +49,7 @@ enum State {
 	FOLLOWING,  # Walking behind another ant, with others (Leading).
 	ERRAND,  # On her way to the other colony on this land to count, to fill its hole or to lead others there (Raiding). Or on a round, to keep an eye on them (Patrol).
 	GARDENING,  # Working in the garden, or bringing something there (Garden). What it does is `garden_job`.
+	COMMUTING,  # On its way to another nest of its colony, where it lives from then on (Commuting).
 }
 
 # What `meal_kind` is when it eats meat.
@@ -63,6 +64,11 @@ var state := State.IDLE
 var is_steered := false
 # Whether this soldier does the work of workers now, because there are too few of those (Colony.count_castes).
 var helps_out := false
+
+# The other nest of its colony that it is on its way to, or null, what it is to take along (Commuting.Cargo), and for how long it has been at that, in seconds.
+var bound_for: World
+var fetches := 0
+var commutes_for := 0.0
 
 # Which scene it is in. Set by the scene it is added to.
 var scene_id := SceneSim.SceneId.NEST
@@ -221,6 +227,8 @@ var held_share := 1.0
 var runs_for := 0.0
 # Whether it is in the nest of the other colony now, which of the entrances there it is just going into, or -1, and by which it left its own nest (Rivals).
 var is_abroad := false
+# From which nest of its colony it has come there (World.nest_number).
+var guest_of := 0
 var goes_into := -1
 var left_by := 0
 # Whether the worm of the others has swallowed it, so that nothing is left of it.

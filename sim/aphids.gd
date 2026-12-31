@@ -235,25 +235,26 @@ func retune(aphids_tuning: Dictionary) -> void:
 
 # One tick of `dt` seconds.
 func update(world: World, dt: float, rng: Rng) -> void:
-	if not is_on or world.surface.plants == null or world.is_guest:
+	if not is_on or world.surface.plants == null or world.is_rival():
 		return  # Another colony on the same land leaves aphids alone.
 	var surface := world.surface
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY
 		var year := world.seasons().year if world.seasons().is_on else 1.5
-		_let_come(world, year, rng)
-		for herd: Herd in surface.herds.duplicate():
-			_live(herd, world, year, rng)
-		surface.herds = surface.herds.filter(func(herd: Herd) -> bool: return herd.count >= 1.0 or herd.eggs > 0)
+		if not world.is_guest:  # What lives out there is the same for all nests of a colony.
+			_let_come(world, year, rng)
+			for herd: Herd in surface.herds.duplicate():
+				_live(herd, world, year, rng)
+			surface.herds = surface.herds.filter(func(herd: Herd) -> bool: return herd.count >= 1.0 or herd.eggs > 0)
 		_look_after_eggs(world, year)
 	_until_send -= dt
 	if _until_send <= 0.0:
 		_until_send += SENDS_EVERY
 		_send_workers(world)
-	for hunter: Hunter in surface.hunters.duplicate():
+	for hunter: Hunter in surface.hunters.duplicate() if not world.is_guest else [] as Array[Hunter]:
 		_hunt(hunter, world, dt)
-	for stray: Stray in surface.strays.duplicate():
+	for stray: Stray in surface.strays.duplicate() if not world.is_guest else [] as Array[Stray]:
 		_crawl(stray, world, dt)
 	for scene in world.scenes:
 		# A copy, because some go to the other scene.
@@ -916,7 +917,7 @@ func _hunt(hunter: Hunter, world: World, dt: float) -> void:
 		_leave(hunter, Vector2.from_angle(hunter.id * Limbs.GOLDEN_ANGLE))
 		return
 	_come_to(hunter, herd, limbs, plant, dt)
-	for ant in surface.ants:
+	for ant in surface.ants_of_colony():
 		if ant.plant_id != plant.id or ant.fall_speed > 0.0 or ant.perch.distance_to(hunter.place) > MEETS or hunter.lands_in > 0.3:
 			continue
 		if not hunter.is_larva:

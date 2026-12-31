@@ -64,25 +64,29 @@ func at(place: Vector2) -> float:
 	return lerpf(lerpf(ground[y * across + x], ground[y * across + right], share.x), lerpf(ground[below * across + x], ground[below * across + right], share.x), share.y)
 
 
-# One tick of `dt` seconds.
-func update(yours: World, theirs: World, dt: float) -> void:
+# One tick of `dt` seconds. `yours` are all of your nests on this land.
+func update(yours: Array[World], theirs: World, dt: float) -> void:
 	if not is_on:
 		return
 	var is_new := ground.is_empty()
 	if is_new:
-		across = ceili(yours.surface.size.x / SQUARE)
-		down = ceili(yours.surface.size.y / SQUARE)
+		across = ceili(theirs.surface.size.x / SQUARE)
+		down = ceili(theirs.surface.size.y / SQUARE)
 		ground.resize(across * down)
 	_until_look -= dt
 	if _until_look > 0.0 and not is_new:
 		return
 	_until_look = LOOKS_EVERY
-	for ant in yours.surface.ants:
-		_tread(ant, footprints * LOOKS_EVERY)
+	for one in yours:
+		for ant in one.surface.ants:
+			_tread(ant, footprints * LOOKS_EVERY)
 	for ant in theirs.surface.ants:
 		_tread(ant, -footprints * LOOKS_EVERY)
 	var share := 1.0 if is_new else LOOKS_EVERY / goes_back_in
-	var your_holes := _holes_of(yours)
+	var your_holes := PackedVector2Array()
+	for one in yours:
+		if one == yours[0] or not one.surface.is_wild:  # A young queen of yours who is still looking for a place has no ground yet.
+			your_holes.append_array(_holes_of(one))
 	var their_holes := _holes_of(theirs)
 	for y in range(down):
 		for x in range(across):

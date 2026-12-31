@@ -102,12 +102,12 @@ func test_a_colony_that_is_kept_keeps_its_choice():
 	assert_true(_is_there(Choice.Of.THIEVES))
 
 
-func test_a_daughter_has_the_same():
+func test_another_nest_has_the_same():
 	_without([Choice.Of.WORM, Choice.Of.PLANTS])
 	var kin := Kin.of(world, tuning)
 	kin._found()
-	assert_eq(kin.worlds.size(), 2)
-	world = kin.worlds[1]
+	assert_eq(kin.nests.size(), 1)
+	world = kin.nests[0]
 	assert_false(_is_there(Choice.Of.WORM))
 	assert_false(_is_there(Choice.Of.PLANTS))
 	assert_true(_is_there(Choice.Of.TREES))

@@ -30,7 +30,7 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 	if world.founding != null:
 		match id:
 			"arrival":
-				return ant.altitude > 0.0 and driver.kin.worlds.size() == 1  # Whoever comes from a colony has read about flying.
+				return ant.altitude > 0.0 and driver.home == driver.land  # Whoever comes from a colony has read about flying.
 			"founding":
 				return ant.altitude <= 0.0
 			"bit":
@@ -81,7 +81,9 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 		"flight":
 			return world.swarming().offered(world) != null
 		"second":
-			return driver.kin.worlds.size() > 1 and is_outside
+			return is_outside and not ant.is_abroad and (driver.kin.worlds.size() > 1 or not surface.friends_entrances.is_empty())
+		"on_foot":
+			return deed == Handling.Deed.BREAK_GROUND and ant.caste == Ant.Caste.WORKER and world.living_ants().size() >= Hands.FOUNDS_FROM
 		"insect":
 			return is_outside and surface.insects.any(func(insect: Insect) -> bool: return insect.position.distance_to(at) < SEES)
 		"sweet":
@@ -107,13 +109,13 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return deed == Handling.Deed.FILL_HOLE
 		"scout":
 			var scout := _sent_by_rivals(driver, Raiding.Stage.SCOUT_GOES, Raiding.Stage.SCOUT_COUNTS)
-			return world.messenger().told == Messenger.News.SCOUT or (is_outside and _is_near(scout, ant) and scout.position.distance_to(surface.nearest_entrance(at).place) < SEES)
+			return _told(driver) == Messenger.News.SCOUT or (is_outside and _is_near(scout, ant) and scout.position.distance_to(surface.nearest_entrance(at).place) < SEES)
 		"raid":
-			return nest.visitors.size() > 3 or world.messenger().told == Messenger.News.TROOP or (is_outside and _is_near(_sent_by_rivals(driver, Raiding.Stage.GATHERS, Raiding.Stage.MARCHES), ant))
+			return nest.visitors.size() > 3 or _told(driver) == Messenger.News.TROOP or (is_outside and _is_near(_sent_by_rivals(driver, Raiding.Stage.GATHERS, Raiding.Stage.MARCHES), ant))
 		"patrol":
-			return is_outside and driver.rivals() != null and driver.world == driver.kin.worlds[0] and driver.rivals().patrol.rounds.any(func(one: Patrol.Round) -> bool: return _is_near(world.find_ant(one.ant_id), ant))
+			return is_outside and driver.rivals() != null and not driver.is_abroad() and surface.ants_of_colony().any(func(one: Ant) -> bool: return _is_near(one, ant) and driver.rivals().patrol.has(one))
 		"border":
-			return is_outside and driver.rivals() != null and driver.world == driver.kin.worlds[0] and driver.rivals().border.is_on and driver.rivals().border.at(at) < -THEIRS_FROM
+			return is_outside and driver.rivals() != null and not driver.is_abroad() and driver.rivals().border.is_on and driver.rivals().border.at(at) < -THEIRS_FROM
 		"theft":
 			return ant.is_abroad or (is_outside and surface.others_entrances.any(func(entrance: Entrance) -> bool: return not entrance.is_fallen_in and entrance.place.distance_to(at) < SEES))
 		"messenger":
@@ -177,6 +179,12 @@ static func _sent_by_rivals(driver: WorldDriver, from: Raiding.Stage, to: Raidin
 	if rivals == null or rivals.raiding.stage < from or rivals.raiding.stage > to:
 		return null
 	return Leading.find(rivals.raiding.scout_id, rivals.world)
+
+
+# What the player has been told that is not over yet, from whichever nest that came (Messenger).
+static func _told(driver: WorldDriver) -> Messenger.News:
+	var who := driver.kin.who_told()
+	return who.messenger().told if who != null else Messenger.News.NOTHING
 
 
 static func _is_near(other: Ant, ant: Ant) -> bool:

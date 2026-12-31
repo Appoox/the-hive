@@ -13,4 +13,4 @@ func _initialize() -> void:
 	var kin: Kin = family.call("begin", nest_map, tuning) if has_rivals else Kin.of(World.from_dict(nest_map, tuning), tuning)
 	if a["second"] > 0: kin.worlds[0].flown = 1  # A young queen is on her way already.
 	for i in range(int(a["minutes"] * 1200)): kin.tick(TickInput.away())
-	ColonyFile.write(kin); print("kept", " with rivals" if has_rivals else "", ": ants ", kin.worlds.map(func(one): return one.living_ants().size()), " food ", kin.worlds.map(func(one): return one.colony.food)); quit()
+	ColonyFile.write(kin); print("kept", " with rivals" if has_rivals else "", ": ants ", (kin.worlds + (kin.nests if "nests" in kin else [])).map(func(one): return one.living_ants().size()), " food ", kin.worlds.map(func(one): return one.colony.food)); quit()

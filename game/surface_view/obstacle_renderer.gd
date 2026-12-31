@@ -111,7 +111,7 @@ func rebuild() -> void:
 
 func _process(_delta: float) -> void:
 	if driver != null:
-		var worm := driver.home.raids().worm
+		var worm := driver.kin.with_worm().raids().worm
 		var over := worm.pinned_by if worm != null else null
 		if over == _over:
 			return

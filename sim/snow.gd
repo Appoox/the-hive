@@ -184,11 +184,21 @@ func stiff_near(scene: SceneSim, place: Vector2, reach: float) -> Ant:
 		if ant.position.distance_to(place) <= reach:
 			reach = ant.position.distance_to(place)
 			found = ant
+	# Outside one from another nest of the colony will do as well (Kin).
+	if scene is SurfaceSim:
+		for other in (scene as SurfaceSim).friends:
+			for ant in other.stiff:
+				if ant.position.distance_to(place) <= reach:
+					reach = ant.position.distance_to(place)
+					found = ant
 	return found
 
 
 func take(ant: Ant, stiff: Ant, scene: SceneSim) -> void:
 	scene.stiff.erase(stiff)
+	if scene is SurfaceSim:
+		for other in (scene as SurfaceSim).friends:
+			other.stiff.erase(stiff)
 	ant.burden = stiff
 	ant.carried = Ant.Carried.ANT
 
@@ -236,9 +246,11 @@ func _buried_near(place: Vector2, reach: float, surface: SurfaceSim) -> SurfaceS
 
 # The strokes that the player has made since the last tick.
 func _dig(world: World, dt: float) -> void:
+	var ant := world.find_ant(world.possessed_id) if world.possessed_id >= 0 else null
+	if ant == null:
+		return  # The player is in another nest of this colony, and the snow is the same for all of them (Kin).
 	_digs_left = maxf(_digs_left - dt, 0.0)
-	var ant := world.find_ant(world.possessed_id)
-	if ant == null or ant.scene_id != SceneSim.SceneId.SURFACE or ant.plant_id >= 0:
+	if ant.scene_id != SceneSim.SceneId.SURFACE or ant.plant_id >= 0:
 		return
 	var way := way_to_dig(ant, world)
 	if way == Vector2.ZERO:

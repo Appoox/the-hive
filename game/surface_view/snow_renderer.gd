@@ -45,8 +45,8 @@ func _process(delta: float) -> void:
 	for i in range(_strokes.size()):
 		_strokes[i].w += delta
 	_strokes = _strokes.filter(func(stroke: Vector4) -> bool: return stroke.w < FLY_FOR)
-	if driver.home.snow().track_changes != _shows or is_flying or not _view.grow(-0.5).encloses(view):
-		_shows = driver.home.snow().track_changes
+	if driver.land.snow().track_changes != _shows or is_flying or not _view.grow(-0.5).encloses(view):
+		_shows = driver.land.snow().track_changes
 		_view = view.grow(BEYOND)
 		queue_redraw()
 
@@ -58,7 +58,7 @@ func _seen() -> Rect2:
 
 
 func _draw() -> void:
-	var tracks := driver.home.snow().tracks
+	var tracks := driver.land.snow().tracks
 	var dent := CrumbTexture.get_texture()
 	for i in range(tracks.size()):
 		var place := Vector2(tracks[i].x, tracks[i].y)

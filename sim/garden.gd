@@ -234,6 +234,24 @@ func begin_with(place: Vector2, tufts: int, nest: NestSim) -> void:
 	_count(nest)
 
 
+# Another garden begins with a single piece of fungus that somebody has brought from another nest (Commuting).
+func add_plot(place: Vector2, nest: NestSim) -> void:
+	var plot := _begin(place, nest, true)
+	var tuft := _tuft_at(plot, 0, nest)
+	if tuft != null:
+		tuft.fungus = 1.0
+		tuft.pulp = starting_pulp
+	_count(nest)
+
+
+# The garden from which somebody can take a piece without harm, or null.
+func plot_with_bit(nest: NestSim) -> Plot:
+	for plot in nest.plots:
+		if spare_in(plot) >= 1:
+			return plot
+	return null
+
+
 # One tick of `dt` seconds.
 func update(world: World, dt: float, rng: Rng) -> void:
 	var nest := world.nest

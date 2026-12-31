@@ -466,10 +466,17 @@
     "takes_most": 2
   },
   "kin": {
-    "_comment": "A second nest (DESIGN.md §8.7). There can be so many young queens with wings at a time. You raise them (see rearing). If queens_from is above 0 the colony does it by itself as well from so many ants on, and if one dies on her flight it raises another one in the next year. If you do not fly as her (see flight and founding) it takes founding_time seconds after she has flown off until she has a nest that one can go to, over the edge of the ground.",
+    "_comment": "Young queens (DESIGN.md §8.7). There can be so many of them with wings at a time. You raise them (see rearing). If queens_from is above 0 the first nest does it by itself as well from so many ants on, and if one dies on her flight it raises another one in the next year. If you do not fly as her (see flight and founding) it takes founding_time seconds after she has flown off until she has a nest somewhere on your land, if there is room for one. What is in it is in settlers_start.",
     "queens_from": 0,
     "queens": 1,
-    "founding_time": 90.0
+    "founding_time": 180.0
+  },
+  "nests": {
+    "_comment": "Several nests of one colony (DESIGN.md §8.12). Every looks_every seconds it is worked out which of them has more than its share of workers, brood or food, and then a worker takes some of it over and stays there. There is never more than one on the way for each ants_per_mover ants. A nest keeps least_workers of its own, and nobody moves just for their number as long as that differs by less than differs_by from what it should be: workers are shared out by how much room there is.",
+    "looks_every": 4.0,
+    "ants_per_mover": 10.0,
+    "least_workers": 3.0,
+    "differs_by": 2.0
   },
   "leading": {
     "_comment": "Ants that walk behind yours (DESIGN.md \u00a79.2). At home you touch one that has nothing to do with the button, from touch_reach tiles away, and it comes along. Two of the row walk gap tiles apart, and one that has fallen behind goes catches_up times as fast. In the nest of the rivals a worker goes for a larva that is within grabs_from tiles and takes it home, and a soldier for their queen if she is within fights_from. One that is hungrier than leaves_from goes home to eat.",
@@ -595,7 +602,7 @@
   },
 
   "settlers_start": {
-    "_comment": "What a young queen has who settles on your land after the queen of the rivals has died, by the time her first workers come out (DESIGN.md \u00a79.2). Like small_start these values take the place of those in the sections of the same name.",
+    "_comment": "What a young queen has who settles on your land after the queen of the rivals has died, or one of yours whom you have not flown, by the time her first workers come out (DESIGN.md \u00a78.7, \u00a79.2). Like small_start these values take the place of those in the sections of the same name.",
     "colony": {
       "starting_ants": 4,
       "starting_soldiers": 0,

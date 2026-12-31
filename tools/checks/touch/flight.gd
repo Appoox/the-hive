@@ -1,4 +1,4 @@
-# A young queen flown by the thumb, from the button with the wings to the first worker of her own nest. args: out=<dir> for pictures
+# A young queen flown by the thumb over her own land, from the button with the wings to the first worker of the nest that she founds there. args: out=<dir> for pictures
 extends SceneTree
 const Founder := preload("res://sim_tests/founder.gd")
 var checks := 0; var failed := 0; var out := ""; var view; var world: World
@@ -39,30 +39,26 @@ func run() -> void:
 	print("--- the bird"); world.swarming().bird_in = 0.01; await until(func() -> bool: return world.swarming().bird != null, 60); await frames(6); await shot("6_bird_far")
 	await until(func() -> bool: return world.swarming().bird == null or world.swarming().bird.position.distance_to(queen.position) < 13.0 or world.swarming().bird.is_stooping, 300); await frames(10); await shot("7_bird"); await until(func() -> bool: return world.swarming().bird == null or world.swarming().bird.position.distance_to(queen.position) < 5.0, 300)
 	slide(Vector2(500, 700) + way.orthogonal() * 230.0); await frames(2); await shot("8_bird_close"); if world.swarming().bird != null: world.swarming().bird.position += Vector2(0.0, 60.0)
-	print("--- over the edge"); await frames(20); touch(false, Vector2(500, 700)); queen.wing_strength = 1.0; queen.position = Vector2(world.surface.size.x - 16.0 if kin.side > 0 else 16.0, 30.0); await frames(40); await steer(Vector2(kin.side, 0.0)); await shot("9_mist")
-	var gap := func() -> float: return world.surface.size.x - queen.position.x if kin.side > 0 else queen.position.x
-	await until(func() -> bool: return gap.call() < 3.4, 400); ok(view._haze.color.a > 0.2, "mist all around", view._haze.color.a); await shot("10_in_it")
-	ok(await until(func() -> bool: return view._driver.world != world, 300), "and over"); var land: World = view._driver.world; var mother := world; world = land; ok(land.founding != null and land.find_ant(queen.id) == queen, "on land where nobody lives"); land.swarming().bird_in = 1e9
-	ok(view._haze.color.a > 0.8, "still in the mist", view._haze.color.a); await frames(30); await shot("11_other_land"); ok(queen.air_speed > land.swarming().flies_at * 0.8, "the thumb still steers", queen.air_speed); await frames(50)
-	ok(view._haze.color.a < 0.05, "which clears"); ok(not view._again_button.visible, "nobody asks whether to begin anew"); await shot("12_land"); touch(false, Vector2(500, 700))
-	print("--- on the ground"); queen.position = land.surface.size / 2.0
-	for i in range(200):
-		var there := land.surface.size / 2.0 + Vector2.from_angle(i * 2.4) * i * 0.12
-		if Founding.has_room_for_nest(there, land.surface): queen.position = there - Vector2.from_angle(queen.bearing) * 2.0; break
-	await hold(view._deed_button, 0.1); await until(func() -> bool: return queen.altitude <= 0.0, 200); await frames(30); ok(is_equal_approx(view._camera.zoom.x, zoom_before), "close again", view._camera.zoom.x); await shot("13_landed")
-	ok(view._deed_button.shown_deed() == Handling.Deed.SHED_WINGS, "her wings are in the way", Handling.Deed.keys()[view._deed_button.shown_deed()]); await hold(view._deed_button, 0.1); ok(queen.is_wingless, "off with them"); await frames(5); await shot("14_wingless"); ok(view._deed_button.shown_deed() == Handling.Deed.BREAK_GROUND, "and into the ground")
-	touch(true, middle_of(view._deed_button), 3); await frames(100); await shot("15_breaks"); await until(func() -> bool: return land.surface.strangers.size() > 0 and land.surface.strangers[0].position.distance_to(queen.position) < 5.0, 100); await shot("16_strangers")
-	ok(await until(func() -> bool: return queen.scene_id == land.nest.id, 400), "down she goes"); touch(false, middle_of(view._deed_button), 3); await frames(80); await shot("17_below"); ok(land.surface.entrances[0].place.distance_to(queen.position) < 1e9 and not land.surface.is_wild, "through a hole of her own")
-	print("--- the chamber, by strokes"); view._driver.speed = 1; var founder := Founder.new(kin); founder.eggs = 6; var pictures := {"closes": "18_closes", "widens": "19_widens", "lays": "20_lays", "feeds": "21_feeds"}
-	for i in range(20 * 240):
+	print("--- where there is room"); await frames(20); touch(false, Vector2(500, 700)); queen.wing_strength = 1.0; var mother := world; var home := world.surface.entrances[0].place; queen.position = home + Vector2(4.0, 3.0); await frames(30); var shown: AntRenderer = view._climber_renderer
+	ok(shown.last_marked().mark.is_equal_approx(shown.mark_colour), "beside her old nest there is none", shown.last_marked().mark); var room := shown._room_for_nest(queen.position); ok(room != Vector2.INF and room.distance_to(home) >= Founding.FROM_OWN, "a golden notch points to where there is", room); await shot("9_notch")
+	queen.position = room - Vector2(2.0, 0.0); await frames(20); world.swarming().bird_in = 1e9
+	await steer(Vector2.RIGHT); await until(func() -> bool: return Founding.has_room_for_nest(queen.position + Vector2(3.0, 0.0), world.surface), 400); await frames(4); await shot("10_room"); touch(false, Vector2(500, 700)); ok(view._haze.color.a == 0.0, "no mist anywhere"); ok(not view._again_button.visible, "nobody asks whether to begin anew")
+	await hold(view._deed_button, 0.1); await until(func() -> bool: return queen.altitude <= 0.0, 200); await frames(30); ok(is_equal_approx(view._camera.zoom.x, zoom_before), "close again", view._camera.zoom.x)
+	if not Founding.has_room_for_nest(queen.position, world.surface): queen.position = Founding.nearest_room(queen.position, world.surface); await frames(10)
+	await shot("13_landed"); ok(view._deed_button.shown_deed() == Handling.Deed.SHED_WINGS, "her wings are in the way", Handling.Deed.keys()[view._deed_button.shown_deed()]); await hold(view._deed_button, 0.1); ok(queen.is_wingless, "off with them"); await frames(5)
+	var land: World = view._driver.world; world = land; ok(kin.nests.size() == 1 and land == kin.nests[0] and land.founding != null and land.find_ant(queen.id) == queen and view._driver.ticking, "from here on it is a nest of its own"); ok(not view._alarm_button.visible and view._colony_numbers._is_founder, "and the numbers are hers"); await shot("14_wingless"); ok(view._deed_button.shown_deed() == Handling.Deed.BREAK_GROUND, "and into the ground")
+	touch(true, middle_of(view._deed_button), 3); await frames(100); await shot("15_breaks")
+	ok(await until(func() -> bool: return queen.scene_id == land.nest.id, 400), "down she goes"); touch(false, middle_of(view._deed_button), 3); await frames(80); await shot("17_below"); ok(not land.surface.is_wild and view._nest_of == land and view.terrain == land.nest.terrain, "through a hole of her own")
+	print("--- the chamber, by strokes"); view._driver.speed = 1; var founder := Founder.new(kin); founder.eggs = 6; var pictures := {"takes": "18_takes", "fills": "19_fills", "lays": "20_lays", "feeds": "21_feeds"}
+	for i in range(20 * 260):
 		view._driver.input = founder._what_next(queen, land) if founder.queen() != null else TickInput.new()
 		view._driver._is_acting = view._driver.input.act; if view._driver.input.strokes == 0: view._driver.input.strokes = TickInput.STEADILY
 		await physics_frame
 		for deed: String in pictures.keys():
-			if not founder.did.is_empty() and founder.did[-1].begins_with(deed): var picture: String = pictures[deed]; pictures.erase(deed); await frames(50); await shot(picture)
+			if not founder.did.is_empty() and founder.did[-1].begins_with(deed): var picture: String = pictures[deed]; pictures.erase(deed); await frames(20); await shot(picture)
 		if land.founding == null: break
 	view._driver._is_acting = false; view._driver.input = TickInput.new(); ok(land.founding == null, "her first worker is there", founder.did)
-	await frames(3); ok(land.find_ant(land.possessed_id) != null and land.find_ant(land.possessed_id).caste == Ant.Caste.WORKER, "and you are that one"); ok(view._colony_numbers._said[1] == land.living_ants().size() and not view._colony_numbers._is_founder, "the numbers are those of a colony", view._colony_numbers._said.slice(0, 3))
-	await frames(100); await shot("22_settled"); await frames(200); await shot("23_later"); ok(not view._again_button.visible and view._alarm_button.visible, "with a queen, and alarm")
-	ok(mother.tick_count > 1000 and mother.living_ants().size() > 3, "the first colony has lived on", mother.living_ants().size())
+	await frames(3); ok(land.find_ant(land.possessed_id) == land.nest.queen.walker, "and you are still the queen"); ok(view._colony_numbers._said[1] == land.living_ants().size() and not view._colony_numbers._is_founder, "the numbers are those of a colony", view._colony_numbers._said.slice(0, 3))
+	await frames(100); await shot("22_settled"); await frames(200); await shot("23_later"); ok(not view._again_button.visible and not view._alarm_button.visible, "with a queen, and that is you, so there is no alarm")
+	ok(mother.tick_count > 1000 and mother.living_ants().size() > 3, "the first nest has lived on", mother.living_ants().size()); ok(not land.surface.friends_entrances.is_empty(), "and is one colony with hers")
 	print("%d checks, %d failed" % [checks, failed]); quit(failed)

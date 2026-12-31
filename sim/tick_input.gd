@@ -57,6 +57,11 @@ func _init(move_direction := Vector2.ZERO, dig_held := false, dig_aim := Vector2
 	aim = dig_aim
 
 
+# Whether there is something in it that is only told once, and that is of any concern to more nests than the one where the player is (Kin).
+func tells_everybody() -> bool:
+	return send_worm or send_rain or send_season or send_queen or send_scout or send_raid
+
+
 # What a colony is told that is left to itself.
 static func away() -> TickInput:
 	var input := TickInput.new()

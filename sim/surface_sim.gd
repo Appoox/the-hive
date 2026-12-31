@@ -21,7 +21,7 @@ const WHOLE: Array[String] = ["width_tiles", "height_tiles", "food_source_count"
 const FIXED: Array[String] = ["width_tiles", "height_tiles", "food_source_count", "stone_count", "stone_radius_min",
 	"stone_radius_max", "twig_count", "twig_length_min", "twig_length_max", "twig_radius"]
 # What WorldState leaves out besides. It is told anew on every tick (Rivals).
-const NOT_KEPT_OF_THEIRS: Array[String] = ["others_entrances"]
+const NOT_KEPT_OF_THEIRS: Array[String] = ["others_entrances", "friends", "friends_entrances"]
 # What the Land keeps for this surface. Until v0.11 a surface had all of it itself, so a colony that was kept then has it here (WorldState).
 const KEPT_BY_LAND: Array[String] = [
 	"size", "obstacles", "earth", "sources", "drops", "snippets", "snippet_changes", "insects", "has_kinds", "wind", "puddles", "_puddles_for",
@@ -148,6 +148,9 @@ var wind: float:
 	set(to): land.wind = to
 # The holes of the other colony on this land, if there is one (Rivals). It is their very list.
 var others_entrances: Array[Entrance] = []
+# The same ground as the other nests of this colony have it, with the ants that live there and are outside now. And all the holes of those (Kin).
+var friends: Array[SurfaceSim] = []
+var friends_entrances: Array[Entrance] = []
 # How long it takes to push through what lies over a hole (Roof), and how long a tick is, both in seconds. And goes up whenever a roof has changed.
 var pushes_through := 0.0
 var seconds_a_tick := 0.05
@@ -744,14 +747,43 @@ func is_going_in(ant: Ant) -> bool:
 			ant.pushes_for = 0.0
 			ant.entrance_id = entrance.id
 			return true
-	if not others_entrances.any(func(entrance: Entrance) -> bool: return entrance.place.distance_to(ant.position) <= entrance.radius):
+	if ant.pushes_for > 0.0 and not others_entrances.any(func(entrance: Entrance) -> bool: return entrance.place.distance_to(ant.position) <= entrance.radius):
 		ant.pushes_for = 0.0
 	return false
 
 
+# Everybody of this colony who is outside, whichever of its nests they live in.
+func ants_of_colony() -> Array[Ant]:
+	if friends.is_empty():
+		return ants
+	var all: Array[Ant] = ants.duplicate()
+	for other in friends:
+		all.append_array(other.ants)
+	return all
+
+
+# What all nests of this colony have carried out, each onto a heap of its own.
+func waste_of_colony() -> Array[Waste.Piece]:
+	if friends.is_empty():
+		return waste
+	var all: Array[Waste.Piece] = waste.duplicate()
+	for other in friends:
+		all.append_array(other.waste)
+	return all
+
+
+# The hole of another nest of its own colony that an ant is on its way down, or null. It is up to Kin what comes of that.
+func going_in_at_friends(ant: Ant) -> Entrance:
+	for entrance in friends_entrances:
+		var to_middle := entrance.place - ant.position
+		if not entrance.is_fallen_in and to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
+			return entrance
+	return null
+
+
 # The same for a hole of the other colony on this land. It is up to Rivals what comes of that.
-func is_going_in_there(ant: Ant) -> bool:
-	for entrance in others_entrances:
+func is_going_in_there(ant: Ant, holes := others_entrances) -> bool:
+	for entrance in holes:
 		var to_middle := entrance.place - ant.position
 		if entrance.is_fallen_in or to_middle.length() > entrance.radius or Vector2.from_angle(ant.bearing).dot(to_middle) <= 0.0:
 			continue

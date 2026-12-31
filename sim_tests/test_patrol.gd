@@ -75,7 +75,7 @@ func _make(world: World, workers: int, soldiers: int) -> void:
 		one.age = one.life * (0.2 + 0.01 * i)
 		one.rest_left = 1e6
 	world.possessed_id = world.nest.ants[0].id if world == yours else world.possessed_id
-	kin.rivals.introduce(yours)
+	kin.rivals.introduce([yours])
 
 
 func _on_patrol() -> Array[Ant]:

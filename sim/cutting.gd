@@ -152,7 +152,14 @@ func retune(cutting_tuning: Dictionary) -> void:
 # One tick of `dt` seconds: what has broken off falls over, what lies about wilts, and leaves grow again.
 func update(world: World, dt: float) -> void:
 	var surface := world.surface
-	if world.is_guest:
+	if world.is_rival():
+		return
+	if world.is_kin:
+		# What lies about out there and grows again is up to the first nest of the colony. This one only has its own ants there.
+		_until_look -= dt
+		if is_on and surface.plants != null and _until_look <= 0.0:
+			_until_look += LOOKS_EVERY
+			_look_after_workers(world)
 		return
 	for fall: Fall in falls.duplicate():
 		_tip_over(fall, world, dt)
@@ -178,6 +185,10 @@ func update(world: World, dt: float) -> void:
 			if is_growing:
 				_let_grow(plant)
 	surface.drops = surface.drops.filter(func(drop: SurfaceSim.FoodSource) -> bool: return not drop.is_sap or drop.crumbs > 0)
+	_look_after_workers(world)
+
+
+func _look_after_workers(world: World) -> void:
 	for scene in world.scenes:
 		for ant in scene.ants:
 			if ant.carried == Ant.Carried.SNIPPET and not ant.is_steered and ant.state != Ant.State.ROOFING and not _takes_it_home(ant, world):
@@ -442,7 +453,7 @@ func _break_off(plant: Plant, limb: Limbs.Limb, world: World) -> void:
 	falls.append(fall)
 	plant.notches.erase(limb.id)
 	var gone := world.climbing().limbs_of(plant, world).beyond(limb.id, notch.x)
-	for ant: Ant in world.surface.ants.duplicate():
+	for ant: Ant in world.surface.ants_of_colony().duplicate():
 		if ant.plant_id == plant.id and ant.fall_speed <= 0.0 and gone.any(func(one: Limbs.Limb) -> bool: return one.id == ant.limb) and (ant.limb != limb.id or ant.limb_at > notch.x + 0.02):
 			world.climbing().fall(ant, world)
 	world.report(SimEvent.Type.STEM_BROKE, world.surface.id, plant.place, plant.id)
@@ -490,7 +501,7 @@ func _lay_down(plant: Plant, limbs: Limbs, limb: Limbs.Limb, tipped: Vector4, wo
 	_lay_stem(plant, limb, tipped.x, hinge, to, world)
 	plant.cut[limb.id] = tipped.x * limb.left
 	plant.cuts += 1
-	for ant in world.surface.ants:
+	for ant in world.surface.ants_of_colony():
 		if ant.plant_id == plant.id and ant.limb == limb.id:
 			ant.limb_at = minf(ant.limb_at / tipped.x, 1.0)  # Its place on what is left.
 	_cost_root(plant, share)

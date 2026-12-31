@@ -28,6 +28,9 @@ const COMES_AFTER := 1.2
 const DIGS_AFTER := 75.0
 # Nor that they can go on as a soldier.
 const GOES_ON_AFTER := 45.0
+# From so many ants on the hand shows a worker that is far out that it could begin another nest there, and for no longer than this in all, in seconds.
+const FOUNDS_FROM := 25
+const SHOWN_LONG_ENOUGH := 20.0
 # How long one round of it takes, in seconds, and so many of them before the hand rests for a
 # while.
 const ROUND := 2.3
@@ -148,6 +151,9 @@ func _process(delta: float) -> void:
 	if _useful_for >= COMES_AFTER:
 		_shown_for += delta
 		queue_redraw()
+		var ant := driver.possessed_ant()
+		if _lesson == Lesson.BREAK and _shown_for >= SHOWN_LONG_ENOUGH and ant != null and ant.caste == Ant.Caste.WORKER:
+			_learn(Lesson.BREAK)  # Nobody has to found another nest.
 
 
 # --- What has been done, and what there is a use for ------------------------------------------
@@ -261,7 +267,8 @@ func _is_useful(lesson: Lesson) -> bool:
 		Lesson.REST:
 			return moon_button.visible and moon_button.shown_matter() == Rest.Matter.NONE
 		Lesson.BREAK:
-			return deed == Handling.Deed.BREAK_GROUND and not deed_button.is_held() and driver.input.move == Vector2.ZERO
+			# A worker could do that wherever there is room for another nest, but it takes a colony that has some ants to spare.
+			return deed == Handling.Deed.BREAK_GROUND and not deed_button.is_held() and driver.input.move == Vector2.ZERO and (ant.caste == Ant.Caste.WINGED or world.living_ants().size() >= FOUNDS_FROM)
 		Lesson.SOLDIER:
 			return caste_button.shows_soldier() and _played_for >= GOES_ON_AFTER and deed == Handling.Deed.NONE and not is_worm_about
 		Lesson.DIG:

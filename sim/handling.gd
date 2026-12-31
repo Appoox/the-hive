@@ -133,12 +133,12 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return _deed_abroad(ant, world)
 	if world.plugging != null and Plugging.hole_for(ant, world) != null:
 		return Deed.FILL_HOLE
-	if ant.caste == Ant.Caste.SOLDIER and (not ant.helps_out or world.raids().is_in_bite(ant)) and ant.carried == Ant.Carried.NOTHING:
+	if ant.caste == Ant.Caste.SOLDIER and (not ant.helps_out or world.raids_for(ant.scene_id).is_in_bite(ant)) and ant.carried == Ant.Carried.NOTHING:
 		# A soldier carries nothing and closes nothing. It fights, and can pull. But if there are too few workers it does what they do (Colony.count_castes), and whatever it has in
 		# its jaws from that it can still put down later.
 		if world.aphids().larva_near(ant, world) != null:
 			return Deed.THROW_OFF
-		if world.raids().is_in_bite(ant):
+		if world.raids_for(ant.scene_id).is_in_bite(ant):
 			return Deed.BITE
 		return Deed.TAKE_HOLD if _insect_to_pull(ant, world) != null else _deed_for_row(ant, world)
 	if ant.caste == Ant.Caste.GARDENER and not is_in_nest and ant.carried == Ant.Carried.NOTHING:
@@ -285,6 +285,8 @@ func _deed_for_queen(ant: Ant, world: World) -> Deed:
 func _deed_for_row(ant: Ant, world: World) -> Deed:
 	if world.leading().who_could_come(ant, world) != null:
 		return Deed.TAKE_ALONG
+	if ant.caste == Ant.Caste.WORKER and ant.scene_id == world.surface.id and Kin.can_begin_nest(ant, world):
+		return Deed.BREAK_GROUND
 	return Deed.SEND_HOME if world.leading().has_leader(ant) else Deed.NONE
 
 
@@ -298,7 +300,7 @@ func _deed_for_row(ant: Ant, world: World) -> Deed:
 # for that the ant may run on: the earth comes down wherever it has got to by then.
 func act(ant: Ant, is_held: bool, world: World) -> void:
 	ant.bites_strangers = is_held and (Brawl.stranger_in_reach(ant, _strangers_of(ant, world)) != null or Brawl.can_bite_queen(ant, world))
-	ant.is_biting = is_held and (ant.bites_strangers or (ant.caste == Ant.Caste.SOLDIER and world.raids().is_in_bite(ant)))
+	ant.is_biting = is_held and (ant.bites_strangers or (ant.caste == Ant.Caste.SOLDIER and world.raids_for(ant.scene_id).is_in_bite(ant)))
 	if not is_held:
 		if ant.closing_time > 0.0 and ant.closing_time < A_SHORT_TAP and world.leading().who_could_come(ant, world) != null and deed_for(ant, world) == Deed.CLOSE_TUNNEL:
 			_do(Deed.TAKE_ALONG, ant, world)
@@ -326,6 +328,8 @@ func act(ant: Ant, is_held: bool, world: World) -> void:
 			ant.wall_path.clear()
 		else:
 			_do(deed, ant, world)
+	elif ant.closing_time > 0.0 and ant.caste == Ant.Caste.WORKER and ant.scene_id == world.surface.id and deed_for(ant, world) == Deed.BREAK_GROUND:
+		world.break_ground_on_foot(ant)
 	elif ant.closing_time > 0.0 and ant.caste == Ant.Caste.WINGED:
 		if deed_for(ant, world) == Deed.BREAK_GROUND:
 			world.founding.break_ground(ant, world, world.tick_seconds)
@@ -359,6 +363,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			var other := world.leading().who_could_come(ant, world)
 			world.leading().take_along(other, ant)
 			world.report(SimEvent.Type.ANT_CALLED, ant.scene_id, other.position, other.id)
+		Deed.SHED_WINGS when world.founding == null:
+			world.wants_nest = ant.id  # Kin sees to that.
 		Deed.SHED_WINGS:
 			world.founding.shed_wings(ant, world)
 		Deed.LAY_EGG:

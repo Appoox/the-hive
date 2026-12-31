@@ -59,7 +59,7 @@ func _make(world: World, workers: int, soldiers: int) -> void:
 		one.age = one.life * 0.2
 		one.rest_left = 30.0
 	world.possessed_id = world.nest.ants[0].id if world == yours and workers > 0 else world.possessed_id
-	kin.rivals.introduce(yours)
+	kin.rivals.introduce([yours])
 
 
 # Nobody goes out, and nobody of yours sees the scout by chance.
@@ -405,6 +405,7 @@ func test_in_your_nest_they_take_larvae_and_food():
 	var food := yours.colony.food
 	var theirs_before := theirs.colony.larvae.size()
 	_raid_with(8, 0)
+	raiding._moment_day = yours.daytime.days  # No other scout sets out right afterwards because you are weak.
 	_until(func() -> bool: return raiding.stage == Raiding.Stage.NOTHING and yours.nest.visitors.is_empty(), 180.0)
 	gut.p("larvae %d -> %d, theirs %d -> %d, food %.0f -> %.0f" % [larvae, yours.colony.larvae.size(), theirs_before, theirs.colony.larvae.size(), food, yours.colony.food])
 	assert_eq(raiding.raids, 1)

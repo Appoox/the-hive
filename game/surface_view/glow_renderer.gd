@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if scene_sim.alarm_scent.is_empty:
 		return
-	for entrance in scene_sim.entrances:
+	for entrance: Entrance in scene_sim.entrances + scene_sim.friends_entrances:
 		if entrance.is_fallen_in:
 			continue
 		var alarm := scene_sim.alarm_scent.at(entrance.place)

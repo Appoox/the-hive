@@ -122,10 +122,10 @@ func test_on_its_own_ground_an_ant_is_bolder():
 	var ant := _outside(yours, place)
 	_outside(theirs, place + Vector2(1.0, 0.0))
 	border.win(place, true)
-	assert_true(kin.rivals.brawl.dares(ant, yours, theirs))
+	assert_true(kin.rivals.brawl.dares(ant, yours))
 	border.win(place, false)
 	border.win(place, false)
-	assert_false(kin.rivals.brawl.dares(ant, yours, theirs))
+	assert_false(kin.rivals.brawl.dares(ant, yours))
 
 
 func test_when_they_are_gone_all_of_it_is_yours():

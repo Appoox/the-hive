@@ -87,7 +87,7 @@ const STEPS_ACROSS_LIKE := 8.0
 # One who has founded her nest alone is as slender as when she came flying, and gets as large as any queen once her workers feed her: so long she is at first, as a share of LENGTH.
 const SLENDER := 0.63
 # While she is not steered her id as an ant is this much above the first that her colony has (World.from_dict).
-const IDS_FROM := 999_999
+const IDS_FROM := 99_999
 # What is worked out anew when a kept colony is taken up again (WorldState).
 const NOT_KEPT: Array[String] = ["_way", "_way_is_for"]
 

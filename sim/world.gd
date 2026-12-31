@@ -16,7 +16,7 @@ extends RefCounted
 # The keys this class reads from the "sim" section of data/tuning.json.
 const SIM_KEYS: Array[String] = ["tick_hz", "default_seed"]
 # What WorldState leaves out: whoever shows the world has been told of these.
-const NOT_KEPT: Array[String] = ["_events", "_heard", "abroad", "leaving", "plugging"]
+const NOT_KEPT: Array[String] = ["_events", "_heard", "abroad", "leaving", "plugging", "commuting", "yours_elsewhere", "you_live_in", "worm_is_with"]
 # The places a nest map must have, each as [x, y] in tiles. Ants are put on the surface
 # nearest the point.
 const PLACES: Array[String] = ["ant_start", "entrance", "granary", "nursery", "queen"]
@@ -32,6 +32,8 @@ const FIRST_AGES := Vector2(0.05, 0.25)
 const FIRST_STRANGER := -2
 # And those of a colony that lives on the land of this one, from here on up, so that no two ants on it have the same.
 const FIRST_OF_GUESTS := 1_000_000
+# The other nests of the first colony begin with this one's multiples, in the order in which they have been founded (Kin). So nobody has the same id twice, and an ant keeps its own when it moves.
+const FIRST_OF_KIN := 100_000
 
 # How many tugs of the thumb wait at most until they count (Brawl).
 const MOST_TUGS_DUE := 6
@@ -62,10 +64,28 @@ var nest: NestSim
 var surface: SurfaceSim
 # Whether this colony lives on the land of another World (Rivals). That one lets everything outside grow and wither then, and this one only has its own ants there.
 var is_guest := false
+# Whether it is another nest of that very colony, and no rival, and which one, counted from 1 (Kin). Its ants use the same trails outside. As long as only a hole has been dug for it, and nobody lives here yet, it is
+# unsettled.
+var is_kin := false
+var nest_number := 0
+var is_unsettled := false
+# How many ticks this one is ahead of the others, because its last one stood for more than one (stride).
+var ahead := 0
 # The ants of this colony that are in the nest of the other one on this land. It is their very list of visitors (Rivals). And visitors here that have just got to an entrance and want to get out.
 var abroad: Array[Ant] = []
 # How ants fill the holes of the other colony on this land with earth, or null if there is none (Rivals).
 var plugging: Plugging
+# Where the ants go that are on their way to another nest of this colony, or null if there can be no other (Kin). An ant of this one that wants to begin another nest where it stands: its id, or -1. And the
+# player's ant, if that lives in another nest of this colony now.
+var commuting: Commuting
+var wants_nest := -1
+var yours_elsewhere: Ant
+# And that nest, or null if the player's ant lives in this one.
+var you_live_in: World
+# The other nest of this colony that the worm of this land is after now, or null. Outside everybody of the colony deals with it.
+var worm_is_with: World
+# How long it takes to break the ground open for another nest on foot, in seconds.
+var breaks_in := 5.0
 var leaving: Array[Ant] = []
 # The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
@@ -74,13 +94,14 @@ var colony: Colony
 # What time of the day it is.
 var daytime: Daytime
 # From how many ants on the queen raises young queens, and how many she still is to (Kin). How many
-# have flown off so far, and on which side of the ground that of the other nest lies.
+# have flown off and have no nest of their own yet, and in a family from before v0.14 on which side of the ground that of the other nest lies.
 var queens_from := 0
 var queens_wanted := 0
 var flown := 0
 var kin_side := 1
-# How many have died on their flight, or before they had a nest.
+# How many have died on their flight, or before they had a nest, and how many of those Kin has taken note of.
 var queens_lost := 0
+var queens_lost_noted := 0
 # The colony raises none before this day, as days since it began.
 var queens_from_day := 0.0
 # What will be told about it when it is over.
@@ -150,8 +171,8 @@ var _next_stranger_id := FIRST_STRANGER
 #
 # `whats_in` is what the player has chosen to be in this game. Without it that is everything.
 #
-# With a `host` this is another colony on the land of that one, and `lives_at` is where its first entrance is there (Rivals).
-static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, lives_at := Vector2.ZERO, first_id := 0) -> World:
+# With a `host` this is another colony on the land of that one, and `lives_at` is where its first entrance is there (Rivals). With a `kin_number` it is another nest of the very same colony (Kin).
+static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, lives_at := Vector2.ZERO, first_id := 0, kin_number := 0) -> World:
 	if whats_in != null:
 		tuning = whats_in.applied_to(tuning)
 	for key in PLACES:
@@ -168,7 +189,11 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world.world_seed = int(sim_tuning["default_seed"])
 	world._rng = Rng.new(world.world_seed)
 	world.is_guest = host != null
-	if world.is_guest:
+	world.is_kin = kin_number > 0
+	world.nest_number = kin_number
+	if world.is_kin:
+		world._next_ant_id = kin_number * FIRST_OF_KIN
+	elif world.is_guest:
 		world._next_ant_id = maxi(first_id, FIRST_OF_GUESTS)
 	var queens_id := world._next_ant_id + Queen.IDS_FROM
 
@@ -261,6 +286,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 		world.nest.buried.append(Remains.new(Remains.Of.SEEDS, world.nest.buried.size(), Vector2(float(find["place"][0]), float(find["place"][1])),
 			int(find["crumbs"]), INF))
 		world.nest.buried[-1].kind = Crumb.KEPT[(world.nest.buried.size() * 3) % Crumb.KEPT.size()]
+	world.breaks_in = float(tuning.get("founding", {}).get("breaks_in", world.breaks_in))
 	world._tell_how_to_eat()
 	world._garden.lay_out(world.nest, _place(nest_map, "garden") if nest_map.has("garden") else Vector2.INF)
 	if world.nest.lives_on_fungus and not world.nest.plots.is_empty():
@@ -292,7 +318,7 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	var chance := Rng.new(int(tuning["sim"]["default_seed"]))
 	for entrance in world.nest.entrances:
 		world._hauling.heap_up(entrance, world.nest.open_area() / world.nest.entrances.size())
-	for entrance in world.nest.entrances:
+	for entrance in world.nest.entrances if lives_at != SurfaceSim.NOWHERE else ([] as Array[Entrance]):
 		world._hauling.strew(entrance, world.surface, chance)
 	world.nest.frost = world._frost
 	world.scenes = [world.nest, world.surface]
@@ -309,6 +335,11 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 		PheromoneField.Kind.WORM_OUTSIDE)
 	if world.nest.forage_scent == null or world.surface.forage_scent == null:
 		return null
+	if world.is_kin:
+		# Outside it is one colony, and so there is one scent of each kind.
+		world.surface.forage_scent = host.surface.forage_scent
+		world.surface.alarm_scent = host.surface.alarm_scent
+		world.surface.worm_scent = host.surface.worm_scent
 
 	world.nest.share_out(world.colony.food)
 	world.colony.spread_ages()
@@ -339,9 +370,9 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 
 # Land where nobody lives, for a young queen to found a nest on (Founding). `nest_map` is one without a nest (NestPlan.draw_up_wild), and `tuning` that of the
 # nest that there will be. Returns null after push_error if anything is missing or malformed.
-static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null) -> World:
+static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, host: World = null, kin_number := 0) -> World:
 	var how := Founding.from_dict(tuning.get("founding", {}))
-	var world := from_dict(nest_map, tuning, whats_in) if how != null else null
+	var world := from_dict(nest_map, tuning, whats_in, host, SurfaceSim.NOWHERE if host != null else Vector2.ZERO, 0, kin_number) if how != null else null
 	if world == null:
 		return null
 	world.founding = how
@@ -359,7 +390,8 @@ static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = nu
 	world.colony.is_queen_dead = true  # There is none here yet.
 	world._raids.comes = false
 	world.surface.is_wild = true
-	world.surface.earth = EarthField.bare(world.surface.size, float(tuning["surface"]["earth_steepness"]))
+	if host == null:
+		world.surface.earth = EarthField.bare(world.surface.size, float(tuning["surface"]["earth_steepness"]))
 	for entrance in world.nest.entrances:
 		entrance.heap = 0.0
 		entrance.heap_reach = 0.0
@@ -392,7 +424,7 @@ func let_queen_fly_in() -> Ant:
 func break_ground(queen: Ant) -> void:
 	var entrance := nest.entrances[0]
 	surface.is_wild = false
-	surface.nest_at = founding.broken_at if founding.is_at_loose_ground(queen) else queen.position
+	surface.nest_at = founding.broken_at if founding != null and founding.is_at_loose_ground(queen) else queen.position
 	entrance.is_fallen_in = false
 	surface.put_on_the_ground(entrance)
 	var depth := 0.0
@@ -442,7 +474,7 @@ func begin_colony(grown: Colony.Larva) -> void:
 	for i in range(colony.larvae.size()):
 		colony.larvae[i].bed = i  # Nobody has to carry them anywhere.
 	chronicle.first_ground = nest.terrain.materials_snapshot()
-	_raids.comes = choice.has(Choice.Of.WORM)
+	_raids.comes = choice.has(Choice.Of.WORM) and not is_guest  # The host of the land knows when the next one is due.
 	_raids.next_in = how.worm_in
 	report(SimEvent.Type.NEST_FOUNDED, surface.id, surface.entrances[0].place)
 	let_first_hatch(grown, how)
@@ -465,7 +497,7 @@ func let_first_hatch(larva: Colony.Larva, how: Founding) -> void:
 # than they would have without the break, because all the ways are fresh.
 func take_up_again() -> void:
 	surface.entrances = nest.entrances
-	for entrance in nest.entrances:
+	for entrance in nest.entrances if not surface.is_wild or not is_kin else ([] as Array[Entrance]):
 		if not entrance in surface.land.holes:
 			surface.land.holes.append(entrance)  # From before there was a list of them.
 	if surface.nest_at == Vector2.ZERO:
@@ -519,7 +551,7 @@ static func _is_sim_tuning_valid(sim_tuning: Dictionary) -> bool:
 func tick(input: TickInput) -> void:
 	_apply_input(input)
 	# 1. Decay and diffuse the pheromone fields, in both scenes.
-	for scene in scenes:
+	for scene in scenes if not is_kin else ([nest] as Array[SceneSim]):
 		scene.forage_scent.update(tick_seconds)
 		scene.alarm_scent.update(tick_seconds)
 		scene.worm_scent.update(tick_seconds)
@@ -557,13 +589,15 @@ func tick(input: TickInput) -> void:
 	# 5. Update the worm, if there is one, or how long it is until the next.
 	if input.send_worm:
 		_raids.send(self, _rng)
-	if founding == null:
+	if founding == null and not is_unsettled:
 		_raids.update(self, tick_seconds, _rng)
 		_thieves.update(self, tick_seconds, _rng)
 	# 6. Update ants, in id order within each scene, and what they feed on. Those that
 	#    alarm or the worm concerns come first, then those that carry larvae.
 	_defence.update(self, tick_seconds)
 	_messenger.update(self, tick_seconds)
+	if commuting != null:
+		commuting.go_on(self, tick_seconds)
 	_brood.update(self, tick_seconds)
 	_wintering.update(self, tick_seconds)
 	_nursing.update(self, tick_seconds)
@@ -614,14 +648,14 @@ func tick(input: TickInput) -> void:
 	_snow.update(self, tick_seconds)
 	_alarm.lay(self, tick_seconds)
 	# 7. Update colony. A dead one stays as it was: nothing hatches from its brood.
-	if not colony.is_dead and founding == null:
+	if not colony.is_dead and founding == null and not is_unsettled:
 		if not colony.is_queen_dead and not nest.queen.is_led():
 			nest.queen.update(self, tick_seconds, _rng)
 		_update_colony()
 	# 8. Check fail conditions. Without its queen a colony lives on for a while, but there will
 	#    be no more larvae. It is over when the last ant is gone.
 	_tell_chronicle()
-	if not colony.is_dead and founding == null:
+	if not colony.is_dead and founding == null and not is_unsettled:
 		var ant_count := living_ants().size()
 		chronicle.live(tick_seconds, ant_count)
 		colony.is_dead = ant_count == 0
@@ -693,6 +727,7 @@ func retune(tuning: Dictionary) -> bool:
 	_defence.dares_from = new_defence.dares_from
 	_raids.retune(tuning["worm"], tuning["combat"])
 	_messenger.retune(tuning["combat"])
+	breaks_in = float(tuning.get("founding", {}).get("breaks_in", breaks_in))
 	daytime.retune(tuning.get("day", {}))
 	_thieves.retune(tuning.get("thieves", {}))
 	_swarming.retune(tuning.get("flight", {}))
@@ -880,9 +915,32 @@ func deed() -> Handling.Deed:
 	return _handling.deed_for(ant, self) if ant != null else Handling.Deed.NONE
 
 
+# One tick with the button held by a worker that stands where there is room for another nest of its colony. The rest of it is up to Kin.
+func break_ground_on_foot(ant: Ant) -> void:
+	if ant.move_intent != Vector2.ZERO:
+		return
+	ant.closing_time += tick_seconds
+	ant.digging = true
+	if ant.closing_time >= takes_to_break_on_foot(ant.position):
+		ant.closing_time = 0.0
+		wants_nest = ant.id
+
+
+# Rich ground is softer than poor ground, and wet ground than dry, as for a young queen (Founding).
+func takes_to_break_on_foot(place: Vector2) -> float:
+	return breaks_in * (1.0 - 0.5 * (surface.plants.soil.at(place) if surface.plants != null else 0.0)) * maxf(lerpf(1.0, _weather.softens, _weather.wet), 0.1)
+
+
+# Whether this is a rival colony on the land of another one, and not another nest of the same.
+func is_rival() -> bool:
+	return is_guest and not is_kin
+
+
 # How far the player's ant has got with closing a tunnel, from 0 to 1.
 func closing_share() -> float:
 	var ant := find_ant(possessed_id)
+	if ant != null and ant.scene_id == surface.id and ant.caste == Ant.Caste.WORKER and deed() == Handling.Deed.BREAK_GROUND:
+		return clampf(ant.closing_time / takes_to_break_on_foot(ant.position), 0.0, 1.0)
 	if ant != null and founding != null:
 		return (founding.broken if ant.is_wingless and founding.is_at_loose_ground(ant) else 0.0) if ant.scene_id == surface.id \
 			else (founding.share_closed() if deed() == Handling.Deed.CLOSE_TUNNEL and nest.plugs.is_empty() else 0.0)
@@ -921,6 +979,23 @@ func take_worm(others: Raids, place: Vector2) -> void:
 		_raids.send(self, _rng, place)
 	else:
 		_raids.take_over(others, self, _rng, place)
+
+
+# What this nest does out there it does on the ground of the first nest of its colony (Kin): the snow with the tracks in it is the same, and so are the plants that are just falling over.
+func share_ground(of: World) -> void:
+	_snow = of._snow
+	_cutting.falls = of._cutting.falls
+
+
+# The worm as far as it matters to an ant in this scene: outside that may be the one that is after another nest of the same colony (Kin).
+func raids_for(scene_id: SceneSim.SceneId) -> Raids:
+	return _raids if worm_is_with == null or scene_id == SceneSim.SceneId.NEST else worm_is_with._raids
+
+
+# The player's ant, wherever it lives, or null: it may be in another nest of this colony now.
+func yours() -> Ant:
+	var ant := find_ant(possessed_id) if possessed_id >= 0 else null
+	return ant if ant != null else yours_elsewhere
 
 
 func raids() -> Raids:
@@ -1429,7 +1504,7 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 
 # The "garden" section, for those who grow one. Rivals only do if they are leaf-cutters (Rivals).
 func _garden_section(tuning: Dictionary) -> Dictionary:
-	return tuning.get("garden", {}) if not is_guest or choice.ants == Choice.Ants.LEAF_CUTTERS else {}
+	return tuning.get("garden", {}) if not is_guest or is_kin or choice.ants == Choice.Ants.LEAF_CUTTERS else {}
 
 
 # What the nest and the queen have to know of how ants eat.
@@ -1516,8 +1591,53 @@ func let_leave(ant: Ant) -> Colony.Larva:
 	if larva != null:
 		colony.larvae.erase(larva)
 	surface.ants.erase(ant)
-	possessed_id = -1
+	if ant.id == possessed_id:
+		possessed_id = -1
 	return larva
+
+
+# An ant from another nest of this colony has just got to a hole of this one, and lives here from now on (Kin). What it has in its jaws comes with it.
+func take_in(ant: Ant, entrance: Entrance, larva: Colony.Larva, is_yours: bool) -> void:
+	ant.entrance_id = entrance.id
+	ant.smelled_worm = -1
+	surface.add_ant(ant)
+	if larva != null:
+		colony.adopt(larva)
+		larva.carrier_id = ant.id
+	if is_yours:
+		possessed_id = ant.id
+	come_in(ant)
+	if larva != null:
+		larva.scene_id = nest.id
+
+
+# A worker of the player's has broken the ground open far from every other nest (Kin). Nobody lives here until some of the brood lies here, and there is no queen.
+func begin_on_foot(ant: Ant) -> void:
+	founding = null
+	is_unsettled = true
+	break_ground(ant)
+	# There is no queen, but whoever works out ways through the nest goes by where she would be.
+	nest.queen.home = nest.floor_below(Vector2(nest.entrances[0].x, 1.0))
+	nest.queen.place = nest.queen.home
+
+
+# There is some of the brood here now, on this floor. So workers move in (Commuting), and it is a nest like any other, only that it has no queen.
+func settle_on_foot() -> void:
+	is_unsettled = false
+	var at := nest.floor_below(colony.larvae[-1].place - Vector2(0.0, 0.2))
+	var ends := nest.floor_ends(at)
+	nest.layout = _digging.layout_around(nest.terrain, nest.entrances[0].x, ends, at.y)
+	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
+	nest.is_nursery_yours = false
+	nest.granary = Vector2(ends.x + 0.6 if nest.layout.chambers[0].side < 0 else ends.y - 0.6, at.y - 0.4)
+	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
+	nest.larders.clear()
+	nest.share_out(0.0)
+	nest.queen.home = at
+	nest.queen.place = at
+	nest.build_ways(_movement)
+	chronicle.first_ground = nest.terrain.materials_snapshot()
+	report(SimEvent.Type.NEST_FOUNDED, surface.id, surface.entrances[0].place)
 
 
 # An ant from the other nest comes over the edge, and the player with it. It is one of this colony

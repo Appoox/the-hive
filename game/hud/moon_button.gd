@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 
 
 func _read() -> void:
-	var matter := driver.home.rest().look(driver.home, is_resting)
+	var matter := driver.kin.matter(is_resting)
 	var gone := 1.0 - driver.home.seasons().left() / (driver.home.seasons().days * driver.home.seasons().day_length)
 	visible = matter != Rest.Matter.NOT_WINTER
 	if matter != _matter or absf(gone - _gone) > 0.004:

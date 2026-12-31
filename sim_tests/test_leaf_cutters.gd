@@ -213,19 +213,20 @@ func test_a_colony_that_nobody_helps_grows():
 
 # --- By the player ------------------------------------------------------------------------------------------
 
-func test_you_can_go_on_as_any_of_the_three():
+func test_you_can_go_on_as_any_of_the_three_and_as_the_queen():
 	var ant := world.find_ant(world.possessed_id)
 	assert_eq(ant.caste, Ant.Caste.WORKER)
 	var seen: Array[Ant.Caste] = [ant.caste]
 	for one: Ant in _of(Ant.Caste.SOLDIER).slice(0, 1) + _of(Ant.Caste.GARDENER).slice(0, 1) + _of(Ant.Caste.WORKER).slice(0, 2):
 		world.movement().place(one, nest.terrain, nest.floor_below(nest.granary) - Vector2(0.0, 0.2))
-	for i in range(3):
+	for i in range(4):
 		var next := world.other_to_go_on_as()
 		assert_not_null(next)
 		world.go_on_as(next)
-		world.movement().place(next, nest.terrain, nest.floor_below(nest.granary) - Vector2(0.0, 0.2))
+		if next.caste != Ant.Caste.WINGED:
+			world.movement().place(next, nest.terrain, nest.floor_below(nest.granary) - Vector2(0.0, 0.2))
 		seen.append(next.caste)
-	assert_eq(seen, [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER, Ant.Caste.WORKER] as Array[Ant.Caste])
+	assert_eq(seen, [Ant.Caste.WORKER, Ant.Caste.SOLDIER, Ant.Caste.GARDENER, Ant.Caste.WINGED, Ant.Caste.WORKER] as Array[Ant.Caste])
 
 
 func test_a_tiny_one_cuts_no_leaves_and_carries_no_seeds():

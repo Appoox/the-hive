@@ -18,10 +18,10 @@ signal events_drained(events: Array[SimEvent])
 signal ticked
 # The world goes faster or slower from now on, or has stopped, or goes on.
 signal speed_changed
-# The player has gone over to the other nest (Kin), or has come back. Whoever shows the World has to
+# The player has gone over to other land (Kin), or has come back. Whoever shows the World has to
 # begin again with that one: `world` stays the old one.
 signal gone_over
-# It has gone into the nest of the other colony on its land, or out of that. `world` is the one that steers it from now on.
+# It has gone into another nest on its land, one of its own colony or that of the rivals, or out of that. `world` is the one that steers it from now on.
 signal nest_changed
 # Others live now where the rivals were (Rivals).
 signal others_have_settled
@@ -66,12 +66,13 @@ var _is_flight_due := false
 # How many strokes the thumb has made since the last tick, if it digs by strokes.
 var _strokes := 0
 var _tugs := 0
-# The colony that the player belonged to when this began to show it.
-var _lives_in: World
+# The land that the player was on when this began to show it.
+var _lives_on: World
 # And the rivals that it shows.
 var _their_world: World
-# Whether a tick has been begun in this very frame, and how long all of it has taken so far, in microseconds.
+# Whether a tick has been begun in this very frame, how many frames ago that was, and how long all of it has taken so far, in microseconds.
 var _has_just_begun := false
+var _frames_ago := 0
 var _spent := 0
 # In which frame it last went faster than the game does, and how long it has ticked in that so far, in microseconds.
 var _fast_frame := -1
@@ -120,9 +121,19 @@ func start(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = null, is
 	return _run(Kin.begin(nest_map, tuning, whats_in, is_small))
 
 
-# The colony that the player belongs to. While the ant is in the nest of the rivals `world` is theirs.
+# The nest that the player's ant belongs to. While the ant is in the nest of the rivals `world` is theirs.
 var home: World:
 	get: return kin.home()
+
+
+# The first nest of the colony on the land where the player is. All that lies and grows out there belongs to that one, and so do the weather and the snow.
+var land: World:
+	get: return kin.worlds[kin.here]
+
+
+# Whether the player's ant is in the nest of the rivals now.
+func is_abroad() -> bool:
+	return kin.is_abroad()
 
 
 # The other colony on the land where the player is, or null.
@@ -141,7 +152,7 @@ func _run(family: Kin) -> bool:
 		return false
 	kin = family
 	world = kin.world()
-	_lives_in = kin.home()
+	_lives_on = land
 	_their_world = kin.rivals.world if kin.rivals != null else null
 	ticking = Engine.physics_ticks_per_second == world.tick_hz
 	if not ticking:
@@ -325,6 +336,9 @@ func _physics_process(_delta: float) -> void:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 			for ant in scene_sim.others:
 				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
+		for friend in world.surface.friends:
+			for ant in friend.ants + friend.strangers:
+				poses[ant.id] = drawn_pose(ant) if _is_held else AntPose.of(ant)
 		var her := world.nest.queen.walker
 		if her != null and world.nest.queen.is_led():
 			poses[her.id] = drawn_pose(her) if _is_held else AntPose.of(her)
@@ -336,6 +350,7 @@ func _physics_process(_delta: float) -> void:
 		kin.begin_tick(_next_input())
 		_spent = Time.get_ticks_usec() - started
 		_has_just_begun = true
+		_frames_ago = 0
 		ticked.emit()
 		return
 	if Engine.get_process_frames() != _fast_frame:
@@ -343,9 +358,13 @@ func _physics_process(_delta: float) -> void:
 		_fast_usec = 0
 	var spent := 0
 	var made := 0
-	while made < speed and _fast_usec + spent < LONGEST_STEP_USEC and kin.home() == _lives_in:
-		kin.tick(_next_input())
-		made += 1
+	while made < speed and _fast_usec + spent < LONGEST_STEP_USEC and land == _lives_on:
+		if speed > FASTEST_BLENDED and speed - made >= 2:
+			kin.tick_twice(_next_input())  # Nobody sees single steps then.
+			made += 2
+		else:
+			kin.tick(_next_input())
+			made += 1
 		spent = Time.get_ticks_usec() - started
 	_fast_usec += spent
 	if made == 0:
@@ -355,16 +374,20 @@ func _physics_process(_delta: float) -> void:
 	_look_where_they_are()
 
 
-# The next colony has its turn in the tick that has been begun. Not in the same frame as the one before, as long as there is time.
+# The next nest has its turn in the tick that has been begun. Not in the same frame as the one before, as long as there are frames enough for all of them until the next tick.
 func _go_on_with_tick() -> void:
+	_frames_ago += 1
 	if _has_just_begun:
 		_has_just_begun = false
 		return
 	if kin.is_in_tick():
 		var started := Time.get_ticks_usec()
-		var is_more := kin.go_on()
+		var frames_left := maxi(roundi(Engine.get_frames_per_second() / world.tick_hz) - _frames_ago + 1, 1)
+		for i in range(ceili(kin.pieces_left() / float(frames_left))):
+			if not kin.go_on():
+				break
 		_spent += Time.get_ticks_usec() - started
-		if not is_more:
+		if not kin.is_in_tick():
 			_count_tick()
 	_look_where_they_are()
 
@@ -375,9 +398,9 @@ func _count_tick() -> void:
 	_spent = 0
 
 
-# The player's ant may have gone into the nest of the rivals or come out of it, or over to other land. For that whoever shows it takes the family up anew.
+# The player's ant may have gone into another nest or come out of it, or over to other land. For that whoever shows it takes the family up anew.
 func _look_where_they_are() -> void:
-	if kin.home() != _lives_in:
+	if land != _lives_on:
 		ticking = false
 		gone_over.emit()
 	elif kin.world() != world:

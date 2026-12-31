@@ -220,16 +220,16 @@ func test_the_worm_goes_to_the_nest_that_it_smells_more():
 	_begin()
 	var here := yours.surface.entrances[0].place
 	var there := theirs.surface.entrances[0].place
-	assert_same(kin.rivals.smells_more(yours, here + Vector2(0.0, 30.0)), yours)
-	assert_same(kin.rivals.smells_more(yours, there + Vector2(0.0, 30.0)), theirs)
+	assert_same(kin.smells_most([yours, theirs], here + Vector2(0.0, 30.0)), yours)
+	assert_same(kin.smells_most([yours, theirs], there + Vector2(0.0, 30.0)), theirs)
 	var middle := here.lerp(there, 0.5)
-	assert_same(kin.rivals.smells_more(yours, here.lerp(there, 0.45)), yours)
+	assert_same(kin.smells_most([yours, theirs], here.lerp(there, 0.45)), yours)
 	for i in range(30):
 		theirs._add_colony_ant(Ant.Caste.WORKER, theirs.nest.granary)
-	assert_same(kin.rivals.smells_more(yours, middle), theirs, "more ants smell more")
+	assert_same(kin.smells_most([yours, theirs], middle), theirs, "more ants smell more")
 	for x in range(10):
 		yours.surface.forage_scent.lay(here + Vector2(5.0 + x, 0.0), 1000.0)
-	assert_same(kin.rivals.smells_more(yours, middle), yours, "and so do more trails")
+	assert_same(kin.smells_most([yours, theirs], middle), yours, "and so do more trails")
 
 
 func test_there_is_only_one_worm_on_the_land():
@@ -339,7 +339,7 @@ func test_when_their_queen_is_dead_others_settle_there_in_the_next_summer():
 	assert_same(theirs.surface.land, yours.surface.land)
 	assert_same(yours.surface.others, theirs.surface.ants)
 	assert_ne(theirs.world_seed, before.world_seed, "in a nest of its own")
-	assert_almost_eq(theirs.daytime.hour, yours.daytime.hour, 1e-6)
+	assert_almost_eq(theirs.daytime.hour, yours.daytime.hour, 2e-4, "but for a step, because where nobody looks two are done at once")
 	for ant in theirs.living_ants():
 		assert_null(before.find_ant(ant.id), "with ids that nobody had before")
 	_tick(5.0)

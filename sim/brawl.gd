@@ -85,8 +85,8 @@ func take(own: Dictionary) -> void:
 	dares_inside = float(own["dares_inside"])
 
 
-# One tick of `dt` seconds. The two take turns in being first.
-func update(one: World, two: World, dt: float) -> void:
+# One tick of `dt` seconds. `ours` are all nests of the first colony (Kin), who fight side by side outside, and `two` is the other colony. The two take turns in being first.
+func update(ours: Array[World], two: World, dt: float) -> void:
 	_until_look -= dt
 	var looks := _until_look <= 0.0
 	if looks:
@@ -95,29 +95,30 @@ func update(one: World, two: World, dt: float) -> void:
 	var ways := _until_way <= 0.0
 	if ways:
 		_until_way += WAYS_EVERY
-	var first := [one, two] if floori(one.tick_count / float(one.stride)) % 2 == 0 else [two, one]
-	for world: World in first:
+	var theirs: Array[World] = [two]
+	var first: Array[World] = ours + theirs if floori(ours[0].tick_count / float(ours[0].stride)) % 2 == 0 else theirs + ours
+	for world in first:
 		_begin(world.surface.ants, dt)
-	_go_on(first[0], first[1], dt, looks)
-	_go_on(first[1], first[0], dt, looks)
-	for i in range(2):
-		_let_them_drop(first[i].surface.ants, first[i], first[1 - i])
-	for world: World in first:
+	for world in first:
+		_go_on(world, dt, looks)
+	for world in first:
+		_let_them_drop(world.surface.ants, world, theirs if world != two else ours)
+	for world in first:
 		_end(world.surface.ants, world)
-	for i in range(2):
-		var host: World = first[i]
+	for host in first:
 		# Bites on a queen heal as those on any ant do, so what counts is how many bite her at once.
 		host.nest.queen.health = minf(host.nest.queen.health + dt / heals_in, 1.0)
 		if host.nest.visitors.is_empty() and not host.nest.is_disturbed:
 			continue
 		_begin(host.nest.ants, dt)
 		_begin(host.nest.visitors, dt)
-		_go_on_inside(host, first[1 - i], dt, looks, ways)
-		_let_them_drop(host.nest.visitors, first[1 - i], host)
+		_go_on_inside(host, dt, looks, ways)
+		_let_them_drop(host.nest.visitors, two if host != two else ours[0], [host])
 		_end(host.nest.ants, host)
 		_end(host.nest.visitors, host)
 		host.nest.is_disturbed = not host.nest.visitors.is_empty() or host.nest.ants.any(func(ant: Ant) -> bool: return ant.state == Ant.State.BRAWLING)
-	_take_away_dead(one, 0)
+	for one in ours:
+		_take_away_dead(one, 0)
 	_take_away_dead(two, 1)
 
 
@@ -127,12 +128,13 @@ func _begin(ants: Array[Ant], dt: float) -> void:
 		ant.dazed_left = maxf(ant.dazed_left - dt, 0.0)
 
 
-# Whoever is bitten hard enough lets go of what it is carrying off, and runs. A larva that it drops outside goes home with those who have bitten it. Only a thumb holds on.
-func _let_them_drop(ants: Array[Ant], own: World, other: World) -> void:
+# Whoever is bitten hard enough lets go of what it is carrying off, and runs. A larva that it drops outside goes home with those who have bitten it, to the nearest of their nests. Only a thumb holds on.
+func _let_them_drop(ants: Array[Ant], own: World, others: Array[World]) -> void:
 	for ant in ants:
 		if ant.holders == 0 or ant.is_steered or ant.carried == Ant.Carried.NOTHING or ant.health > own.raids().soldier_health * LETS_GO_BELOW:
 			continue
 		var larva := ant.larva if ant.carried == Ant.Carried.LARVA else null
+		var other := others[0] if ant.is_abroad else nearest_of(others, ant.position)
 		if larva != null:
 			own.brood().let_go(ant)
 			larva.place = other.nest.floor_below(ant.position + ant.normal * 0.2) if ant.is_abroad else ant.position
@@ -145,6 +147,15 @@ func _let_them_drop(ants: Array[Ant], own: World, other: World) -> void:
 			_start_to_run(ant, ant)
 
 
+# Which of these nests has the nearest hole.
+static func nearest_of(nests: Array[World], place: Vector2) -> World:
+	var nearest := nests[0]
+	for one in nests if nests.size() > 1 else [] as Array[World]:
+		if one.surface.nearest_entrance(place).place.distance_to(place) < nearest.surface.nearest_entrance(place).place.distance_to(place):
+			nearest = one
+	return nearest
+
+
 # How fast each of them is on the next tick, and whether the player's has just been caught.
 func _end(ants: Array[Ant], world: World) -> void:
 	for ant in ants:
@@ -154,9 +165,9 @@ func _end(ants: Array[Ant], world: World) -> void:
 		ant.was_held = ant.holders > 0
 
 
-# Everybody of one colony who is outside.
-func _go_on(own: World, other: World, dt: float, looks: bool) -> void:
-	var strangers := other.surface.ants
+# Everybody from one nest who is outside.
+func _go_on(own: World, dt: float, looks: bool) -> void:
+	var strangers := own.surface.others
 	for ant in own.surface.ants:
 		if ant.altitude > 0.0 or ant.plant_id >= 0:
 			continue
@@ -166,7 +177,7 @@ func _go_on(own: World, other: World, dt: float, looks: bool) -> void:
 			_obey(ant, own, strangers, dt)
 			continue
 		if ant.state != Ant.State.BRAWLING and looks and not strangers.is_empty():
-			_look_around(ant, own, other)
+			_look_around(ant, own)
 		if ant.state != Ant.State.BRAWLING:
 			continue
 		if ant.dazed_left > 0.0:
@@ -178,7 +189,7 @@ func _go_on(own: World, other: World, dt: float, looks: bool) -> void:
 		elif foe == null or foe.position.distance_to(ant.position) > GIVES_UP:
 			_find_another(ant, own, strangers)
 		else:
-			_fight(ant, foe, own, other, dt)
+			_fight(ant, foe, own, dt)
 
 
 static func can_be_bitten(ant: Ant) -> bool:
@@ -186,30 +197,30 @@ static func can_be_bitten(ant: Ant) -> bool:
 
 
 # Whether an ant does something about a stranger that it smells.
-func _look_around(ant: Ant, own: World, other: World) -> void:
+func _look_around(ant: Ant, own: World) -> void:
 	if ant.state == Ant.State.CALLING or ant.state > Ant.State.PULLING and not ant.state in [Ant.State.ATTACKING, Ant.State.PAVING, Ant.State.ROOFING, Ant.State.TIDYING, Ant.State.FOLLOWING]:
 		return  # It has something more important to do.
-	var foe := SpatialIndex.nearest_of(other.surface.ants, ant.position, smelled_from, can_be_bitten)
+	var foe := SpatialIndex.nearest_of(own.surface.others, ant.position, smelled_from, can_be_bitten)
 	if foe == null:
 		_keep_off(ant, own)
 		return
-	if ant.carried != Ant.Carried.NOTHING or not dares(ant, own, other):
+	if ant.carried != Ant.Carried.NOTHING or not dares(ant, own):
 		_start_to_run(ant, foe)  # With its jaws full it cannot bite.
 		return
 	_attack(ant, foe)
-	for friend in SpatialIndex.all_near(own.surface.ants, ant.position, calls_from):
+	for friend in SpatialIndex.all_near(own.surface.ants_of_colony(), ant.position, calls_from):
 		if friend != ant and (friend.state <= Ant.State.HAULING_SPOIL or friend.state == Ant.State.FOLLOWING) and friend.carried == Ant.Carried.NOTHING and not friend.is_steered and can_be_bitten(friend):
 			_attack(friend, foe)
 
 
 # Whether an ant would take on the strangers around it, by how many friends it has there.
-func dares(ant: Ant, own: World, other: World) -> bool:
-	var strangers := _strength_near(ant.position, other.surface.ants)
+func dares(ant: Ant, own: World) -> bool:
+	var strangers := _strength_near(ant.position, own.surface.others)
 	if strangers <= 0.0:
 		return true
 	# At home it is bolder, and on their ground that much shyer. Right on the border it is neither.
-	var ours := border.at(ant.position) * (-1.0 if own.is_guest else 1.0) if border != null else 0.0
-	return _strength_near(ant.position, own.surface.ants) * pow(bolder_at_home, ours) >= strangers * brawls_from
+	var ours := border.at(ant.position) * (-1.0 if own.is_rival() else 1.0) if border != null else 0.0
+	return _strength_near(ant.position, own.surface.ants_of_colony()) * pow(bolder_at_home, ours) >= strangers * brawls_from
 
 
 func _strength_near(place: Vector2, ants: Array[Ant]) -> float:
@@ -238,7 +249,7 @@ func _start_to_run(ant: Ant, foe: Ant) -> void:
 	ant.is_biting = false
 
 
-func _fight(ant: Ant, foe: Ant, own: World, other: World, dt: float) -> void:
+func _fight(ant: Ant, foe: Ant, own: World, dt: float) -> void:
 	var gap := foe.position.distance_to(ant.position)
 	ant.wanted_bearing = (foe.position - ant.position).angle()
 	ant.is_biting = gap <= (LOSES_HOLD_FROM if ant.is_biting else BITES_FROM)
@@ -249,7 +260,7 @@ func _fight(ant: Ant, foe: Ant, own: World, other: World, dt: float) -> void:
 		_bite(ant, foe, dt)
 	else:
 		_walk(ant, own, dt)
-	if ant.health < own.raids().soldier_health * runs_below and not dares(ant, own, other):
+	if ant.health < own.raids().soldier_health * runs_below and not dares(ant, own):
 		_start_to_run(ant, foe)
 
 
@@ -347,7 +358,7 @@ func _keep_off(ant: Ant, own: World) -> void:
 		return
 	if border == null:
 		return
-	var way := border.turns_to(ant, not own.is_guest, not ant.is_scouting and own.surface.forage_scent.at(ant.position) > ON_TRAIL, own.surface.entrance_of(ant).place)
+	var way := border.turns_to(ant, not own.is_rival(), not ant.is_scouting and own.surface.forage_scent.at(ant.position) > ON_TRAIL, own.surface.entrance_of(ant).place)
 	if way < INF:
 		ant.wanted_bearing = way
 		ant.stride_left = maxf(ant.stride_left, 2.0)
@@ -366,14 +377,14 @@ func _take_away_dead(own: World, which: int) -> void:
 	for ant: Ant in (own.surface.ants + own.nest.ants if are_inside else own.surface.ants).filter(func(one: Ant) -> bool: return one.health <= 0.0):
 		lost[which] += 0 if ant.was_eaten else 1
 		if border != null and ant.scene_id == SceneSim.SceneId.SURFACE and not ant.was_eaten:
-			border.win(ant.position, own.is_guest)
+			border.win(ant.position, own.is_rival())
 		own.kill(ant, ant.was_eaten)
 
 
 # --- In a nest ----------------------------------------------------------------------------------------
 
-# Everybody in the nest of `host`, where some of `guests` are on a visit. Those who live there go after a stranger along the walls, and those who are on a visit fight back.
-func _go_on_inside(host: World, guests: World, dt: float, looks: bool, ways: bool) -> void:
+# Everybody in the nest of `host`, where some of the other colony are on a visit. Those who live there go after a stranger along the walls, and those who are on a visit fight back.
+func _go_on_inside(host: World, dt: float, looks: bool, ways: bool) -> void:
 	var nest := host.nest
 	var visitors := nest.visitors
 	if visitors.is_empty():
@@ -399,7 +410,7 @@ func _go_on_inside(host: World, guests: World, dt: float, looks: bool, ways: boo
 			if ant.bites_strangers and ant.foe_id < 0:
 				bite_queen(ant, host, dt)
 		elif ant.dazed_left <= 0.0:
-			_fight_back(ant, host, guests, dt)
+			_fight_back(ant, host, dt)
 
 
 # Whether nothing but air is between two ants in a nest.
@@ -492,7 +503,7 @@ func _cling(ant: Ant, foe: Ant, host: World) -> void:
 
 
 # A visitor that nobody steers bites whoever attacks and is closest, or tears itself loose. It lets those be who only live there, and those that run.
-func _fight_back(ant: Ant, host: World, _guests: World, dt: float) -> void:
+func _fight_back(ant: Ant, host: World, dt: float) -> void:
 	var foe := SpatialIndex.nearest_of(host.nest.ants, ant.position, BITES_FROM, func(one: Ant) -> bool: return can_be_bitten(one) and (one.is_steered or (one.state == Ant.State.BRAWLING and one.runs_for <= 0.0)))
 	ant.is_biting = foe != null and ant.carried == Ant.Carried.NOTHING
 	ant.foe_id = foe.id if foe != null else -1

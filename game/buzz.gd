@@ -71,7 +71,8 @@ func feel(event: SimEvent) -> void:
 		SimEvent.Type.MOULD_PULLED when is_its_own:
 			_buzz(GNAWS)
 		SimEvent.Type.POSSESSED_ANT_CALLED:
-			_beats_left = 1 if driver.world.messenger().told == Messenger.News.SCOUT else BEATS
+			var who := driver.kin.who_told()
+			_beats_left = 1 if who != null and who.messenger().told == Messenger.News.SCOUT else BEATS
 			_until_beat = 0.0
 		SimEvent.Type.STEM_BROKE, SimEvent.Type.STEM_LIES:
 			if ant.scene_id == event.scene_id and ant.position.distance_to(event.position) <= FELT_FROM:

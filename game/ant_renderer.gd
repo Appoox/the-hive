@@ -145,6 +145,14 @@ const DIP := 0.3
 const DIPS_FOR := 0.7
 # How much larger the notch is in the air that points to the other land.
 const NOTCH_IN_AIR := 1.7
+# Those that point to other nests of the colony have their full size up to so far away, in tiles, and are never smaller than this share of it.
+const KIN_IS_NEAR := 45.0
+const KIN_SMALLEST := 0.7
+# And they are so much further out than the one that points home, in body lengths, because that may be the same way.
+const KIN_FURTHER_OUT := 0.34
+# No further away than this the place for a nest is right below, and it is looked for again when she has got so much further, in tiles.
+const ROOM_IS_HERE := 0.6
+const ROOM_AGAIN_AFTER := 1.5
 const QUEENLY := 0.4
 # AGE. An ant that has just come out of its pupa is still this pale for so many seconds, and gets
 # darker all the while. One that is old gets a little greyer from this share of its life on.
@@ -292,6 +300,9 @@ var _danger_edge: ArrayMesh
 var _danger_length_px := 0.0
 # How long it has been drawing, without the pauses.
 var _seconds := 0.0
+# Where a young queen would find room for her nest, and from where that was looked for (_room_for_nest).
+var _room_at := Vector2.INF
+var _room_from := Vector2.INF
 
 
 class Gait:
@@ -437,7 +448,7 @@ func _process(delta: float) -> void:
 	var view := _view().grow(OUT_OF_VIEW)
 	# Those of other colonies first, so that they are below the player's in a crowd.
 	var yours := driver.possessed_ant()
-	for ant in scene_sim.strangers + scene_sim.others + scene_sim.ants:
+	for ant: Ant in _strangers() + scene_sim.others + _ants():
 		if not view.has_point(ant.position) and (tipping == null or ant.id != driver.world.possessed_id):
 			continue
 		if shows != Shows.ALL and (ant.altitude > 0.0 or (ant.plant_id >= 0 and (tipping != null or Climbing.is_on_top(ant)))) != (shows == Shows.UP):
@@ -514,6 +525,8 @@ func _process(delta: float) -> void:
 			# The more it is hurt, by the worm or by strangers, the more its edge has the colour of alarm. It has no other bar.
 			var full := driver.world.raids().soldier_health
 			drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - ant.health / full, 0.0, 1.0)) if ant.caste != Ant.Caste.WINGED else mark_colour
+			if driver.world.founding == null and drawn.is_winged and ant.mated >= 1.0 and not driver.is_abroad() and Founding.has_room_for_nest(ant.position, driver.home.surface):
+				drawn.mark = kin_colour  # Here she could found her nest.
 			if driver.world.founding != null and ant.caste == Ant.Caste.WINGED:
 				drawn.mark = mark_colour.lerp(alarm_colour, clampf(1.0 - driver.world.founding.health, 0.0, 1.0))
 			drawn.mark.a *= lerpf(1.0, FAINT_MARK, driver.world.eating().faintness(ant))
@@ -525,6 +538,35 @@ func _process(delta: float) -> void:
 		_drawn.append(marked)
 	_gaits = gaits
 	queue_redraw()
+
+
+# Everybody of the player's colony who is in this scene: outside those from its other nests as well (Kin). And whoever belongs to nobody here.
+func _ants() -> Array[Ant]:
+	return (scene_sim as SurfaceSim).ants_of_colony() if scene_sim is SurfaceSim else scene_sim.ants
+
+
+func _strangers() -> Array[Ant]:
+	if not scene_sim is SurfaceSim or (scene_sim as SurfaceSim).friends.is_empty():
+		return scene_sim.strangers
+	var all: Array[Ant] = scene_sim.strangers.duplicate()
+	for other in (scene_sim as SurfaceSim).friends:
+		all.append_array(other.strangers)
+	return all
+
+
+# Those that the cold has made stiff, of whatever colony.
+func _stiff() -> Array[Ant]:
+	var all: Array[Ant] = scene_sim.stiff.duplicate()
+	if others != null:
+		all.append_array(others.stiff)
+	if scene_sim is SurfaceSim:
+		for other in (scene_sim as SurfaceSim).friends:
+			all.append_array(other.stiff)
+	return all
+
+
+func _waste() -> Array[Waste.Piece]:
+	return (scene_sim as SurfaceSim).waste_of_colony() if scene_sim is SurfaceSim else scene_sim.waste
 
 
 # The young queen has laid an egg behind her, or gives something to a larva in front of her.
@@ -667,7 +709,7 @@ func _draw_all() -> void:
 	# they have on screen, then scaled back down by this when they are drawn.
 	var zoom := get_canvas_transform().get_scale().x
 	var length_px := body_length * tile_render_size * zoom
-	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and scene_sim.stiff.is_empty() and (others == null or others.stiff.is_empty()) and scene_sim.waste.is_empty() and driver.world.founding == null):
+	if length_px <= 0.0 or (_drawn.is_empty() and scene_sim.remains.is_empty() and _stiff().is_empty() and _waste().is_empty() and driver.world.founding == null):
 		return
 	_shape.length_tiles = body_length
 	_shape.length_px = length_px
@@ -708,7 +750,7 @@ func _draw_all() -> void:
 		if drawn.is_winged:
 			_draw_winged(drawn, length_px, edge_px, zoom)
 			if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
-				_draw_notch_to_kin(drawn, zoom, length_px)
+				_draw_notches_to_kin(drawn, view, zoom, length_px)
 			continue
 		if drawn.is_marked:
 			# First the same shape a little fatter, which shows all round it.
@@ -733,7 +775,7 @@ func _draw_all() -> void:
 			_draw_calls(drawn, length_px)
 		if drawn.is_marked and drawn.pose.scene_id == SceneSim.SceneId.SURFACE:
 			_draw_notch(drawn.pose, view, zoom, length_px)
-			_draw_notch_to_kin(drawn, zoom, length_px)
+			_draw_notches_to_kin(drawn, view, zoom, length_px)
 		if drawn.is_marked:
 			var towards := _way_to_danger(drawn, view)
 			if towards != Vector2.ZERO:
@@ -941,7 +983,7 @@ func _draw_the_dead(zoom: float) -> void:
 func _draw_dead_waste(zoom: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
-	for piece in scene_sim.waste:
+	for piece in _waste():
 		if piece.of != Waste.Of.DEAD_ANT or not view.has_point(piece.place):
 			continue
 		var place := piece.place - (Vector2.ZERO if is_from_above else Vector2(0.0, LIES_HIGH * body_length))
@@ -959,7 +1001,7 @@ func _draw_dead(piece: Waste.Piece, is_from_above: bool, there: Transform2D) -> 
 func _draw_the_stiff(zoom: float, length_px: float) -> void:
 	var view := _view().grow(body_length)
 	var is_from_above := scene_sim.id == SceneSim.SceneId.SURFACE
-	for ant in scene_sim.stiff + (others.stiff if others != null else [] as Array[Ant]):
+	for ant in _stiff():
 		if not view.has_point(ant.position):
 			continue
 		var trembles := sin(_seconds * 61.0 + ant.id) * 0.035 if ant.wakes_for > 0.0 else 0.0
@@ -1054,9 +1096,9 @@ func _draw_raked_earth(drawn: DrawnAnt, length_px: float) -> void:
 # Points from an ant on the surface to the nearest entrance, unless that is on the
 # screen. `view` is what is, in tiles.
 func _draw_notch(pose: AntPose, view: Rect2, zoom: float, length_px: float) -> void:
-	if (scene_sim as SurfaceSim).is_wild:
+	if driver.home.surface.is_wild:
 		return  # She has no home here yet.
-	var home := (scene_sim as SurfaceSim).nearest_entrance(pose.position).place
+	var home := driver.home.surface.nearest_entrance(pose.position).place
 	var out_of_sight := home.distance_to(home.clamp(view.position, view.end))
 	if out_of_sight <= 0.0:
 		return
@@ -1080,7 +1122,8 @@ func _notch_mesh(length_px: float) -> ArrayMesh:
 
 # Which way there is danger that the player has been told of (Messenger), as long as that is not on the screen, or zero. How long that is says how plainly to show it, from 0 to 1. `view` is what is on the screen, in tiles.
 func _way_to_danger(drawn: DrawnAnt, view: Rect2) -> Vector2:
-	var there := driver.world.messenger().points_to(driver.world)
+	var who := driver.kin.who_told()
+	var there := who.messenger().points_to(who) if who != null else Vector2.INF
 	if there == Vector2.INF:
 		return Vector2.ZERO
 	var out_of_sight := there.distance_to(there.clamp(view.position, view.end))
@@ -1093,7 +1136,7 @@ func _draw_danger(length_px: float, plain: float) -> void:
 		_danger_length_px = length_px
 		_danger = _arrowhead(length_px, 0.0)
 		_danger_edge = _arrowhead(length_px, DANGER_EDGE)
-	var news := driver.world.messenger().told
+	var news := driver.kin.who_told().messenger().told
 	var tint := alarm_colour if news == Messenger.News.ALARM else Color(haze_colour, 1.0)
 	var heads := 1 if news == Messenger.News.SCOUT else 3
 	for i in range(heads):
@@ -1119,27 +1162,58 @@ func show_the_matter(is_shown: bool) -> void:
 
 
 func _draw_notch_to_matter(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
-	var rest := driver.world.rest()
+	# That may be in another nest of the colony (Kin).
+	var where := driver.kin.matters_in if driver.kin.matters_in != null else driver.home
+	var rest := where.rest()
 	var to := rest.place
-	if rest.scene_id != scene_sim.id:
+	if rest.scene_id != scene_sim.id or (scene_sim is NestSim and where != driver.home):
 		# One gets there through the nearest entrance.
 		var ant := driver.possessed_ant()
-		to = (scene_sim as SurfaceSim).nearest_entrance(ant.position).place if scene_sim is SurfaceSim else Vector2((scene_sim as NestSim).nearest_entrance(ant).x, 0.0)
+		to = where.surface.nearest_entrance(ant.position).place if scene_sim is SurfaceSim else Vector2((scene_sim as NestSim).nearest_entrance(ant).x, 0.0)
 	draw_set_transform(drawn.pose.position * tile_render_size, (to - drawn.pose.position).angle(), Vector2.ONE * 1.3 / zoom)
 	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, Color(frosty_colour, minf(_matter_for, 1.0) * (0.75 + 0.25 * sin(_seconds * 7.0))))
 
 
-# If there is another nest, a second notch points to where one goes over to it: the edge of the
-# ground on that side. A young queen who has mated has one too: that is where she can found hers. Once she is there it would only lead her back.
-func _draw_notch_to_kin(drawn: DrawnAnt, zoom: float, length_px: float) -> void:
-	var is_leaving := drawn.is_winged and driver.possessed_ant() != null and driver.possessed_ant().mated >= 1.0
-	if driver.world.founding != null or (driver.kin.worlds.size() < 2 and not is_leaving):
+# Outside a golden notch points to each other nest of the colony that is not on the screen, a smaller one the further away it is. A young queen who has mated has a single one: that is where the nearest place is at which she could found hers,
+# unless she is over one already. Once she has begun it would only lead her back. And in a family from before v0.14 there is one toward the edge of the ground beyond which the other land lies.
+#
+# `view` is what is on the screen, in tiles.
+func _draw_notches_to_kin(drawn: DrawnAnt, view: Rect2, zoom: float, length_px: float) -> void:
+	var kin := driver.kin
+	if driver.world.founding != null or driver.is_abroad():
 		return
-	var way := Vector2(driver.kin.side_from(driver.kin.here), 0.0)
+	var at := drawn.pose.position
+	if drawn.is_winged and driver.possessed_ant() != null and driver.possessed_ant().mated >= 1.0:
+		var room := _room_for_nest(at)
+		if room != Vector2.INF and room.distance_to(at) > ROOM_IS_HERE:
+			_draw_notch_to_kin(drawn, (room - at).angle(), 1.0, 1.0, zoom, length_px)
+		return
+	if kin.worlds.size() > 1:
+		_draw_notch_to_kin(drawn, 0.0 if kin.side_from(kin.here) > 0 else PI, 1.0, 1.0, zoom, length_px)
+	for one in kin.all_here() if kin.here == 0 and not kin.nests.is_empty() else [] as Array[World]:
+		if one == driver.home or one.surface.is_wild or one.colony.is_dead:
+			continue
+		var there := one.surface.nearest_entrance(at).place
+		var out_of_sight := there.distance_to(there.clamp(view.position, view.end))
+		if out_of_sight > 0.0:
+			_draw_notch_to_kin(drawn, (there - at).angle(), clampf(KIN_IS_NEAR / there.distance_to(at), KIN_SMALLEST, 1.0), minf(out_of_sight / NOTCH_FADE, 1.0), zoom, length_px)
+
+
+func _draw_notch_to_kin(drawn: DrawnAnt, way: float, share: float, opacity: float, zoom: float, length_px: float) -> void:
 	# From the air everything looks small, but that has to be seen.
-	var size := drawn.size * lerpf(1.0, NOTCH_IN_AIR, drawn.pose.altitude / Swarming.HIGH)
-	draw_set_transform(_seen_at(drawn) * tile_render_size, way.angle(), Vector2.ONE * size / zoom)
-	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, kin_colour)
+	var size := drawn.size * share * lerpf(1.0, NOTCH_IN_AIR, drawn.pose.altitude / Swarming.HIGH)
+	# The tip stays where it is, however small it gets.
+	var out := ((1.0 - share) * NOTCH_TO + KIN_FURTHER_OUT) * length_px / zoom
+	draw_set_transform(_seen_at(drawn) * tile_render_size + Vector2.from_angle(way) * out, way, Vector2.ONE * size / zoom)
+	draw_mesh(_notch_mesh(length_px), null, Transform2D.IDENTITY, Color(kin_colour, kin_colour.a * opacity))
+
+
+# The nearest place where a young queen could found a nest, seen from here, or Vector2.INF. That is much to work out, so it is only done again when she has got somewhere else.
+func _room_for_nest(from: Vector2) -> Vector2:
+	if _room_from.distance_to(from) > ROOM_AGAIN_AFTER:
+		_room_from = from
+		_room_at = Founding.nearest_room(from, driver.home.surface)
+	return _room_at
 
 
 # Where an ant is seen, in tiles: in the air that is above its place on the ground.

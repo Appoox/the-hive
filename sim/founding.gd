@@ -21,6 +21,8 @@ const FROM_THINGS := 1.7
 const FROM_EDGE := Vector2(9.0, 6.0)
 # And from the holes of a colony that lives on this land already: near them she would not live for long.
 const FROM_OTHERS := 28.0
+const FROM_OWN := 26.0
+const ROOM_STEP := 4.0
 # If she goes on with the button so close to where the ground is loose already it is the same hole, in tiles.
 const SAME_HOLE := 1.0
 # The hole that she breaks open: how deep it is at first, half its width, and in what steps it is dug, in tiles.
@@ -217,8 +219,25 @@ static func has_room_for_nest(place: Vector2, surface: SurfaceSim) -> bool:
 		return false
 	if surface.others_entrances.any(func(hole: Entrance) -> bool: return not hole.is_fallen_in and hole.place.distance_to(place) < FROM_OTHERS):
 		return false
+	if (surface.entrances + surface.friends_entrances).any(func(hole: Entrance) -> bool: return not hole.is_fallen_in and hole.place.distance_to(place) < FROM_OWN):
+		return false  # There is another nest of the same colony.
 	return not surface.trunks.any(func(trunk: Trunk) -> bool: return not trunk.is_clear(place, FROM_THINGS)) \
 		and not surface.puddles.any(func(puddle: Vector3) -> bool: return Vector2(puddle.x, puddle.y).distance_to(place) < surface.puddle_reach(puddle.z) + FROM_THINGS)
+
+
+# The nearest place where there is room for a nest, or Vector2.INF if there is none on this land. It looks further and further out, ROOM_STEP tiles at a time.
+static func nearest_room(from: Vector2, surface: SurfaceSim) -> Vector2:
+	if has_room_for_nest(from, surface):
+		return from
+	var out := ROOM_STEP
+	while out < surface.size.x + surface.size.y:
+		var ways := maxi(roundi(TAU * out / ROOM_STEP / 1.5), 6)
+		for i in range(ways):
+			var place := from + Vector2.from_angle(TAU * i / ways) * out
+			if has_room_for_nest(place, surface):
+				return place
+		out += ROOM_STEP
+	return Vector2.INF
 
 
 func shed_wings(queen: Ant, world: World) -> void:

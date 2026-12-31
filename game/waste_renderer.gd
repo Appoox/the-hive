@@ -43,7 +43,7 @@ func _ready() -> void:
 
 # Drawn again only when a piece has come or gone, and now and then because they bleach.
 func _process(delta: float) -> void:
-	var pieces := scene_sim.waste
+	var pieces := _pieces()
 	var now := Vector3i(pieces.size(), pieces[0].number if not pieces.is_empty() else -1, pieces[-1].number if not pieces.is_empty() else -1)
 	_until_older -= delta
 	var flatness := FoodPictures.flatness_of(self)
@@ -54,10 +54,16 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+# What lies here. Outside that is what all nests of the colony have carried out, each onto a heap of its own (Kin).
+func _pieces() -> Array[Waste.Piece]:
+	return (scene_sim as SurfaceSim).waste_of_colony() if scene_sim is SurfaceSim else scene_sim.waste
+
+
 func _draw() -> void:
 	var is_nest := scene_sim.id == SceneSim.SceneId.NEST
+	var pieces := _pieces()
 	for is_shadow: bool in ([false] if is_nest else [true, false]):
-		for piece in scene_sim.waste:
+		for piece in pieces:
 			if piece.of == Waste.Of.DEAD_ANT:
 				continue
 			var place := piece.place - (Vector2(0.0, RADIUS * 0.8) if is_nest else Vector2.ZERO) + (SHADOW_OFFSET if is_shadow else Vector2.ZERO)

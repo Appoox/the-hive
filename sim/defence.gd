@@ -90,11 +90,12 @@ func update(world: World, dt: float) -> void:
 # Whether an ant comes across the scent of the worm now, and has not in this scene before:
 # where that is or has been, or outside where the wind carries it.
 func _comes_across_scent(ant: Ant, scene: SceneSim, world: World) -> bool:
-	var number := world.raids().scent_number(scene.id)
+	var raids := world.raids_for(scene.id)
+	var number := raids.scent_number(scene.id)
 	if ant.smelled_worm == number:
 		return false
 	if (scene.worm_scent.is_empty or scene.worm_scent.at(scene.nose_place(ant)) < world.alarm().threshold) \
-			and not (scene == world.surface and world.raids().is_smelled_from(ant.position, world.surface)):
+			and not (scene == world.surface and raids.is_smelled_from(ant.position, world.surface)):
 		return false
 	ant.smelled_worm = number
 	return true
@@ -278,12 +279,13 @@ func _calm_down(ant: Ant) -> void:
 
 func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 	var surface := world.surface
-	var sees := world.raids().is_seen_from(ant.position, surface.id)
+	var raids := world.raids_for(surface.id)
+	var sees := raids.is_seen_from(ant.position, surface.id)
 	if _comes_across_scent(ant, surface, world):
 		world.alarm().raise(ant, world)
 		# On the wind it means that the worm itself is near. Whoever is looking for food goes home
 		# and brings the news. Where the worm has only been they go on.
-		if ant.state == Ant.State.FORAGING and world.raids().is_smelled_from(ant.position, surface):
+		if ant.state == Ant.State.FORAGING and raids.is_smelled_from(ant.position, surface):
 			ant.state = Ant.State.RETURNING
 	if sees:
 		world.alarm().raise(ant, world)
@@ -311,7 +313,7 @@ func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 # A soldier follows alarm uphill, and bites the worm when it has got there.
 func _attack_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	var surface := world.surface
-	var raids := world.raids()
+	var raids := world.raids_for(surface.id)
 	ant.is_biting = false
 	if sees:
 		var worm := raids.worm
@@ -359,10 +361,11 @@ static func _uphill(scent: PheromoneField, ant: Ant) -> float:
 # enough it goes home, and has something to tell.
 func _flee_outside(ant: Ant, sees: bool, world: World, dt: float) -> void:
 	var surface := world.surface
-	var worm := world.raids().worm
+	var raids := world.raids_for(surface.id)
+	var worm := raids.worm
 	if not sees:
 		ant.roused_left -= dt
-	if worm == null or ant.roused_left <= 0.0 or worm.distance_to(ant.position, surface.id) > world.raids().sight * FAR_ENOUGH:
+	if worm == null or ant.roused_left <= 0.0 or worm.distance_to(ant.position, surface.id) > raids.sight * FAR_ENOUGH:
 		_calm_down(ant)
 		return
 	var away := (ant.position - worm.nearest_part(ant.position, surface.id)).normalized()
@@ -488,8 +491,8 @@ func bring_to_safety(ant: Ant, world: World, dt: float) -> void:
 # Returns whether it can go back in.
 func wait_outside(ant: Ant, world: World, dt: float) -> bool:
 	var surface := world.surface
-	var worm := world.raids().worm
-	var sees := world.raids().is_seen_from(ant.position, surface.id)
+	var worm := world.raids_for(surface.id).worm
+	var sees := world.raids_for(surface.id).is_seen_from(ant.position, surface.id)
 	if sees:
 		world.alarm().raise(ant, world)
 		ant.wanted_bearing = (ant.position - worm.nearest_part(ant.position, surface.id)).angle()

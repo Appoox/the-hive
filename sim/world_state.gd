@@ -32,6 +32,7 @@ static func _classes() -> Dictionary:
 		"Rivals": [Rivals, []],
 		"Brawl": [Brawl, []],
 		"Visits": [Visits, []],
+		"Commuting": [Commuting, []],
 		"Plugging": [Plugging, []],
 		"Leading": [Leading, []],
 		"Raiding": [Raiding, []],
@@ -235,11 +236,11 @@ static func give_back_kin(bytes: PackedByteArray) -> Kin:
 	var kin := _whole_of(bytes) as Kin
 	if kin == null or kin.worlds.is_empty():
 		return null
-	for world in kin.worlds:
+	for world: World in kin.worlds + kin.nests:
 		world.take_up_again()
 	if kin.rivals != null:
 		kin.rivals.world.take_up_again()
-		kin.rivals.introduce(kin.worlds[0])
+	kin.introduce()
 	return kin
 
 

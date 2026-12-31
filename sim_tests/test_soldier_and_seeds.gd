@@ -60,6 +60,8 @@ func test_the_player_goes_on_as_a_soldier_near_its_ant_and_back():
 	assert_eq(world.possessed_id, soldier.id)
 	assert_true(soldier.is_steered)
 	assert_false(ant.is_steered, "the other lives on by itself")
+	assert_eq(world.other_to_go_on_as().id, nest.queen.ant_id, "the queen is the next")
+	world.colony.is_queen_dead = true
 	assert_eq(world.other_to_go_on_as(), ant)
 	_go_on()
 	assert_eq(world.possessed_id, ant.id)
@@ -82,7 +84,7 @@ func test_not_with_something_in_its_jaws_and_not_from_afar():
 	assert_eq(world.possessed_id, ant.id, "and the button does nothing then")
 	ant.carried = Ant.Carried.NOTHING
 	world.movement().place(soldier, nest.terrain, Vector2(28.0, 5.3))
-	assert_null(world.other_to_go_on_as())
+	assert_ne(world.other_to_go_on_as(), soldier)
 
 
 func test_a_soldier_carries_nothing_and_does_not_dig():

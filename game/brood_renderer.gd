@@ -177,7 +177,7 @@ func _draw() -> void:
 	if _floors.size() > world.colony.larvae.size() * 2 + 20:
 		_floors.clear()  # Of many that are ants by now.
 		_heights.clear()
-	for larva in world.colony.larvae:
+	for larva in _larvae():
 		if larva.scene_id == scene_sim.id and not larva.is_carried:
 			var out := queen_renderer.birth_share(larva.id) if queen_renderer != null else 1.0
 			if out > 0.0:
@@ -195,6 +195,16 @@ func _draw() -> void:
 		var gone := ring.z / RING_LASTS
 		draw_arc(Vector2(ring.x, ring.y) * tile_render_size, lerpf(RING_REACHES.x, RING_REACHES.y, 1.0 - pow(1.0 - gone, 2.0)) * tile_render_size, 0.0, TAU, 40,
 			Color(drop_colour, 0.8 * (1.0 - gone)), RING_WIDTH * tile_render_size, true)
+
+
+# Whose brood may lie here. Outside that is the one of all nests of the colony (Kin).
+func _larvae() -> Array[Colony.Larva]:
+	if scene_sim.id == SceneSim.SceneId.NEST or driver.kin.here != 0 or driver.kin.nests.is_empty():
+		return world.colony.larvae
+	var all: Array[Colony.Larva] = []
+	for one in driver.kin.all_here():
+		all.append_array(one.colony.larvae)
+	return all
 
 
 # A handful of seeds, laid out as they are in the head of a sunflower, so that they lie close.

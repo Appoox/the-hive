@@ -1,5 +1,5 @@
 extends GutTest
-# Young queens with wings, and the second nest that one of them founds (DESIGN.md §8.7).
+# Young queens with wings, and what becomes of them (DESIGN.md §8.7). And a family from before v0.14, whose second nest lies on other land beyond the edge. What several nests on the same land have to do with each other is in test_nests.gd.
 
 const MAP_PATH := "res://data/maps/handmade_colony.json"
 const TUNING_PATH := "res://data/tuning.json"
@@ -50,10 +50,15 @@ func _winged() -> Array:
 	return world.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WINGED)
 
 
-# With a daughter colony there already.
+# As in a family that was kept before v0.14, when a young queen had founded a nest beyond the edge.
 func _with_two() -> void:
-	world.flown = 1
-	_tick(6.0)
+	var theirs := Kin.with_starts(tuning)
+	theirs["sim"]["default_seed"] = world.world_seed + Kin.NEXT_SEED
+	theirs.erase("thieves")
+	kin.worlds.append(World.from_dict(NestPlan.draw_up(world.world_seed + Kin.NEXT_SEED, true, theirs["nest_plan"]), theirs, world.choice))
+	assert_true(kin.retune(tuning))
+	kin.worlds[1].daytime.hour = world.daytime.hour
+	_tick(1.0)
 	assert_eq(kin.worlds.size(), 2)
 
 
@@ -125,21 +130,27 @@ func test_a_royal_larva_eats_three_times_as_much():
 
 func test_one_of_them_founds_a_nest_a_while_later():
 	world.flown = 1
-	_tick(4.0)
-	assert_eq(kin.worlds.size(), 1)
+	_tick(1.0)
+	assert_eq(world.queens_wanted, 0, "nobody else flies meanwhile")
+	_tick(3.0)
+	assert_eq(kin.nests.size(), 0)
 	_tick(2.0)
-	assert_eq(kin.worlds.size(), 2)
-	var other := kin.worlds[1]
-	assert_eq(other.living_ants().size(), int(tuning["daughter_start"]["colony"]["starting_ants"]))
-	assert_eq(other.nest.layout.chambers.size(), 2, "one for everybody, and one for a garden")
+	assert_eq(kin.worlds.size(), 1, "not on other land")
+	assert_eq(kin.nests.size(), 1)
+	var other := kin.nests[0]
+	assert_eq(other.living_ants().size(), int(tuning["settlers_start"]["colony"]["starting_ants"]))
 	assert_false(other.colony.is_queen_dead)
 	assert_ne(other.world_seed, world.world_seed)
-	assert_almost_eq(other.daytime.hour, world.daytime.hour, 1e-6)
-	var ticks := other.tick_count
-	_tick(1.0)
-	assert_eq(other.tick_count, ticks + 20, "it lives on while nobody looks")
 	assert_eq(kin.here, 0)
-	assert_eq(world.queens_wanted, 0, "one daughter is enough")
+	assert_eq(world.queens_wanted, 2, "there may be more")
+	assert_gt(world.queens_from_day, world.daytime.days + world.daytime.hour, "but only in another year")
+
+
+func test_the_other_land_lives_on_while_nobody_looks():
+	_with_two()
+	var ticks := kin.worlds[1].tick_count
+	_tick(1.0)
+	assert_eq(kin.worlds[1].tick_count, ticks + 20)
 
 
 func test_both_have_the_same_sky_and_the_same_season():
@@ -234,7 +245,7 @@ func test_the_same_seed_gives_the_same_family():
 	var families := []
 	for i in range(2):
 		_build()
-		world.flown = 1
+		_with_two()
 		_tick(30.0)
 		families.append([Fingerprint.of(kin.worlds[0]), Fingerprint.of(kin.worlds[1])])
 	assert_true(families[0] == families[1])

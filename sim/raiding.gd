@@ -93,6 +93,8 @@ var seen_from := 0.0
 var is_on := false
 
 var stage := Stage.NOTHING
+# Which of your nests they have to do with: the one that is nearest to them, but once they have begun the one that it began with (World.nest_number, Rivals).
+var against := 0
 # The scout, who leads the others later on, or the one that fills the hole: an ant's id, or -1. And what they come for.
 var scout_id := -1
 var want := Want.NOTHING
@@ -144,8 +146,8 @@ func retune(own: Dictionary) -> void:
 
 # One tick of `dt` seconds. `robbed` is how many larvae and crumbs of theirs you have carried off so far.
 #
-# `patrol` are those of yours who keep an eye on them, or null.
-func update(yours: World, theirs: World, plugging: Plugging, robbed: int, chance: Rng, dt: float, patrol: Patrol = null) -> void:
+# `patrol` are those of yours who keep an eye on them, or null, and `all` are all of your nests if there are several. `yours` is the one that they have to do with.
+func update(yours: World, theirs: World, plugging: Plugging, robbed: int, chance: Rng, dt: float, patrol: Patrol = null, all: Array[World] = []) -> void:
 	if not is_on:
 		return
 	_watch(yours, robbed, dt)
@@ -172,7 +174,7 @@ func update(yours: World, theirs: World, plugging: Plugging, robbed: int, chance
 				_call_off(theirs)
 				return
 		scout.state = Ant.State.ERRAND
-	_look_if_noticed(scout, yours, theirs, patrol, dt)
+	_look_if_noticed(scout, yours, theirs, patrol, all if not all.is_empty() else [yours] as Array[World], dt)
 	match stage:
 		Stage.SCOUT_GOES, Stage.SCOUT_COUNTS:
 			_scout(scout, yours, theirs, patrol, chance, dt)
@@ -221,6 +223,20 @@ func _look_at_clock(yours: World, theirs: World, chance: Rng) -> void:
 	elif yours.daytime.hour >= _scouts_at and yours.daytime.hour < SCOUTS_BETWEEN.y + 0.1:
 		_scouts_at = INF
 		_send_out(theirs, Stage.SCOUT_GOES)
+
+
+# They have to do with another nest of yours from now on. How many you were at the last one says nothing about this one.
+func turn_against(nest_number: int) -> void:
+	if against != nest_number:
+		against = nest_number
+		_most = 0.0
+		weak_for = 0.0
+
+
+# That nest of yours is gone, so whatever they were at there is over.
+func call_off(theirs: World) -> void:
+	if stage != Stage.NOTHING:
+		_call_off(theirs)
 
 
 # At once, whatever the clock says, for trying it out (tools/colony_overlay.gd): their scout, or a raid whatever she has seen.
@@ -364,7 +380,7 @@ func _return(scout: Ant, yours: World, theirs: World, dt: float) -> void:
 
 
 # An ant of yours that sees her on your hill, or the others with her anywhere, comes and tells you (Messenger). Close to your nest it raises the alarm as well, if they are many.
-func _look_if_noticed(scout: Ant, yours: World, theirs: World, patrol: Patrol, dt: float) -> void:
+func _look_if_noticed(scout: Ant, yours: World, theirs: World, patrol: Patrol, all: Array[World], dt: float) -> void:
 	_until_look -= dt
 	if _until_look > 0.0:
 		return
@@ -382,20 +398,33 @@ func _look_if_noticed(scout: Ant, yours: World, theirs: World, patrol: Patrol, d
 		return
 	var sees_from := seen_from if is_scout else seen_from * 2.0
 	# One that is running from her has seen her too, however far it has got meanwhile.
-	var witness := SpatialIndex.nearest_of(yours.surface.ants, scout.position, sees_from * RAN_FROM, func(ant: Ant) -> bool:
+	var sees_her := func(ant: Ant) -> bool:
 		var is_running := ant.state == Ant.State.BRAWLING and ant.runs_for > 0.0 and not ant.was_held
 		return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.altitude <= 0.0 and ant.plant_id < 0 and ant.carried != Ant.Carried.LARVA and ant.state != Ant.State.FOLLOWING \
-			and (is_running or (ant.state != Ant.State.BRAWLING and ant.position.distance_to(scout.position) <= sees_from)))
+			and (is_running or (ant.state != Ant.State.BRAWLING and ant.position.distance_to(scout.position) <= sees_from))
+	# It may live in any of your nests. The news are the same.
+	var witness: Ant = null
+	var whose := yours
+	for one in all:
+		var next := SpatialIndex.nearest_of(one.surface.ants, scout.position, sees_from * RAN_FROM, sees_her)
+		if next != null and (witness == null or next.position.distance_to(scout.position) < witness.position.distance_to(scout.position)):
+			witness = next
+			whose = one
 	# Those on patrol notice more than others.
-	var tells := witness if witness != null or patrol == null else patrol.who_sees(troop, 1 if is_scout else FEW, yours)
+	var tells := witness
+	for one in all if tells == null and patrol != null else [] as Array[World]:
+		tells = patrol.who_sees(troop, 1 if is_scout else FEW, one)
+		if tells != null:
+			whose = one
+			break
 	if tells != null:
-		yours.messenger().tell(tells, scout.position, yours, Messenger.News.SCOUT if is_scout else Messenger.News.TROOP)
+		whose.messenger().tell(tells, scout.position, whose, Messenger.News.SCOUT if is_scout else Messenger.News.TROOP)
 	if witness != null and not is_scout and home < WAITS_BEFORE + TOGETHER and witness.alarm_left <= 0.0:
-		yours.alarm().raise(witness, yours)
+		whose.alarm().raise(witness, whose)
 
 
-# Whoever has been told of them knows where they are now, until it is over (Messenger).
-func keep_told(yours: World, theirs: World) -> void:
+# Whoever has been told of them knows where they are now, until it is over (Messenger). `messenger` is that of any of your nests, and `yours` the nest that they have to do with.
+func keep_told(messenger: Messenger, yours: World, theirs: World) -> void:
 	var first := Leading.find(scout_id, theirs) if scout_id >= 0 else null
 	var now := Messenger.News.NOTHING
 	if first != null and (stage == Stage.SCOUT_GOES or stage == Stage.SCOUT_COUNTS):
@@ -403,12 +432,14 @@ func keep_told(yours: World, theirs: World) -> void:
 	elif first != null and stage >= Stage.GATHERS and stage <= Stage.RAIDS:
 		now = Messenger.News.TROOP
 	if now == Messenger.News.NOTHING:
-		yours.messenger().strangers_are(now, Vector2.INF, SceneSim.SceneId.SURFACE)
+		messenger.strangers_are(now, Vector2.INF, SceneSim.SceneId.SURFACE)
+	elif first.is_abroad and messenger == yours.messenger():
+		messenger.strangers_are(now, first.position, SceneSim.SceneId.NEST)
 	elif first.is_abroad:
-		yours.messenger().strangers_are(now, first.position, SceneSim.SceneId.NEST)
+		messenger.strangers_are(now, yours.nest.entrances[first.entrance_id].place, SceneSim.SceneId.SURFACE)
 	else:
 		# While she is still in her own nest that is where they will come out.
-		yours.messenger().strangers_are(now, first.position if first.scene_id == SceneSim.SceneId.SURFACE else theirs.surface.entrances[0].place, SceneSim.SceneId.SURFACE)
+		messenger.strangers_are(now, first.position if first.scene_id == SceneSim.SceneId.SURFACE else theirs.surface.entrances[0].place, SceneSim.SceneId.SURFACE)
 
 
 # --- The raid -----------------------------------------------------------------------------------------------
