@@ -23,6 +23,8 @@ const YOUNG_UNTIL := 0.45
 # She gives the queen the crumb from so close to her mouth, and stands so far in front of it, in
 # tiles.
 const HANDS_OVER_WITHIN := 0.95
+# From a floor that is no more than this lower than the queen's she reaches up to her, in tiles: between the nursery and a garden there is a step (NestPlan).
+const REACHES_UP := 0.7
 const STANDS_BEFORE := 0.5
 # How long a nurse stands there while she hands something over, in seconds.
 const HANDS_OVER_FOR := 0.7
@@ -213,7 +215,7 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 	if not ant.has_food():
 		_fetch_crumb(ant, world, dt)
 		return
-	if ant.position.distance_to(queen.mouth()) <= HANDS_OVER_WITHIN:
+	if _reaches(ant, queen):
 		var is_for_eggs := ant.carried == Ant.Carried.MEAT or ant.carried == Ant.Carried.FUNGUS or not world.foods().is_on
 		ant.carried = Ant.Carried.NOTHING
 		queen.take_crumb(is_for_eggs, ant.load_kind)
@@ -228,6 +230,12 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 	if Brood.is_held_up(ant) and world.nest.has_dirt_near(NestSim.nose_of(ant), Hauling.GRASP_ACROSS):
 		_stop(ant)
 		world.brood().clear_way(ant, world)
+
+
+# Whether a nurse gets at the queen's mouth from where she stands.
+static func _reaches(ant: Ant, queen: Queen) -> bool:
+	var off := ant.position - queen.mouth()
+	return off.length() <= HANDS_OVER_WITHIN or (absf(off.x) <= HANDS_OVER_WITHIN and off.y > 0.0 and off.y <= Queen.MOUTH_HEIGHT + REACHES_UP)
 
 
 # She has done what she could. A crumb that she still has goes back to the store.

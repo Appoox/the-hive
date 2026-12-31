@@ -629,8 +629,8 @@ static func _is_way_open(ant: Ant, nest: NestSim) -> bool:
 func go_to(ant: Ant, place: Vector2, world: World, dt: float, by := Vector2.INF) -> bool:
 	var before := ant.position
 	var is_there := _go_toward(ant, place, world, dt, by)
-	# In the cold everything takes longer.
-	ant.held_for = 0.0 if is_there or ant.position != before else ant.held_for + dt * world.movement().quickness(ant)
+	# In the cold everything takes longer. And whoever swims goes where the water takes her (Swimming).
+	ant.held_for = 0.0 if is_there or ant.position != before or ant.afloat or ant.is_in_water else ant.held_for + dt * world.movement().quickness(ant)
 	return is_there
 
 

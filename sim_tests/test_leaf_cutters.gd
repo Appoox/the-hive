@@ -146,6 +146,36 @@ func test_with_only_the_tiny_ones_the_garden_is_looked_after():
 
 
 # As it was in a colony that a queen had founded alone: its only gardener chewed leaves all the time, and beside a garden with plenty in it no larva grew up.
+# The garden's floor lies a step lower than the brood's. A nurse who came from there stood right in front of the queen, a hair's breadth too far below her mouth, and gave up after 45 seconds: seven times in twenty minutes in this
+# very nest.
+func test_a_nurse_reaches_up_the_step_to_the_queen():
+	var queen := nest.queen
+	var nurse := _of(Ant.Caste.GARDENER)[0]
+	nest.ants = [world.find_ant(world.possessed_id), nurse] as Array[Ant]
+	world.tick(TickInput.away())
+	var is_left := nest.plots[0].place.x < queen.place.x
+	assert_gt(nest.plots[0].place.y - queen.place.y, 0.3, "there is a step")
+	queen.place.x = queen.left if is_left else queen.right
+	queen.side = 1.0 if is_left else -1.0
+	queen.facing = queen.side
+	var from := nest.floor_below(Vector2(queen.place.x + (-2.6 if is_left else 2.6), queen.place.y - 0.3))
+	assert_almost_eq(from.y, nest.plots[0].place.y, 0.1)
+	world.movement().place(nurse, nest.terrain, from)
+	nurse.state = Ant.State.NURSING
+	nurse.serves_queen = true
+	nurse.work_left = Nursing.PATIENCE
+	nurse.carried = Ant.Carried.FUNGUS
+	nest.queen_nurse_id = nurse.id
+	var took := INF
+	for i in range(400):
+		world.tick(TickInput.away())
+		if nurse.carried == Ant.Carried.NOTHING:
+			took = i / 20.0
+			break
+	assert_lt(took, 8.0)
+	assert_true(world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.QUEEN_FED))
+
+
 func test_hungry_larvae_come_before_the_garden():
 	for ant in world.living_ants():
 		if ant.id != world.possessed_id and (ant.caste != Ant.Caste.GARDENER or ant != _of(Ant.Caste.GARDENER)[0]):
