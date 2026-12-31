@@ -12,7 +12,7 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "intake_trusted", "food_per_larva",
 	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max",
 	"alert_alarm", "alert_time"]
-const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "food_per_crumb",
+const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "soldiers_per_worker_most", "soldiers_help_below", "food_per_crumb",
 	"crumbs_per_dead_ant", "remains_last", "egg_share", "pupa_share", "fed_lasts", "life_min", "life_max"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_dead_ant"]
 
@@ -29,6 +29,8 @@ const HUNGRY_AT := 0.32
 const LASTS_FOR := 120.0
 # An egg gets to be this large, as a share of a grown larva.
 const EGG_GROWS := 0.08
+# Up to this share of the most soldiers that there can be for each worker nothing keeps larvae from becoming soldiers. From there on they get fewer and fewer.
+const FREE_UP_TO := 0.5
 
 # What the brood goes through (DESIGN.md §8.2). Only a larva eats.
 enum Stage { EGG, LARVA, PUPA }
@@ -111,6 +113,12 @@ var remains_last := 0.0
 var soldier_ratio_most := 0.0
 # How much alarm there has been lately. It is forgotten little by little.
 var alert := 0.0
+# How many soldiers there are for each worker, and with how many of them no larva becomes a soldier any more. 0 for no such limit.
+var soldiers_per_worker := 0.0
+var soldiers_per_worker_most := 0.0
+# Whether soldiers do the work of workers now, because there are fewer than so many of those for each soldier (count).
+var do_soldiers_help := false
+var soldiers_help_below := 0.0
 # Set once no ant is left, and for good (DESIGN.md §8.5). Without its queen a colony lives on
 # until then, but there will be no more larvae.
 var is_dead := false
@@ -202,6 +210,8 @@ func retune(colony_tuning: Dictionary) -> bool:
 	_life_max = float(colony_tuning["life_max"])
 	soldier_ratio = float(colony_tuning["soldier_ratio_default"])
 	soldier_ratio_most = float(colony_tuning["soldier_ratio_most"])
+	soldiers_per_worker_most = float(colony_tuning["soldiers_per_worker_most"])
+	soldiers_help_below = float(colony_tuning["soldiers_help_below"])
 	_alert_alarm = float(colony_tuning["alert_alarm"])
 	_alert_time = float(colony_tuning["alert_time"])
 	return true
@@ -229,8 +239,36 @@ func next_caste(rng: Rng) -> Ant.Caste:
 # The share of new ants that become soldiers now. Nobody sets it: the more alarm there has
 # been lately, the larger it is, false alarms included. Real colonies raise more soldiers,
 # too, once they have noticed enemies nearby.
+#
+# But the more soldiers there are already the fewer larvae become one, and with half as many of them as workers none does. In real big-headed ants grown soldiers
+# give off something that keeps larvae from that. Until v0.13 there was no such limit, and after many alarms a colony could end up with hardly anybody who
+# brought in food.
 func soldier_share() -> float:
-	return lerpf(soldier_ratio, maxf(soldier_ratio_most, soldier_ratio), alert / (alert + _alert_alarm))
+	var share := lerpf(soldier_ratio, maxf(soldier_ratio_most, soldier_ratio), alert / (alert + _alert_alarm))
+	if soldiers_per_worker_most <= 0.0:
+		return share
+	return share * clampf((1.0 - soldiers_per_worker / soldiers_per_worker_most) / (1.0 - FREE_UP_TO), 0.0, 1.0)
+
+
+# Counts who is there. If there are fewer workers than soldiers, those go out for food as well and look after the brood, until there are enough workers again: so do
+# real ones, within an hour. World does this once a second.
+func count(ants: Array[Ant]) -> void:
+	var workers := 0
+	var soldiers := 0
+	for ant in ants:
+		if ant.caste == Ant.Caste.WORKER:
+			workers += 1
+		elif ant.caste == Ant.Caste.SOLDIER:
+			soldiers += 1
+	soldiers_per_worker = soldiers / maxf(workers, 1.0)
+	# One more than that before they stop, so that it does not change to and fro.
+	do_soldiers_help = workers < soldiers * soldiers_help_below + (1.0 if do_soldiers_help else 0.0)
+	for ant in ants:
+		if ant.caste != Ant.Caste.SOLDIER:
+			continue
+		ant.helps_out = do_soldiers_help
+		if not do_soldiers_help and ant.state == Ant.State.FORAGING and not ant.is_steered:
+			ant.state = Ant.State.RETURNING if ant.scene_id == SceneSim.SceneId.SURFACE else Ant.State.IDLE
 
 
 # So much alarm has been laid (Alarm).

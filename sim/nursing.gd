@@ -75,11 +75,11 @@ static func _lasts_for(larva: Colony.Larva, has_meat: bool) -> float:
 
 # Whether an idle worker goes to feed the queen, or a larva.
 static func takes_up(ant: Ant, nest: NestSim) -> bool:
-	if nest.is_queen_due and nest.queen_nurse_id < 0 and ant.caste == Ant.Caste.WORKER and ant.carried == Ant.Carried.NOTHING \
+	if nest.is_queen_due and nest.queen_nurse_id < 0 and ant.nurses() and ant.carried == Ant.Carried.NOTHING \
 			and ant.is_on_surface() and not (nest.is_out_of_food and not nest.has_meat):
 		_goes_to_queen(ant, nest)
 		return true
-	if nest.wards.is_empty() or ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
+	if nest.wards.is_empty() or not ant.nurses() or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
 	if ant.age_share() > YOUNG_UNTIL and _lasts_for(nest.wards[0], nest.has_meat) > 0.0:
 		return false
@@ -223,7 +223,7 @@ static func _goes_to_queen(ant: Ant, nest: NestSim) -> void:
 # A worker that comes home with a crumb takes it straight on to the queen if she is hungry and
 # nobody else is on her way to her. Returns whether it does.
 static func goes_on_to_queen(ant: Ant, nest: NestSim) -> bool:
-	if not nest.is_queen_hungry or nest.queen_nurse_id >= 0 or ant.caste != Ant.Caste.WORKER:
+	if not nest.is_queen_hungry or nest.queen_nurse_id >= 0 or not ant.nurses():
 		return false
 	_goes_to_queen(ant, nest)
 	return true
@@ -233,7 +233,7 @@ static func goes_on_to_queen(ant: Ant, nest: NestSim) -> bool:
 # instead of to the larder. Returns whether somebody is.
 static func goes_on_with_meat(ant: Ant, world: World) -> bool:
 	var nest := world.nest
-	if ant.caste != Ant.Caste.WORKER or not ant.is_on_surface() or world.defence().is_unsafe(world) \
+	if not ant.nurses() or not ant.is_on_surface() or world.defence().is_unsafe(world) \
 			or nest.way_to_brood.distance_from(ant.square, ant.segment_index) == INF:
 		return false
 	if nest.is_queen_due and nest.queen_nurse_id < 0:

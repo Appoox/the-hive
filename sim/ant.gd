@@ -58,6 +58,8 @@ var caste := Caste.WORKER
 var state := State.IDLE
 # Whether the player's thumb moves it. Then nothing else does, whatever its state.
 var is_steered := false
+# Whether this soldier does the work of workers now, because there are too few of those (Colony.count).
+var helps_out := false
 
 # Which scene it is in. Set by the scene it is added to.
 var scene_id := SceneSim.SceneId.NEST
@@ -406,6 +408,15 @@ func height() -> float:
 # How hungry it is: 0 when it has eaten its fill, 1 when it starves.
 func hunger() -> float:
 	return clampf(1.0 - reserve / full_reserve, 0.0, 1.0) if full_reserve > 0.0 else 0.0
+
+
+# Whether it goes out for food, and whether it looks after larvae and the queen: workers do, and soldiers when there are too few of them.
+func forages() -> bool:
+	return caste == Caste.WORKER or helps_out
+
+
+func nurses() -> bool:
+	return caste == Caste.WORKER or helps_out
 
 
 # Whether it has something in its jaws that somebody can eat.

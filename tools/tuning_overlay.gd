@@ -290,6 +290,8 @@ const SLIDERS := {
 			["colony", "soldier_ratio_most", 0.0, 1.0, 0.05, ""],
 			["colony", "alert_alarm", 10.0, 2000.0, 10.0, ""],
 			["colony", "alert_time", 30.0, 3600.0, 30.0, " s"],
+			["colony", "soldiers_per_worker_most", 0.0, 2.0, 0.05, ""],
+			["colony", "soldiers_help_below", 0.0, 3.0, 0.1, ""],
 			["combat", "soldier_attack_range", 0.5, 3.0, 0.1, " tiles"],
 		],
 		"other": [

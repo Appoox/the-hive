@@ -245,7 +245,7 @@ func _new_insect(surface: SurfaceSim, rng: Rng, beside := Vector2.INF) -> void:
 
 # A worker that looks for food and comes across some of this.
 func _look_around(ant: Ant, world: World) -> void:
-	if ant.is_steered or ant.caste != Ant.Caste.WORKER or ant.state != Ant.State.FORAGING or ant.busy_left > 0.0 \
+	if ant.is_steered or not ant.forages() or ant.state != Ant.State.FORAGING or ant.busy_left > 0.0 \
 			or ant.carried != Ant.Carried.NOTHING:
 		return
 	var insect := world.surface.insect_near(ant.position, HOLDS_WITHIN)

@@ -478,7 +478,7 @@ func _look_after(world: World) -> void:
 				return
 			continue
 		var passer_by := SpatialIndex.nearest_of(world.surface.ants, larva.place, NOTICED_FROM,
-			func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and ant.carried == Ant.Carried.NOTHING and ant.plant_id < 0)
+			func(ant: Ant) -> bool: return ant.nurses() and not ant.is_steered and ant.carried == Ant.Carried.NOTHING and ant.plant_id < 0)
 		if passer_by != null:
 			take(passer_by, larva)
 			passer_by.state = Ant.State.CARRYING_BROOD
@@ -508,7 +508,7 @@ func _bring_home(ant: Ant, world: World, dt: float) -> void:
 # whether there was one.
 func send_for(larva: Colony.Larva, world: World, is_free: Callable) -> bool:
 	var found := SpatialIndex.nearest_of(world.nest.ants, larva.place, INF,
-		func(ant: Ant) -> bool: return ant.caste == Ant.Caste.WORKER and not ant.is_steered and is_free.call(ant))
+		func(ant: Ant) -> bool: return ant.nurses() and not ant.is_steered and is_free.call(ant))
 	if found == null:
 		return false
 	found.state = Ant.State.CARRYING_BROOD

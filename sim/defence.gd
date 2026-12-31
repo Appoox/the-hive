@@ -130,7 +130,10 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		ant.roused_left = maxf(ant.roused_left - dt, 0.0)
 		ant.has_passed_on = ant.has_passed_on and ant.roused_left > 0.0
 	if ant.caste == Ant.Caste.SOLDIER:
+		if ant.state == Ant.State.CARRYING_BROOD and ant.carried == Ant.Carried.LARVA:
+			return  # It helps out (Colony.count), and brings that to safety first, as a worker does.
 		if sees or smells:
+			_leave_work(ant, nest, world)
 			ant.state = Ant.State.ATTACKING
 		if ant.state == Ant.State.ATTACKING:
 			_attack_in_nest(ant, sees, world, dt)
@@ -146,6 +149,15 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 		return
 	if smells:
 		_stay_in(ant)
+
+
+# A soldier that has helped out (Colony.count) lets go of whatever that was about, before it fights.
+func _leave_work(ant: Ant, scene: SceneSim, world: World) -> void:
+	if ant.state == Ant.State.ATTACKING:
+		return
+	if ant.larva != null:
+		world.brood().let_go(ant)
+	scene.let_fall(ant)
 
 
 # A soldier that sees a thief on the same floor goes for it. Returns whether it does.
@@ -268,7 +280,10 @@ func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 		world.alarm().raise(ant, world)
 		ant.roused_left = roused_time
 	if ant.caste == Ant.Caste.SOLDIER:
+		if ant.state == Ant.State.CARRYING_BROOD and ant.carried == Ant.Carried.LARVA:
+			return
 		if sees:
+			_leave_work(ant, surface, world)
 			ant.state = Ant.State.ATTACKING
 		if ant.state == Ant.State.ATTACKING:
 			_attack_outside(ant, sees, world, dt)

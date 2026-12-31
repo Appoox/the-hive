@@ -35,6 +35,8 @@ const FIRST_OF_GUESTS := 1_000_000
 
 # How many tugs of the thumb wait at most until they count (Brawl).
 const MOST_TUGS_DUE := 6
+# Once in so many ticks it is counted how many workers and soldiers there are (Colony.count).
+const COUNTS_EVERY := 20
 
 # Ticks per second, and the seconds one tick advances. Every rate in the sim is
 # per second and multiplied by tick_seconds, so this is the only place the tick
@@ -1207,7 +1209,7 @@ func go_by_another(entrance: Entrance) -> void:
 		if ant.entrance_id != entrance.id:
 			continue
 		ant.entrance_id = surface.nearest_entrance(ant.position).id
-		if ant.state == Ant.State.FORAGING and not ant.is_steered and (ant.has_food() or ant.has_drunk or ant.caste != Ant.Caste.WORKER):
+		if ant.state == Ant.State.FORAGING and not ant.is_steered and (ant.has_food() or ant.has_drunk or not ant.forages()):
 			ant.state = Ant.State.RETURNING  # It has only come out because its way home was closed.
 
 
@@ -1237,6 +1239,8 @@ func come_in(ant: Ant) -> void:
 # whoever has gone without food for too long dies.
 func _update_colony() -> void:
 	var ants := living_ants()
+	if tick_count % COUNTS_EVERY == 0:
+		colony.count(ants)
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
 	nest.is_nursery_full = colony.larvae.size() >= Brood.room_in(nest)

@@ -184,7 +184,7 @@ func _huddles(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> bool:
 # An idle worker that comes across a crumb that somebody has put down takes it to the store.
 # Returns whether it does.
 func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
-	if ant.caste != Ant.Caste.WORKER or ant.carried != Ant.Carried.NOTHING:
+	if not ant.forages() or ant.carried != Ant.Carried.NOTHING:
 		return false
 	var crumb := -1
 	if not scene.loose_crumbs.is_empty():
@@ -220,7 +220,7 @@ func takes_from_remains(ant: Ant, scene: SceneSim) -> bool:
 # Whether an idle worker goes to bring in what has died in the nest. If it cannot get there it
 # does not.
 func _goes_to_remains(ant: Ant, nest: NestSim) -> bool:
-	if nest.remains.is_empty() or nest.way_to_remains == null or ant.caste != Ant.Caste.WORKER or not ant.is_on_surface() \
+	if nest.remains.is_empty() or nest.way_to_remains == null or not ant.forages() or not ant.is_on_surface() \
 			or nest.way_to_remains.distance_from(ant.square, ant.segment_index) == INF:
 		return false
 	ant.state = Ant.State.CLEARING
@@ -250,7 +250,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 	var along := Vector2(-ant.normal.y, ant.normal.x)
 	var nose := NestSim.nose_of(ant)
 	var pulls: Array[float] = [1.0, 1.0]
-	if ant.caste == Ant.Caste.WORKER:
+	if ant.forages():
 		pulls = [_pull(nest.forage_scent.at(nose + along * sniff_distance)),
 			_pull(nest.forage_scent.at(nose - along * sniff_distance))]
 	ant.facing_sign = 1 if rng.pick(pulls) == 0 else -1
@@ -262,7 +262,7 @@ func _get_up(ant: Ant, nest: NestSim, hauling: Hauling, digging: Digging, rng: R
 #
 # In the dark hardly anybody goes, unless it is hungry.
 func _chance_to_scout(ant: Ant, nest: NestSim) -> float:
-	if ant.caste != Ant.Caste.WORKER or nest.is_winter:
+	if not ant.forages() or nest.is_winter:
 		return 0.0
 	var need := ant.hunger() if nest.hungry_from <= 0.0 or nest.crumbs_to_spare <= 0 else 0.0
 	return need + (scout_chance * nest.outings if ant.discouraged_left <= 0.0 else 0.0)
@@ -271,7 +271,7 @@ func _chance_to_scout(ant: Ant, nest: NestSim) -> float:
 # Whether what a worker smells where it is makes it go out and follow the trail. The
 # stronger the scent, the likelier.
 func _joins(ant: Ant, nest: NestSim, rng: Rng) -> bool:
-	if ant.caste != Ant.Caste.WORKER or ant.discouraged_left > 0.0:
+	if not ant.forages() or ant.discouraged_left > 0.0:
 		return false
 	var scent := nest.forage_scent.at(NestSim.nose_of(ant))
 	if scent <= 0.0:
@@ -484,7 +484,7 @@ func take_over(ant: Ant) -> void:
 		ant.state = Ant.State.IDLE
 	else:
 		# Soldiers have no business outside but to fight.
-		ant.state = Ant.State.FORAGING if ant.caste == Ant.Caste.WORKER else Ant.State.RETURNING
+		ant.state = Ant.State.FORAGING if ant.forages() else Ant.State.RETURNING
 
 
 # --- Choosing -------------------------------------------------------------------

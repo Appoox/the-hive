@@ -206,6 +206,7 @@ func test_a_colony_forgets_alarm():
 
 
 func test_a_false_alarm_counts_too():
+	world.colony.soldiers_per_worker_most = 0.0  # However many there are already (test_soldiers.gd).
 	_tap()
 	_tick(5.0)
 	assert_gt(world.colony.soldier_share(), 0.28)
