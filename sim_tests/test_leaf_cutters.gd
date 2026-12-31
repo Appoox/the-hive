@@ -144,6 +144,33 @@ func test_with_only_the_tiny_ones_the_garden_is_looked_after():
 	assert_eq(world.surface.ants.size(), 0, "but none of them goes out")
 
 
+# As it was in a colony that a queen had founded alone: its only gardener chewed leaves all the time, and beside a garden with plenty in it no larva grew up.
+func test_hungry_larvae_come_before_the_garden():
+	for ant in world.living_ants():
+		if ant.id != world.possessed_id and (ant.caste != Ant.Caste.GARDENER or ant != _of(Ant.Caste.GARDENER)[0]):
+			world.scenes[ant.scene_id].ants.erase(ant)
+	assert_eq(_of(Ant.Caste.GARDENER).size(), 1)
+	world.find_ant(world.possessed_id).rest_left = 1e6
+	var plot := nest.plots[0]
+	for i in range(8):
+		var piece := Cutting.Snippet.new()
+		piece.length = 1.0
+		world.garden().lay_leaf(piece, plot, nest)
+	for larva in world.colony.larvae:
+		larva.growth = 110.0
+		larva.fed_for = 0.0
+		larva.grows_for = 0.0
+	var fed := {}
+	for i in range(20 * 60):
+		world.tick(TickInput.new())
+		for larva in world.colony.larvae:
+			if larva.grows_for > 0.0:
+				fed[larva.id] = true
+	assert_eq(fed.size(), 3, "within a minute she has fed all of them")
+	_wait(120.0)
+	assert_lt(plot.leaves.size(), 7, "and chews when they have had enough")
+
+
 func test_a_colony_that_nobody_helps_grows():
 	var cut := [0]
 	_wait(360.0, func() -> void:

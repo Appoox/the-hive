@@ -846,15 +846,21 @@ func _send(world: World, rng: Rng) -> void:
 				leaf.keeper_id = NOBODY
 	if nest.plots.is_empty() or nest.is_alarmed or world.raids().is_about():
 		return
+	# Larvae that have nothing any more come first, as long as there is something to give them. Otherwise the only gardener of a young colony did nothing but chew, and beside a full garden nobody grew up.
+	var does_brood_wait := to_spare > 0 and not nest.wards.is_empty() and Nursing.lasts_for(nest.wards[0], nest.has_meat) <= 0.0
 	for plot in nest.plots:
 		if not plot.is_tended:
 			continue
 		for tuft in plot.tufts:
-			if tuft.mould >= NOTICED and tuft.keeper_id == NOBODY:
+			if tuft.mould >= (URGENT if does_brood_wait else NOTICED) and tuft.keeper_id == NOBODY:
 				at_it += _counts(_call(world, plot, Job.WEEDS, tuft, null, tuft.mould >= URGENT, at_it))
+		if does_brood_wait:
+			continue
 		for leaf in plot.leaves:
 			if leaf.keeper_id == NOBODY:
 				at_it += _counts(_call(world, plot, Job.CHEWS, null, leaf, leaf.age >= WAITS, at_it))
+	if does_brood_wait:
+		return
 	# Those who have nothing else to do clean it.
 	for plot in nest.plots:
 		if plot.is_tended and plot.care < 0.6 and not plot.tufts.is_empty():

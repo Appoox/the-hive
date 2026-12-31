@@ -63,13 +63,13 @@ func _look(world: World) -> void:
 			wards.append(larva)
 	var has_meat := world.nest.has_meat
 	wards.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
-		var of_a := _lasts_for(a, has_meat)
-		var of_b := _lasts_for(b, has_meat)
+		var of_a := lasts_for(a, has_meat)
+		var of_b := lasts_for(b, has_meat)
 		return of_a < of_b or (of_a == of_b and a.id < b.id))
 
 
 # How much longer a larva has what it needs, in seconds. If there is meat that is what it needs to grow.
-static func _lasts_for(larva: Colony.Larva, has_meat: bool) -> float:
+static func lasts_for(larva: Colony.Larva, has_meat: bool) -> float:
 	return minf(larva.fed_for, larva.grows_for) if has_meat else larva.fed_for
 
 
@@ -82,7 +82,7 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 	if nest.wards.is_empty() or not ant.nurses() or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
 	# And among leaf-cutters it is the tiny ones.
-	if (ant.age_share() > YOUNG_UNTIL or (nest.has_gardeners and ant.caste != Ant.Caste.GARDENER)) and _lasts_for(nest.wards[0], nest.has_meat) > 0.0:
+	if (ant.age_share() > YOUNG_UNTIL or (nest.has_gardeners and ant.caste != Ant.Caste.GARDENER)) and lasts_for(nest.wards[0], nest.has_meat) > 0.0:
 		return false
 	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST and not nest.has_meat:
 		return false  # She has nothing to give them, and had better look for food.
