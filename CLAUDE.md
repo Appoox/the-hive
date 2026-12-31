@@ -314,7 +314,8 @@ A fungus, and a choice of ants, by the user's word on 29 December 2026. Its ques
 - [x] Item 5 — three kinds of ants: some who do both, harvesters, and leaf-cutters in rust brown with spines, in three sizes with work of their own (`sim/choice.gd`, `game/ant_shape.gd`)
 - [x] Item 6 — a game that begins with a queen alone in the air, and the next one at once if she dies (`sim/kin.gd`, `sim/founding.gd`)
 - [x] Item 7 — start pictures, one step after the other: the ants, then the nest (`game/start/`), and ten pages more in the small book (`data/book.json`)
-- [ ] Item 8 — play it
+- [x] Item 8 — old faults that the long games have shown: loose dirt that shut larvae off for minutes, ants that starved in a long alarm or with dirt in their jaws, and a worm that clay held up for too long (`sim/brood.gd`, `sim/hauling.gd`, `sim/eating.gd`, `sim/clay.gd`, `DESIGN.md` §4.3, §4.9, §8.6)
+- [ ] Item 9 — play it
 
 After that comes v0.12, a new look: later, and only after asking again (§15.11). Several rival colonies on one land are for later too (§17).
 

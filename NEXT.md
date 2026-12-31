@@ -18,7 +18,7 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 1. **Play 0.13.1** (you). What Claude would like to know:
    - Is the garden fun, or only one more thing to look after?
    - Is mould a danger that you notice in time?
-   - Do the leaf-cutters feel like other ants, or like the same in brown?
+   - Do the leaf-cutters feel like other ants, or like the same in brown? And are they too easy? In the tests they had 39 ants after 40 minutes, and the others about 25.
    - Is the beginning as a queen alone too hard, too easy or too long?
    - Can you close every tunnel that a worm has dug, where you want to (0.11.7)?
    - What do "ms a tick" and "fps" say in the Colony panel with two large colonies?
@@ -43,6 +43,9 @@ You said: "You can still ask me about previous assumptions as well." None of the
 - A queen alone brings a bit of fungus along in the default game, too. Whatever kills her, the next one flies over another land.
 - There is a word below each picture of ants and below the ways to begin.
 - Soldiers help when there are fewer workers than soldiers, and there is never more than one soldier for two workers.
+- While there is alarm nobody eats, as before, but for those who would starve before long.
+- Each further wall of clay holds a worm up half as long as the one before. Until now each took it up to 15 seconds, however many there were.
+- Loose dirt on the floor of the nursery and in a garden is carried away before any other.
 
 **About the tunnels of worms (0.11.7)**
 

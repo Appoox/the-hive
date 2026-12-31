@@ -23,13 +23,13 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 | What | How much | Last result |
 |---|---|---|
-| **The rules** of the colony | 1,272 unit tests in 77 files, which look at 100,591 things | All pass |
-| **Every screen,** by touch | 49 checks, which look at 786 things | All pass |
+| **The rules** of the colony | 1,367 unit tests in 82 files, which look at 101,889 things | All pass |
+| **Every screen,** by touch | 52 checks, which look at 873 things | All pass |
 | **Whole colonies,** played without a screen | About 1,290 different games since v0.5, 870 hours of colony life | In the last 24 games no colony died within 40 minutes. With a player there were 23 and 26 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 39 |
 | **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and up to half as much again on a slower computer. 0.13.1 is as fast as 0.11.7. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
-| **Colonies that older versions have kept** | 11, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, and 0.11.3 to 0.11.5 | All go on without an error |
-| **The app** as the phone gets it | Packed and started. The Android app is built, 48 MB | Starts without an error |
-| **Warnings** of the engine | All 259 scripts | None |
+| **Colonies that older versions have kept** | 12, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, 0.11.3 to 0.11.5, and 0.11.7 | All go on without an error |
+| **The app** as the phone gets it | Packed and started. The Android app is built, 49 MB | Starts without an error |
+| **Warnings** of the engine | All 269 scripts | None |
 
 ## What nobody has tested yet
 
@@ -281,19 +281,19 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,357 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
+1,367 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
-| The garden, leaf-cutters, a queen alone, and soldiers who help | 81 | garden, harvest, leaf_cutters, alone, soldiers |
+| The garden, leaf-cutters, a queen alone, and soldiers who help | 83 | garden, harvest, leaf_cutters, alone, soldiers |
 | The ground, and how ants find their way | 174 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
-| Digging and building | 173 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
+| Digging and building | 176 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
-| Food | 126 | colony, foods, crumbs, eating, sharing, hoarding, waste |
-| Brood, queens and new nests | 119 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
+| Food | 127 | colony, foods, crumbs, eating, sharing, hoarding, waste |
+| Brood, queens and new nests | 122 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
 | Your ant, and the game as a whole | 104 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 98 | daytime, weather, shower, swimming, seasons, winter, rest |
-| Worms, alarm and thieves | 121 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
+| Worms, alarm and thieves | 122 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
 | Scouts and trails | 77 | pheromone_field, foraging, surface_sim, obstacles, litter |
 | The rivals | 138 | rivals, brawl, border, visits, leading, raiding, patrol, plugging |
 
@@ -396,8 +396,9 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.3, with a second nest | 26 and 14 | 25 and 14, in 0.11.4 |
 | 0.11.4, with a second nest and rivals | 24 and 18 | 27 and 20, in 0.11.5. The rivals had 19, and 15 after a raid |
 | 0.11.5, with rivals | 15 | 17, in 0.11.6. The rivals had 15, and 13 after a raid |
+| 0.11.7, with a second nest and rivals | 18 and 19 | 18 and 21, in 0.13.1. The rivals had 24, and 21 after a raid |
 
-With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, with 0.11.5 those from 0.10.13 and 0.11.3, and with 0.11.6 the one from 0.10.13. They go on as well. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
+With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, with 0.11.5 those from 0.10.13 and 0.11.3, with 0.11.6 the one from 0.10.13, and with 0.13.1 the one from 0.11.5. They go on as well. A colony from before 0.13.1 gets a small garden, if there is room for one. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
 
 A colony from before 0.11.7 has not noted where worms have dug. It knows the holes of worms all the same, by when they were dug. That was tried with nine colonies that 0.11.5 had kept right after a raid: in each the tunnel of the worm could be closed, and was still closed two minutes later.
 
@@ -439,7 +440,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.5 | 28 | 1,224 | 50 | Ants that follow you, raids of the rivals, a border, one worm for both nests |
 | 0.11.6 | 29 | 1,252 | 50 | A patrol, and an arrow and a buzz when there is danger |
 | 0.11.7 | 30 | 1,272 | 51 | Tunnels of worms that stay closed |
-| 0.13.1 | 31 | 1,357 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
+| 0.13.1 | 31 | 1,367 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 

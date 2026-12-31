@@ -52,9 +52,9 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,272 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,367 pass |
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
-| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 259 scripts" |
+| `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 269 scripts" |
 | `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
 | `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "52 of 52 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour, with a raid of the rivals if there are any. **Run it with the version that is on GitHub before a handover** | "it goes on" |

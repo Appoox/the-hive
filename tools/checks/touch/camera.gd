@@ -89,7 +89,9 @@ func _run():
 		if since_edge > fps:
 			worst_lag = maxf(worst_lag, off.length())
 		# On long straight runs, is the ant's motion on screen even from frame to frame?
-		previous.append([_on_screen(), _ant.normal, inside])
+		# Over a garden or a heap it is seen to climb, and the view stays where it is meanwhile.
+		var is_lifted: bool = absf((at - _ant.position).dot(_ant.normal)) > 0.02
+		previous.append([_on_screen(), _ant.normal, inside and not is_lifted])
 		if previous.size() > fps: previous.pop_front()
 		if previous.size() == fps and previous.all(func(p): return p[1] == _ant.normal and p[2]):
 			steady_frames += 1
