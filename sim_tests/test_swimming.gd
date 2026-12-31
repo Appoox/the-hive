@@ -151,6 +151,8 @@ func test_each_ant_carries_only_so_many():
 
 
 func test_without_ants_they_drown():
+	tuning["colony"]["soldiers_help_below"] = 0.0
+	_build()
 	_in_nursery(0)
 	_larvae(4)
 	_flood(0.9)

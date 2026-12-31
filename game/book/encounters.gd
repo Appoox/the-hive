@@ -26,12 +26,36 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 	var at := ant.position
 	var deed := world.deed()
 	if world.founding != null:
-		return id == "founding" and ant.altitude <= 0.0
+		match id:
+			"arrival":
+				return ant.altitude > 0.0 and driver.kin.worlds.size() == 1  # Whoever comes from a colony has read about flying.
+			"founding":
+				return ant.altitude <= 0.0
+			"bit":
+				return world.founding.has_bit and not is_outside
+		return false
+	var garden := world.garden()
 	match id:
 		"food":
-			return not is_outside
+			return not is_outside and not nest.lives_on_fungus
+		"cutters":
+			return not is_outside and nest.lives_on_fungus
 		"trail":
-			return is_outside and ant.carried in [Ant.Carried.FOOD, Ant.Carried.MEAT]
+			return is_outside and ant.carried in [Ant.Carried.FOOD, Ant.Carried.MEAT, Ant.Carried.SNIPPET]
+		"garden":
+			return not is_outside and garden.is_on and nest.plots.any(func(plot: Garden.Plot) -> bool: return plot.place.distance_to(at) < SEES_IN_NEST)
+		"leaves":
+			return garden.is_on and not ant.is_abroad and ant.carried == Ant.Carried.SNIPPET
+		"chewing":
+			return not is_outside and garden.is_on and garden.leaf_near(nest, at, SEES_IN_NEST) != null
+		"mould":
+			return not is_outside and garden.is_on and garden.mouldy_near(nest, at, SEES_IN_NEST) != null
+		"new_garden":
+			return deed == Handling.Deed.FOUND_GARDEN or (not is_outside and ant.carried == Ant.Carried.FUNGUS and played > DIGS_AFTER)
+		"sizes":
+			return nest.has_gardeners and not is_outside and played >= DIGS_AFTER * 0.5
+		"helping":
+			return world.colony.do_soldiers_help and nest.ants.any(func(one: Ant) -> bool: return one.helps_out and one.position.distance_to(at) < SEES_IN_NEST)
 		"dig":
 			return played >= DIGS_AFTER and not is_outside
 		"dirt":

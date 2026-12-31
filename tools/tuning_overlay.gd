@@ -639,6 +639,8 @@ const SLIDERS := {
 			["founding", "settled_food", 0.0, 60.0, 1.0, ""],
 			["founding", "settled_meat", 0.0, 60.0, 1.0, ""],
 			["founding", "settled_brood", 0, 12, 1, ""],
+			["founding", "settled_garden", 0.0, 10.0, 0.5, " tiles"],
+			["founding", "settled_tufts", 0, 14, 1, ""],
 		],
 	},
 	"rivals": {
@@ -744,6 +746,42 @@ const SLIDERS := {
 			["rivals", "fill_holds", 1.0, 40.0, 1.0, "x"],
 		],
 	},
+	"garden": {
+		"fungus": [
+			["garden", "tuft_holds", 0.5, 6.0, 0.5, ""],
+			["garden", "keeps", 0.0, 1.0, 0.05, ""],
+			["garden", "bits_per_leaf", 0.5, 8.0, 0.5, ""],
+			["garden", "bit_grows_in", 5.0, 300.0, 5.0, " s"],
+			["garden", "pulp_most", 0.5, 5.0, 0.5, ""],
+		],
+		"care": [
+			["garden", "chew_time", 1.0, 60.0, 1.0, " s"],
+			["garden", "chew_rubs", 2, 40, 1, ""],
+			["garden", "tenders", 0, 8, 1, ""],
+			["garden", "care_lasts", 5.0, 300.0, 5.0, " s"],
+			["colony", "gardener_ratio", 0.0, 1.0, 0.05, ""],
+		],
+		"mould": [
+			["garden", "mould_every", 10.0, 900.0, 10.0, " s"],
+			["garden", "mould_grows_in", 5.0, 300.0, 5.0, " s"],
+			["garden", "mould_spreads_in", 5.0, 300.0, 5.0, " s"],
+			["garden", "mould_eats_in", 5.0, 300.0, 5.0, " s"],
+			["garden", "weed_time", 1.0, 60.0, 1.0, " s"],
+			["garden", "weed_strokes", 1, 20, 1, ""],
+		],
+		"for leaves": [
+			["harvest", "cutters", 0, 40, 1, ""],
+			["harvest", "per_plant", 0, 12, 1, ""],
+			["harvest", "sees_leaves_from", 0.5, 10.0, 0.5, " tiles"],
+			["harvest", "goes_out", 0.0, 1.0, 0.02, ""],
+			["harvest", "begins", 0.0, 4.0, 0.01, " a second"],
+		],
+		"cuts": [
+			["harvest", "cuts_in", 1.0, 60.0, 1.0, " s"],
+			["harvest", "sap_share", 0.0, 1.0, 0.05, ""],
+			["harvest", "leaves_be", 0.0, 1.0, 0.05, ""],
+		],
+	},
 }
 
 # Where this device remembers the changed values: by section and key, each with
@@ -776,6 +814,8 @@ const NOTICE_TIME := 2.0
 # The parsed tuning.json. Set by the owning view before this enters the tree,
 # and never changed here.
 var file_tuning: Dictionary
+# Whether this is a game with leaf-cutters. For them some numbers are others (Choice), and then a slider stands for that one. Set by the owning view, too.
+var is_for_leaf_cutters := false
 # Puts a whole tuning in force, given one like file_tuning, and returns whether
 # it was taken. Set by the owning view too. A callable rather than a signal
 # because of that answer: a value that is refused must not be shown as in force.
@@ -805,6 +845,8 @@ var _reset_button: TouchButton
 var _notice_timer: Timer
 # Whether Reset has been tapped once and now asks to be sure.
 var _is_reset_waiting := false
+# What this device remembers for the other kind of game, where a slider stands for another number. It stays as it is.
+var _of_others := {}
 
 
 func _ready() -> void:
@@ -931,9 +973,9 @@ func _new_button(text: String, on_tap: Callable) -> TouchButton:
 
 func _new_slider(spec: Array) -> TouchSlider:
 	var slider := TouchSlider.new()
-	slider.section = spec[0]
 	slider.value_name = spec[1]
-	slider.file_value = file_tuning[slider.section][slider.value_name]
+	slider.section = _place_of(spec[0], slider.value_name, is_for_leaf_cutters)
+	slider.file_value = _values_in(file_tuning, slider.section)[slider.value_name]
 	slider.value = slider.file_value
 	# Stretched if need be, so that the file's value is always on the track.
 	slider.lowest = minf(spec[2], slider.file_value)
@@ -1013,9 +1055,25 @@ func _show_page(group: String, page_name: String) -> void:
 
 # --- Values -----------------------------------------------------------------
 
+# Where a value is: in a section of tuning.json, or for leaf-cutters in what takes its place, such as "leafcutters_start/harvest".
+func _place_of(section: String, value_name: String, for_leaf_cutters: bool) -> String:
+	var own := "%s/%s" % [Choice.LEAF_CUTTERS_START, section]
+	return own if for_leaf_cutters and _values_in(file_tuning, own).has(value_name) else section
+
+
+static func _values_in(tuning: Dictionary, place: String) -> Dictionary:
+	var found := tuning
+	for part in place.split("/"):
+		var next: Variant = found.get(part)
+		if not next is Dictionary:
+			return {}
+		found = next
+	return found
+
+
 # Puts one value in force, unless whatever uses it refuses it.
 func _change(new_value: float, slider: TouchSlider) -> void:
-	var values: Dictionary = _tuning[slider.section]
+	var values := _values_in(_tuning, slider.section)
 	var old_value: float = values[slider.value_name]
 	values[slider.value_name] = new_value
 	if not apply.call(_tuning):
@@ -1047,7 +1105,10 @@ func _changes() -> Dictionary:
 	for tab_name in _sliders:
 		for slider: TouchSlider in _sliders[tab_name]:
 			if slider.is_changed():
-				changes.get_or_add(slider.section, {})[slider.value_name] = slider.value
+				var there := changes
+				for part in slider.section.split("/"):
+					there = there.get_or_add(part, {})
+				there[slider.value_name] = slider.value
 	return changes
 
 
@@ -1087,7 +1148,7 @@ func _end_notice() -> void:
 
 # Writes down what the sliders are set to.
 func _remember() -> void:
-	var memory := {}
+	var memory := _of_others.duplicate(true)
 	for tab_name in _sliders:
 		for slider: TouchSlider in _sliders[tab_name]:
 			if slider.is_changed():
@@ -1105,6 +1166,7 @@ func _remember() -> void:
 # Puts the values remembered on this device back in force.
 func _recall() -> void:
 	var memory := _memory()
+	_of_others = _for_other_game(memory)
 	for tab_name in _sliders:
 		for slider: TouchSlider in _sliders[tab_name]:
 			var remembered = memory.get(slider.section, {}).get(slider.value_name)
@@ -1112,6 +1174,18 @@ func _recall() -> void:
 			if remembered != null and remembered["value"] >= slider.lowest and remembered["value"] <= slider.highest:
 				_change(remembered["value"], slider)
 	_remember()
+
+
+# What of this the sliders of this game do not stand for, but those of the other kind.
+func _for_other_game(memory: Dictionary) -> Dictionary:
+	var found := {}
+	for group: String in SLIDERS:
+		for page_name: String in SLIDERS[group]:
+			for spec: Array in SLIDERS[group][page_name]:
+				var there := _place_of(spec[0], spec[1], not is_for_leaf_cutters)
+				if there != _place_of(spec[0], spec[1], is_for_leaf_cutters) and memory.get(there, {}).has(spec[1]):
+					found.get_or_add(there, {})[spec[1]] = memory[there][spec[1]]
+	return found
 
 
 # What this device remembers, by section and key. One whose value in tuning.json has
@@ -1126,6 +1200,6 @@ func _memory() -> Dictionary:
 	for section: String in written:
 		for key: String in written[section]:
 			var remembered = written[section][key]
-			if remembered is Dictionary and remembered["file_value"] == file_tuning.get(section, {}).get(key):
+			if remembered is Dictionary and remembered["file_value"] == _values_in(file_tuning, section).get(key):
 				memory.get_or_add(section, {})[key] = remembered
 	return memory

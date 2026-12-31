@@ -24,7 +24,7 @@ func before_each():
 		tuning.erase(section)
 	tuning["foods"].merge({"drop_count": 0, "insect_count": 0}, true)
 	tuning["garden"]["mould_every"] = 1e9
-	tuning["harvest"].merge({"cutters": 6, "per_plant": 3, "sees_from": 3.0, "goes_out": 0.0, "begins": 4.0, "cuts_in": 6.0, "sap": 0.4, "leaves_be": 0.45}, true)
+	tuning["harvest"].merge({"cutters": 6, "per_plant": 3, "sees_leaves_from": 3.0, "goes_out": 0.0, "begins": 4.0, "cuts_in": 6.0, "sap_share": 0.4, "leaves_be": 0.45}, true)
 	_build()
 
 

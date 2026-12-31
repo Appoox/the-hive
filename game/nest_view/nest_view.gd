@@ -692,6 +692,7 @@ func _start(tuning: Dictionary, nest_map: Dictionary, kept: Kin = null, whats_in
 		_tuning_overlay = TuningOverlay.new()
 		_tuning_overlay.layer = TOOLS_LAYER
 		_tuning_overlay.file_tuning = tuning
+		_tuning_overlay.is_for_leaf_cutters = _driver.home.choice.ants == Choice.Ants.LEAF_CUTTERS
 		_tuning_overlay.apply = _change_tuning
 		add_child(_tuning_overlay)
 	_show_tools(true)

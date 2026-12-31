@@ -27,6 +27,7 @@ const CARRIES := 0.7
 const SLOPES := Vector2(0.12, 0.62)
 # A leaf lies on top: so much smaller than an ant carries it, how much it leans at most, in radians, and what is left of its size when it is nearly chewed.
 const LEAF_SMALLER := 0.8
+const SINKS := 0.03
 const LEANS := 0.7
 const CHEWED_TO := 0.3
 const CHEWED_COLOUR := Color(0.45, 0.5, 0.3)
@@ -190,7 +191,14 @@ func _draw_leaves() -> void:
 			var shown: Shown = _shown.get(leaf.tuft)
 			var high := (_top_of(leaf.tuft, shown) if shown != null else 0.0) + 0.06 + below * 0.1
 			var turned := LEANS * sin(leaf.snippet.number * 2.1 + leaf.snippet.moon.x * 9.0 + leaf.tuft.at)
-			var there := Transform2D(turned, Vector2(size, size * 0.8), 0.0, leaf.place - Vector2(0.0, high))
+			# A half-moon lies on its straight side.
+			var upright := -signf(leaf.snippet.moon.y) if leaf.snippet.is_half_moon else 1.0
+			var there := Transform2D(turned, Vector2(size, size * 0.8 * upright), 0.0, leaf.place - Vector2(0.0, high))
+			# At the ends of a garden it lies on the floor, and not in it.
+			var lowest := -INF
+			for corner in shape.corners:
+				lowest = maxf(lowest, (there * corner).y)
+			there.origin.y -= maxf(lowest - leaf.tuft.place.y - SINKS, 0.0)
 			var from := colours.size()
 			SnippetRenderer.add_piece(shape, there, tile_render_size, 0.0, corners, places, colours)
 			for i in range(from, colours.size()):

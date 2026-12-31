@@ -311,14 +311,14 @@
   },
 
   "harvest": {
-    "_comment": "Workers that cut leaves for the garden (DESIGN.md §8.11), up to `cutters` at a time and per_plant of them on one plant. They see one from sees_from tiles. After each rest an idle worker goes out for leaves by herself with the chance goes_out, if the garden is quite empty, and less likely the fuller it is. One who follows a trail goes up a plant that somebody has cut a piece off lately, and with the chance `begins` in a second one who looks for food begins at any other that she comes by. She cuts out a half-moon in cuts_in seconds and fills her crop to the share `sap` meanwhile. A plant with less than leaves_be of the strength in its root is left alone. Without this section nobody but you cuts leaves.",
+    "_comment": "Workers that cut leaves for the garden (DESIGN.md §8.11), up to `cutters` at a time and per_plant of them on one plant. They see one from sees_leaves_from tiles. After each rest an idle worker goes out for leaves by herself with the chance goes_out, if the garden is quite empty, and less likely the fuller it is. One who follows a trail goes up a plant that somebody has cut a piece off lately, and with the chance `begins` in a second one who looks for food begins at any other that she comes by. She cuts out a half-moon in cuts_in seconds and fills her crop to the share sap_share meanwhile. A plant with less than leaves_be of the strength in its root is left alone. Without this section nobody but you cuts leaves.",
     "cutters": 6,
     "per_plant": 3,
-    "sees_from": 3.0,
+    "sees_leaves_from": 3.0,
     "goes_out": 0.0,
     "begins": 0.03,
     "cuts_in": 9.0,
-    "sap": 0.4,
+    "sap_share": 0.4,
     "leaves_be": 0.45
   },
 

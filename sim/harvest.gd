@@ -8,8 +8,8 @@ class_name Harvest
 extends RefCounted
 
 # The keys this class reads from the "harvest" section of data/tuning.json: those that must be above 0, and those that may be 0 too.
-const ABOVE_ZERO: Array[String] = ["cuts_in", "sees_from"]
-const ZERO_OR_MORE: Array[String] = ["cutters", "per_plant", "goes_out", "begins", "sap", "leaves_be"]
+const ABOVE_ZERO: Array[String] = ["cuts_in", "sees_leaves_from"]
+const ZERO_OR_MORE: Array[String] = ["cutters", "per_plant", "goes_out", "begins", "sap_share", "leaves_be"]
 # How often it is looked for somebody who could go up, and after how long one gives up, both in seconds. An ant runs past a plant in about one.
 const LOOKS_EVERY := 0.25
 const PATIENCE := 80.0
@@ -32,14 +32,14 @@ const URGENT := 0.6
 # How many workers cut leaves at a time, how many of them on one plant, and from how far away they see one, in tiles.
 var cutters := 0.0
 var per_plant := 0.0
-var sees_from := 1.0
+var sees_leaves_from := 1.0
 # How likely an idle worker is to go out for leaves by herself after a rest, when there are hardly any in the garden. The fewer it lacks the less likely.
 var goes_out := 0.0
 # How likely one who looks for food is to begin at a plant that she comes by, for every second that she is near it.
 var begins := 0.0
 # In how many seconds one cuts out a half-moon, and how much of a full crop she drinks meanwhile, as a share.
 var cuts_in := 1.0
-var sap := 0.0
+var sap_share := 0.0
 # A plant that has less strength in its root than this is left alone.
 var leaves_be := 0.0
 var is_on := false
@@ -183,9 +183,9 @@ func _plant_for(ant: Ant, on: Dictionary[int, int], surface: SurfaceSim, rng: Rn
 	var found: Plant = null
 	var nearest := INF
 	var is_new := true
-	for plant: Plant in surface.plants.near(ant.position, sees_from):
+	for plant: Plant in surface.plants.near(ant.position, sees_leaves_from):
 		var off := plant.place.distance_to(ant.position)
-		if off > sees_from + plant.stem() or not has_leaves(plant) or int(on.get(plant.id, 0)) >= roundi(per_plant):
+		if off > sees_leaves_from + plant.stem() or not has_leaves(plant) or int(on.get(plant.id, 0)) >= roundi(per_plant):
 			continue
 		var is_known := is_begun(plant) and not ant.is_scouting
 		if (is_known and is_new) or (is_known != is_new and off < nearest):
@@ -264,5 +264,5 @@ func goes_on(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, worl
 
 # What comes out of the leaf while she cuts is sweet.
 func drink_sap(ant: Ant, world: World) -> void:
-	if sap > 0.0 and world.foods().is_on:
-		world.foods().sip(ant, world.colony, sap)
+	if sap_share > 0.0 and world.foods().is_on:
+		world.foods().sip(ant, world.colony, sap_share)

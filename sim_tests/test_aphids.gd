@@ -24,7 +24,7 @@ func before_each():
 	tuning["climbing"]["fetchers"] = 0
 	tuning["foods"]["starting_meat"] = 40
 	tuning["aphids"].merge({"wild": 0, "doubles_in": 120.0, "drop_in": 90.0, "guards": 2, "eaten": 0.0, "bears": 20, "overrun_in": 60.0, "costs_seeds": 0.42, "hunters_every": 0.0}, true)
-	for section: String in ["paving", "trees", "resin", "nectar"]:
+	for section: String in ["paving", "trees", "resin", "nectar", "harvest"]:
 		tuning.erase(section)
 	_build()
 

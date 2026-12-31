@@ -52,7 +52,7 @@ func _run() -> void:
 		if not has_method("_" + id):
 			push_error("draw_book: there is no scene for the page %s." % id)
 			continue
-		await _begin()
+		await _begin(Choice.Ants.LEAF_CUTTERS if id in OF_CUTTERS else Choice.Ants.BOTH)
 		await call("_" + id)
 		print("draw_book: ", id)
 	_put_small_ones_together(pages)
@@ -73,8 +73,12 @@ func _put_small_ones_together(pages: Array) -> void:
 	sheet.save_webp(ProjectSettings.globalize_path(Book.SMALL), true, QUALITY)
 
 
+# Those that are about leaf-cutters, and about a queen alone.
+const OF_CUTTERS: Array[String] = ["cutters", "sizes", "bit"]
+
+
 # A new game in which nothing happens by itself.
-func _begin() -> void:
+func _begin(ants := Choice.Ants.BOTH) -> void:
 	RenderingServer.render_loop_enabled = false  # Only the picture itself is drawn: that is what takes time.
 	if view != null:
 		view.queue_free()
@@ -85,6 +89,11 @@ func _begin() -> void:
 	view.begins_at_once = true
 	root.add_child(view)
 	await _frames(12)
+	if ants != Choice.Ants.BOTH:
+		var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+		view._clear()
+		view._start(tuning, JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json")), null, Choice.with(ants))
+		await _frames(6)
 	world = view._driver.world
 	nest = world.nest
 	surface = world.surface
@@ -306,6 +315,169 @@ func _queen() -> void:
 	view._queen_renderer.queue_redraw()
 	await _frames(4)
 	await _photograph("queen", nest.id, queen.place + Vector2(-0.6, -0.9), 7.4)
+
+
+# A garden of so many tufts here, each of them full to this share, and nothing else that grows in the nest.
+func _plot(at: Vector2, tufts: int, full := 0.9) -> Garden.Plot:
+	nest.plots.clear()
+	world.garden().mould_every = 1e9
+	world.garden().tenders = 0
+	world.garden().begin_with(nest.floor_below(at), tufts, nest)
+	for tuft in nest.plots[0].tufts:
+		tuft.fungus = world.garden().tuft_holds * full
+		tuft.pulp = 0.4
+	return nest.plots[0]
+
+
+# A piece out of a hazel leaf, as an ant carries it.
+func _leaf(size := 0.4, length := 1.1) -> Cutting.Snippet:
+	var piece := Cutting.Snippet.new()
+	piece.is_half_moon = true
+	piece.species = Plant.Species.HAZEL
+	piece.part = Limbs.Part.LEAF
+	piece.year = 1.2
+	piece.length = length
+	piece.moon = Vector3(0.5, 1.0, size)
+	return piece
+
+
+func _with_leaf(ant: Ant, size := 0.4) -> void:
+	ant.carried = Ant.Carried.SNIPPET
+	ant.snippet = _leaf(size)
+
+
+# The middle of the highest chamber, on its floor. There is room for a garden.
+func _bed() -> Vector2:
+	var there := _top_chamber()
+	return Vector2((there.x + there.y) / 2.0, there.z)
+
+
+func _cutters() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	var some := _others(2)
+	var tiny := _others(1, Ant.Caste.GARDENER)
+	_away([some[0], some[1], tiny[0]])
+	_plot(there + Vector2(1.6, -0.2), 7)
+	world.garden().lay_leaf(_leaf(), nest.plots[0], nest)
+	_put(yours, there + Vector2(-2.6, -0.2), 1)
+	_with_leaf(yours)
+	_put(some[0], there + Vector2(-0.9, -0.2), 1)
+	_with_leaf(some[0], 0.34)
+	_put(tiny[0], nest.plots[0].tufts[2].place + Vector2(0.0, -0.2), -1)
+	await _frames(24)
+	await _photograph("cutters", nest.id, there + Vector2(0.0, -0.9), 7.0)
+
+
+func _garden() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	var some := _others(1)
+	_away(some)
+	_plot(there + Vector2(-1.5, -0.2), 7)
+	_put(yours, there + Vector2(0.75, -0.2), 1, Ant.Carried.FUNGUS)
+	_larva(170.0, there + Vector2(1.75, -0.2))
+	_larva(110.0, there + Vector2(2.75, -0.2))
+	_put(some[0], nest.plots[0].tufts[1].place + Vector2(0.0, -0.2), -1)
+	await _frames(24)
+	await _photograph("garden", nest.id, there + Vector2(0.0, -0.9), 7.4)
+
+
+func _leaves() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	var some := _others(1)
+	_away(some)
+	var plot := _plot(there + Vector2(0.9, -0.2), 6)
+	world.garden().lay_leaf(_leaf(0.34), plot, nest)
+	_put(yours, plot.tufts[1].place + Vector2(0.1, -0.2), 1)
+	_with_leaf(yours, 0.42)
+	_put(some[0], there + Vector2(-2.7, -0.2), 1)
+	_with_leaf(some[0], 0.36)
+	await _frames(24)
+	await _photograph("leaves", nest.id, there + Vector2(-0.4, -1.0), 7.4)
+
+
+func _chewing() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	_away()
+	var plot := _plot(there + Vector2(0.0, -0.2), 7, 0.62)
+	for i in range(3):
+		world.garden().lay_leaf(_leaf([0.44, 0.36, 0.4][i]), plot, nest)
+	plot.leaves[0].chewed = 0.45
+	_put(yours, plot.leaves[0].place + Vector2(-0.5, -0.2), 1)
+	await _frames(24)
+	var leaf := plot.leaves[0]
+	await _photograph("chewing", nest.id, there + Vector2(0.0, -0.8), 9.0, [Vector3(leaf.place.x, leaf.place.y - 0.3, 0.62)])
+
+
+func _mould() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	var some := _others(1)
+	_away(some)
+	var plot := _plot(there + Vector2(0.0, -0.2), 8)
+	plot.tufts[2].mould = 0.95
+	plot.tufts[3].mould = 0.6
+	plot.tufts[4].mould = 0.3
+	_put(yours, plot.tufts[2].place + Vector2(-0.25, -0.2), 1)
+	_put(some[0], there + Vector2(3.1, -0.2), 1, Ant.Carried.WASTE)
+	some[0].piece = Waste.Piece.new(Waste.Of.MOULD, some[0].position)
+	await _frames(24)
+	await _photograph("mould", nest.id, there + Vector2(0.2, -0.8), 8.6, [Vector3(plot.tufts[3].place.x - 0.15, plot.tufts[3].place.y - 0.25, 0.8)])
+
+
+func _new_garden() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	_away()
+	nest.plots.clear()
+	_put(yours, there + Vector2(0.0, -0.2), 1)
+	await _frames(4)
+	for i in range(2):
+		yours.carried = Ant.Carried.FUNGUS
+		await _frames(4)
+		await _act()
+	_put(yours, there + Vector2(-1.25, -0.2), 1, Ant.Carried.FUNGUS)
+	await _frames(40)
+	await _photograph("new_garden", nest.id, there + Vector2(-0.3, -1.0), 7.4, [Vector3(nest.plots[0].place.x, there.y - 0.2, 0.85)])
+
+
+# The three sizes of leaf-cutters beside each other, in front of their garden.
+func _sizes() -> void:
+	world.colony.larvae.clear()
+	var there := _bed()
+	var some := _others(1)
+	var tiny := _others(1, Ant.Caste.GARDENER)
+	var soldier := _others(1, Ant.Caste.SOLDIER)
+	_away([some[0], tiny[0], soldier[0]])
+	_plot(there + Vector2(-2.3, -0.2), 5)
+	yours.scene_id = nest.id
+	_put(yours, nest.granary)
+	nest.ants.erase(yours)
+	world.possessed_id = some[0].id
+	_put(tiny[0], there + Vector2(-0.75, -0.2), 1)
+	_put(some[0], there + Vector2(0.55, -0.2), 1)
+	_put(soldier[0], there + Vector2(2.25, -0.2), 1)
+	await _frames(24)
+	await _photograph("sizes", nest.id, there + Vector2(0.0, -0.9), 7.8)
+
+
+func _helping() -> void:
+	world.colony.larvae.clear()
+	var there := nest.floor_below(nest.nursery)
+	var soldiers := _others(2, Ant.Caste.SOLDIER)
+	_away(soldiers)
+	nest.queen.place = there + Vector2(40.0, 0.0)
+	_larva(150.0, there + Vector2(-0.9, -0.2))
+	_larva(110.0, there + Vector2(0.25, -0.2))
+	_larva(180.0, there + Vector2(2.6, -0.2))
+	_put(soldiers[0], there + Vector2(-2.2, -0.2), 1, Ant.Carried.MEAT)
+	_put(yours, there + Vector2(1.45, -0.2), 1)
+	_put(soldiers[1], there + Vector2(4.2, -0.2), -1, Ant.Carried.FOOD, Crumb.Kind.NUT)
+	await _frames(12)
+	await _photograph("helping", nest.id, there + Vector2(0.6, -0.9), 7.0)
 
 
 func _store() -> void:
@@ -1256,6 +1428,62 @@ func _flight() -> void:
 	await _until(func() -> bool: return world.swarming().bird != null and world.swarming().bird.position.distance_to(queen.position) < 8.0, 500)
 	view._driver.speed = 0
 	await _photograph("flight", surface.id, (queen.position + world.swarming().bird.position) / 2.0 + Vector2(0.0, -1.2), 3.6, [], true)
+
+
+# A queen alone comes in over land where nobody lives.
+func _arrival() -> void:
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	tuning["sim"]["default_seed"] = 4
+	view._clear()
+	view._start(tuning, {}, Kin.begin_alone(tuning, Choice.without([Choice.Of.RIVALS])))
+	await _frames(6)
+	view._hud.visible = false
+	view._show_tools(false)
+	world = view._driver.world
+	surface = world.surface
+	world.swarming().bird_in = 1e9
+	world.weather().next_in = 1e9
+	var queen := world.find_ant(world.possessed_id)
+	# Over a place with something to see: a plant and food close to each other.
+	var best := surface.size / 2.0
+	var most := 0
+	for plant in surface.plants.all:
+		var there := plant.place.clamp(Vector2(24.0, 16.0), surface.size - Vector2(24.0, 16.0))
+		if surface.trunks.any(func(trunk: Trunk) -> bool: return not trunk.is_clear(there, 24.0)):
+			continue  # Under a tree it is too dark for a picture.
+		var things := surface.plants.all.filter(func(other: Plant) -> bool: return other.place.distance_to(there) < 9.0).size() + surface.sources.filter(func(source: SurfaceSim.FoodSource) -> bool: return source.crumbs > 0 and source.position.distance_to(there) < 9.0).size() * 3
+		if things > most:
+			most = things
+			best = there
+	queen.position = best + Vector2(-2.0, 1.0)
+	queen.bearing = -0.5
+	view._driver.input = TickInput.new(Vector2.from_angle(-0.5))
+	await _frames(20)
+	view._driver.speed = 0
+	view._haze_left = 0.0
+	view._haze.color.a = 0.0
+	await _photograph("arrival", surface.id, queen.position + Vector2(1.0, -1.0), 3.4, [], true)
+
+
+func _bit() -> void:
+	var there := _top_chamber()
+	_away()
+	world.colony.larvae.clear()
+	nest.queen.place = nest.queen.place + Vector2(60.0, 0.0)
+	nest.plots.clear()
+	var middle := (there.x + there.y) / 2.0
+	var queen := world._add_colony_ant(Ant.Caste.WINGED, Vector2(middle - 1.4, there.z - 0.2))
+	queen.is_wingless = true
+	queen.age = 0.0
+	_put(queen, Vector2(middle - 1.4, there.z - 0.2), 1)
+	world.possessed_id = queen.id
+	_put(yours, nest.granary)
+	nest.ants.erase(yours)
+	world.garden().begin_with(nest.floor_below(Vector2(middle + 0.7, there.z - 0.2)), 2, nest)
+	nest.plots[0].tufts[0].fungus = 1.5
+	nest.plots[0].tufts[1].fungus = 0.7
+	await _frames(40)
+	await _photograph("bit", nest.id, Vector2(middle, there.z - 1.0), 7.4, [Vector3(nest.plots[0].place.x, there.z - 0.25, 0.8)])
 
 
 func _founding() -> void:

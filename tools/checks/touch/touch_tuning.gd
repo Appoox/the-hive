@@ -56,12 +56,14 @@ func _pull(slider, by: float, index := 4):
 	_drag(index, from + Vector2(way * 12.0, 0)); await _frames(1)   # past the slack; the handle follows from here
 	_drag(index, from + Vector2(way * 12.0 + by, 0)); await _frames(1)
 	_touch(index, false, from + Vector2(way * 12.0 + by, 0)); await _frames(1)
-func _start():
+func _start(ants := Choice.Ants.BOTH):
 	if _view != null:
 		_view.free()
 	_view = load("res://game/nest_view/nest_view.tscn").instantiate(); _view.begins_at_once = true
 	root.add_child(_view)
 	await _frames(3)
+	if ants != Choice.Ants.BOTH:
+		_view._clear(); _view._start(_file.duplicate(true), JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json")), null, Choice.with(ants)); await _frames(3)
 	_driver = _view._driver
 	_ant = _driver.world.find_ant(_driver.world.possessed_id)
 	_overlay = null
@@ -342,6 +344,12 @@ func _values():
 		users[name] = func(): return float(_driver.rivals().raiding.get(name))
 	for name in Patrol.ABOVE_ZERO + Patrol.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.rivals().patrol.get(name))
+	for name in Garden.ABOVE_ZERO + Garden.ZERO_OR_MORE:
+		if not name.begins_with("starting"): users[name] = func(): return float(_driver.world.garden().get(name))
+	for name in Harvest.ABOVE_ZERO + Harvest.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.world.harvest().get(name))
+	for name in ["gardener_ratio", "soldiers_per_worker_most", "soldiers_help_below"]:
+		users[name] = func(): return float(_driver.world.colony.get(name))
 	for name in Leading.ABOVE_ZERO + Leading.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.world.leading().get(name))
 	for name in ["worms_sooner", "settles_in", "settles_without_seasons"]:
@@ -443,6 +451,22 @@ func _values():
 	_write("{\"movement\": {\"cra")
 	await _start()
 	_ok("a half-written memory is dropped, and the game starts", _overlay._changes().is_empty() and _driver.world._movement.crawl_speed == _crawl and _memory() == {})
+
+	print("--- leaf-cutters have numbers of their own")
+	var own: Dictionary = _file["leafcutters_start"]["harvest"]
+	_write(JSON.stringify({"harvest": {"cutters": {"value": 3.0, "file_value": _file["harvest"]["cutters"]}}}))
+	await _start(Choice.Ants.LEAF_CUTTERS)
+	var cutters = _slider("cutters")
+	_ok("a slider stands for theirs", cutters.value == own["cutters"] and _driver.world.harvest().cutters == own["cutters"] and _overlay._changes().is_empty(), cutters.value)
+	await _tap(_overlay._corner_button); await _open("for leaves"); await _pull(cutters, -90.0)
+	_ok("and changes that", cutters.value < own["cutters"] and _driver.world.harvest().cutters == cutters.value and _overlay._changes() == {"leafcutters_start": {"harvest": {"cutters": cutters.value}}}, _overlay._changes())
+	var theirs: float = cutters.value
+	_ok("what the device remembers for the other ants stays", _memory().get("harvest", {}).get("cutters", {}).get("value") == 3.0 and _memory().get("leafcutters_start/harvest", {}).get("cutters", {}).get("value") == theirs, _memory())
+	await _start()
+	_ok("those have their own back", _slider("cutters").value == 3.0 and _driver.world.harvest().cutters == 3.0, _slider("cutters").value)
+	await _start(Choice.Ants.LEAF_CUTTERS)
+	_ok("and so have the leaf-cutters", _slider("cutters").value == theirs and _driver.world.harvest().cutters == theirs, _slider("cutters").value)
+	DirAccess.remove_absolute(MEMORY); await _start()
 
 	print("--- reset")
 	await _tap(_overlay._corner_button)
