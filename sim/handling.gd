@@ -65,6 +65,11 @@ enum Deed {
 	FILL_HOLE,       # The hole of another colony, with the earth around it for as long as the button is held, or with a load at a tap (Plugging).
 	TAKE_ALONG,      # An ant that has nothing to do: it walks behind yours from now on (Leading). As long as the button is held every other one that yours comes past as well.
 	SEND_HOME,       # Those that walk behind it, if the button is held for a while.
+	LAY_LEAF,        # A piece of a leaf onto the garden (Garden).
+	TAKE_FUNGUS,     # A piece out of a garden.
+	PUT_DOWN_FUNGUS, # Back into one, or in another chamber.
+	FOUND_GARDEN,    # The last piece that it takes for a garden there. The others go on with it.
+	PLANT_FUNGUS,    # For a young queen in her first chamber (Founding).
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -148,6 +153,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		return Deed.FEED_QUEEN if to_queen < to_store else Deed.STORE_FOOD
 	if ant.carried == Ant.Carried.MEAT:
 		return _where_meat_goes(ant, world)
+	if ant.carried == Ant.Carried.FUNGUS:
+		return _where_fungus_goes(ant, world)
 	if ant.carried == Ant.Carried.SPOIL:
 		if is_in_nest and world.clay().can_press(ant, world.nest):
 			return Deed.PRESS_CLAY
@@ -167,7 +174,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 	if ant.carried == Ant.Carried.RESIN:
 		return Deed.STICK_RESIN if is_in_nest and ant.position.distance_to(world.nest.store_near(ant.position).place) <= granary_reach else Deed.PUT_DOWN_RESIN
 	if ant.carried == Ant.Carried.SNIPPET:
-		return Deed.PUT_DOWN_SNIPPET
+		var plot := world.garden().plot_at(ant, world.nest) if is_in_nest else null
+		return Deed.LAY_LEAF if plot != null and plot.is_tended else Deed.PUT_DOWN_SNIPPET
 	if ant.carried == Ant.Carried.APHID:
 		return Deed.PUT_DOWN_APHID
 	if ant.carried == Ant.Carried.APHID_EGGS:
@@ -214,6 +222,8 @@ func deed_for(ant: Ant, world: World) -> Deed:
 		if litter != null and world.seasons().snow < 0.5 and litter.has_some_at(ant.position):
 			return Deed.TAKE_LITTER
 		return Deed.TAKE_NEEDLES if world.roof().has_needles_at(ant.position, world.surface) else _deed_for_row(ant, world)
+	if _fungus_near(ant, world) and world.waste().piece_near(world.nest, ant.position, take_reach * 0.6) == null:
+		return Deed.TAKE_FUNGUS
 	var store := world.nest.store_near(ant.position)
 	var is_at_food := ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)
 	# What nobody needs lies mostly around the heap. Right at the heap it is the food that counts.
@@ -359,6 +369,25 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			ant.is_scouting = false
 		Deed.GIVE_SIP:
 			world.sharing().give_by_hand(ant, world)
+		Deed.LAY_LEAF:
+			world.garden().lay_leaf(ant.snippet, world.garden().plot_at(ant, world.nest), world.nest)
+			ant.carried = Ant.Carried.NOTHING
+			ant.snippet = null
+			world.report(SimEvent.Type.LEAF_LAID, ant.scene_id, NestSim.nose_of(ant), ant.id)
+		Deed.TAKE_FUNGUS:
+			world.garden().take_bit(world.garden().plot_at(ant, world.nest), world.nest)
+			ant.carried = Ant.Carried.FUNGUS
+			world.report(SimEvent.Type.FUNGUS_TAKEN, ant.scene_id, NestSim.nose_of(ant), ant.id)
+		Deed.PUT_DOWN_FUNGUS, Deed.FOUND_GARDEN:
+			ant.carried = Ant.Carried.NOTHING
+			# On a wall or outside it withers at once.
+			if scene == world.nest and (world.garden().plot_at(ant, world.nest) != null or world.garden().laid_here(ant, world.nest) >= 0):
+				world.garden().lay_down(ant, world.nest, _pieces_for_garden(world))
+				if deed == Deed.FOUND_GARDEN:
+					world.report(SimEvent.Type.GARDEN_BEGUN, ant.scene_id, NestSim.nose_of(ant), ant.id)
+			world.report(SimEvent.Type.FUNGUS_LAID, ant.scene_id, scene.nose_place(ant), ant.id)
+		Deed.PLANT_FUNGUS:
+			world.founding.plant(ant, world)
 		Deed.TAKE_SNIPPET:
 			world.cutting().take(ant, world.surface)
 		Deed.PUT_DOWN_SNIPPET:
@@ -471,11 +500,43 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.store_crumb(ant)
 			world.hoarding().lay_yours(store, world)
 		Deed.FEED_QUEEN:
-			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or not world.foods().is_on, ant.load_kind)
+			world.nest.queen.take_crumb(ant.carried == Ant.Carried.MEAT or ant.carried == Ant.Carried.FUNGUS or not world.foods().is_on, ant.load_kind)
 			ant.carried = Ant.Carried.NOTHING
 			if not world.eating().is_on:
 				world.colony.feed_queen()
 			world.report(SimEvent.Type.QUEEN_FED, ant.scene_id, scene.nose_place(ant), ant.id)
+
+
+# What the button does with a piece of fungus: it is as good as meat, and goes back to where it grows, or into another chamber.
+func _where_fungus_goes(ant: Ant, world: World) -> Deed:
+	if ant.scene_id == SceneSim.SceneId.SURFACE:
+		return Deed.PUT_DOWN_FUNGUS
+	var plot := world.garden().plot_at(ant, world.nest)
+	var to_larva := _to_hungry_larva(ant, world)
+	var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
+	var raised := world.rearing().larva_for(ant, world)
+	if raised != null and (raised.pieces > 0 or raised.place.distance_to(ant.position) < to_queen):
+		return Deed.RAISE_QUEEN
+	if to_larva <= take_reach and to_larva < to_queen:
+		return Deed.FEED_LARVAE
+	if to_queen <= granary_reach:
+		return Deed.FEED_QUEEN
+	if plot == null and world.garden().laid_here(ant, world.nest) >= _pieces_for_garden(world) - 1:
+		return Deed.FOUND_GARDEN
+	return Deed.PUT_DOWN_FUNGUS
+
+
+# So many pieces laid down in another chamber are a garden: as many as it takes crumbs for a store (Hoarding).
+static func _pieces_for_garden(world: World) -> int:
+	return maxi(int(world.hoarding().tips_from), 1) if world.hoarding().is_on else 1
+
+
+# Whether there is a piece of it to be had where the ant is.
+func _fungus_near(ant: Ant, world: World) -> bool:
+	if not world.garden().is_on or ant.scene_id != SceneSim.SceneId.NEST:
+		return false
+	var plot := world.garden().plot_at(ant, world.nest)
+	return plot != null and world.garden().spare_in(plot) > 0
 
 
 # The ants of the other colony that are where this one is (Rivals): in their nest everybody who lives there.
@@ -494,6 +555,8 @@ func _deed_abroad(ant: Ant, world: World) -> Deed:
 			return Deed.PUT_DOWN_MEAT
 		Ant.Carried.SPOIL:
 			return Deed.PUT_DOWN_DIRT
+		Ant.Carried.FUNGUS:
+			return Deed.PUT_DOWN_FUNGUS
 		Ant.Carried.NOTHING when ant.caste == Ant.Caste.WORKER:
 			if world.brood().nearest(world.colony, ant.scene_id, ant.position, take_reach) != null:
 				return Deed.TAKE_LARVA
@@ -502,6 +565,8 @@ func _deed_abroad(ant: Ant, world: World) -> Deed:
 			var store := world.nest.store_near(ant.position)
 			if world.nest.loose_crumb_near(ant.position, take_reach) >= 0 or (ant.position.distance_to(store.place) <= granary_reach and world.colony.is_a_crumb(store.food)):
 				return Deed.TAKE_FOOD
+			if _fungus_near(ant, world):
+				return Deed.TAKE_FUNGUS
 			if world.closing().plug_behind(ant, world) != null:
 				return Deed.CLOSE_TUNNEL
 	return Deed.NONE
@@ -607,6 +672,8 @@ func laid_here(deed: Deed, ant: Ant, world: World) -> int:
 	if ant == null or not world.hoarding().is_on:
 		return -1
 	match deed:
+		Deed.PUT_DOWN_FUNGUS, Deed.FOUND_GARDEN:
+			return world.garden().laid_here(ant, world.nest) if ant.scene_id == SceneSim.SceneId.NEST and world.garden().plot_at(ant, world.nest) == null else -1
 		Deed.PUT_DOWN_LARVA, Deed.FOUND_NURSERY:
 			return world.brood().laid_here(ant, world) if ant.scene_id == SceneSim.SceneId.NEST else -1
 		Deed.FOUND_STORE:

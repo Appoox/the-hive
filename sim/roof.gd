@@ -338,6 +338,8 @@ static func _idle_worker_for(entrance: Entrance, nest: NestSim) -> Ant:
 # To bring pieces, one that would not have done anything else: as far as can be from all trails, and so many others are idle besides. Whoever idles where a
 # trail runs by goes out along that in a moment, and what it brings home counts for more than a roof.
 static func _spare_worker_for(entrance: Entrance, nest: NestSim, others: int) -> Ant:
+	if nest.has_urgent_work:
+		return null
 	var found: Ant = null
 	var idle := 0
 	var least := INF

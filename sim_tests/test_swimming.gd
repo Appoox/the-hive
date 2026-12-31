@@ -12,6 +12,7 @@ var terrain: Terrain
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning["colony"].merge({"starting_ants": 12, "starting_soldiers": 1, "starting_food": 900, "starting_larvae": 0}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9

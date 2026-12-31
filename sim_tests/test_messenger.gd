@@ -15,6 +15,7 @@ var ant: Ant
 
 func before_each():
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9
 	tuning["foraging"]["scout_chance"] = 0.0

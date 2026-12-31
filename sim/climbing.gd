@@ -10,8 +10,8 @@ class_name Climbing
 extends RefCounted
 
 # What a worker climbs a plant for: a ripe seed, a stem that somebody has begun to gnaw at (Cutting), a drop of nectar (Nectar), aphids (Aphids), or to
-# set down one of those that it has in its jaws.
-enum Errand { SEED, NOTCH, NECTAR, HERD, SETTLE }
+# set down one of those that it has in its jaws. Or a piece of a leaf (Harvest).
+enum Errand { SEED, NOTCH, NECTAR, HERD, SETTLE, LEAF }
 
 # What WorldState leaves out: what plants look like is worked out again as somebody climbs one.
 const NOT_KEPT: Array[String] = ["_limbs", "_limbs_for"]
@@ -491,7 +491,7 @@ func _send(world: World) -> void:
 	var surface := world.surface
 	if fetchers < 1.0 or surface.is_winter or world.weather().pours() > 0.0:
 		return
-	# Those who look after aphids stay up there for long, and are not counted.
+	# Those who look after aphids stay up there for long, and are not counted. Neither are those who cut leaves.
 	if surface.ants.filter(func(ant: Ant) -> bool: return ant.state == Ant.State.CLIMBING and ant.errand < Errand.HERD).size() >= roundi(fetchers):
 		return
 	for ant in surface.ants:
@@ -499,8 +499,9 @@ func _send(world: World) -> void:
 			continue
 		for plant: Plant in surface.plants.near(ant.position, sees_seeds_from):
 			# If there are ripe seeds as well some go for those and some for the nectar.
-			var is_sweet := world.nectar().has_some(plant) and carries(plant) and world.foods().is_thirsty(ant, world.colony) and (ant.id % 2 == 0 or not is_ripe(plant, world))
-			if (is_sweet or is_ripe(plant, world)) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING and other.errand < Errand.HERD):
+			var is_any_ripe := is_ripe(plant, world) and not world.nest.lives_on_fungus
+			var is_sweet := world.nectar().has_some(plant) and carries(plant) and world.foods().is_thirsty(ant, world.colony) and (ant.id % 2 == 0 or not is_any_ripe)
+			if (is_sweet or is_any_ripe) and not surface.ants.any(func(other: Ant) -> bool: return other.climbs_for == plant.id and other.state == Ant.State.CLIMBING and other.errand < Errand.HERD):
 				ant.state = Ant.State.CLIMBING
 				ant.climbs_for = plant.id
 				ant.errand = Errand.NECTAR if is_sweet else Errand.SEED
@@ -534,6 +535,8 @@ func _walk_there(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 			_choose_drop(ant, limbs_of(plant, world), plant)
 		elif ant.plant_id != NOBODY and ant.errand == Errand.SEED:
 			_choose_seed(ant, limbs_of(plant, world), plant, rng)
+		elif ant.plant_id != NOBODY and ant.errand == Errand.LEAF:
+			world.harvest().choose_leaf(ant, limbs_of(plant, world), plant, world, rng)
 		return
 	ant.wanted_bearing = off.angle()
 	world.movement().walk(ant, 1.0, dt, surface)
@@ -549,6 +552,8 @@ func _is_worth_it(ant: Ant, plant: Plant, world: World) -> bool:
 			return world.nectar().has_some(plant)
 		Errand.HERD, Errand.SETTLE:
 			return world.aphids().is_worth_it(ant, plant, world)
+		Errand.LEAF:
+			return world.harvest().is_worth_it(plant)
 	return is_ripe(plant, world)
 
 
@@ -589,7 +594,12 @@ func _choose_seed(ant: Ant, limbs: Limbs, plant: Plant, rng: Rng) -> void:
 # One tick of a worker on a plant: up to its seed, and down again.
 func _fetch(ant: Ant, limbs: Limbs, plant: Plant, speed: float, dt: float, world: World, rng: Rng) -> void:
 	ant.work_left -= dt
-	if ant.errand >= Errand.HERD:
+	if ant.errand == Errand.LEAF:
+		if world.harvest().goes_on(ant, limbs, plant, speed, dt, world):
+			return
+		ant.errand = Errand.SEED
+		ant.seed_wanted = -1
+	if ant.errand == Errand.HERD or ant.errand == Errand.SETTLE:
 		if world.aphids().goes_on(ant, limbs, plant, speed, dt, world, rng):
 			return
 		ant.errand = Errand.SEED

@@ -74,6 +74,13 @@ enum Type {
 	ANT_TUGGED,     # And that has tugged, to get loose.
 	EARTH_LAID,     # An ant has pressed loose earth against a wall.
 	ANT_CALLED,     # The player has touched an ant, and it comes along.
+	LEAF_LAID,      # A piece of a leaf lies in the garden now.
+	LEAF_CHEWED,    # The player's ant has chewed a little more of one.
+	FUNGUS_TAKEN,   # An ant has taken a piece of the fungus out of a garden.
+	FUNGUS_LAID,    # And laid one down there.
+	GARDEN_BEGUN,   # There is a garden here from now on.
+	MOULD_PULLED,   # The player's ant has loosened some mould.
+	MOULD_GONE,     # It is out.
 }
 
 var type: Type

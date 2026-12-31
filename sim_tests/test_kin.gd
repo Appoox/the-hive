@@ -11,6 +11,7 @@ var world: World
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	# A start of its own: how many the game begins with may change.
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.
@@ -130,7 +131,7 @@ func test_one_of_them_founds_a_nest_a_while_later():
 	assert_eq(kin.worlds.size(), 2)
 	var other := kin.worlds[1]
 	assert_eq(other.living_ants().size(), int(tuning["daughter_start"]["colony"]["starting_ants"]))
-	assert_eq(other.nest.layout.chambers.size(), 1)
+	assert_eq(other.nest.layout.chambers.size(), 2, "one for everybody, and one for a garden")
 	assert_false(other.colony.is_queen_dead)
 	assert_ne(other.world_seed, world.world_seed)
 	assert_almost_eq(other.daytime.hour, world.daytime.hour, 1e-6)

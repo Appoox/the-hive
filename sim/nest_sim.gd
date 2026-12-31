@@ -21,7 +21,7 @@ const NOSE_HEIGHT := 0.25
 const OTHER_WAYS := 4
 # So many ways to single places are kept at most (way_to_place), and one is worked out again
 # at the earliest after this many ticks, when the ground has changed.
-const MOST_ERRANDS := 6
+const MOST_ERRANDS := 8
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
@@ -244,6 +244,16 @@ var _top_cells_opened := 0
 var _errands: Array[Errand] = []
 # Where it is written down what has been dug, for the end. Null if nobody lives here.
 var chronicle: Chronicle
+# The gardens that ants grow here (Garden), and who looks after them. And whether everybody lives on what grows there, as leaf-cutters do.
+var plots: Array[Garden.Plot] = []
+var garden: Garden
+var lives_on_fungus := false
+# Whether there are any tiny ones, who look after the garden and the brood (Colony.count).
+var has_gardeners := false
+# How likely an idle worker is to go out for leaves by herself after a rest (Harvest).
+var calls_for_leaves := 0.0
+# And whether nobody has time for roofs and small stones because of that.
+var has_urgent_work := false
 # Where aphids' eggs lie that ants have brought in (Aphids).
 var egg_heaps: Array[Aphids.Heap] = []
 
@@ -280,6 +290,13 @@ func way_to_store(movement: Movement) -> DistanceField:
 # Notes down in which stores there is a crumb, on every tick, and works out the way there again when
 # that has changed, though not more often than once in so many ticks.
 func look_for_food(movement: Movement) -> void:
+	if lives_on_fungus:
+		has_meat = garden.to_spare > 0
+		crumbs_to_spare = garden.to_spare - (1 if is_queen_hungry else 0)
+		is_out_of_food = crumbs_to_spare <= 0
+		var plot := garden.plot_with_fungus(self, granary)
+		way_to_food = way_to_place(plot.place, movement) if plot != null else way_in
+		return
 	var there: Array = [way_in]
 	crumbs_to_spare = -1 if is_queen_hungry else 0
 	for i in range(stores.size()):
@@ -287,7 +304,7 @@ func look_for_food(movement: Movement) -> void:
 		if stores[i].food >= crumb_size:
 			there.append(i)
 	is_out_of_food = there.size() == 1
-	has_meat = has_sprout or larders.any(func(larder: Store) -> bool: return larder.food >= crumb_size)
+	has_meat = has_sprout or (garden != null and garden.to_spare > 0) or larders.any(func(larder: Store) -> bool: return larder.food >= crumb_size)
 	_food_way_age += 1
 	if is_out_of_food or there.size() == stores.size() + 1:
 		way_to_food = way_in

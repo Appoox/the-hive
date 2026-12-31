@@ -13,6 +13,7 @@ var ant: Ant
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning["colony"].merge({"starting_ants": 9, "starting_soldiers": 1, "starting_food": 900}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9

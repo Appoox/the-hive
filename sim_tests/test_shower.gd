@@ -11,6 +11,7 @@ var surface: SurfaceSim
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning["colony"].merge({"starting_ants": 12, "starting_soldiers": 1, "starting_food": 900}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["thieves"]["first_arrival"] = 1e9
@@ -161,6 +162,7 @@ func test_the_players_ant_gets_wet_and_slower_and_dries_in_the_nest():
 
 func test_leaves_keep_the_rain_off():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning["weather"].merge({"first_rain": 1e9, "rain_lasts": 60.0, "clouds_before": 5.0}, true)
 	tuning["worm"]["first_arrival"] = 1e9
 	tuning["day"]["starts_at"] = 0.3

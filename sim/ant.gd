@@ -10,11 +10,11 @@ extends RefCounted
 
 # What it has in its jaws: one thing at a time (DESIGN.md §6.4). Larvae come with
 # the workers that carry them.
-enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS, NEEDLES }
+enum Carried { NOTHING, FOOD, SPOIL, LARVA, MEAT, LEAF, STICK, ANT, WASTE, PEBBLE, RESIN, SNIPPET, APHID, APHID_EGGS, NEEDLES, FUNGUS }
 # DESIGN.md §7.2. The queen is no ant here: she stays where she is and lays.
 # WINGED is a young queen before she has flown off (Swarming), and until she has a nest of her own (Founding). A MALE has come from
-# another nest to mate with her, and is none of this colony.
-enum Caste { WORKER, SOLDIER, WINGED, MALE }
+# another nest to mate with her, and is none of this colony. A GARDENER is one of the tiny ones that leaf-cutters have: she stays in the nest, and looks after the garden (Garden) and the brood.
+enum Caste { WORKER, SOLDIER, WINGED, MALE, GARDENER }
 # What it is doing (DESIGN.md §7.3). An ant in one of the last seventeen does not go about its
 # own business: Brood, Defence, Messenger, Nursing, Swarming, Eating, Foods, Wintering, Waste, Paving, Resin, Climbing, Sharing, Aphids and Roof say what
 # it does.
@@ -48,10 +48,13 @@ enum State {
 	WALLING,  # Bringing earth to where something is being built or filled up (Walling).
 	FOLLOWING,  # Walking behind another ant, with others (Leading).
 	ERRAND,  # On her way to the other colony on this land to count, to fill its hole or to lead others there (Raiding). Or on a round, to keep an eye on them (Patrol).
+	GARDENING,  # Working in the garden, or bringing something there (Garden). What it does is `garden_job`.
 }
 
 # What `meal_kind` is when it eats meat.
 const MEAT_MEAL := -1
+# And when that is fungus from the garden.
+const FUNGUS_MEAL := -2
 
 var id: int
 var caste := Caste.WORKER
@@ -283,6 +286,14 @@ var shift := Aphids.Shift.DRINKS
 var roof_job := Roof.Job.BRINGS
 var roof_of := Roof.Of.NOTHING
 var fetches_at := Vector2.ZERO
+# What it does in a garden, in which one, and at which tuft or leaf of it, or null (Garden).
+var garden_job := Garden.Job.LICKS
+var plot: Garden.Plot
+var tuft: Garden.Tuft
+var leaf: Garden.Leaf
+# For how much longer the player's ant stands still because the thumb rubs over a leaf there, and does not dig because it has just pulled out mould, in seconds.
+var chews_for := 0.0
+var weeds_for := 0.0
 var pushes_for := 0.0
 var pushes_at := Vector2.ZERO
 # How many of their eggs it carries, whether the meat in its jaws is a whole aphid, whether that is a black one, and for how long more it wipes its mouth because it has bitten a
@@ -416,12 +427,12 @@ func forages() -> bool:
 
 
 func nurses() -> bool:
-	return caste == Caste.WORKER or helps_out
+	return caste == Caste.WORKER or caste == Caste.GARDENER or helps_out
 
 
 # Whether it has something in its jaws that somebody can eat.
 func has_food() -> bool:
-	return carried == Carried.FOOD or carried == Carried.MEAT
+	return carried == Carried.FOOD or carried == Carried.MEAT or carried == Carried.FUNGUS
 
 
 # How much of its life is over, from 0 to 1.

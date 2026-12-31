@@ -24,6 +24,9 @@ enum Of {
 	RIVALS,
 }
 
+# Which ants one has (DESIGN.md §15.12): harvesters, who live on seeds, insects and sweet drops, leaf-cutters, who grow a fungus on leaves and live on that, or some who do both.
+enum Ants { BOTH, HARVESTERS, LEAF_CUTTERS }
+
 # The sections that are missing without it.
 const SECTIONS := {
 	Of.THIEVES: ["thieves"],
@@ -44,8 +47,12 @@ const VALUES := {
 # What cannot be there without something else. Aphids live on plants.
 const NEEDS := {Of.APHIDS: Of.PLANTS}
 
+# The section with the values that are different for leaf-cutters.
+const LEAF_CUTTERS_START := "leafcutters_start"
+
 # What has been left out, as numbers from the list above.
 var left_out: Array[int] = []
+var ants := Ants.BOTH
 
 
 # A game without these.
@@ -55,16 +62,42 @@ static func without(these: Array) -> Choice:
 	return choice
 
 
-# Whether this is in the game.
+# A game with these ants.
+static func with(these: Ants) -> Choice:
+	var choice := Choice.new()
+	choice.ants = these
+	return choice
+
+
+# The same, but with ants that live on seeds and insects as well as on a garden: what others on this land begin from (Rivals).
+func for_others() -> Choice:
+	return Choice.without(left_out)
+
+
+# Whether they grow a garden. Without plants there would be nothing to grow it on.
+func has_garden() -> bool:
+	return ants != Ants.HARVESTERS and has(Of.PLANTS)
+
+
+# Whether this is in the game. Leaf-cutters cannot do without plants.
 func has(of: Of) -> bool:
+	if of == Of.PLANTS and ants == Ants.LEAF_CUTTERS:
+		return true
 	return not of in left_out and (not NEEDS.has(of) or has(NEEDS[of]))
 
 
 # The numbers of this game: the whole parsed tuning.json, without what has been left out. What was passed in stays as it is.
 func applied_to(tuning: Dictionary) -> Dictionary:
-	if left_out.is_empty():
+	if left_out.is_empty() and ants == Ants.BOTH:
 		return tuning
 	var own := tuning.duplicate()
+	if not has_garden():
+		own.erase("garden")
+		own.erase("harvest")
+	elif ants == Ants.LEAF_CUTTERS:
+		for section: String in tuning.get(LEAF_CUTTERS_START, {}):
+			if tuning[LEAF_CUTTERS_START][section] is Dictionary and own.has(section):
+				own[section] = (own[section] as Dictionary).merged(tuning[LEAF_CUTTERS_START][section], true)
 	for of: int in Of.values():
 		if has(of as Of):
 			continue

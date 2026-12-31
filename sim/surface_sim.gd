@@ -128,6 +128,10 @@ var insects: Array[Insect]:
 # Foods says so. What they have no use for does not draw them.
 var is_meat_wanted := true
 var thirsty_below := 0.0
+# Where leaves have been cut lately and there are more to be had for the garden: ants smell that (Harvest).
+var cut_leaves := PackedVector2Array()
+# Whether nothing else draws them than what is sweet: leaf-cutters have no use for seeds, meat or the dead (Garden).
+var wants_only_sweet := false
 # Whether the food that grows here is of different kinds (Crumb). Foods sees to that.
 var has_kinds: bool:
 	get: return land.has_kinds
@@ -442,10 +446,10 @@ func food_smelled(place: Vector2) -> FoodSource:
 # Where the food lies that smells strongest at a place: a source, or something that has died.
 # Vector2.INF if there is nothing to smell. With an ant it is only what that one has any use for.
 func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
-	var source := food_smelled(place)
+	var source := food_smelled(place) if ant == null or not wants_only_sweet else null
 	var found := source.position if source != null else Vector2.INF
 	var strongest := smell_of(source, place) if source != null else 0.0
-	for body in remains:
+	for body in remains if ant == null or not wants_only_sweet else []:
 		if body.crumbs > 0 and food_smell_at(body.position, place) > strongest:
 			strongest = food_smell_at(body.position, place)
 			found = body.position
@@ -459,11 +463,15 @@ func smelliest_near(place: Vector2, ant: Ant = null) -> Vector2:
 		if plant != null and food_smell_at(plant.place, place) > strongest:
 			strongest = food_smell_at(plant.place, place)
 			found = plant.place
+	for leaves in cut_leaves if ant != null else PackedVector2Array():
+		if food_smell_at(leaves, place) > strongest:
+			strongest = food_smell_at(leaves, place)
+			found = leaves
 	for insect in insects if ant == null or is_meat_wanted else []:
 		if insect.pieces > 0 and insect_smell_at(insect, place) > strongest:
 			strongest = insect_smell_at(insect, place)
 			found = insect.position
-	if plants != null:
+	if plants != null and (ant == null or not wants_only_sweet):
 		# So do the seeds that have fallen from them.
 		for i in range(loose_crumbs.size()):
 			if not is_left_alone(i) and food_smell_at(loose_crumbs[i], place) > strongest:

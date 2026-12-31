@@ -108,7 +108,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 # Finds an idle worker for the next bare place. Returns whether there was one, and something for it to do.
 func _send(world: World) -> bool:
 	var nest := world.nest
-	if nest.is_winter or nest.is_alarmed or world.raids().is_about() or nest.outings < 0.5 or world.surface.pebbles.is_empty():
+	if nest.is_winter or nest.is_alarmed or nest.has_urgent_work or world.raids().is_about() or nest.outings < 0.5 or world.surface.pebbles.is_empty():
 		return false
 	for entrance in world.surface.entrances:
 		if entrance.is_fallen_in or bare_place(entrance, world.surface) == Vector2.INF or _nearest_pebble(entrance.place, world.surface) == Vector2.INF:

@@ -34,6 +34,8 @@ const WAYS_OUT_REACH := 2.0
 # A way leads back home if it is no further off straight home than this: the cosine of 60
 # degrees.
 const HOMEWARD_COS := 0.5
+# What an ant brings home from where there is more of it. A piece of a leaf is for the garden (Harvest).
+const LAYS_TRAIL_WITH: Array[Ant.Carried] = [Ant.Carried.FOOD, Ant.Carried.MEAT, Ant.Carried.RESIN, Ant.Carried.SNIPPET]
 # How far below the top of an entrance an ant that goes by the trail judges how strong
 # that is there, in tiles. All that come in with food pass there.
 const TRAIL_DEPTH := 1.0
@@ -87,6 +89,10 @@ var idle_speed_share: float
 # as much scent an ant lays that comes from an insect: it takes several to bring that home.
 var has_meat := false
 var calls_for_help := 1.0
+# Whether seeds, insects and what has died are of any use to them. To leaf-cutters they are not (Garden).
+var takes_food := true
+# Whether they bring home pieces of leaves for a garden (Harvest).
+var cuts_leaves := false
 # Nobody adds anything to a trail that is as strong as this.
 var trail_full := 1.0
 
@@ -184,7 +190,7 @@ func _huddles(ant: Ant, nest: NestSim, movement: Movement, dt: float) -> bool:
 # An idle worker that comes across a crumb that somebody has put down takes it to the store.
 # Returns whether it does.
 func _takes_loose_crumb(ant: Ant, scene: SceneSim) -> bool:
-	if not ant.forages() or ant.carried != Ant.Carried.NOTHING:
+	if not takes_food or not ant.forages() or ant.carried != Ant.Carried.NOTHING:
 		return false
 	var crumb := -1
 	if not scene.loose_crumbs.is_empty():
@@ -220,7 +226,7 @@ func takes_from_remains(ant: Ant, scene: SceneSim) -> bool:
 # Whether an idle worker goes to bring in what has died in the nest. If it cannot get there it
 # does not.
 func _goes_to_remains(ant: Ant, nest: NestSim) -> bool:
-	if nest.remains.is_empty() or nest.way_to_remains == null or not ant.forages() or not ant.is_on_surface() \
+	if not takes_food or nest.remains.is_empty() or nest.way_to_remains == null or not ant.forages() or not ant.is_on_surface() \
 			or nest.way_to_remains.distance_from(ant.square, ant.segment_index) == INF:
 		return false
 	ant.state = Ant.State.CLEARING
@@ -265,7 +271,7 @@ func _chance_to_scout(ant: Ant, nest: NestSim) -> float:
 	if not ant.forages() or nest.is_winter:
 		return 0.0
 	var need := ant.hunger() if nest.hungry_from <= 0.0 or nest.crumbs_to_spare <= 0 else 0.0
-	return need + (scout_chance * nest.outings if ant.discouraged_left <= 0.0 else 0.0)
+	return need + (maxf(scout_chance, nest.calls_for_leaves) * nest.outings if ant.discouraged_left <= 0.0 else 0.0)
 
 
 # Whether what a worker smells where it is makes it go out and follow the trail. The
@@ -407,7 +413,7 @@ func _scent_toward(ant: Ant, surface: SurfaceSim, turn: float) -> float:
 # is on its way home, and its search is over: next time it goes by the trail it lays.
 # The player's ant only does so at the touch of a button (Handling).
 func pick_up(ant: Ant, surface: SurfaceSim) -> void:
-	if ant.carried != Ant.Carried.NOTHING or ant.is_steered or ant.state != Ant.State.FORAGING:
+	if ant.carried != Ant.Carried.NOTHING or ant.is_steered or ant.state != Ant.State.FORAGING or not takes_food:
 		return
 	if _takes_loose_crumb(ant, surface):
 		ant.is_scouting = false
@@ -428,7 +434,8 @@ func lay_trail(ant: Ant, scene: SceneSim, nose: Vector2, walked: float) -> void:
 	var strays := ant.is_steered and ant.carried == Ant.Carried.NOTHING and scene is SurfaceSim \
 		and ant.move_intent.dot((scene as SurfaceSim).nearest_entrance(ant.position).place - ant.position) <= 0.0
 	# Nor does a crumb that only goes from one store to another say that there is any food outside.
-	if (ant.has_food() or ant.has_drunk or ant.carried == Ant.Carried.RESIN) and not strays and not ant.moves_store:
+	# Fungus only goes from one place to another in the nest, or comes from strangers.
+	if ((ant.carried in LAYS_TRAIL_WITH and (cuts_leaves or ant.carried != Ant.Carried.SNIPPET)) or ant.has_drunk) and not strays and not ant.moves_store:
 		var strength := player_trail_strength if ant.is_steered else ai_trail_strength
 		if ant.carried == Ant.Carried.MEAT and not ant.is_steered:
 			strength *= calls_for_help
@@ -455,7 +462,7 @@ func take_over(ant: Ant) -> void:
 		ant.work_left = Climbing.PATIENCE
 	elif ant.insect_id >= 0:
 		ant.state = Ant.State.PULLING
-	elif ant.has_food() or (ant.has_drunk and ant.scene_id == SceneSim.SceneId.SURFACE):
+	elif ant.has_food() or ant.carried == Ant.Carried.SNIPPET or (ant.has_drunk and ant.scene_id == SceneSim.SceneId.SURFACE):
 		ant.state = Ant.State.RETURNING
 	elif ant.carried == Ant.Carried.LARVA:
 		ant.state = Ant.State.CARRYING_BROOD

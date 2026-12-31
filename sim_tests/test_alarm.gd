@@ -12,6 +12,7 @@ var ant: Ant
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	# A start of its own: how many the game begins with may change.
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.
@@ -151,6 +152,7 @@ func test_the_player_makes_an_uproar_alone_and_a_single_worker_does_not():
 func test_ants_that_smell_alarm_pass_it_on_and_so_it_gets_through_the_whole_nest():
 	for file_tuning: Dictionary in [JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))]:
 		file_tuning["worm"]["first_arrival"] = 1e9
+		file_tuning.erase("garden")
 		file_tuning["foraging"]["scout_chance"] = 0.0
 		file_tuning["colony"]["starting_ants"] = 12
 		tuning = file_tuning
@@ -168,6 +170,7 @@ func test_ants_that_smell_alarm_pass_it_on_and_so_it_gets_through_the_whole_nest
 
 func test_alarm_dies_down_however_many_ants_there_are():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	# A start of its own: how many the game begins with may change.
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.

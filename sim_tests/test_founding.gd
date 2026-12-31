@@ -22,7 +22,7 @@ func before_each():
 	tuning["flight"].merge({"bird_every": 0.0, "flies_at": 11.0}, true)
 	tuning["founding"].merge({"hunters": 0, "hunters_after": 1.0, "stranger_pace": 0.6, "hunters_bite": 0.12, "breaks_in": 2.0, "rich_softer": 0.0, "queen_body": 24, "first_eggs_take": 10.0,
 		"first_meals": 3, "meal_keeps": 10.0, "goes_without": 15.0, "first_pupae_take": 10.0, "settled_width": 10.5, "settled_food": 12.0, "settled_meat": 14.0,
-		"settled_brood": 4}, true)
+		"settled_brood": 4, "settled_garden": 0.0, "settled_tufts": 0}, true)
 	_build()
 
 

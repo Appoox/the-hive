@@ -10,8 +10,8 @@ extends RefCounted
 # The keys this class reads from the "founding" section of data/tuning.json: those that must be above 0, those that may be 0 too, and those that are whole
 # numbers.
 const ABOVE_ZERO: Array[String] = ["breaks_in", "stranger_pace", "queen_body", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take"]
-const ZERO_OR_MORE: Array[String] = ["rich_softer", "hunters", "hunters_after", "hunters_bite", "settled_width", "settled_food", "settled_meat", "settled_brood"]
-const WHOLE: Array[String] = ["hunters", "queen_body", "first_meals", "settled_brood"]
+const ZERO_OR_MORE: Array[String] = ["rich_softer", "hunters", "hunters_after", "hunters_bite", "settled_width", "settled_food", "settled_meat", "settled_brood", "settled_garden", "settled_tufts"]
+const WHOLE: Array[String] = ["hunters", "queen_body", "first_meals", "settled_brood", "settled_tufts"]
 # STRANGERS come from so far away, in tiles, between these. They see her from so far, and go to where they saw her last when they do not. They bite when they
 # are so close. When she is below the ground they stand about for so many seconds and go away.
 const HUNTERS_FROM := Vector2(14.0, 18.0)
@@ -22,6 +22,8 @@ const IS_FAR_AWAY := 26.0
 # Her nest needs so much room around it: from stones, twigs, trees and puddles, and from the edge of the land, in tiles.
 const FROM_THINGS := 1.7
 const FROM_EDGE := Vector2(9.0, 6.0)
+# And from the holes of a colony that lives on this land already: near them she would not live for long.
+const FROM_OTHERS := 28.0
 # If she goes on with the button so close to where the ground is loose already it is the same hole, in tiles.
 const SAME_HOLE := 1.0
 # The hole that she breaks open: how deep it is at first, half its width, and in what steps it is dug, in tiles.
@@ -67,6 +69,12 @@ var settled_width := 0.0
 var settled_food := 0.0
 var settled_meat := 0.0
 var settled_brood := 0
+
+# So much wider is the chamber if there is a garden in it as well, in tiles, and so many tufts there are then.
+var settled_garden := 0.0
+var settled_tufts := 0
+# Whether she still has the bit of fungus that she has brought along in her mouth, as young queens of leaf-cutters do (Garden).
+var has_bit := false
 
 # The young queen: her id, how much she still has to give, in meals, and how much more she can take from the strangers, from 1 to 0.
 var queen_id := -1
@@ -138,6 +146,8 @@ func deed_for(queen: Ant, world: World) -> Handling.Deed:
 		return Handling.Deed.BREAK_GROUND if queen.is_wingless else Handling.Deed.SHED_WINGS
 	if not is_shut_in(queen, world):
 		return Handling.Deed.CLOSE_TUNNEL if plug_above(queen, world) != null else Handling.Deed.NONE
+	if has_bit:
+		return Handling.Deed.PLANT_FUNGUS if floor_length(queen, world) >= FLOOR_TO_LAY and not queen.is_on_its_way() else Handling.Deed.NONE
 	if hungry_larva_near(queen, world) != null:
 		return Handling.Deed.FEED_LARVAE if body_left >= 1.0 else Handling.Deed.NONE
 	return Handling.Deed.LAY_EGG if can_lay(queen, world) else Handling.Deed.NONE
@@ -149,6 +159,8 @@ static func has_room_for_nest(place: Vector2, surface: SurfaceSim) -> bool:
 		return false
 	var obstacle := surface.obstacle_near(place)
 	if obstacle != null and obstacle.distance_to(place) < FROM_THINGS:
+		return false
+	if surface.others_entrances.any(func(hole: Entrance) -> bool: return not hole.is_fallen_in and hole.place.distance_to(place) < FROM_OTHERS):
 		return false
 	return not surface.trunks.any(func(trunk: Trunk) -> bool: return not trunk.is_clear(place, FROM_THINGS)) \
 		and not surface.puddles.any(func(puddle: Vector3) -> bool: return Vector2(puddle.x, puddle.y).distance_to(place) < surface.puddle_reach(puddle.z) + FROM_THINGS)
@@ -315,6 +327,13 @@ func _place_for_egg(queen: Ant, world: World) -> Vector2:
 		if not world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.place.distance_to(place) < EGGS_APART * 0.9):
 			return place
 	return Vector2.INF
+
+
+# She plants her bit of fungus on the floor. It will be the garden of her colony.
+func plant(queen: Ant, world: World) -> void:
+	has_bit = false
+	world.garden().begin_with(world.nest.floor_below(queen.position - Vector2(0.0, 0.3)), 1, world.nest)
+	world.report(SimEvent.Type.GARDEN_BEGUN, world.nest.id, world.nest.plots[-1].place, queen.id)
 
 
 func lay_egg(queen: Ant, world: World) -> void:

@@ -13,6 +13,7 @@ var litter: Litter
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	tuning.erase("trees")  # Leaves come from nowhere then, as many here as there (test_trees).
 	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 1, "starting_food": 600}, true)
 	tuning["worm"]["first_arrival"] = 1e9

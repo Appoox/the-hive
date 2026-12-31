@@ -18,7 +18,7 @@ func update(guests: World, host: World, which: int, brawl: Brawl) -> void:
 			_let_in(ant, guests, host)
 	for ant in host.leaving:
 		if ant.is_abroad and ant.health > 0.0:
-			taken[which] += 1 if ant.carried in [Ant.Carried.LARVA, Ant.Carried.FOOD, Ant.Carried.MEAT] else 0
+			taken[which] += 1 if ant.carried in [Ant.Carried.LARVA, Ant.Carried.FOOD, Ant.Carried.MEAT, Ant.Carried.FUNGUS] else 0
 			_let_out(ant, guests, host)
 	host.leaving.clear()
 	for ant: Ant in host.nest.visitors.duplicate():
@@ -82,7 +82,7 @@ func _bury(ant: Ant, guests: World, host: World) -> void:
 		host.possessed_id = -1
 	var colony := host.colony
 	if colony.crumbs_per_dead_ant > 0 and not ant.was_eaten:
-		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id, host.nest.floor_below(ant.position + ant.normal * 0.2), colony.crumbs_per_dead_ant, colony.remains_last)
+		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER or ant.caste == Ant.Caste.GARDENER else Remains.Of.SOLDIER, ant.id, host.nest.floor_below(ant.position + ant.normal * 0.2), colony.crumbs_per_dead_ant, colony.remains_last)
 		body.bearing = ant.bearing
 		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1
 		host.nest.remains.append(body)

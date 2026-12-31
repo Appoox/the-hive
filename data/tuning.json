@@ -83,7 +83,7 @@
   },
 
   "colony": {
-    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. soldier_ratio_default of the new ants become soldiers while all is quiet, and up to soldier_ratio_most when there has been a lot of alarm: half of what lies between is reached at alert_alarm, which is forgotten over about alert_time seconds. But the more soldiers there are already the fewer larvae become one: with half as many for each worker as soldiers_per_worker_most says that begins, and with that many none does any more; 0 is no limit. When there are fewer than soldiers_help_below workers for each soldier, soldiers go out for food too and look after the brood. The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
+    "_comment": "Calibrated so a colony grows from 8 to roughly 80 over 40-60 minutes of good foraging, and dies in 20-30 minutes when played badly. With somebody who scouts and digs for it, it does; left alone it has little more than half as many. food_upkeep is per ant per second and is the single most sensitive number here. An ant with no food at all lives for somewhere from ant_starve_time_min to ant_starve_time_max seconds, each ant its own: with everyone alike a shortage kills all at once, and the wider apart they are the more gently the colony shrinks. soldier_ratio_default of the new ants become soldiers while all is quiet, and up to soldier_ratio_most when there has been a lot of alarm: half of what lies between is reached at alert_alarm, which is forgotten over about alert_time seconds. But the more soldiers there are already the fewer larvae become one: with half as many for each worker as soldiers_per_worker_most says that begins, and with that many none does any more; 0 is no limit. When there are fewer than soldiers_help_below workers for each soldier, soldiers go out for food too and look after the brood. Of all others gardener_ratio are tiny ones who stay in the garden: only leaf-cutters have those (see leafcutters_start). The queen lays by the food that comes in beyond what the ants eat, averaged over about the last intake_time seconds, and at most one larva every egg_interval seconds. She counts on only intake_trusted of what comes in, because it comes in bursts; the rest is what the store fills up with. So egg_interval sets how fast a colony grows, and how much food grows back outside sets how large.",
     "starting_ants": 10,
     "starting_soldiers": 4,
     "starting_larvae": 3,
@@ -101,6 +101,7 @@
     "soldier_ratio_most": 0.5,
     "soldiers_per_worker_most": 0.5,
     "soldiers_help_below": 1.0,
+    "gardener_ratio": 0.0,
     "alert_alarm": 200.0,
     "alert_time": 600.0,
     "food_per_crumb": 10,
@@ -288,6 +289,39 @@
     "rots_in": 1500.0,
     "meat_is_short": 5
   },
+  "garden": {
+    "_comment": "The garden (DESIGN.md §8.10): a fungus that ants grow in the nest on leaves. A colony begins with starting_tufts tufts beside the brood, with starting_pulp pieces of leaf as pulp under each. A tuft holds tuft_holds pieces of fungus, and the last `keeps` of each are never taken, so that it grows again. One piece is as good for a larva or the queen as a piece of meat. A piece of leaf becomes bits_per_leaf pieces, and on a full tuft one takes bit_grows_in seconds. There is room for pulp_most pieces of leaf under each. An ant chews a leaf to pulp in chew_time seconds, and your thumb with chew_rubs rubs over it. Where there are no tiny gardeners `tenders` workers at a time look after it. MOULD begins every mould_every seconds, on average, in a garden of ten tufts that nobody looks after, and four times as seldom in one that has just been licked clean, which lasts care_lasts seconds. In mould_grows_in seconds it is all over a tuft, from half of that on it gets to the next in about mould_spreads_in, and it eats a piece in mould_eats_in seconds. A worker pulls it out in weed_time seconds and your thumb with weed_strokes strokes, and as much of the tuft goes with it as it was mouldy. Without this section there is no garden.",
+    "starting_tufts": 5,
+    "starting_pulp": 0.0,
+    "tuft_holds": 2.0,
+    "keeps": 0.4,
+    "bits_per_leaf": 2.0,
+    "bit_grows_in": 50.0,
+    "pulp_most": 1.5,
+    "chew_time": 10.0,
+    "chew_rubs": 12.0,
+    "tenders": 2,
+    "care_lasts": 60.0,
+    "mould_every": 150.0,
+    "mould_grows_in": 45.0,
+    "mould_spreads_in": 30.0,
+    "mould_eats_in": 60.0,
+    "weed_time": 6.0,
+    "weed_strokes": 4.0
+  },
+
+  "harvest": {
+    "_comment": "Workers that cut leaves for the garden (DESIGN.md §8.11), up to `cutters` at a time and per_plant of them on one plant. They see one from sees_from tiles. After each rest an idle worker goes out for leaves by herself with the chance goes_out, if the garden is quite empty, and less likely the fuller it is. One who follows a trail goes up a plant that somebody has cut a piece off lately, and with the chance `begins` in a second one who looks for food begins at any other that she comes by. She cuts out a half-moon in cuts_in seconds and fills her crop to the share `sap` meanwhile. A plant with less than leaves_be of the strength in its root is left alone. Without this section nobody but you cuts leaves.",
+    "cutters": 6,
+    "per_plant": 3,
+    "sees_from": 3.0,
+    "goes_out": 0.0,
+    "begins": 0.03,
+    "cuts_in": 9.0,
+    "sap": 0.4,
+    "leaves_be": 0.45
+  },
+
   "paving": {
     "_comment": "Small stones that ants lay on their hills (DESIGN.md §4.9). At the beginning about `pebbles` of them lie about on the surface, and every rain washes washed_free more of them free. Every goes_every seconds a worker goes out and lays a few, fetched from no further than fetches_from tiles from the entrance, until all of the hill is covered. The stones hold this much of what rain would take off a hill: holds, as a share. Fresh earth that lies on them buried_by tiles thick buries them, until rain washes it off. Without this section nobody lays any.",
     "pebbles": 90,
@@ -387,9 +421,10 @@
     "leaves_far": 0.6
   },
   "plants": {
-    "_comment": "Plants on the surface (DESIGN.md §10.8). `wild` of them that carry something to eat stand there at the beginning, far from the nest, and wild_flowers that do not. Those send out seeds with the wind, and young_ones of each take root in spring. With many of them in bloom insects come up to draws_insects more often, as a share. On the seed of a violet there is violet_fills times as much food as in a crumb. In spring and in summer a seed, a nut or a berry that has lain outside for roots_in seconds takes root, and one that the player has put down is left alone for so long. With all the light there is a plant is as large as it gets after grows_in seconds, and the widest are then `widest` tiles wide. In autumn it drops its seeds: `carries` on average if it is large and stands in poor ground, by the share seeds_differ more or fewer, and rich_ground times as many on the richest. Some ground is rich by nature, and each piece of waste that is dropped makes it `enriches` richer around there. Of the seeds that lie under the snow the share survives_winter comes up in spring. Where plants stand close together they take each other's light. With less than the share dies_below for withers_in seconds a plant dies. An ant loses its seed on the way home with the chance loses.",
+    "_comment": "Plants on the surface (DESIGN.md §10.8). `wild` of them that carry something to eat stand there at the beginning, far from the nest, and wild_flowers that do not. For leaf-cutters close_by more stand near the nest. Those send out seeds with the wind, and young_ones of each take root in spring. With many of them in bloom insects come up to draws_insects more often, as a share. On the seed of a violet there is violet_fills times as much food as in a crumb. In spring and in summer a seed, a nut or a berry that has lain outside for roots_in seconds takes root, and one that the player has put down is left alone for so long. With all the light there is a plant is as large as it gets after grows_in seconds, and the widest are then `widest` tiles wide. In autumn it drops its seeds: `carries` on average if it is large and stands in poor ground, by the share seeds_differ more or fewer, and rich_ground times as many on the richest. Some ground is rich by nature, and each piece of waste that is dropped makes it `enriches` richer around there. Of the seeds that lie under the snow the share survives_winter comes up in spring. Where plants stand close together they take each other's light. With less than the share dies_below for withers_in seconds a plant dies. An ant loses its seed on the way home with the chance loses.",
     "wild": 7,
     "wild_flowers": 30,
+    "close_by": 0,
     "young_ones": 0.5,
     "draws_insects": 0.5,
     "violet_fills": 0.5,
@@ -493,7 +528,7 @@
     "bird_catches": 0.8
   },
   "founding": {
-    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). On the ground workers of other colonies hunt her: there are `hunters` of them, they come hunters_after seconds after she has landed, run at stranger_pace times the speed of an ant, and each takes hunters_bite of all that she can take in a second. She breaks the ground open in breaks_in seconds, by up to rich_softer as a share sooner where it is rich and dark, and sooner when it is wet. Her body is worth queen_body meals. An egg costs one of them and hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there it is as if some days had gone by: all pupae have hatched, the chamber is settled_width tiles wide, and settled_food crumbs, settled_meat pieces of meat and settled_brood larvae lie in it.",
+    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). On the ground workers of other colonies hunt her: there are `hunters` of them, they come hunters_after seconds after she has landed, run at stranger_pace times the speed of an ant, and each takes hunters_bite of all that she can take in a second. She breaks the ground open in breaks_in seconds, by up to rich_softer as a share sooner where it is rich and dark, and sooner when it is wet. Her body is worth queen_body meals. An egg costs one of them and hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there it is as if some days had gone by: all pupae have hatched, the chamber is settled_width tiles wide, and settled_food crumbs, settled_meat pieces of meat and settled_brood larvae lie in it. If they grow a garden (see garden) it is settled_garden tiles wider, and there are settled_tufts tufts at one end of it.",
     "hunters": 4,
     "hunters_after": 2.0,
     "stranger_pace": 0.7,
@@ -509,7 +544,9 @@
     "settled_width": 10.5,
     "settled_food": 15.0,
     "settled_meat": 18.0,
-    "settled_brood": 6
+    "settled_brood": 6,
+    "settled_garden": 3.5,
+    "settled_tufts": 5
   },
   "border": {
     "_comment": "Whose ground it is outside (DESIGN.md \u00a79.2): 1 is all yours, -1 all theirs. If nobody does anything about it, it belongs to whoever lives nearer after goes_back_in seconds. An ant makes the ground that it walks on its own by footprints a second, and when one gives way in a fight the ground around becomes the others' by won, less and less up to won_reach tiles away. A worker that looks for food turns round where the ground is theirs by turns_from, and one that follows a trail by leaves_trail_from.",
@@ -551,6 +588,17 @@
     "lookout": 14.0,
     "sees_from": 13.0
   },
+  "leafcutters_start": {
+    "_comment": "What is different for leaf-cutters (DESIGN.md §15.12): these values take the place of those in the sections of the same name. They live on the fungus alone, and on what they drink. So there is no food in store to begin with, but a larger garden, and there are tiny ones who look after it.",
+    "colony": {"starting_soldiers": 2, "starting_food": 0, "gardener_ratio": 0.4},
+    "foods": {"starting_meat": 0, "enough_meat": 0},
+    "garden": {"starting_tufts": 9, "starting_pulp": 1.0},
+    "harvest": {"cutters": 14, "per_plant": 4, "goes_out": 0.6, "begins": 0.5},
+    "plants": {"close_by": 10},
+    "founding": {"settled_food": 0, "settled_meat": 0, "settled_tufts": 8},
+    "fat": {"stay_in_store": 0.5}
+  },
+
   "settlers_start": {
     "_comment": "What a young queen has who settles on your land after the queen of the rivals has died, by the time her first workers come out (DESIGN.md \u00a79.2). Like small_start these values take the place of those in the sections of the same name.",
     "colony": {

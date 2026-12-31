@@ -180,9 +180,14 @@ func update(world: World, dt: float) -> void:
 	surface.drops = surface.drops.filter(func(drop: SurfaceSim.FoodSource) -> bool: return not drop.is_sap or drop.crumbs > 0)
 	for scene in world.scenes:
 		for ant in scene.ants:
-			if ant.carried == Ant.Carried.SNIPPET and not ant.is_steered and ant.state != Ant.State.ROOFING:
+			if ant.carried == Ant.Carried.SNIPPET and not ant.is_steered and ant.state != Ant.State.ROOFING and not _takes_it_home(ant, world):
 				let_go(ant, world)  # The player has gone on as another one.
 	_call_helpers(world)
+
+
+# Whether it is for the garden (Harvest), and not only left over in its jaws.
+static func _takes_it_home(ant: Ant, world: World) -> bool:
+	return world.garden().is_on and (ant.state == Ant.State.CLIMBING or ant.state == Ant.State.RETURNING or ant.state == Ant.State.GARDENING or ant.state == Ant.State.FLEEING or ant.scene_id == SceneSim.SceneId.NEST)
 
 
 # --- Slicing a leaf --------------------------------------------------------------------------------------
@@ -267,6 +272,12 @@ func _begins(ant: Ant, limb: Limbs.Limb, plant: Plant) -> bool:
 	return true
 
 
+# Whether there is room for a half-moon so far along the blade of a leaf, as a share, at either edge.
+func has_room_at(plant: Plant, leaf: Limbs.Limb, at: float) -> bool:
+	var blade := leaf.length() * (1.0 - leaf.blade_from()) * plant.grown
+	return is_on and Limbs.edge_of_leaf(plant.species, at) * blade > NARROW and (_has_room(plant, leaf.id, at, 1, blade) or _has_room(plant, leaf.id, at, -1, blade))
+
+
 func _has_room(plant: Plant, limb: int, at: float, side: int, blade: float) -> bool:
 	var size := moon_size(plant.species, at, blade)
 	for bite: Vector3 in plant.bites.get(limb, []):
@@ -315,6 +326,7 @@ func _take_piece(ant: Ant, limb: Limbs.Limb, plant: Plant, world: World) -> void
 	plant.cuts += 1
 	_cost_root(plant, (1.0 if side == 0 else 0.3) / mass_of(Limbs.uncut(plant, world).all))
 	world.report(SimEvent.Type.LEAF_CUT, ant.scene_id, ant.position, ant.id)
+	world.harvest().note(plant)
 	if ant.carried == Ant.Carried.NOTHING:
 		ant.carried = Ant.Carried.SNIPPET
 		ant.snippet = piece
@@ -580,9 +592,8 @@ func _lay(piece: Snippet, place: Vector2, world: World) -> void:
 	surface.snippet_changes += 1
 
 
-func piece_near(surface: SurfaceSim, place: Vector2) -> Snippet:
+func piece_near(surface: SurfaceSim, place: Vector2, reach := TAKES_WITHIN) -> Snippet:
 	var found: Snippet = null
-	var reach := TAKES_WITHIN
 	for piece in surface.snippets:
 		var off := piece.place.distance_to(place)
 		if off < reach:
@@ -591,8 +602,8 @@ func piece_near(surface: SurfaceSim, place: Vector2) -> Snippet:
 	return found
 
 
-func take(ant: Ant, surface: SurfaceSim) -> void:
-	var piece := piece_near(surface, ant.position)
+func take(ant: Ant, surface: SurfaceSim, reach := TAKES_WITHIN) -> void:
+	var piece := piece_near(surface, ant.position, reach)
 	if piece == null:
 		return
 	surface.snippets.erase(piece)

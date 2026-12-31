@@ -81,7 +81,8 @@ static func takes_up(ant: Ant, nest: NestSim) -> bool:
 		return true
 	if nest.wards.is_empty() or not ant.nurses() or ant.carried != Ant.Carried.NOTHING or not ant.is_on_surface():
 		return false
-	if ant.age_share() > YOUNG_UNTIL and _lasts_for(nest.wards[0], nest.has_meat) > 0.0:
+	# And among leaf-cutters it is the tiny ones.
+	if (ant.age_share() > YOUNG_UNTIL or (nest.has_gardeners and ant.caste != Ant.Caste.GARDENER)) and _lasts_for(nest.wards[0], nest.has_meat) > 0.0:
 		return false
 	if nest.crumb_size > 0.0 and nest.crumbs_to_spare <= 0 and ant.crop < Eating.LEAST and not nest.has_meat:
 		return false  # She has nothing to give them, and had better look for food.
@@ -138,6 +139,17 @@ func _fetch_meat(ant: Ant, larder: NestSim.Store, world: World, dt: float) -> vo
 		ant.carried = Ant.Carried.MEAT
 
 
+# One tick on her way to a garden. There she takes a piece of the fungus.
+func _fetch_fungus(ant: Ant, plot: Garden.Plot, world: World, dt: float) -> void:
+	var nest := world.nest
+	if ant.is_on_surface() and nest.way_to_place(plot.place, world.movement()).distance_from(ant.square, ant.segment_index) == INF:
+		_stop(ant)
+	elif world.garden().plot_at(ant, nest) == plot or world.brood().go_to(ant, world.garden().where_to_take(plot), world, dt, plot.place):
+		world.garden().take_bit(plot, nest)
+		ant.carried = Ant.Carried.FUNGUS
+		world.report(SimEvent.Type.FUNGUS_TAKEN, nest.id, ant.position, ant.id)
+
+
 # One tick on her way to a seed that has sprouted beside a store: real harvester ants give those to their larvae, and for
 # them it is as good as meat (Waste). Returns whether there is one.
 func _fetch_sprout(ant: Ant, world: World, dt: float) -> bool:
@@ -161,8 +173,17 @@ func _fetch_crumb(ant: Ant, world: World, dt: float) -> void:
 	if not ant.serves_queen and _fetch_sprout(ant, world, dt):
 		return
 	var larder := world.foods().larder_with_meat(nest) if world.foods().is_on else null
-	if larder != null and not (ant.serves_queen and nest.is_queen_hungry and world.colony.has_crumb()):
+	var is_any_good := ant.serves_queen and nest.is_queen_hungry and world.colony.has_crumb()
+	var plot := world.garden().plot_with_fungus(nest, ant.position) if world.garden().is_on and not is_any_good else null
+	# If there is both, first what would not get any more: a garden that is nearly full hardly grows.
+	if plot != null and (larder == null or world.garden().is_nearly_full(plot)):
+		_fetch_fungus(ant, plot, world, dt)
+		return
+	if larder != null and not is_any_good:
 		_fetch_meat(ant, larder, world, dt)
+		return
+	if nest.lives_on_fungus:
+		_stop(ant)
 		return
 	var way := nest.way_to_food if world.eating().is_on else nest.way_in
 	var is_hers_alone := world.eating().is_on and not ant.serves_queen and nest.crumbs_to_spare <= 0
@@ -189,7 +210,7 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 		_fetch_crumb(ant, world, dt)
 		return
 	if ant.position.distance_to(queen.mouth()) <= HANDS_OVER_WITHIN:
-		var is_for_eggs := ant.carried == Ant.Carried.MEAT or not world.foods().is_on
+		var is_for_eggs := ant.carried == Ant.Carried.MEAT or ant.carried == Ant.Carried.FUNGUS or not world.foods().is_on
 		ant.carried = Ant.Carried.NOTHING
 		queen.take_crumb(is_for_eggs, ant.load_kind)
 		if is_for_eggs:
@@ -276,6 +297,8 @@ func feed(ant: Ant, place: Vector2, world: World) -> int:
 	var eaters := around.slice(0, PER_CRUMB)
 	if ant.carried == Ant.Carried.MEAT:
 		world.foods().put_back(world.colony.feed_meat(eaters, world.colony.food_per_crumb()), world)
+	elif ant.carried == Ant.Carried.FUNGUS:
+		world.garden().put_back(world.colony.feed_meat(eaters, world.colony.food_per_crumb()) / world.colony.food_per_crumb(), world.nest, ant.position)
 	elif world.eating().is_on:
 		var left := world.colony.feed_brood(eaters, crumb + ant.crop)
 		if crumb == 0.0:

@@ -8,7 +8,7 @@
 class_name Waste
 extends RefCounted
 
-enum Of { HUSK, BAD_FOOD, SPROUT, DEAD_ANT, SEED }
+enum Of { HUSK, BAD_FOOD, SPROUT, DEAD_ANT, SEED, MOULD }
 
 # The keys this class reads from the "waste" section of data/tuning.json: those that must be above 0, and
 # those that may be 0 too.
@@ -125,6 +125,8 @@ func leave_husk(ant: Ant, scene: SceneSim, nest: NestSim) -> void:
 
 # Whether dead ants are wanted as food, because there is hardly any meat left.
 func is_meat_short(colony: Colony) -> bool:
+	if colony.lives_on_fungus:
+		return false
 	return not is_on or colony.meat < meat_is_short * colony.food_per_crumb()
 
 

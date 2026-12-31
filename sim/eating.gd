@@ -136,7 +136,7 @@ func update(world: World, dt: float) -> void:
 		elif ant.state == Ant.State.EATING:
 			_go_to_eat(ant, world, dt)
 		elif ant.crop <= 0.0 and (ant.hunger() >= eats_from or world.fat().wants_from_store(ant, world)) and _is_free(ant) \
-				and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null):
+				and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null or _has_to_eat_fungus(ant, world) != null):
 			ant.state = Ant.State.EATING
 			ant.rest_left = 0.0
 	for ant in world.surface.ants:
@@ -154,7 +154,7 @@ func _digest(ant: Ant, colony: Colony) -> void:
 		ant.crop = 0.0
 		swallow(ant, amount, colony)
 	if ant.has_food() and ant.hunger() >= EATS_ITS_LOAD_FROM:
-		_begin_meal(ant, colony, ant.load_kind if ant.carried == Ant.Carried.FOOD else Ant.MEAT_MEAL)
+		_begin_meal(ant, colony, ant.load_kind if ant.carried == Ant.Carried.FOOD else Ant.FUNGUS_MEAL if ant.carried == Ant.Carried.FUNGUS else Ant.MEAT_MEAL)
 		ant.carried = Ant.Carried.NOTHING
 	ant.vigour = lerpf(1.0, faint_speed, faintness(ant)) if ant.is_steered else 1.0
 
@@ -231,8 +231,27 @@ func _has_to_eat_meat(ant: Ant, world: World) -> NestSim.Store:
 	return larder
 
 
+# The same with the garden, if there is no meat either.
+func _has_to_eat_fungus(ant: Ant, world: World) -> Garden.Plot:
+	if world.nest.lives_on_fungus or world.garden().to_spare <= 0 or not world.nest.is_out_of_food or ant.hunger() < Foods.EATS_MEAT_FROM:
+		return null
+	var plot := world.garden().plot_with_fungus(world.nest, ant.position)
+	if plot == null or world.nest.way_to_place(plot.place, world.movement()).distance_from(ant.square, ant.segment_index) == INF:
+		return null
+	return plot
+
+
 func _go_to_eat(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
+	var garden := world.garden()
+	var plot := _has_to_eat_fungus(ant, world) if ant.is_on_surface() and _has_to_eat_meat(ant, world) == null else null
+	if plot != null or (nest.lives_on_fungus and garden.plot_at(ant, nest) != null):
+		var is_there := garden.plot_at(ant, nest)
+		if is_there != null or world.brood().go_to(ant, plot.place, world, dt):
+			ant.state = Ant.State.IDLE
+			ant.stride_left = 0.0
+			_take_from_garden(ant, world)
+		return
 	var larder := _has_to_eat_meat(ant, world) if ant.is_on_surface() else null
 	if larder != null:
 		if world.movement().follow(ant, nest.terrain, nest.way_to_place(larder.place, world.movement()), dt) or nest.is_at_store(ant, larder):
@@ -252,7 +271,20 @@ func _go_to_eat(ant: Ant, world: World, dt: float) -> void:
 	_take_from_store(ant, world)
 
 
+# A piece out of the garden that it is at.
+func _take_from_garden(ant: Ant, world: World) -> void:
+	var plot := world.garden().plot_at(ant, world.nest)
+	if plot == null or world.garden().spare_in(plot) < 1:
+		return
+	world.garden().take_bit(plot, world.nest)
+	_begin_meal(ant, world.colony, Ant.FUNGUS_MEAL)
+	world.report(SimEvent.Type.FUNGUS_TAKEN, world.nest.id, ant.position, ant.id)
+
+
 func _take_from_store(ant: Ant, world: World) -> void:
+	if world.nest.lives_on_fungus:
+		_take_from_garden(ant, world)
+		return
 	var store := world.nest.store_near(ant.position)
 	if not world.colony.is_a_crumb(store.food):
 		return
@@ -262,6 +294,9 @@ func _take_from_store(ant: Ant, world: World) -> void:
 
 func _feed_yours(ant: Ant, world: World) -> void:
 	if ant.meal_left > 0.0 or (ant.hunger() < YOURS_FROM and not world.fat().wants_from_store(ant, world)) or ant.carried != Ant.Carried.NOTHING:
+		return
+	if world.nest.lives_on_fungus:
+		_take_from_garden(ant, world)
 		return
 	var store := world.nest.store_near(ant.position)
 	if ant.position.distance_to(world.nest.floor_below(store.place)) <= world.nest.heap_edge(store) + YOURS_REACH:
@@ -274,7 +309,8 @@ func _eat_outside(ant: Ant, world: World) -> void:
 	if ant.busy_left > 0.0 or ant.meal_left > 0.0 or ant.carried != Ant.Carried.NOTHING \
 			or (not ant.is_steered and ant.state >= Ant.State.CARRYING_BROOD) or ant.plant_id >= 0:
 		return
-	if ant.hunger() >= (YOURS_FROM if ant.is_steered else begs_from) or world.fat().wants(ant, world.colony):
+	# Leaf-cutters have no use for seeds or meat. They drink as they cut (Harvest).
+	if not world.nest.lives_on_fungus and (ant.hunger() >= (YOURS_FROM if ant.is_steered else begs_from) or world.fat().wants(ant, world.colony)):
 		var source := world.surface.food_near(ant.position, world.food_reach())
 		var body := world.surface.remains_near(ant.position, world.food_reach()) if source == null else null
 		if source != null:

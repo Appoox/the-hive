@@ -30,6 +30,11 @@ const WIDTH := Vector2(7.8, 10.2)
 const NURSERY_WIDTH := Vector2(9.2, 10.6)
 const SMALL_WIDTH := Vector2(10.6, 11.8)
 const CHAMBER_HEIGHT := Vector2(1.55, 1.7)
+# The one for the garden (Garden) lies on the other side of the shaft from the brood, with its floor so much lower. It has a chance of its own, so that everything else is as it would be without
+# one.
+const GARDEN_WIDTH := Vector2(8.4, 9.6)
+const GARDEN_LOWER := 0.5
+const GARDEN_CHANCE := 60_013
 # A chamber goes on this far beyond the shaft on its other side, and the shaft meets it so high
 # above its floor.
 const BEHIND_SHAFT := 0.9
@@ -89,9 +94,9 @@ class Room:
 
 
 # The map of the nest that belongs to this seed. A small one has a single chamber for
-# everything, and a large one three. Returns {} after push_error if the "nest_plan" tuning
+# everything, and a large one three. With `has_garden` there is one more, for that. Returns {} after push_error if the "nest_plan" tuning
 # section lacks something.
-static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary) -> Dictionary:
+static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary, has_garden := false) -> Dictionary:
 	if not TuningCheck.passes("NestPlan", plan_tuning, [], ZERO_OR_MORE, WHOLE):
 		return {}
 	var rng := Rng.new(world_seed + OWN_CHANCE)
@@ -114,6 +119,8 @@ static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary) ->
 			side_tunnels.append(_second_shaft(rng, rooms))
 	var brood_room := rooms[-1]
 	var store_room := rooms[0] if is_small else rooms[1]
+	if has_garden:
+		rooms.append(_beside(brood_room, Rng.new(world_seed + GARDEN_CHANCE)))
 	var map := {
 		"width_tiles": GROUND.x, "height_tiles": GROUND.y,
 		"ant_start": _noted(rooms[0].at(rooms[0].width * 0.45)),
@@ -129,6 +136,8 @@ static func draw_up(world_seed: int, is_small: bool, plan_tuning: Dictionary) ->
 			+ side_tunnels.map(func(points: Array) -> Dictionary: return {"width": tunnel_width, "points": points.map(_noted), "is_aside": true}),
 		"pillars": [],
 	}
+	if has_garden:
+		map["garden"] = _noted(rooms[-1].at((rooms[-1].width - BEHIND_SHAFT) * 0.5))
 	# Everything that lies in the ground so far, stones and pockets included, as circles.
 	var laid: Array[Vector3] = []
 	map["rocks"] = _strew_rocks(rng, rooms, tunnels + side_tunnels, laid, rng.int_between(int(plan_tuning["rocks_least"]), int(plan_tuning["rocks_most"])))
@@ -167,6 +176,17 @@ static func _plan_rooms(rng: Rng, count: int) -> Array[Room]:
 			room.floor_y = rooms[-1].floor_y + _between(rng, NEXT_FLOOR)
 		rooms.append(room)
 	return rooms
+
+
+# A chamber on the other side of the shaft from this one. Nothing else lies there: loops and other shafts all keep above the brood, or to its side.
+static func _beside(room: Room, rng: Rng) -> Room:
+	var other := Room.new()
+	other.side = -room.side
+	other.shaft_x = room.shaft_x
+	other.floor_y = room.floor_y + GARDEN_LOWER
+	other.width = _between(rng, GARDEN_WIDTH)
+	other.height = _between(rng, CHAMBER_HEIGHT)
+	return other
 
 
 # --- Tunnels ----------------------------------------------------------------------------------

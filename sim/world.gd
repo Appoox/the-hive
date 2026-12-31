@@ -121,6 +121,8 @@ var _cutting: Cutting
 var _nectar: Nectar
 var _aphids: Aphids
 var _roof: Roof
+var _garden := Garden.new()
+var _harvest := Harvest.new()
 var _leading: Leading
 var _closing: Closing
 # Private, so nothing in game/ can draw from it and change the run
@@ -222,9 +224,11 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	world._nectar = Nectar.from_dict(tuning.get("nectar", {}))
 	world._aphids = Aphids.from_dict(tuning.get("aphids", {}))
 	world._roof = Roof.from_dict(tuning.get("roof", {}))
+	world._garden = Garden.from_dict(world._garden_section(tuning))
+	world._harvest = Harvest.from_dict(tuning.get("harvest", {}))
 	world._leading = Leading.from_dict(tuning.get("leading", {}))
 	if world._leading == null or world.daytime == null or world._thieves == null or world._eating == null or world._foods == null or world._weather == null or world._shower == null or world._swimming == null or world._hoarding == null or world._rearing == null or world._fat == null \
-			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._walling == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null:
+			or world._seasons == null or world._frost == null or world._snow == null or world._waste == null or world._walling == null or world._paving == null or world._clay == null or world._resin == null or world._climbing == null or world._sharing == null or world._cutting == null or world._nectar == null or world._aphids == null or world._roof == null or world._garden == null or world._harvest == null:
 		return null
 
 	world.nest = NestSim.new(terrain)
@@ -248,6 +252,11 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 			int(find["crumbs"]), INF))
 		world.nest.buried[-1].kind = Crumb.KEPT[(world.nest.buried.size() * 3) % Crumb.KEPT.size()]
 	world._tell_how_to_eat()
+	world._garden.lay_out(world.nest, _place(nest_map, "garden") if nest_map.has("garden") else Vector2.INF)
+	if world.nest.lives_on_fungus and not world.nest.plots.is_empty():
+		# There are no seeds to store. So this is where everybody goes who comes home.
+		world.nest.granary = world.nest.plots[0].place - Vector2(0.0, 0.4)
+		world.nest.stores[0].place = world.nest.granary
 	world.nest.queen.reserve = world.nest.queen.lasts
 	world.nest.build_ways(world._movement)
 	if world.is_guest:
@@ -301,11 +310,14 @@ static func from_dict(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice
 	# the granary, where they will come across a trail, and the soldiers with the brood.
 	var ant_count := int(tuning["colony"]["starting_ants"])
 	var worker_count := ant_count - int(tuning["colony"].get("starting_soldiers", roundi(ant_count * world.colony.soldier_ratio)))
+	# Of the workers of leaf-cutters some are tiny, and look after the garden.
+	var gardener_count := roundi(worker_count * world.colony.gardener_ratio)
 	for i in range(ant_count):
 		var place := world.nest.granary if i < worker_count else world.nest.nursery
 		if i == 0 and worker_count > 0:
 			place = _place(nest_map, "ant_start")
-		var ant := world._add_colony_ant(Ant.Caste.WORKER if i < worker_count else Ant.Caste.SOLDIER, place)
+		var caste := Ant.Caste.SOLDIER if i >= worker_count else Ant.Caste.GARDENER if i >= worker_count - gardener_count else Ant.Caste.WORKER
+		var ant := world._add_colony_ant(caste, place)
 		if ant.life > 0.0:
 			ant.age = ant.life * world._rng.float_between(FIRST_AGES.x, FIRST_AGES.y)
 	if not world.is_guest:
@@ -326,6 +338,8 @@ static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = nu
 	for scene in world.scenes:
 		scene.ants.clear()
 	world.possessed_id = -1
+	world.nest.plots.clear()
+	how.has_bit = world._garden.is_on
 	world.colony.larvae.clear()
 	world.colony.food = 0.0
 	world.colony.meat = 0.0
@@ -341,6 +355,26 @@ static func wild(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = nu
 		entrance.is_fallen_in = true
 		world.surface.put_on_the_ground(entrance)
 	return world
+
+
+# A young queen comes flying in over the edge of this wild land, and a new game begins with her (Kin.begin_alone). She has mated already.
+func let_queen_fly_in() -> Ant:
+	var queen := colony.new_ant(_take_ant_id(), Ant.Caste.WINGED, _rng)
+	queen.health = _raids.soldier_health
+	queen.mated = 1.0
+	queen.entrance_id = nest.entrances[0].id
+	queen.altitude = Swarming.HIGH
+	queen.air_speed = _swarming.flies_at
+	# From the edge that is further from the rivals (Rivals._place_for_nest).
+	var is_from_right := surface.nest_at.x > surface.size.x / 2.0
+	queen.position = Vector2(surface.size.x - Kin.COMES_OUT_AT if is_from_right else Kin.COMES_OUT_AT, surface.size.y / 2.0)
+	queen.bearing = PI if is_from_right else 0.0
+	queen.wanted_bearing = queen.bearing
+	surface.add_ant(queen)
+	possessed_id = queen.id
+	founding.queen_id = queen.id
+	_swarming.bird_in = _swarming.bird_every
+	return queen
 
 
 # The young queen breaks the ground open where she stands. From now on that is where the entrance is, and she goes in.
@@ -374,7 +408,7 @@ func settle(grown: Colony.Larva) -> void:
 	var how := founding
 	founding = null
 	var at := nest.floor_below(founder.position + founder.normal * 0.2) if founder.scene_id == nest.id else nest.floor_below(grown.place - Vector2(0.0, 0.2))
-	var ends := _widen_first_chamber(nest.floor_ends(at), at.y, how.settled_width)
+	var ends := _widen_first_chamber(nest.floor_ends(at), at.y, how.settled_width + (how.settled_garden if _garden.is_on else 0.0))
 	scenes[founder.scene_id].ants.erase(founder)
 	surface.strangers.clear()  # They have long gone home.
 	colony.is_queen_dead = false
@@ -385,6 +419,8 @@ func settle(grown: Colony.Larva) -> void:
 	# The store at the end that is further from the shaft, and the brood in between.
 	nest.granary = Vector2(ends.x + 0.7 if nest.layout.chambers[0].side < 0 else ends.y - 0.7, at.y - 0.4)
 	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
+	if _garden.is_on:
+		_settle_garden(ends, at.y, how)
 	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
 	nest.larders.clear()
 	nest.build_ways(_movement)
@@ -400,9 +436,12 @@ func settle(grown: Colony.Larva) -> void:
 		larva.place = nest.floor_below(Vector2(clampf(larva.place.x, ends.x + 0.3, ends.y - 0.3), at.y - 0.3))
 		if larva == grown or colony.stage_of(larva) == Colony.Stage.PUPA:
 			colony.larvae.erase(larva)
-			var worker := _add_colony_ant(Ant.Caste.WORKER, larva.place)
+			# Among leaf-cutters some of the first are tiny ones.
+			colony.count(living_ants())
+			var is_tiny := larva != grown and colony.gardener_ratio > 0.0 and colony.gardeners < colony.workers
+			var worker := _add_colony_ant(Ant.Caste.GARDENER if is_tiny else Ant.Caste.WORKER, larva.place)
 			# Those that she has raised alone are smaller than others if they have gone hungry, and live a shorter life.
-			worker.build = how.build_after(larva.went_without)
+			worker.build *= how.build_after(larva.went_without)
 			worker.life *= worker.build
 			report(SimEvent.Type.ANT_BORN, nest.id, worker.position, worker.id)
 			if larva == grown:
@@ -422,6 +461,20 @@ func settle(grown: Colony.Larva) -> void:
 	var first := find_ant(possessed_id)
 	report(SimEvent.Type.NEST_FOUNDED, surface.id, surface.entrances[0].place)
 	report(SimEvent.Type.POSSESSED_ANT_CHANGED, first.scene_id, first.position, first.id)
+
+
+# The garden that she has planted has got larger meanwhile. It lies at the end of the floor where the store is not, or if there is none because they live on it, where that would be. The brood
+# makes room for it.
+func _settle_garden(ends: Vector2, floor_y: float, how: Founding) -> void:
+	var side := 1.0 if nest.layout.chambers[0].side < 0 else -1.0
+	if nest.lives_on_fungus:
+		side = -side
+	var place := Vector2(ends.y if side > 0.0 else ends.x, floor_y) - Vector2(side * how.settled_garden * 0.55, 0.0)
+	nest.nursery.x -= side * how.settled_garden * 0.3
+	nest.queen.settle_at(Vector2(clampf(nest.queen.place.x, ends.x, place.x - how.settled_garden) if side > 0.0 else clampf(nest.queen.place.x, place.x + how.settled_garden, ends.y), floor_y), nest)
+	_garden.begin_with(place, how.settled_tufts, nest)
+	if nest.lives_on_fungus:
+		nest.granary = nest.plots[0].place - Vector2(0.0, 0.4)
 
 
 # Makes the chamber of a young queen as wide as this, to both sides of what has been dug, as high as any and with a level floor. Stones stay where they are.
@@ -547,6 +600,8 @@ func tick(input: TickInput) -> void:
 	_fat.update(self)
 	_eating.update(self, tick_seconds)
 	_foods.update(self, tick_seconds, _rng)
+	_garden.update(self, tick_seconds, _rng)
+	colony.bits = _garden.to_spare
 	_sharing.update(self, tick_seconds)
 	_waste.update(self, tick_seconds, _rng)
 	_paving.update(self, tick_seconds, _rng)
@@ -570,6 +625,7 @@ func tick(input: TickInput) -> void:
 	for ant in surface.update_ants(_movement, _foraging, _hauling, tick_seconds, _rng, _events):
 		come_in(ant)
 	_leading.update(self, tick_seconds)
+	_harvest.update(self, tick_seconds, _rng)
 	_climbing.update(self, tick_seconds, _rng)
 	_cutting.update(self, tick_seconds)
 	_nectar.update(self, tick_seconds)
@@ -624,7 +680,7 @@ func retune(tuning: Dictionary) -> bool:
 	var new_closing := Closing.from_dict(tuning["nestwork"]) if new_digging != null else null
 	if new_messenger == null or new_closing == null or not Daytime.is_tuning_valid(tuning.get("day", {})) \
 			or not Thieves.is_tuning_valid(tuning.get("thieves", {})) or not Swarming.is_tuning_valid(tuning.get("flight", {})) or not Founding.is_tuning_valid(tuning.get("founding", {})) or not Eating.is_tuning_valid(tuning.get("eating", {})) or not Foods.is_tuning_valid(tuning.get("foods", {})) or not Weather.is_tuning_valid(tuning.get("weather", {})) or not Shower.is_tuning_valid(tuning.get("shower", {})) or not Swimming.is_tuning_valid(tuning.get("swimming", {})) or not Hoarding.is_tuning_valid(tuning.get("hoarding", {})) or not Rearing.is_tuning_valid(tuning.get("rearing", {})) or not Fat.is_tuning_valid(tuning.get("fat", {})) or not Seasons.is_tuning_valid(tuning.get("seasons", {})) or not Litter.is_tuning_valid(tuning.get("litter", {})) or not Plants.is_tuning_valid(tuning.get("plants", {})) or not SurfaceSim.are_trees_valid(tuning.get("trees", {})) \
-			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Leading.is_tuning_valid(tuning.get("leading", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
+			or not Frost.is_tuning_valid(tuning.get("frost", {})) or not Snow.is_tuning_valid(tuning.get("snow", {})) or not Waste.is_tuning_valid(tuning.get("waste", {})) or not Paving.is_tuning_valid(tuning.get("paving", {})) or not Clay.is_tuning_valid(tuning.get("clay", {})) or not Resin.is_tuning_valid(tuning.get("resin", {})) or not Climbing.is_tuning_valid(tuning.get("climbing", {})) or not Sharing.is_tuning_valid(tuning.get("foods", {})) or not Cutting.is_tuning_valid(tuning.get("cutting", {})) or not Nectar.is_tuning_valid(tuning.get("nectar", {})) or not Aphids.is_tuning_valid(tuning.get("aphids", {})) or not Roof.is_tuning_valid(tuning.get("roof", {})) or not Garden.is_tuning_valid(tuning.get("garden", {})) or not Harvest.is_tuning_valid(tuning.get("harvest", {})) or not Leading.is_tuning_valid(tuning.get("leading", {})) or not Raids.is_tuning_valid(tuning.get("worm", {}), tuning["combat"]) \
 			or not Queen.is_tuning_valid(tuning.get("queen", {})) or not (Colony.is_tuning_valid(tuning.get("colony", {})) \
 			and PheromoneField.is_tuning_valid(tuning["pheromone"]) and surface.accepts(tuning.get("surface", {}))):
 		return false  # They have already reported why.
@@ -727,6 +783,11 @@ func retune(tuning: Dictionary) -> bool:
 	if _roof == null:
 		_roof = Roof.new()
 	_roof.retune(tuning.get("roof", {}))
+	_harvest.retune(tuning.get("harvest", {}))
+	var had_garden := _garden.is_on
+	_garden.retune(_garden_section(tuning))
+	if not had_garden and _garden.is_on and founding == null:
+		_garden.lay_out(nest)  # A colony from before there were any gets a small one.
 	if _leading == null:
 		_leading = Leading.new()
 	_leading.retune(tuning.get("leading", {}))
@@ -991,6 +1052,14 @@ func foraging() -> Foraging:
 	return _foraging
 
 
+func garden() -> Garden:
+	return _garden
+
+
+func harvest() -> Harvest:
+	return _harvest
+
+
 func handling() -> Handling:
 	return _handling
 
@@ -1066,9 +1135,14 @@ func _apply_input(input: TickInput) -> void:
 		ant.state = Ant.State.IDLE
 		if ant.carried != Ant.Carried.LARVA:
 			_brood.let_go(ant)
-	ant.move_intent = _held_on(ant, input.move)
+	# While it chews at a leaf the thumb only rubs.
+	ant.move_intent = _held_on(ant, input.move) if ant.chews_for <= 0.0 else Vector2.ZERO
+	# In the garden strokes pull out mould, if there is any.
+	var is_weeding := input.dig and _garden.is_weeding(ant, nest)
+	if is_weeding and input.strokes > 0:
+		_garden.pull(ant, input.strokes, self)
 	# Soldiers do not dig, and a young queen only does in a nest of her own.
-	ant.dig_intent = input.dig and (ant.caste == Ant.Caste.WORKER or (founding != null and ant.is_wingless))
+	ant.dig_intent = input.dig and not is_weeding and (ant.caste == Ant.Caste.WORKER or (founding != null and ant.is_wingless))
 	ant.dig_aim = input.aim
 	ant.digs_by_strokes = input.strokes != TickInput.STEADILY
 	ant.strokes_due = mini(ant.strokes_due + input.strokes, Movement.MOST_STROKES_DUE) if ant.digs_by_strokes and ant.dig_intent else 0
@@ -1241,6 +1315,7 @@ func _update_colony() -> void:
 	var ants := living_ants()
 	if tick_count % COUNTS_EVERY == 0:
 		colony.count(ants)
+		nest.has_gardeners = colony.gardeners > 0
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()
 	nest.needs_room = ants.size() + colony.larvae.size() >= _digging.room_to_come(nest)
 	nest.is_nursery_full = colony.larvae.size() >= Brood.room_in(nest)
@@ -1285,7 +1360,7 @@ func _update_colony() -> void:
 func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 	var queen := nest.queen
 	if _foods.is_on:
-		var in_reach := colony.food
+		var in_reach := colony.food + (_garden.to_spare * colony.food_per_crumb() if nest.lives_on_fungus else 0.0)
 		for ant in ants:
 			in_reach += ant.crop
 		colony.reckon_eggs_by_hunger(tick_seconds, ants, in_reach, queen.eggs_per_crumb, 1.0 - _seasons.cold())
@@ -1304,7 +1379,7 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 		return null
 	nest.is_queen_hungry = queen.crumbs == 0 and queen.hunger() >= _eating.queen_due_from
 	# What there is of meat goes to the larvae first.
-	var is_enough := not _foods.is_on or colony.meat >= colony.food_per_crumb() * (1.0 + nest.wards.size() * 0.5)
+	var is_enough := not _foods.is_on or colony.meat + _garden.to_spare * colony.food_per_crumb() >= colony.food_per_crumb() * (1.0 + nest.wards.size() * 0.5)
 	nest.is_queen_due = nest.is_queen_hungry \
 		or (queen.crumbs == 0 and queen.eggs == 0 and has_room and is_enough and colony.next_larva >= queen.eggs_per_crumb)
 	if queen.eggs == 0 or not has_room or not queen.can_lay():
@@ -1313,8 +1388,20 @@ func _lay_for_food(ants: Array[Ant], has_room: bool) -> Colony.Larva:
 	return colony.add_larva()
 
 
+# The "garden" section, for those who grow one. Rivals only do if they are leaf-cutters (Rivals).
+func _garden_section(tuning: Dictionary) -> Dictionary:
+	return tuning.get("garden", {}) if not is_guest or choice.ants == Choice.Ants.LEAF_CUTTERS else {}
+
+
 # What the nest and the queen have to know of how ants eat.
 func _tell_how_to_eat() -> void:
+	nest.garden = _garden
+	nest.lives_on_fungus = _garden.is_on and choice.ants == Choice.Ants.LEAF_CUTTERS
+	colony.lives_on_fungus = nest.lives_on_fungus
+	_foraging.takes_food = not nest.lives_on_fungus
+	_foraging.cuts_leaves = _garden.is_on
+	if surface != null:
+		surface.wants_only_sweet = nest.lives_on_fungus
 	nest.crumb_size = colony.food_per_crumb() if _eating.is_on else 0.0
 	_eating.fresh_fills = _foods.fresh_fills if _foods.is_on else 1.0
 	_eating.fat = _fat
@@ -1452,7 +1539,7 @@ func _die(ant: Ant, is_eaten := false) -> void:
 		_waste.add_dead(ant, scenes[ant.scene_id], nest)
 	elif colony.crumbs_per_dead_ant > 0 and not is_eaten:
 		var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
-		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER else Remains.Of.SOLDIER, ant.id,
+		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER or ant.caste == Ant.Caste.GARDENER else Remains.Of.SOLDIER, ant.id,
 			nest.floor_below(ant.position + ant.normal * 0.2) if is_in_nest else ant.position, colony.crumbs_per_dead_ant, colony.remains_last)
 		body.bearing = ant.bearing
 		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1

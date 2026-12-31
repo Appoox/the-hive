@@ -49,10 +49,42 @@ static func begin(nest_map: Dictionary, tuning: Dictionary, whats_in: Choice = n
 	var wide := Rivals.widened(whats_in.applied_to(tuning) if whats_in != null else tuning)
 	var kin := of(World.from_dict(nest_map, wide, whats_in), tuning)
 	if kin != null and wide.has("rivals"):
-		kin.rivals = Rivals.settle(kin.worlds[0], wide, is_small)
+		kin.rivals = Rivals.settle(kin.worlds[0], _for_others(kin.worlds[0], tuning), is_small)
 		if kin.rivals == null:
 			return null
 	return kin
+
+
+# A new game that begins with a young queen in the air (DESIGN.md §15.12), over land where nobody lives yet but the rivals, if there are any. They have no more to begin with than she will have.
+static func begin_alone(tuning: Dictionary, whats_in: Choice = null) -> Kin:
+	var own := with_starts(tuning)
+	var wide := Rivals.widened(whats_in.applied_to(own) if whats_in != null else own)
+	var land := World.wild(NestPlan.draw_up_wild(int(wide["sim"]["default_seed"]), wide["nest_plan"]), wide, whats_in)
+	var kin := of(land, tuning)
+	if kin == null:
+		return null
+	land.let_queen_fly_in()
+	if wide.has("rivals"):
+		kin.rivals = Rivals.settle(land, _for_others(land, own), true)
+		if kin.rivals == null:
+			return null
+	return kin
+
+
+# The numbers that the rivals on this one's land go by. What is different for leaf-cutters depends on whether they are some (Rivals).
+static func _for_others(first: World, tuning: Dictionary) -> Dictionary:
+	return Rivals.widened(first.choice.for_others().applied_to(tuning))
+
+
+# The numbers for a nest with a single chamber that a young queen has founded. What was passed in stays as it is.
+static func with_starts(tuning: Dictionary) -> Dictionary:
+	var own := tuning.duplicate(true)
+	for start: String in ["small_start", "daughter_start"]:
+		for section: String in own.get(start, {}):
+			# Without a section of its own there is none of that in this game (Foods).
+			if own[start][section] is Dictionary and own.has(section):
+				own[section].merge(own[start][section], true)
+	return own
 
 
 # On which side of its ground the land of a daughter will be, for a colony with this seed.
@@ -84,7 +116,7 @@ func retune(tuning: Dictionary) -> bool:
 	for one in worlds:
 		if not one.retune(_with_seed_of(one, wide if one == worlds[0] else tuning)):
 			return false  # The first has refused, so the others have not been asked.
-	if rivals != null and not rivals.retune(_with_seed_of(worlds[0], wide)):
+	if rivals != null and not rivals.retune(_with_seed_of(worlds[0], _for_others(worlds[0], tuning))):
 		return false
 	_take(tuning)
 	return true
@@ -188,6 +220,8 @@ func _end_tick(input: TickInput) -> void:
 			# What happens on the ground that both share can be seen, too.
 			if event.scene_id == SceneSim.SceneId.SURFACE and event.type in SEEN_BY_ALL:
 				worlds[0].pass_on(event)
+	if worlds[0].founding != null:
+		return  # This is the first of them, and she has still to found it (begin_alone).
 	if worlds.size() == 1 or worlds[1].founding != null:
 		_look_after_young_queen()
 	if worlds.size() == 1:
@@ -248,7 +282,7 @@ func _discover_land() -> bool:
 func _found() -> void:
 	var mother := worlds[0]
 	var tuning := _tuning_of_daughter()
-	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"]), tuning, mother.choice)
+	var daughter := World.from_dict(NestPlan.draw_up(mother.world_seed + NEXT_SEED, true, tuning["nest_plan"], mother.choice.has_garden()), tuning, mother.choice)
 	if daughter == null:
 		return  # It has been reported.
 	_take_sky_from(mother, daughter)
@@ -257,12 +291,7 @@ func _found() -> void:
 
 
 func _tuning_of_daughter() -> Dictionary:
-	var tuning := _tuning.duplicate(true)
-	for start: String in ["small_start", "daughter_start"]:
-		for section: String in tuning.get(start, {}):
-			# Without a section of its own there is none of that in this game (Foods).
-			if tuning[start][section] is Dictionary and tuning.has(section):
-				tuning[section].merge(tuning[start][section], true)
+	var tuning := with_starts(_tuning)
 	tuning["sim"]["default_seed"] = worlds[0].world_seed + NEXT_SEED
 	return tuning
 

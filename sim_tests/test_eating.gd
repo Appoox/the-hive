@@ -13,8 +13,9 @@ var colony: Colony
 
 func before_each():
 	tuning = JSON.parse_string(FileAccess.get_file_as_string(TUNING_PATH))
+	tuning.erase("garden")  # Nobody grows anything here (test_garden.gd).
 	# A start of its own: how many the game begins with may change.
-	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60}, true)
+	tuning["colony"].merge({"starting_ants": 8, "starting_soldiers": 2, "starting_food": 60, "soldiers_help_below": 0.0}, true)
 	tuning.erase("foods")  # Everybody lives on crumbs here.
 	tuning.erase("waste")  # And no seed sprouts.
 	tuning["worm"]["first_arrival"] = 1e9

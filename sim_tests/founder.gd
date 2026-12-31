@@ -17,6 +17,8 @@ var _was_on_floor := false
 var _was_held := false
 var _way := 1.0
 var _last_deed := Handling.Deed.NONE
+# Which edge of the land she has come over: -1 for the left one, 1 for the right one, and 0 as long as she has not.
+var _came_from := 0
 
 
 func _init(family: Kin) -> void:
@@ -76,6 +78,8 @@ func _what_next(she: Ant, world: World) -> TickInput:
 	if world.founding == null:
 		input.move = Vector2(way, 0.0)
 		return input
+	if _came_from == 0:
+		_came_from = -1 if she.position.x < world.surface.size.x / 2.0 else 1
 	var deed := world.deed()
 	if deed != _last_deed:
 		# The thumb lifts before it does something else.
@@ -83,7 +87,7 @@ func _what_next(she: Ant, world: World) -> TickInput:
 		_was_held = false
 		return input
 	if she.altitude > 0.0:
-		var goal := Vector2(lands_at.x if way > 0.0 else world.surface.size.x - lands_at.x, lands_at.y)
+		var goal := Vector2(lands_at.x if _came_from < 0 else world.surface.size.x - lands_at.x, lands_at.y)
 		var to := goal - she.position
 		input.move = to.normalized()
 		if to.length() < 6.0 and deed == Handling.Deed.LAND:
@@ -139,6 +143,9 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 		else:
 			input.move = Vector2.DOWN
 		return input
+	if deed == Handling.Deed.PLANT_FUNGUS:
+		_note("plants")
+		return _press(input)
 	# The hungriest larva first, and an egg whenever there is nobody to feed.
 	var wanted := world.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return world.colony.is_due(larva, Founding.HUNGRY_FROM))
 	if founding.hungry_larva_near(she, world) != null:

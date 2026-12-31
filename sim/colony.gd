@@ -12,7 +12,7 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["starting_ants", "egg_interval", "intake_time", "intake_trusted", "food_per_larva",
 	"larva_maturation_time", "larva_starve_time", "food_upkeep_per_ant", "ant_starve_time_min", "ant_starve_time_max",
 	"alert_alarm", "alert_time"]
-const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "soldiers_per_worker_most", "soldiers_help_below", "food_per_crumb",
+const ZERO_OR_MORE: Array[String] = ["starting_larvae", "starting_food", "soldier_ratio_default", "soldier_ratio_most", "soldiers_per_worker_most", "soldiers_help_below", "gardener_ratio", "food_per_crumb",
 	"crumbs_per_dead_ant", "remains_last", "egg_share", "pupa_share", "fed_lasts", "life_min", "life_max"]
 const WHOLE: Array[String] = ["starting_ants", "starting_larvae", "crumbs_per_dead_ant"]
 
@@ -31,6 +31,8 @@ const LASTS_FOR := 120.0
 const EGG_GROWS := 0.08
 # Up to this share of the most soldiers that there can be for each worker nothing keeps larvae from becoming soldiers. From there on they get fewer and fewer.
 const FREE_UP_TO := 0.5
+# How large the tiny ones are, as a share of the others.
+const GARDENERS_ARE := 0.6
 
 # What the brood goes through (DESIGN.md §8.2). Only a larva eats.
 enum Stage { EGG, LARVA, PUPA }
@@ -94,6 +96,9 @@ var yields := 1.0
 # larva needs until it is grown (Foods). Where that is 0 it grows on crumbs.
 var meat := 0.0
 var meat_per_larva := 0.0
+# How many pieces there are to be had in the garden, which are as good as meat (Garden), and whether everybody lives on that alone, as leaf-cutters do. World says so.
+var bits := 0
+var lives_on_fungus := false
 # The food that has been coming in lately, per second: an average over about the
 # last intake_time seconds, in which what came in longer ago counts for less.
 var intake := 0.0
@@ -116,6 +121,10 @@ var alert := 0.0
 # How many soldiers there are for each worker, and with how many of them no larva becomes a soldier any more. 0 for no such limit.
 var soldiers_per_worker := 0.0
 var soldiers_per_worker_most := 0.0
+# How many workers there are, how many tiny ones who stay in the garden (Garden), and what share of both those are to be.
+var workers := 0
+var gardeners := 0
+var gardener_ratio := 0.0
 # Whether soldiers do the work of workers now, because there are fewer than so many of those for each soldier (count).
 var do_soldiers_help := false
 var soldiers_help_below := 0.0
@@ -212,6 +221,7 @@ func retune(colony_tuning: Dictionary) -> bool:
 	soldier_ratio_most = float(colony_tuning["soldier_ratio_most"])
 	soldiers_per_worker_most = float(colony_tuning["soldiers_per_worker_most"])
 	soldiers_help_below = float(colony_tuning["soldiers_help_below"])
+	gardener_ratio = minf(float(colony_tuning["gardener_ratio"]), 1.0)
 	_alert_alarm = float(colony_tuning["alert_alarm"])
 	_alert_time = float(colony_tuning["alert_time"])
 	return true
@@ -224,6 +234,8 @@ func retune(colony_tuning: Dictionary) -> bool:
 func new_ant(ant_id: int, caste: Ant.Caste, rng: Rng) -> Ant:
 	var ant := Ant.new(ant_id)
 	ant.caste = caste
+	if caste == Ant.Caste.GARDENER:
+		ant.build = GARDENERS_ARE
 	ant.full_reserve = rng.float_between(_ant_starve_time_min, _ant_starve_time_max)
 	ant.reserve = ant.full_reserve
 	if _life_max > 0.0:
@@ -233,7 +245,10 @@ func new_ant(ant_id: int, caste: Ant.Caste, rng: Rng) -> Ant:
 
 # The caste of the next ant, by chance, at the ratio as it is now (DESIGN.md §7.2).
 func next_caste(rng: Rng) -> Ant.Caste:
-	return Ant.Caste.SOLDIER if rng.next_float() < soldier_share() else Ant.Caste.WORKER
+	if rng.next_float() < soldier_share():
+		return Ant.Caste.SOLDIER
+	# Of tiny ones there are always about as many as there should be.
+	return Ant.Caste.GARDENER if gardeners < floori((workers + gardeners + 1) * gardener_ratio) else Ant.Caste.WORKER
 
 
 # The share of new ants that become soldiers now. Nobody sets it: the more alarm there has
@@ -253,16 +268,19 @@ func soldier_share() -> float:
 # Counts who is there. If there are fewer workers than soldiers, those go out for food as well and look after the brood, until there are enough workers again: so do
 # real ones, within an hour. World does this once a second.
 func count(ants: Array[Ant]) -> void:
-	var workers := 0
 	var soldiers := 0
+	workers = 0
+	gardeners = 0
 	for ant in ants:
 		if ant.caste == Ant.Caste.WORKER:
 			workers += 1
 		elif ant.caste == Ant.Caste.SOLDIER:
 			soldiers += 1
-	soldiers_per_worker = soldiers / maxf(workers, 1.0)
+		elif ant.caste == Ant.Caste.GARDENER:
+			gardeners += 1
+	soldiers_per_worker = soldiers / maxf(workers + gardeners, 1.0)
 	# One more than that before they stop, so that it does not change to and fro.
-	do_soldiers_help = workers < soldiers * soldiers_help_below + (1.0 if do_soldiers_help else 0.0)
+	do_soldiers_help = workers + gardeners < soldiers * soldiers_help_below + (1.0 if do_soldiers_help else 0.0)
 	for ant in ants:
 		if ant.caste != Ant.Caste.SOLDIER:
 			continue
@@ -338,7 +356,7 @@ func pieces_stored() -> int:
 
 
 func has_piece() -> bool:
-	return is_a_crumb(meat)
+	return is_a_crumb(meat) or bits > 0
 
 
 # Whether there is a whole crumb in the store.

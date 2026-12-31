@@ -42,6 +42,8 @@ const PATIENCE_SPREAD := 0.35
 # The larder is so far from the end of the nursery's floor, in tiles, and a nursery that is no further
 # off than this, across and down, is the same one.
 const FROM_WALL := 0.9
+# And so far from the middle of a garden, if that lies at the same end.
+const BESIDE_GARDEN := 2.8
 const SAME_NURSERY := Vector2(9.0, 1.5)
 # An ant that has got nothing else to eat takes meat, from this hunger on, as a share.
 const EATS_MEAT_FROM := 0.7
@@ -514,7 +516,11 @@ func larder_of(nest: NestSim) -> NestSim.Store:
 	var ends := nest.floor_ends(floor_there)
 	var best := floor_there
 	var most := -INF
-	for x: float in [ends.x + FROM_WALL, ends.y - FROM_WALL]:
+	for end: float in [ends.x + FROM_WALL, ends.y - FROM_WALL]:
+		var x := end
+		for plot in nest.plots:
+			if absf(plot.place.y - floor_there.y) < 1.0 and absf(plot.place.x - end) < BESIDE_GARDEN:
+				x = plot.place.x + signf(floor_there.x - plot.place.x) * BESIDE_GARDEN  # The garden is there already.
 		# Away from the beds, and from the seeds if they are in here too.
 		var room := absf(x - floor_there.x) + minf(nest.store_near(Vector2(x, floor_there.y)).place.distance_to(Vector2(x, floor_there.y)), 3.0)
 		if room > most:

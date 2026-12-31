@@ -105,7 +105,8 @@ static func settle(host: World, tuning: Dictionary, is_small := false) -> Rivals
 	# Mostly somewhere in between.
 	rivals.luck = (chance.next_float() + chance.next_float()) / 2.0
 	var theirs := _tuning_of(tuning, host.world_seed)
-	rivals.world = World.from_dict(NestPlan.draw_up(host.world_seed + NEXT_SEED, is_small, theirs["nest_plan"]), theirs, host.choice, host, _place_for_nest(host, float(own["distance"]), chance))
+	var whats_in := _choice_of(host, chance)
+	rivals.world = World.from_dict(NestPlan.draw_up(host.world_seed + NEXT_SEED, is_small, theirs["nest_plan"], whats_in.ants == Choice.Ants.LEAF_CUTTERS), theirs, whats_in, host, _place_for_nest(host, float(own["distance"]), chance))
 	if rivals.world == null:
 		return null
 	rivals._tuning = tuning
@@ -158,6 +159,14 @@ func _take(own: Dictionary) -> void:
 	world.colony.yields = lerpf(yields_least, yields_most, luck)
 
 
+# What is in the game for them, which is the same as for you but for what they live on. In a game with leaf-cutters it is up to chance whether they are leaf-cutters too, and in any other they live on seeds and
+# insects.
+static func _choice_of(host: World, chance: Rng) -> Choice:
+	var theirs := Choice.without(host.choice.left_out)
+	theirs.ants = Choice.Ants.LEAF_CUTTERS if host.choice.ants == Choice.Ants.LEAF_CUTTERS and chance.next_float() < 0.5 else Choice.Ants.HARVESTERS
+	return theirs
+
+
 static func _tuning_of(tuning: Dictionary, host_seed: int) -> Dictionary:
 	var theirs := tuning.duplicate()
 	for section in WITHOUT:
@@ -170,7 +179,8 @@ static func _tuning_of(tuning: Dictionary, host_seed: int) -> Dictionary:
 # As far away as the tuning says, on the side where there is more land, and not on the roots of a tree.
 static func _place_for_nest(host: World, distance: float, chance: Rng) -> Vector2:
 	var surface := host.surface
-	var mine := surface.entrances[0].place
+	# On land where nobody lives yet it goes by where a nest would be.
+	var mine := surface.nest_at if surface.is_wild else surface.entrances[0].place
 	var way := 1.0 if mine.x < surface.size.x / 2.0 else -1.0
 	var place := Vector2.ZERO
 	for i in range(MOST_TRIES):
@@ -201,6 +211,8 @@ func tick(yours: World, input: TickInput) -> void:
 	world.leading().go_on_abroad(world, yours, brawl, world.tick_seconds)
 	plugging.update(yours, world.tick_seconds)
 	plugging.update(world, world.tick_seconds)
+	if yours.founding != null:
+		return  # There is nobody yet whom they could look for (Kin.begin_alone).
 	if input.send_scout or input.send_raid:
 		raiding.hurry(world, input.send_raid)
 	patrol.update(yours, world, border, raiding.from_day if raiding.is_on else INF, world.tick_seconds)
@@ -266,7 +278,8 @@ func _settle_anew(yours: World) -> void:
 	for section: String in _tuning.get(SETTLERS_START, {}):
 		if _tuning[SETTLERS_START][section] is Dictionary and theirs.has(section):
 			theirs[section] = (theirs[section] as Dictionary).merged(_tuning[SETTLERS_START][section], true)
-	var settlers := World.from_dict(NestPlan.draw_up(int(theirs["sim"]["default_seed"]), true, theirs["nest_plan"]), theirs, yours.choice, yours, place, world.next_ant_id())
+	var whats_in := _choice_of(yours, _chance)
+	var settlers := World.from_dict(NestPlan.draw_up(int(theirs["sim"]["default_seed"]), true, theirs["nest_plan"], whats_in.ants == Choice.Ants.LEAF_CUTTERS), theirs, whats_in, yours, place, world.next_ant_id())
 	if settlers == null:
 		settled_in = INF  # It has been reported.
 		return

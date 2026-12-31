@@ -20,7 +20,7 @@ extends RefCounted
 const ABOVE_ZERO: Array[String] = ["widest", "grows_in", "withers_in", "violet_fills"]
 # What WorldState leaves out, because it is worked out again.
 const NOT_KEPT: Array[String] = ["_neighbours", "_noted", "_is_stem_near"]
-const ZERO_OR_MORE: Array[String] = ["wild", "wild_flowers", "young_ones", "draws_insects", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
+const ZERO_OR_MORE: Array[String] = ["wild", "wild_flowers", "close_by", "young_ones", "draws_insects", "roots_in", "carries", "seeds_differ", "rich_ground", "enriches", "survives_winter", "dies_below", "loses"]
 # Every plant has its turn once in so many seconds, and so has whatever lies on the ground.
 const LOOKS_EVERY := 1.0
 # Without seasons what it carries has all fallen after so many seconds.
@@ -54,6 +54,10 @@ const PATCH := 5
 const PATCH_REACH := 3.4
 const FLOWERS_FROM := 8.0
 const PATCHES: Array[Plant.Species] = [Plant.Species.DAISY, Plant.Species.VIOLET, Plant.Species.POPPY, Plant.Species.CLOVER, Plant.Species.DANDELION]
+# In a game with leaf-cutters some more stand close by (Harvest): so far from the nest, in tiles, and so far apart, and of these species.
+const CLOSE_BY := Vector2(6.0, 15.0)
+const CLOSE_APART := 3.4
+const FOR_LEAVES: Array[Plant.Species] = [Plant.Species.DANDELION, Plant.Species.STRAWBERRY, Plant.Species.CLOVER, Plant.Species.RASPBERRY, Plant.Species.POPPY, Plant.Species.VIOLET]
 # The seeds of flowers fly so far, in tiles, and those of dandelions much further. A flower that lives on dies after so many winters.
 const FLIES := Vector2(1.5, 9.0)
 const DANDELIONS_FLY := Vector2(6.0, 40.0)
@@ -84,6 +88,7 @@ const WILD_SPROUTS := 2
 # How many wild ones there are at the beginning that carry something, and how many flowers. And how wide the widest of all gets, in tiles.
 var wild := 0.0
 var wild_flowers := 0.0
+var close_by := 0.0
 var widest := 1.0
 # How many young ones each flower has in spring, on average, and each bush that has runners. How much more often insects come at the most because of flowers, as a
 # share, and how many times as much food as in a crumb there is on the seed of a violet.
@@ -171,6 +176,13 @@ func lay_out(surface: SurfaceSim, seed_number: int, year: float) -> void:
 					break
 		if place != Vector2.INF:
 			_settle(add(species, place), chance, year)
+	for i in range(roundi(close_by)):
+		for turn in range(TRIES):
+			var place := surface.entrances[0].place + Vector2.from_angle(chance.float_between(-PI, PI)) * chance.float_between(CLOSE_BY.x, CLOSE_BY.y)
+			if is_ground(place, surface) and all.all(func(other: Plant) -> bool: return other.place.distance_to(place) >= CLOSE_APART):
+				_settle(add(FOR_LEAVES[i % FOR_LEAVES.size()], place), chance, year)
+				all[-1].grown = maxf(all[-1].grown, 0.6)
+				break
 
 
 func _find_place(surface: SurfaceSim, chance: Rng, from: float, apart: float) -> Vector2:
