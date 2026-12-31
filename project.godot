@@ -14,10 +14,10 @@ config/name="The Hive"
 run/main_scene="res://game/nest_view/nest_view.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.149, 0.094, 0.055, 1)
-boot_splash/image="res://art/splash.png"
 boot_splash/stretch_mode=4
-boot_splash/minimum_display_time=1000
+boot_splash/image="res://art/splash.png"
 config/icon="res://art/icon.png"
+boot_splash/minimum_display_time=1000
 
 [display]
 
