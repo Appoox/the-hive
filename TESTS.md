@@ -276,15 +276,15 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,272 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
+1,357 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
-| The garden, leaf-cutters, a queen alone, and soldiers who help | GARDEN_TESTS | garden, harvest, leaf_cutters, alone, soldiers |
+| The garden, leaf-cutters, a queen alone, and soldiers who help | 81 | garden, harvest, leaf_cutters, alone, soldiers |
 | The ground, and how ants find their way | 174 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
-| Digging and building | 170 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
+| Digging and building | 173 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
-| Food | 125 | colony, foods, crumbs, eating, sharing, hoarding, waste |
+| Food | 126 | colony, foods, crumbs, eating, sharing, hoarding, waste |
 | Brood, queens and new nests | 119 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
 | Your ant, and the game as a whole | 104 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 98 | daytime, weather, shower, swimming, seasons, winter, rest |
@@ -426,7 +426,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.5 | 28 | 1,224 | 50 | Ants that follow you, raids of the rivals, a border, one worm for both nests |
 | 0.11.6 | 29 | 1,252 | 50 | A patrol, and an arrow and a buzz when there is danger |
 | 0.11.7 | 30 | 1,272 | 51 | Tunnels of worms that stay closed |
-| 0.13.1 | 31 | UNITS_HERE | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
+| 0.13.1 | 31 | 1,357 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 

@@ -239,6 +239,20 @@ func test_whoever_you_leave_with_a_leaf_takes_it_home():
 	assert_true(ant.state in [Ant.State.RETURNING, Ant.State.GARDENING])
 
 
+func test_without_a_garden_the_leaf_crumbles_but_what_she_has_drunk_she_brings_home():
+	var one: Ant = nest.ants.filter(func(other: Ant) -> bool: return other.caste == Ant.Caste.WORKER and other != ant and other.state == Ant.State.IDLE)[0]
+	nest.plots.clear()
+	one.state = Ant.State.RETURNING
+	one.carried = Ant.Carried.SNIPPET
+	one.snippet = Cutting.Snippet.new()
+	world.foods().sip(one, world.colony, 0.4)
+	world.tick(TickInput.new())
+	assert_eq(one.carried, Ant.Carried.NOTHING)
+	assert_null(one.snippet)
+	assert_false(one.has_drunk)
+	assert_true(one.has_brought, "the others can come for it")
+
+
 func test_idle_ones_go_out_when_the_garden_is_empty():
 	tuning["harvest"]["goes_out"] = 0.5
 	_build()

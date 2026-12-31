@@ -978,9 +978,11 @@ func _bring(ant: Ant, world: World, dt: float) -> void:
 	if ant.plot == null or not ant.plot in nest.plots or not ant.plot.is_tended:
 		ant.plot = plot_for_leaf(nest, ant.position)
 	if ant.plot == null or (ant.is_on_surface() and nest.way_to_place(ant.plot.place, world.movement()).distance_from(ant.square, ant.segment_index) == INF):
-		# There is none, or no way to it. It crumbles.
+		# There is none, or no way to it. It crumbles. What she has drunk she can give to the others all the same.
 		ant.carried = Ant.Carried.NOTHING
 		ant.snippet = null
+		if ant.has_drunk:
+			world.foods().come_home(ant, world.colony)
 		stop(ant)
 		return
 	var goal := _emptiest(ant.plot)
