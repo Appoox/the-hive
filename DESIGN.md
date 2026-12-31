@@ -1932,7 +1932,16 @@ Its question: *does it matter which ants you play?* Decided by cards on 31 Decem
 
 **In the game with leaf-cutters** the rivals are leaf-cutters in half of all games and black ones in the other half (`sim/rivals.gd`). A garden in their nest is as good a goal as their brood: the button takes a piece out of it, and at home that goes onto yours. Nobody else takes anything out of a garden, neither they out of yours nor your followers out of theirs.
 
-**The numbers.** The first ones for leaf-cutters were far too low, because nobody brought leaves. Then their colonies died out, each time for a reason of its own (`TESTS.md`): a hole through the garden, a gardener who never came to feed the brood. Now all three kinds do about equally well. In the same eight nests, with worms and rivals, a player has NUMBERS_HERE.
+**The numbers.** The first ones for leaf-cutters were far too low, because nobody brought leaves. Then their colonies died out, each time for a reason of its own (`TESTS.md`): a hole through the garden, a gardener who never came to feed the brood, nurses who could not reach the queen from down there. In the same eight nests, with worms and rivals, a player now has:
+
+| | After 20 minutes | After 40 |
+|---|---|---|
+| Both | 23 ants | 26 |
+| Harvesters | 20 | 24 |
+| Leaf-cutters | 32 | 39 |
+| 0.11.7, where all were as harvesters are now | 20 | 21 |
+
+No colony died out, and three of 24 queens were killed. Leaf-cutters are more because two in five of their workers are tiny, and they begin with four of those on top. Real leaf-cutters have by far the largest colonies of all three as well. That harvesters do better than before comes from old faults that came out of these games: starving in an alarm, dirt that stayed in front of the brood or in somebody's jaws (§4.3, §8.6).
 
 Left alone and without worms, leaf-cutters had 33 ants after 40 minutes and 56 after 80. They leave the land as it was: after two years there were more plants around their nest than at the beginning, and their roots had seven to nine tenths of their strength. A nest that a queen alone has founded has 38 to 40 ants half an hour after her first worker in the default game, 28 with harvesters, and 25 to 30 with leaf-cutters.
 

@@ -25,8 +25,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 |---|---|---|
 | **The rules** of the colony | 1,272 unit tests in 77 files, which look at 100,591 things | All pass |
 | **Every screen,** by touch | 49 checks, which look at 786 things | All pass |
-| **Whole colonies,** played without a screen | About 1,170 different games since v0.5, 805 hours of colony life | In the last eight games no colony died within 40 minutes. With a player there were 20 and 21 ants after 20 and 40 minutes, beside a rival colony that raids |
-| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and half as much again on a slower computer. 0.11.6 is as fast as 0.11.5. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
+| **Whole colonies,** played without a screen | About 1,290 different games since v0.5, 870 hours of colony life | In the last 24 games no colony died within 40 minutes. With a player there were 23 and 26 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 39 |
+| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and up to half as much again on a slower computer. 0.13.1 is as fast as 0.11.7. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
 | **Colonies that older versions have kept** | 11, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, and 0.11.3 to 0.11.5 | All go on without an error |
 | **The app** as the phone gets it | Packed and started. The Android app is built, 48 MB | Starts without an error |
 | **Warnings** of the engine | All 259 scripts | None |
@@ -330,6 +330,11 @@ How many ants there were, on average. The numbers are as they were measured then
 | 0.11.5 | 8 | 22 | | 26 | | The rivals raid, and one worm visits both. The same eight nests |
 | 0.11.6 | 8, 8 | 20 | | 21 | | A patrol. Nests 1 to 8 (`seed=1` and so on). 0.11.5 had 19 and 15 in them, and one colony died out. In which nests the rows above were measured has not been written down |
 | 0.11.7 | 8 | 20 | | 21 | | Nests 1 to 8 again, and the very same games to the last ant: the scripted player closes no tunnels |
+| 0.13.1 | 8, 8, 8 | 23 | | 26 | | A garden, in nests 1 to 8 again, each kind of ants in all of them. This is the default game |
+
+**The three kinds** (0.13.1): with harvesters, who live as all did before, it was 20 and 24 ants, and with leaf-cutters 32 and 39. No colony died out. Three of 24 queens were killed. A queen who begins alone has, half an hour after her first worker and without rivals, 38 to 40 ants in the default game, 28 with harvesters and 25 to 30 with leaf-cutters, in five games.
+
+**Leaf-cutters left alone,** without worms and rivals, had 33 ants after 40 minutes and 56 after 80, in one nest. Around it there were 164 plants then, and 47 at the beginning.
 
 **How sure is that?** Not very. In 0.11.2 single games ended with anything from 15 to 50 ants. With eight games a difference of five or six ants on average can be chance.
 
@@ -370,6 +375,7 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.4 | 50 | 2.3 to 2.6 ms | 21 to 25 ms | One colony. Two of about 20 ants each take 2.5 ms together, spread over several frames, and one of them alone 1.3 to 1.7 |
 | 0.11.5 | 50 | 2.4 ms | 20 to 25 ms | One colony. Two of 30 and 20 ants take 3.5 to 4 ms together, 3.5 to 5 in a raid, and 39 at worst, spread over several frames |
 | 0.11.6 | 50 | 3.6 to 4.2 ms | 33 to 43 ms | One colony. The computer was slower this time: 0.11.5 took 3.6 to 3.9 ms on it, and 33 at worst |
+| 0.13.1 | 50 | 3.1 to 3.7 ms | 26 to 30 ms | One colony with a garden, in three nests. 0.11.7 took 3.0 to 3.4 ms on the same computer, and 25 to 30 at worst |
 
 **What is drawn** (0.11.1): about 80 draw calls in the nest and 160 outside. In the air, where one sees more of the land, it is about 510, and 650 for the whole surface at once, as the Colony view shows it.
 
