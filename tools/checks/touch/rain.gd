@@ -42,7 +42,8 @@ func run() -> void:
 	# In the nest
 	world.surface.earth.heights.fill(0.0); await seconds(16.0); world.come_in(ant); world._movement.place(ant, world.nest.terrain, Vector2(entrance.x + 0.4, 2.2)); view._show_scene(0); await frames(20); var water: Node2D = view._layers[0].get_children().filter(func(shown): return shown is WaterRenderer)[0]
 	await shot("shaft"); ok(water.visible and not world.nest.terrain.water.runs[0].is_empty() and world.nest.terrain.water.flows[0] > 5.0, "down the shaft it runs", world.nest.terrain.water.flows[0])
-	var i := world.nest.terrain.water.cells.rfind(Water.FULL); var pool := world.nest.terrain.cell_centre(Vector2i(i % world.nest.terrain.width, floori(float(i) / world.nest.terrain.width)))
+	# The middle of the lowest row of cells that are full.
+	var wide := world.nest.terrain.width; var i := world.nest.terrain.water.cells.rfind(Water.FULL); i = floori((i + world.nest.terrain.water.cells.find(Water.FULL, floori(float(i) / wide) * wide)) / 2.0); var pool := world.nest.terrain.cell_centre(Vector2i(i % world.nest.terrain.width, floori(float(i) / world.nest.terrain.width)))
 	world._movement.place(ant, world.nest.terrain, world.nest.floor_below(pool - Vector2(0.0, 0.3))); view._camera.jump(); await frames(12); await shot("pool")
 	ok(ant.is_in_water and water._picture != null and water._shows >= 0, "into a pool, where the ant is in the water", world.nest.terrain.water.count)
 	# A pause

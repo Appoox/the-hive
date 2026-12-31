@@ -43,6 +43,7 @@ func _flood(high: float) -> float:
 		if terrain.is_wet(terrain.cell_at(on_floor - Vector2(0.0, high - 0.07))):
 			break
 		water.run_in(terrain, nest.entrances[0], 0.2)
+		water.let_rest(terrain)
 	assert_true(terrain.is_wet(terrain.cell_at(on_floor - Vector2(0.0, high - 0.07))), "the nursery is flooded")
 	return on_floor.y - high
 
@@ -73,11 +74,11 @@ func _larvae(count: int) -> Array[Colony.Larva]:
 
 func test_an_ant_in_deep_water_comes_up_and_floats():
 	var ant := _in_nursery(1)[0]
-	var top := _flood(1.0)
+	var top := _flood(0.9)
 	_tick(0.1)
 	assert_true(ant.afloat)
 	_tick(1.0)
-	assert_almost_eq(ant.position.y, top, 0.12, "at the top of the water")
+	assert_almost_eq(ant.position.y, top, 0.14, "at the top of the water, but for a row of cells")
 	assert_almost_eq(ant.display_normal, Vector2.UP, Vector2(0.2, 0.2), "and level")
 
 

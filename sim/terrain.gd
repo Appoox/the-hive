@@ -643,6 +643,12 @@ func _look_for_dirt(cells: Array[Vector2i]) -> void:
 		dirt_changes += 1
 
 
+# What every cell is made of, indexed y * width + x, for whoever has to look at very many of them on every tick (Water). It is the grid itself and no copy, so
+# nobody may write to it.
+func materials() -> PackedByteArray:
+	return _materials
+
+
 # A copy of every cell's material, indexed y * width + x, for presentation to
 # draw from without reaching into the sim's arrays.
 func materials_snapshot() -> PackedByteArray:

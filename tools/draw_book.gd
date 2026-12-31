@@ -665,6 +665,7 @@ func _water() -> void:
 		if nest.terrain.is_wet(nest.terrain.cell_at(there - Vector2(0.0, 0.88))):
 			break
 		nest.terrain.water.run_in(nest.terrain, nest.entrances[0], 0.2)
+		nest.terrain.water.let_rest(nest.terrain)
 	nest.terrain.water.changes += 1
 	await _frames(330)
 	await _photograph("water", nest.id, there + Vector2(0.4, -0.9), 7.4)

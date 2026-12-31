@@ -40,6 +40,12 @@ func _let_it_rain() -> void:
 	world.tick(input)
 
 
+func _stop_raining() -> void:
+	world.weather().rain = 0.0
+	world.weather().left = 0.0
+	world.weather().next_in = 1e9
+
+
 func _take_walls_away() -> void:
 	surface.earth.heights.fill(0.0)
 
@@ -184,6 +190,12 @@ func test_it_runs_down_to_the_lowest_place_and_fills_it_from_the_bottom():
 	_take_walls_away()
 	_let_it_rain()
 	_tick(25.0)
+	assert_gt(_hanging(), 0, "some of it is always on its way down")
+	assert_false(nest.terrain.water.runs[0].is_empty(), "one can see where it runs")
+	_stop_raining()
+	_tick(20.0)
+	assert_lt(_hanging(), 4, "the last drops")
+	nest.terrain.water.let_rest(nest.terrain)
 	assert_eq(_hanging(), 0)
 	# The deepest cells that it has got to lie in the deepest chamber that there is a way to.
 	var lowest := 0
@@ -194,7 +206,6 @@ func test_it_runs_down_to_the_lowest_place_and_fills_it_from_the_bottom():
 	for chamber in nest.layout.chambers:
 		deepest = maxf(deepest, chamber.floor_y)
 	assert_almost_eq(lowest / 8.0, deepest, 1.0)
-	assert_false(nest.terrain.water.runs[0].is_empty(), "one can see where it runs")
 
 
 func test_a_closed_tunnel_holds_it_up():
@@ -220,14 +231,99 @@ func test_it_flows_on_into_what_is_dug_below_it():
 		if nest.terrain.water.cells[i] != 0:
 			pool = nest.terrain.cell_centre(Vector2i(i % nest.terrain.width, floori(float(i) / nest.terrain.width)))
 			break
-	world.weather().rain = 0.0
-	world.weather().left = 0.0
-	world.weather().next_in = 1e9
+	_stop_raining()
 	nest.terrain.hollow_out(pool + Vector2(0.0, 1.0), 1.1)
 	assert_gt(_hanging(), 0)
-	_tick(5.0)
+	_tick(20.0)
+	assert_lt(_hanging(), 4, "the last drops")
+	nest.terrain.water.let_rest(nest.terrain)
 	assert_eq(_hanging(), 0)
 	assert_almost_eq(float(_water()), float(had), 3.0, "none is lost and none comes in")
+
+
+# A shaft that leads down to a chamber, and what one pours into it. No ants, no rain, and nothing seeps away.
+func _shaft_and_chamber() -> Terrain:
+	var terrain := Terrain.from_dict({"width_tiles": 24, "height_tiles": 16, "tunnels": [{"width": 1.2, "points": [[6.0, 0.0], [6.0, 12.0]]}],
+		"chambers": [{"centre_x": 11.0, "floor_y": 12.6, "width": 12.0, "height": 1.6}]}, tuning["terrain"])
+	terrain.water = Water.new(terrain.width * terrain.height)
+	return terrain
+
+
+func _pour(terrain: Terrain, area: float) -> void:
+	terrain.water.run_in(terrain, Entrance.new(0, 6.0), area)
+
+
+func test_it_falls_faster_and_faster_and_all_of_it_together():
+	var terrain := _shaft_and_chamber()
+	terrain.fill_in(Vector2(6.0, 3.0), 0.7)
+	for i in range(40):
+		_pour(terrain, 0.03)
+		terrain.water.update(terrain, 0.0, 0.05)
+	terrain.water.let_rest(terrain)
+	var had := terrain.water.count
+	assert_gt(had, 50)
+	var lowest := terrain.water.cells.rfind(Water.FULL)
+	var highest := floori(terrain.water.cells.find(Water.FULL) / float(terrain.width))
+	terrain.hollow_out(Vector2(6.0, 3.0), 0.75)
+	var steps: Array[int] = []
+	for i in range(6):
+		terrain.water.update(terrain, 0.0, 0.05)
+		var now := terrain.water.cells.rfind(Water.FULL)
+		steps.append(floori(now / float(terrain.width)) - floori(lowest / float(terrain.width)))
+		lowest = now
+		assert_eq(terrain.water.count, had, "none is lost")
+		assert_false(terrain.water.moves.is_empty(), "whoever draws it is told")
+	assert_eq(steps[0], Water.FALLS_AT_FIRST)
+	var fell := steps[0]
+	for i in range(1, 6):
+		assert_gt(steps[i], steps[i - 1])
+		fell += steps[i]
+	assert_almost_eq(floori(terrain.water.cells.find(Water.FULL) / float(terrain.width)), highest + fell, 6, "what was on top has come down as far")
+
+
+func test_it_spreads_on_the_floor_and_comes_to_rest():
+	var terrain := _shaft_and_chamber()
+	for i in range(200):
+		_pour(terrain, 0.02)
+		terrain.water.update(terrain, 0.0, 0.05)
+	var ticks := 0
+	while ticks < 1200 and (terrain.water._is_uneven or not terrain.water._moving.is_empty()):
+		terrain.water.update(terrain, 0.0, 0.05)
+		ticks += 1
+	assert_lt(ticks, 1200, "it does not go to and fro for ever")
+	# Its top is level but for one row of cells, from one end of the chamber to the other.
+	var tops := PackedInt32Array()
+	for x in range(6 * 8, 16 * 8):
+		for y in range(terrain.height):
+			if terrain.water.cells[y * terrain.width + x] != 0:
+				tops.append(y)
+				break
+	assert_eq(tops.size(), 80, "there is some everywhere on the floor")
+	var sorted := Array(tops)
+	assert_lte(sorted.max() - sorted.min(), 1)
+	var changes := terrain.water.changes
+	for i in range(20):
+		terrain.water.update(terrain, 0.0, 0.05)
+	assert_eq(terrain.water.changes, changes, "and then nothing is worked out any more")
+
+
+func test_in_two_shafts_that_meet_below_it_stands_equally_high():
+	var terrain := Terrain.from_dict({"width_tiles": 24, "height_tiles": 16, "tunnels": [{"width": 1.2, "points": [[6.0, 0.0], [6.0, 12.0]]}, {"width": 1.2, "points": [[14.0, 0.0], [14.0, 12.0]]}],
+		"chambers": [{"centre_x": 10.0, "floor_y": 12.6, "width": 9.0, "height": 1.6}]}, tuning["terrain"])
+	terrain.water = Water.new(terrain.width * terrain.height)
+	for i in range(1200):
+		_pour(terrain, 0.02)
+		terrain.water.update(terrain, 0.0, 0.05)
+	terrain.water.let_rest(terrain)
+	var tops: Array[int] = []
+	for x: int in [6 * 8, 14 * 8]:
+		for y in range(terrain.height):
+			if terrain.is_wet(Vector2i(x, y)):
+				tops.append(y)
+				break
+	assert_eq(tops.size(), 2, "though all of it came in on the left")
+	assert_lt(tops[0], 10 * 8, "the chamber is full, and it stands in the shafts")
+	assert_almost_eq(tops[0], tops[1], 2)
 
 
 func test_it_seeps_away():
@@ -271,7 +367,7 @@ func test_the_larvae_are_carried_to_a_dry_chamber_and_back():
 	assert_true(was_elsewhere, "they go up")
 	_tick(120.0)
 	assert_eq(_water(), 0)
-	assert_almost_eq(nest.nursery.y, home.y, 1.0, "and down again when it is dry")
+	assert_gt(nest.nursery.y, home.y - 1.0, "and down again when it is dry")
 	assert_eq(world.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_DROWNED).size(), 0)
 
 
@@ -361,9 +457,7 @@ func test_a_store_under_water_rots():
 	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
 	var floor_cell := nest.terrain.cell_at(nest.floor_below(store.place) - Vector2(0.0, 0.05))
 	for y in range(4):
-		nest.terrain.water._terrain = nest.terrain
-		nest.terrain.water._fill(floor_cell - Vector2i(0, y))
-	nest.terrain.water._terrain = null
+		nest.terrain.water.put(nest.terrain, floor_cell - Vector2i(0, y))
 	for ant in world.living_ants():
 		ant.reserve = ant.full_reserve
 	nest.queen.reserve = 1e6

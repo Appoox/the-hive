@@ -157,13 +157,11 @@ func test_while_it_is_under_water_they_go_to_another():
 	_tick(1.2)
 	assert_eq(nest.main_store, nest.stores[1])
 	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
-	nest.terrain.water._terrain = nest.terrain
 	var cell := nest.terrain.cell_at(nest.floor_below(TOP) - Vector2(0.0, 0.05))
 	for x in range(-24, 24):
 		for y in range(4):
 			if not nest.terrain.is_solid(cell + Vector2i(x, -y)):
-				nest.terrain.water._fill(cell + Vector2i(x, -y))
-	nest.terrain.water._terrain = null
+				nest.terrain.water.put(nest.terrain, cell + Vector2i(x, -y))
 	world.hoarding()._choose(world)
 	assert_eq(nest.main_store, nest.stores[0])
 	nest.terrain.water.cells.fill(0)
@@ -174,12 +172,10 @@ func test_while_it_is_under_water_they_go_to_another():
 
 func test_if_the_only_store_is_under_water_they_begin_another_that_is_dry():
 	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
-	nest.terrain.water._terrain = nest.terrain
 	var cell := nest.terrain.cell_at(nest.floor_below(nest.granary) - Vector2(0.0, 0.05))
 	for y in range(4):
 		for x in range(-2, 3):
-			nest.terrain.water._fill(cell + Vector2i(x, -y))
-	nest.terrain.water._terrain = null
+			nest.terrain.water.put(nest.terrain, cell + Vector2i(x, -y))
 	world.hoarding()._choose(world)
 	assert_eq(nest.stores.size(), 2)
 	assert_eq(nest.main_store, nest.stores[1])
