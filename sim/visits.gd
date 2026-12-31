@@ -82,7 +82,8 @@ func _bury(ant: Ant, guests: World, host: World) -> void:
 		host.possessed_id = -1
 	var colony := host.colony
 	if colony.crumbs_per_dead_ant > 0 and not ant.was_eaten:
-		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER or ant.caste == Ant.Caste.GARDENER else Remains.Of.SOLDIER, ant.id, host.nest.floor_below(ant.position + ant.normal * 0.2), colony.crumbs_per_dead_ant, colony.remains_last)
+		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER or ant.caste == Ant.Caste.GARDENER else Remains.Of.SOLDIER, ant.id, ant.position + ant.normal * 0.2, colony.crumbs_per_dead_ant, colony.remains_last)
+		body.falls = NestSim.JUST_FALLING
 		body.bearing = ant.bearing
 		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1
 		host.nest.remains.append(body)

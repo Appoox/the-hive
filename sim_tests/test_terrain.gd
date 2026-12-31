@@ -329,3 +329,34 @@ func test_a_hollow_is_all_the_open_ground_that_hangs_together():
 	# Dug through, they are one.
 	terrain.apply_bite(Vector2(3.0, 1.5), 0.6, 1e6)
 	assert_gt(terrain.hollow_around(Vector2(1.5, 1.5)).size(), left.size() + right.size())
+
+
+# --- What hangs free --------------------------------------------------------------------------------
+
+func _wide_soil() -> Terrain:
+	return Terrain.from_dict({"width_tiles": 12, "height_tiles": 8}, {"cells_per_tile": 8, "dig_time_base": 1.0, "dig_depth_multiplier": 0.0})
+
+
+func test_a_small_piece_that_hangs_free_comes_loose():
+	var terrain := _wide_soil()
+	# All around a piece as large as half a tile.
+	for i in range(24):
+		terrain.hollow_out(Vector2(6.0, 4.0) + Vector2.from_angle(TAU * i / 24.0) * 0.8, 0.5)
+	assert_true(terrain.is_solid(terrain.cell_at(Vector2(6.0, 4.0))))
+	var pieces := terrain.take_loose_pieces()
+	assert_eq(pieces.size(), 1)
+	assert_between(pieces[0].size(), 10, Terrain.PILLAR)
+	assert_false(terrain.is_solid(terrain.cell_at(Vector2(6.0, 4.0))))
+	assert_eq(terrain.take_loose_pieces().size(), 0, "and that is it")
+
+
+func test_a_pillar_stays_and_so_does_whatever_hangs_together_with_the_ground():
+	var terrain := _wide_soil()
+	for i in range(48):
+		terrain.hollow_out(Vector2(6.0, 4.0) + Vector2.from_angle(TAU * i / 48.0) * 1.6, 0.5)
+	assert_eq(terrain.take_loose_pieces().size(), 0, "that is a pillar")
+	assert_true(terrain.is_solid(terrain.cell_at(Vector2(6.0, 4.0))))
+	terrain = _wide_soil()
+	for i in range(16):
+		terrain.hollow_out(Vector2(6.0, 4.0) + Vector2.from_angle(TAU * i / 24.0) * 0.8, 0.5)
+	assert_eq(terrain.take_loose_pieces().size(), 0, "and this one still holds on")

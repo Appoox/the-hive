@@ -298,6 +298,7 @@ func test_digging_rebuilds_one_way_a_tick_and_each_only_once():
 	for x in range(3, 13):
 		opened += nest.terrain.hollow_out(Vector2(x, 4.3), 0.4)
 	assert_gt(opened, 20)
+	nest.let_pieces_fall(1.0)  # What hangs free now would open more on the first tick.
 	# There is one entrance, the granary, and turns for spoil and for the next bite, of
 	# which there are none here.
 	var rebuilt: Array[int] = []

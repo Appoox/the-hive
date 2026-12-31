@@ -564,6 +564,8 @@ func tick(input: TickInput) -> void:
 		entrance.made_by_worm = entrance.is_worms
 		_raids.hole_at = INF if entrance.is_worms else _raids.hole_at
 	surface.keep_holes_clear()
+	for place in nest.let_pieces_fall(dig_bite_radius() * 0.5):
+		report(SimEvent.Type.TILE_DUG, nest.id, place)
 	daytime.update(tick_seconds)
 	if input.send_season:
 		_seasons.skip()
@@ -611,6 +613,7 @@ func tick(input: TickInput) -> void:
 	_walling.update(self, tick_seconds)
 	_closing.update(self, tick_seconds)
 	_resin.update(self, tick_seconds, _rng)
+	nest.let_things_fall(tick_seconds)
 	nest.wither(tick_seconds)
 	if not is_guest:
 		surface.wither(tick_seconds)
@@ -1541,7 +1544,8 @@ func _die(ant: Ant, is_eaten := false) -> void:
 	elif colony.crumbs_per_dead_ant > 0 and not is_eaten:
 		var is_in_nest := ant.scene_id == SceneSim.SceneId.NEST
 		var body := Remains.new(Remains.Of.WORKER if ant.caste == Ant.Caste.WORKER or ant.caste == Ant.Caste.GARDENER else Remains.Of.SOLDIER, ant.id,
-			nest.floor_below(ant.position + ant.normal * 0.2) if is_in_nest else ant.position, colony.crumbs_per_dead_ant, colony.remains_last)
+			ant.position + ant.normal * 0.2 if is_in_nest else ant.position, colony.crumbs_per_dead_ant, colony.remains_last)
+		body.falls = NestSim.JUST_FALLING if is_in_nest else 0.0  # It drops off the wall.
 		body.bearing = ant.bearing
 		body.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1
 		scenes[ant.scene_id].remains.append(body)

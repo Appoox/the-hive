@@ -19,6 +19,8 @@ enum TileMaterial {
 	SPOIL_PILE,  # Open, holding dug dirt that is waiting to be hauled away.
 }
 
+# A piece of ground that hangs free in the open, with nothing but air around it, is left there if it has at least so many cells. A pillar between two tunnels is as large as that.
+const PILLAR := 64
 # What WorldState leaves out: the outline, which Surface works out again as it is asked for, and what is
 # only remembered so as not to look for it again.
 const NOT_KEPT: Array[String] = ["outline", "outline_graph", "dug_areas", "_soil_asked", "_soil_changes", "_soil_found"]
@@ -76,6 +78,8 @@ var cells_opened := 0
 var cells_opened_at_top := 0
 # How many cells have been filled in again (fill_in).
 var cells_closed := 0
+# Where something has been dug since take_loose_pieces() was asked last, in cells. Nothing has if it is empty.
+var _loosened := Rect2i()
 # How many cells are open altogether.
 var _open_cells := 0
 # Whether each whole tile has any open cell in it, 1 or 0, indexed y * width_tiles()
@@ -695,9 +699,57 @@ func _open(cell: Vector2i) -> void:
 	open_tiles[_tile_index(cell)] = 1
 	cells_opened += 1
 	_open_cells += 1
+	_loosened = _loosened.merge(Rect2i(cell, Vector2i.ONE)) if _loosened.has_area() else Rect2i(cell, Vector2i.ONE)
 	if cell.y <= 1:
 		cells_opened_at_top += 1
 	Surface.forget_around(self, cell)
+
+
+# Small pieces of ground that hang free since something has been dug beside them. They cannot stay up there, so they are open from now on. Returns the cells of
+# each, for whoever puts the loose dirt somewhere (NestSim).
+func take_loose_pieces() -> Array[Array]:
+	var pieces: Array[Array] = []
+	if not _loosened.has_area():
+		return pieces
+	var area := _loosened.grow(1).intersection(Rect2i(0, 0, width, height))
+	_loosened = Rect2i()
+	# What has been looked at already: part of the ground at large.
+	var is_firm := {}
+	for y in range(area.position.y, area.end.y - 1):
+		for x in range(area.position.x, area.end.x):
+			# Whatever hangs free has something open right below its lowest cell.
+			var i := y * width + x
+			if _materials[i] != TileMaterial.SOIL or _materials[i + width] < TileMaterial.OPEN or is_firm.has(i):
+				continue
+			var piece: Array[Vector2i] = [Vector2i(x, y)]
+			var is_seen := {i: true}
+			var next := 0
+			var is_loose := true
+			while is_loose and next < piece.size():
+				var cell := piece[next]
+				next += 1
+				for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var other := cell + step
+					if not is_solid(other):
+						continue
+					var place := _index(other)
+					if other.y < 0 or not in_bounds(other) or _materials[place] == TileMaterial.ROCK or is_firm.has(place) or piece.size() >= PILLAR:
+						is_loose = false
+						break
+					if not is_seen.has(place):
+						is_seen[place] = true
+						piece.append(other)
+			if not is_loose:
+				is_firm.merge(is_seen)
+				continue
+			for cell in piece:
+				_open(cell)
+			clear_spoil(piece)
+			if outline_graph != null:
+				dug_areas.append(_area_of(piece))
+			pieces.append(piece)
+	_loosened = Rect2i()
+	return pieces
 
 
 # --- Clay (sim/clay.gd) -------------------------------------------------------------------------

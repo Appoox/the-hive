@@ -9,6 +9,11 @@ extends SceneSim
 # again.
 # An entrance that falls in is full of earth from here to here, in tiles from the top.
 const FALLS_IN_FROM := 1.0
+# What is dropped in the nest falls so much faster every second, in tiles a second. Whatever has just begun to is as fast as this.
+const FALLS := 26.0
+const JUST_FALLING := 0.01
+# And it does not stay on a ledge that is no wider than so many cells.
+const LEDGE := 3
 const FALLS_IN_TO := 3.0
 # So much further up and down as well, in tiles. A shaft is no wider than this, in tiles, and it takes at least so many rows of cells to close it.
 const ROUND_IT := 0.3
@@ -432,6 +437,114 @@ func floor_below(place: Vector2) -> Vector2:
 	return place
 
 
+# --- Falling ----------------------------------------------------------------------------------------
+
+# Where something gets to in a small step that is let go of at this place in the open, or that very place if it lies there: straight down, or down along whatever is
+# steeper than it is wide. On its way it keeps clear of the walls.
+func next_down(place: Vector2) -> Vector2:
+	var cell := 1.0 / terrain.cells_per_tile
+	var is_open := func(at: Vector2) -> bool: return not terrain.is_solid(terrain.cell_at(at))
+	if is_open.call(place + Vector2(0.0, cell * 0.5)):
+		var room := Vector2.ZERO
+		for side: float in [-1.0, 1.0]:
+			var far := cell
+			while far < 1.0 and is_open.call(place + Vector2(side * far, 0.0)):
+				far += cell
+			room += Vector2(side, 0.0) * far
+		var aside := clampf(room.x * 0.5, -cell * 0.5, cell * 0.5)
+		if not is_open.call(place + Vector2(aside, cell * 0.5)):
+			aside = 0.0
+		return place + Vector2(aside, cell * 0.5)
+	var way := _off_the_ledge(terrain.cell_at(place))
+	if way == 0:
+		return place
+	return place + Vector2(signi(way) * cell, cell * 0.5 if absi(way) == 1 else 0.0)
+
+
+# How far it is from this cell to where it goes further down, in cells, below 0 to the left: no further than a ledge is wide on which nothing stays. 0 if it does not.
+func _off_the_ledge(cell: Vector2i) -> int:
+	var to_right := true
+	var to_left := true
+	for out in range(1, LEDGE + 1):
+		to_right = to_right and not terrain.is_solid(cell + Vector2i(out, 0))
+		if to_right and not terrain.is_solid(cell + Vector2i(out, 1)):
+			return out
+		to_left = to_left and not terrain.is_solid(cell + Vector2i(-out, 0))
+		if to_left and not terrain.is_solid(cell + Vector2i(-out, 1)):
+			return -out
+	return 0
+
+
+# One tick in which something falls like that. `falls` is how fast it is already, in tiles a second. Returns where it is then, and as z how fast: 0 if it has come to lie.
+func tumble(place: Vector2, falls: float, dt: float) -> Vector3:
+	falls += FALLS * dt
+	var left := falls * dt
+	while left > 0.0:
+		var to := next_down(place)
+		if to == place:
+			return Vector3(place.x, place.y, 0.0)
+		left -= place.distance_to(to)
+		place = to
+	return Vector3(place.x, place.y, falls)
+
+
+# One tick of everything in here that is falling: insects that have been dropped in whole, and ants that have died on a wall. An insect falls again if the ground under it
+# is dug away.
+func let_things_fall(dt: float) -> void:
+	for body in remains:
+		if body.of != Remains.Of.INSECT and body.falls <= 0.0:
+			continue
+		var there := tumble(body.position, body.falls, dt)
+		body.position = Vector2(there.x, there.y)
+		body.falls = there.z
+		if body.falls == 0.0 and body.of != Remains.Of.INSECT:
+			body.position = floor_below(body.position)
+		if body.falls == 0.0 and body.parts[0] != body.position:
+			body.parts = [body.position]
+			way_to_remains = null  # There is a way to it from now on.
+	for piece in waste:
+		if piece.falls > 0.0:
+			var there := tumble(piece.place, piece.falls, dt)
+			piece.falls = there.z
+			piece.place = Vector2(there.x, there.y) if piece.falls > 0.0 else floor_below(Vector2(there.x, there.y))
+
+
+# Where something small comes to lie in the end that is let go of at this place. Nothing stays on the wall of a shaft.
+func rests_at(place: Vector2) -> Vector2:
+	var cell := terrain.cell_at(place)
+	var has_slid := false
+	while cell.y < terrain.height - 1:
+		if not terrain.is_solid(cell + Vector2i.DOWN):
+			cell.y += 1
+			continue
+		var way := _off_the_ledge(cell)
+		if way == 0:
+			break
+		cell += Vector2i(way, 1)
+		has_slid = true
+	return floor_below(terrain.cell_centre(cell) if has_slid else place)
+
+
+# Something has been dug. Whatever lay there comes down.
+func _let_fall_again() -> void:
+	for i in range(loose_crumbs.size()):
+		if _hangs(loose_crumbs[i]):
+			loose_crumbs[i] = rests_at(loose_crumbs[i])
+	for i in range(loose_meat.size()):
+		if _hangs(loose_meat[i]):
+			loose_meat[i] = rests_at(loose_meat[i])
+	for piece in waste:
+		if piece.falls == 0.0 and piece.of != Waste.Of.MOULD and _hangs(piece.place):
+			piece.falls = JUST_FALLING
+	for body in remains:
+		if body.of != Remains.Of.WORM and body.of != Remains.Of.SEEDS and body.falls == 0.0 and _hangs(body.position):
+			body.falls = JUST_FALLING
+
+
+func _hangs(place: Vector2) -> bool:
+	return not terrain.is_solid(terrain.cell_at(place + Vector2(0.0, 1.5 / terrain.cells_per_tile)))
+
+
 # How far the floor goes on to both sides of a place on it, in tiles, before it ends at a
 # wall or a hole on either.
 func floor_beside(place: Vector2) -> float:
@@ -597,11 +710,11 @@ func jaws_place(ant: Ant) -> Vector2:
 
 # In the nest it falls to the floor.
 func drop_crumb(place: Vector2, kind := Crumb.Kind.GRASS_SEED, is_yours := false) -> void:
-	super(floor_below(place), kind, is_yours)
+	super(rests_at(place), kind, is_yours)
 
 
 func drop_meat(place: Vector2) -> void:
-	loose_meat.append(floor_below(place))
+	loose_meat.append(rests_at(place))
 
 
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
@@ -625,6 +738,7 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		_ways_outdated = entrances.size() + OTHER_WAYS
 		way_to_remains = null
 		_look_for_finds()
+		_let_fall_again()
 	# First those that somebody is waiting for.
 	var plug := _plug_without_way()
 	if way_to_bite == null and not bites.is_empty():
@@ -849,6 +963,23 @@ func put_dirt(place: Vector2, count: int, clay_cells := 0) -> Array[Vector2i]:
 	if not cells.is_empty():
 		spoil.append(Hauling.Pile.new(place, cells))
 	return cells
+
+
+# Small pieces of ground that hang free since somebody has dug around them come down, as loose dirt. Returns places on what is open there now, no two of them closer
+# together than so many tiles, for whoever draws it.
+func let_pieces_fall(apart: float) -> Array[Vector2]:
+	var places: Array[Vector2] = []
+	for piece in terrain.take_loose_pieces():
+		var lowest: Vector2i = piece[0]
+		for cell: Vector2i in piece:
+			var place := terrain.cell_centre(cell)
+			if places.all(func(other: Vector2) -> bool: return other.distance_to(place) > apart):
+				places.append(place)
+			lowest = cell if cell.y > lowest.y else lowest
+		var foot := rests_at(terrain.cell_centre(lowest)) - Vector2(0.0, 0.5 / terrain.cells_per_tile)
+		if not put_dirt(foot, piece.size()).is_empty():
+			places.append(foot)
+	return places
 
 
 # Builds one of the ways again. They take turns, and go on doing so when something else is

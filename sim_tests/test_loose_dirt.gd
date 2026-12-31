@@ -425,3 +425,53 @@ func test_the_heaps_are_kept_and_an_older_colony_gets_some():
 	assert_gt(again.surface.earth.amount(), 3.0)
 	again.tick(TickInput.away())
 	assert_eq(again.surface.height_at(again.surface.entrances[0].place), 0.0)
+
+
+func test_a_piece_that_hangs_free_comes_down_as_loose_dirt():
+	var chamber := nest.layout.chambers[0].middle()
+	var middle := Vector2(chamber.x, nest.floor_below(chamber).y - 2.4)
+	for i in range(24):
+		nest.terrain.hollow_out(middle + Vector2.from_angle(TAU * i / 24.0) * 0.8, 0.5)
+	assert_true(nest.terrain.is_solid(nest.terrain.cell_at(middle)))
+	var had := nest.spoil.size()
+	world.drain_events()
+	world.tick(TickInput.away())
+	assert_false(nest.terrain.is_solid(nest.terrain.cell_at(middle)))
+	assert_eq(nest.spoil.size(), had + 1)
+	assert_gt(nest.spoil.back().place.y, middle.y + 0.8, "on whatever is below")
+	assert_true(world.drain_events().any(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.TILE_DUG and event.position.distance_to(middle) < 0.7), "whoever draws it is told")
+
+
+func test_whoever_dies_on_the_wall_of_a_shaft_drops_off_and_so_does_a_crumb():
+	var entrance := nest.entrances[0]
+	var ant: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.id != world.possessed_id)[0]
+	var high := 1.0
+	while high < 8.0:
+		# Half a tile to the right of the shaft, so that it gets hold of that wall.
+		world.movement().place(ant, nest.terrain, Vector2(entrance.x + 0.5, high))
+		if absf(ant.normal.y) < 0.4 and nest.rests_at(ant.position + ant.normal * 0.2).y > ant.position.y + 1.5:
+			break
+		high += 0.25
+	assert_lt(absf(ant.normal.y), 0.4, "it hangs on the wall")
+	var from := ant.position
+	world._die(ant)
+	for i in range(50):
+		world.tick(TickInput.away())
+	var place: Vector2 = nest.waste[-1].place if not nest.waste.is_empty() else nest.remains[-1].position
+	assert_gt(place.y, from.y + 1.0)
+	assert_gt(nest.floor_beside(place), 0.2, "it lies on a floor")
+	nest.drop_crumb(from + ant.normal * 0.3)
+	assert_gt(nest.loose_crumbs[-1].y, from.y + 1.0)
+	assert_gt(nest.floor_beside(nest.loose_crumbs[-1]), 0.2)
+
+
+func test_when_the_floor_is_dug_away_what_lay_there_comes_down_too():
+	var chamber := nest.layout.chambers[0]
+	var place := nest.floor_below(chamber.middle() + Vector2(1.5 * chamber.side, 0.0))
+	nest.drop_crumb(place - Vector2(0.0, 0.2))
+	nest.drop_meat(place - Vector2(0.0, 0.2))
+	nest.terrain.hollow_out(place + Vector2(0.0, 0.9), 1.0)
+	for i in range(3):
+		world.tick(TickInput.away())
+	assert_gt(nest.loose_crumbs[-1].y, place.y + 1.0)
+	assert_gt(nest.loose_meat[-1].y, place.y + 1.0)

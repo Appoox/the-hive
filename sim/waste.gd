@@ -51,6 +51,8 @@ class Piece:
 	var bearing := 0.0
 	var facing_sign := 1
 	var is_soldier := false
+	# How fast it falls, in tiles a second, or 0 if it lies there (NestSim.tumble).
+	var falls := 0.0
 
 	func _init(what: Waste.Of, where: Vector2, of_kind := Crumb.Kind.GRASS_SEED) -> void:
 		of = what
@@ -118,9 +120,9 @@ func add(what: Of, scene: SceneSim, place: Vector2, kind := Crumb.Kind.GRASS_SEE
 # on it, and throw the rest away as it is, as real ones do. So a new violet grows on the heap (Plants), or wherever else they have eaten it.
 func leave_husk(ant: Ant, scene: SceneSim, nest: NestSim) -> void:
 	if is_on and ant.meal_kind == Crumb.Kind.VIOLET_SEED:
-		add(Of.SEED, scene, nest.floor_below(NestSim.nose_of(ant)) if scene == nest else ant.position, Crumb.Kind.VIOLET_SEED)
+		add(Of.SEED, scene, nest.rests_at(NestSim.nose_of(ant)) if scene == nest else ant.position, Crumb.Kind.VIOLET_SEED)
 	elif is_on and ant.scene_id == nest.id and ant.meal_kind >= 0 and Crumb.is_whole(ant.meal_kind as Crumb.Kind):
-		add(Of.HUSK, nest, nest.floor_below(NestSim.nose_of(ant)), ant.meal_kind as Crumb.Kind)
+		add(Of.HUSK, nest, nest.rests_at(NestSim.nose_of(ant)), ant.meal_kind as Crumb.Kind)
 
 
 # Whether dead ants are wanted as food, because there is hardly any meat left.
@@ -132,7 +134,8 @@ func is_meat_short(colony: Colony) -> bool:
 
 # An ant has died that nobody wants to eat.
 func add_dead(ant: Ant, scene: SceneSim, nest: NestSim) -> void:
-	var piece := add(Of.DEAD_ANT, scene, nest.floor_below(ant.position + ant.normal * 0.2) if scene == nest else ant.position)
+	var piece := add(Of.DEAD_ANT, scene, ant.position + ant.normal * 0.2 if scene == nest else ant.position)
+	piece.falls = NestSim.JUST_FALLING if scene == nest else 0.0  # It drops off the wall.
 	piece.is_soldier = ant.caste == Ant.Caste.SOLDIER
 	piece.bearing = ant.bearing
 	piece.facing_sign = ant.facing_sign if ant.facing_sign != 0 else 1
@@ -323,7 +326,7 @@ func let_go(ant: Ant, world: World) -> void:
 		piece.place = scene.jaws_place(ant)
 		piece.bearing = ant.bearing + piece.number * GOLDEN_ANGLE
 		if scene == world.nest:
-			piece.place = world.nest.floor_below(piece.place)
+			piece.place = world.nest.rests_at(piece.place)
 		scene.waste.append(piece)
 		ant.carried = Ant.Carried.NOTHING
 	piece.carrier_id = -1
