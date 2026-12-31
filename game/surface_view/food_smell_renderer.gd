@@ -49,10 +49,10 @@ func _process(_delta: float) -> void:
 
 
 # Where the smell comes from now, in tiles, what it is that smells there, 0 for seeds, 0.5 for
-# something sweet and 1 for meat, and a number that makes the strands of each strip its own.
+# something sweet and 1 for meat, and a number that makes the strands of each strip its own. Leaf-cutters go for nothing but what is sweet, so they smell nothing else.
 func _origins() -> Array[Vector4]:
 	var origins: Array[Vector4] = []
-	for source in scene_sim.sources:
+	for source in scene_sim.sources if not scene_sim.wants_only_sweet else [] as Array[SurfaceSim.FoodSource]:
 		if source.crumbs > 0 and not source.is_buried:
 			origins.append(Vector4(source.position.x, source.position.y, 0.0, _own(hash(source.position))))
 	for drop in scene_sim.drops:
@@ -63,7 +63,7 @@ func _origins() -> Array[Vector4]:
 		var plant := scene_sim.plants.find(herd.plant_id) if herd.ready >= Aphids.DROPS_TO_FILL and scene_sim.plants != null else null
 		if plant != null:
 			origins.append(Vector4(plant.place.x, plant.place.y, 0.5, _own(hash(plant.place))))
-	for insect in scene_sim.insects:
+	for insect in scene_sim.insects if not scene_sim.wants_only_sweet else [] as Array[Insect]:
 		if insect.pieces > 0:
 			# In steps, because all of it is drawn again whenever one of them has moved.
 			var place := insect.position.snappedf(SNAPS)

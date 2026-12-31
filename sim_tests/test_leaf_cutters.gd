@@ -208,3 +208,85 @@ func test_in_the_other_games_they_are_as_they_were():
 		assert_eq(kin.rivals.world.choice.ants, Choice.Ants.HARVESTERS)
 		assert_true(kin.rivals.world.nest.plots.is_empty())
 		assert_false(kin.rivals.world.garden().is_on)
+
+
+# Leaf-cutters have no use for seeds, and nobody takes anything out of your garden (§15.12: only mould can do harm there). So they never come for food.
+func test_leaf_cutters_among_the_rivals_do_not_come_for_food():
+	var kin: Kin = null
+	for world_seed in range(1, 20):
+		tuning["sim"]["default_seed"] = world_seed
+		kin = Kin.begin(NestPlan.draw_up(world_seed, true, tuning["nest_plan"], true), tuning, Choice.with(Choice.Ants.LEAF_CUTTERS), true)
+		if kin.rivals.world.choice.ants == Choice.Ants.LEAF_CUTTERS:
+			break
+	var theirs := kin.rivals.world
+	assert_eq(theirs.colony.crumbs_stored(), 0)
+	assert_ne(kin.rivals.raiding.want_of(theirs), Raiding.Want.FOOD)
+	assert_false(Raiding._has_use_for_food(kin.worlds[0], theirs))
+	# A raid of theirs, and your garden has as much in it afterwards as before, but for what your own ants eat and what grows.
+	var yours := kin.worlds[0]
+	var taken := 0
+	kin.rivals.raiding.hurry(theirs, true)
+	for i in range(20 * 150):
+		kin.tick(TickInput.away())
+		for ant in theirs.living_ants():
+			if ant.is_abroad and ant.carried in [Ant.Carried.FUNGUS, Ant.Carried.FOOD, Ant.Carried.MEAT]:
+				taken += 1
+	assert_eq(taken, 0)
+	assert_eq(yours.nest.plots.size() > 0, true)
+
+
+# "Leaf-cutters have a garden in their nest, and you can carry pieces of it home."
+func test_you_carry_a_piece_home_out_of_their_garden():
+	var kin: Kin = null
+	for world_seed in range(1, 20):
+		tuning["sim"]["default_seed"] = world_seed
+		kin = Kin.begin(NestPlan.draw_up(world_seed, true, tuning["nest_plan"], true), tuning, Choice.with(Choice.Ants.LEAF_CUTTERS), true)
+		if kin.rivals.world.choice.ants == Choice.Ants.LEAF_CUTTERS:
+			break
+	var yours := kin.worlds[0]
+	var theirs := kin.rivals.world
+	var you := yours.find_ant(yours.possessed_id)
+	yours.go_out(you)
+	you.position = theirs.surface.entrances[0].place
+	you.goes_into = 0
+	kin.rivals.visits._let_in(you, yours, theirs)
+	var plot := theirs.nest.plots[0]
+	theirs.movement().place(you, theirs.nest.terrain, plot.place - Vector2(0.0, 0.15))
+	for one: Ant in theirs.nest.ants.duplicate():
+		theirs.nest.ants.erase(one)  # Or the button would be for biting.
+	kin.tick(TickInput.new())
+	assert_eq(kin.world(), theirs)
+	assert_eq(theirs.deed(), Handling.Deed.TAKE_FUNGUS)
+	var there := plot.total()
+	var press := TickInput.new()
+	press.act = true
+	kin.tick(press)
+	assert_eq(you.carried, Ant.Carried.FUNGUS)
+	assert_almost_eq(plot.total(), there - 1.0, 0.05)
+	theirs.leaving.append(you)
+	kin.tick(TickInput.new())
+	assert_eq(you.scene_id, SceneSim.SceneId.SURFACE)
+	assert_eq(you.carried, Ant.Carried.FUNGUS, "outside you still have it")
+	yours.come_in(you)
+	var own := yours.nest.plots[0]
+	for tuft in own.tufts:
+		tuft.fungus = 0.8
+	there = own.total()
+	yours.movement().place(you, yours.nest.terrain, own.place - Vector2(0.0, 0.15))
+	kin.tick(TickInput.new())
+	assert_eq(yours.deed(), Handling.Deed.PUT_DOWN_FUNGUS)
+	kin.tick(press)
+	assert_eq(you.carried, Ant.Carried.NOTHING)
+	assert_gt(own.total(), there + 0.95, "and it grows on in yours")
+
+
+# --- Who is left ------------------------------------------------------------------------------------------------
+
+func test_when_only_gardeners_are_left_you_go_on_as_one():
+	var you := world.find_ant(world.possessed_id)
+	for ant in world.living_ants():
+		if ant != you and ant.caste != Ant.Caste.GARDENER:
+			world.scenes[ant.scene_id].ants.erase(ant)
+	assert_gt(_of(Ant.Caste.GARDENER).size(), 0)
+	world._die(you)
+	assert_eq(world.find_ant(world.possessed_id).caste, Ant.Caste.GARDENER)

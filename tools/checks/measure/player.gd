@@ -1,6 +1,7 @@
 # Colonies with and without a player who scouts. -- player=0|1 seed=N minutes=N section.key=value
 # Each has a nest of its own, as in the game (NestPlan). own=0: the hand-made one for all. rivals=1: with another colony on the land, as in the game since 0.11.4
 # ants=0|1|2: some who do both, harvesters, or leaf-cutters (Choice.Ants). The player then cuts leaves for the garden, too.
+# alone=1: begins with a queen alone in the air, who founds her nest first (sim_tests/founder.gd). The minutes count from her first worker on.
 # warnings=1 or 2, with rivals=1: whether the player hears of their scouts and raids in time (warnings.gd)
 extends SceneTree
 var world: World
@@ -25,7 +26,7 @@ var leaves_mine := 0; var leaves_theirs := 0; var mould_out := 0; var kind := 0;
 func _init() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
 	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/handmade_colony.json"))
-	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0; var own := 1; var small := false; var founds := 0; var rivals := false
+	var player := 1; var minutes := 40; var every := 5; var famine := -1; var trips := 1; var second := 0; var dig := 0; var own := 1; var small := false; var founds := 0; var rivals := false; var alone := false
 	for a in OS.get_cmdline_user_args():
 		var key := a.get_slice("=", 0); var v := a.get_slice("=", 1)
 		match key:
@@ -41,6 +42,7 @@ func _init() -> void:
 			"own": own = int(v)
 			"founds": founds = int(v)
 			"ants": kind = int(v)
+			"alone": alone = int(v) > 0
 			"rivals": rivals = int(v) > 0
 			"warnings": warnings = load(get_script().resource_path.get_base_dir() + "/warnings.gd").new(); warnings.sends = int(v) == 1
 			"small":  # a new colony with a small nest
@@ -57,8 +59,12 @@ func _init() -> void:
 	var whats_in := Choice.with(kind as Choice.Ants)
 	if not rivals: whats_in.left_out.append(Choice.Of.RIVALS)
 	if own > 0 or small: map = NestPlan.draw_up(int(tuning["sim"]["default_seed"]), small, tuning["nest_plan"], whats_in.has_garden())
-	var family := Kin.begin(map, tuning, whats_in, small)  # So that it raises a young queen, as in the game.
+	var family := Kin.begin(map, tuning, whats_in, small) if not alone else Kin.begin_alone(tuning, whats_in)  # So that it raises a young queen, as in the game.
 	world = family.worlds[0]
+	if alone:
+		var founder: RefCounted = load("res://sim_tests/founder.gd").new(family); founder.eggs = 6; world.swarming().bird_in = 1e9
+		while founder.go_on(): world.swarming().bird_in = 1e9
+		if world.founding != null: print("player seed %d: she has died" % world.world_seed); quit(); return
 	if founds != 0:
 		# In the second nest of the family: founded by a young queen by hand with so many eggs, or, below 0, by herself.
 		var kin := Kin.of(world, tuning)

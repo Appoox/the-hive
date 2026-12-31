@@ -303,7 +303,20 @@ The young queen's flight, and then a rival colony, by the user's word on 27 Dece
 - [x] Item 21 — a tunnel that a worm has dug stays closed when you close it, and its hole falls in (`sim/closing.gd`, `DESIGN.md` §4.6). With it, a hole of a worm that no longer blocks your own shaft when it falls in after some rains (`sim/nest_sim.gd`, §9)
 - [ ] Item 22 — play it
 
-After that comes v0.13, a fungus and a choice of ants at the beginning, by the user's word on 29 December 2026, and later v0.12, a new look (§15.11).
+### v0.13 — begun
+
+A fungus, and a choice of ants, by the user's word on 29 December 2026. Its question: *does it matter which ants you play?* Decided by cards on 31 December 2026, "All in one patch" (`DESIGN.md` §15.12)
+
+- [x] Item 1 — soldiers as in nature: the more there are the fewer are born, and when workers are scarce they do the work (`sim/colony.gd`, `DESIGN.md` §7.2)
+- [x] Item 2 — a garden: fungus that grows on chewed leaves and is as good as meat, mould that eats it, and a bit that always stays (`sim/garden.gd`, `game/garden_renderer.gd`, `DESIGN.md` §8.10)
+- [x] Item 3 — workers that cut leaves for it, begin where you began, and drink the sap (`sim/harvest.gd`, `DESIGN.md` §8.11)
+- [x] Item 4 — your part in the garden: strokes that pull out mould, rubbing that chews leaves, the button for a piece of it, and three pieces that begin another garden (`sim/handling.gd`, `game/input/thumb_input.gd`)
+- [x] Item 5 — three kinds of ants: some who do both, harvesters, and leaf-cutters in rust brown with spines, in three sizes with work of their own (`sim/choice.gd`, `game/ant_shape.gd`)
+- [x] Item 6 — a game that begins with a queen alone in the air, and the next one at once if she dies (`sim/kin.gd`, `sim/founding.gd`)
+- [x] Item 7 — start pictures, one step after the other: the ants, then the nest (`game/start/`), and ten pages more in the small book (`data/book.json`)
+- [ ] Item 8 — play it
+
+After that comes v0.12, a new look: later, and only after asking again (§15.11). Several rival colonies on one land are for later too (§17).
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 

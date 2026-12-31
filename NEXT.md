@@ -1,12 +1,12 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.11.7, of 30 December 2026. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.13.1, of 31 December 2026. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patches of 0.11.6 and 0.11.7 and push them. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks them the new chat knows nothing of what is in it.
+1. **You** apply the patches of 0.11.6, 0.11.7 and 0.13.1 and push them. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks them the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
@@ -15,19 +15,34 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 
 ## What is left, in this order
 
-1. **Play 0.11.7** (you). What Claude would like to know:
-   - Do you notice the arrow and the buzz, and do you get home in time now?
-   - Is a raid still exciting if you know of it a minute ahead?
-   - Can you close every tunnel that a worm has dug, where you want to?
+1. **Play 0.13.1** (you). What Claude would like to know:
+   - Is the garden fun, or only one more thing to look after?
+   - Is mould a danger that you notice in time?
+   - Do the leaf-cutters feel like other ants, or like the same in brown?
+   - Is the beginning as a queen alone too hard, too easy or too long?
+   - Can you close every tunnel that a worm has dug, where you want to (0.11.7)?
    - What do "ms a tick" and "fps" say in the Colony panel with two large colonies?
-2. **v0.13, a fungus, and a choice of ants at the beginning.** Being built since 31 December 2026, all in one patch. Everything about it has been decided by cards (`DESIGN.md` §15.12).
-3. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
-4. **Your friend plays it** (v0.6, item 8).
-5. **Some day:** several rival colonies on one land ("later, if possible"), multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
+2. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
+3. **Your friend plays it** (v0.6, item 8).
+4. **Several rival colonies on one land:** "later, if possible" (31 December). What that would cost the phone has to be measured first: two colonies take twice as long as one.
+5. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
 
 ## What Claude decided alone
 
 You said: "You can still ask me about previous assumptions as well." None of these has been talked about yet. Say if one of them is wrong.
+
+**About the garden and the ants (0.13.1)**
+
+- A colony that does both begins with five tufts, leaf-cutters with nine. A piece of leaf becomes two pieces of fungus, and nothing grows without leaves.
+- In the default game nobody brings leaves by themselves, or hardly ever: it is up to you to begin. Leaf-cutters go by themselves, up to fourteen at a time.
+- When a garden is nearly full the workers begin another one in the next chamber.
+- They leave a weak plant alone, so nobody eats the land bare.
+- Two in five of the leaf-cutters' workers are tiny gardeners. They stay at home unless you steer one.
+- Leaf-cutters begin with two soldiers instead of four.
+- Your followers do not take anything out of a garden of the rivals. Only you do.
+- A queen alone brings a bit of fungus along in the default game, too. Whatever kills her, the next one flies over another land.
+- There is a word below each picture of ants and below the ways to begin.
+- Soldiers help when there are fewer workers than soldiers, and there is never more than one soldier for two workers.
 
 **About the tunnels of worms (0.11.7)**
 

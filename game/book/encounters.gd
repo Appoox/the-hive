@@ -35,6 +35,9 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 				return world.founding.has_bit and not is_outside
 		return false
 	var garden := world.garden()
+	# Seeds and insects are of no use to leaf-cutters.
+	if nest.lives_on_fungus and id in ["insect", "plants", "fresh", "buried", "snow", "store"]:
+		return false
 	match id:
 		"food":
 			return not is_outside and not nest.lives_on_fungus
