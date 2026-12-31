@@ -68,7 +68,7 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 		"queen":
 			return not is_outside and not world.colony.is_queen_dead and nest.queen.place.distance_to(at) < SEES_IN_NEST
 		"store":
-			return deed == Handling.Deed.FOUND_STORE or (not is_outside and ant.carried == Ant.Carried.FOOD and played > DIGS_AFTER)
+			return deed == Handling.Deed.FOUND_STORE or deed == Handling.Deed.FOUND_LARDER or (not is_outside and (ant.carried == Ant.Carried.FOOD or ant.carried == Ant.Carried.MEAT) and played > DIGS_AFTER)
 		"nursery":
 			return not is_outside and ant.carried == Ant.Carried.LARVA
 		"raise":

@@ -14,7 +14,7 @@
     {"id": "mould", "text": "Mould eats the fungus where nobody looks after it. Pull it out with short strokes, and carry it outside."},
     {"id": "new_garden", "text": "For another garden lay three pieces of fungus in a chamber with enough room. Then the others go on there."},
     {"id": "sizes", "text": "Tiny ones look after garden and brood, middle ones cut leaves, large ones guard. The smaller button lets you go on as another."},
-    {"id": "store", "text": "For a new store lay three crumbs in an empty chamber. Then the others bring theirs there as well."},
+    {"id": "store", "text": "For a new store lay three crumbs in an empty chamber, or three pieces of meat. Then the others bring theirs there as well."},
     {"id": "nursery", "text": "To move the brood lay three larvae in a chamber with enough room. The others bring the rest, and the queen comes after them."},
     {"id": "raise", "text": "Give one larva five pieces of meat or fungus, one after the other, and it becomes a young queen with wings."},
     {"id": "flight", "text": "After a rain the young queen waits on the hill. Tap the button with the wings to fly as her, and stay out of the bird's shadow."},

@@ -18,7 +18,7 @@ const DEEDS: Array[Handling.Deed] = [Handling.Deed.RAISE_QUEEN, Handling.Deed.FO
 	Handling.Deed.FEED_LARVAE, Handling.Deed.GIVE_SIP, Handling.Deed.TAKE_APHID, Handling.Deed.PUT_DOWN_APHID, Handling.Deed.THROW_OFF, Handling.Deed.CLOSE_GALLERY, Handling.Deed.TAKE_ANT,
 	Handling.Deed.PUT_DOWN_ANT, Handling.Deed.TAKE_RESIN, Handling.Deed.STICK_RESIN, Handling.Deed.TAKE_NEEDLES, Handling.Deed.LAY_ROOF, Handling.Deed.PRESS_CLAY, Handling.Deed.BITE,
 	Handling.Deed.BUILD_WALL, Handling.Deed.FILL_HOLE, Handling.Deed.TAKE_ALONG, Handling.Deed.LAY_LEAF, Handling.Deed.TAKE_FUNGUS, Handling.Deed.PUT_DOWN_FUNGUS, Handling.Deed.FOUND_GARDEN,
-	Handling.Deed.PLANT_FUNGUS]
+	Handling.Deed.PLANT_FUNGUS, Handling.Deed.FOUND_LARDER]
 const HELD_DEEDS: Array[Handling.Deed] = [Handling.Deed.PRESS_CLAY, Handling.Deed.BITE, Handling.Deed.BUILD_WALL, Handling.Deed.FILL_HOLE, Handling.Deed.TAKE_ALONG]
 const FIRST_DEED := 100
 const MEMORY_PATH := "user://hands.json"
@@ -177,7 +177,7 @@ func _notice(delta: float) -> void:
 			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK:
 				_learn(Lesson.TAKE)
 			Handling.Deed.STORE_FOOD, Handling.Deed.FOUND_STORE, Handling.Deed.FEED_QUEEN, Handling.Deed.FEED_LARVAE, Handling.Deed.PUT_DOWN_FOOD, Handling.Deed.PUT_DOWN_LARVA, \
-					Handling.Deed.STORE_MEAT, Handling.Deed.PUT_DOWN_MEAT:
+					Handling.Deed.STORE_MEAT, Handling.Deed.PUT_DOWN_MEAT, Handling.Deed.FOUND_LARDER:
 				_learn(Lesson.GIVE)
 	_was_held = deed_button.is_held()
 

@@ -507,8 +507,13 @@ static func _next_down(body: Remains, terrain: Terrain) -> Vector2:
 	return place
 
 
-# Where meat is stored now: beside the brood, at one end of the nursery's floor.
+# Where meat is stored now: where the player has chosen, or else beside the brood.
 func larder_of(nest: NestSim) -> NestSim.Store:
+	return nest.main_larder if nest.main_larder != null else larder_by_brood(nest)
+
+
+# The larder at one end of the nursery's floor.
+func larder_by_brood(nest: NestSim) -> NestSim.Store:
 	for larder in nest.larders:
 		if absf(larder.place.x - nest.nursery.x) <= SAME_NURSERY.x and absf(larder.place.y - nest.floor_below(nest.nursery).y) <= SAME_NURSERY.y:
 			return larder
@@ -557,20 +562,27 @@ func _bring(ant: Ant, world: World, dt: float) -> void:
 		return
 	var before := ant.position
 	var is_there := world.movement().follow(ant, nest.terrain, way, dt) or nest.is_at_store(ant, larder)
-	world.foraging().lay_trail(ant, nest, NestSim.nose_of(ant), ant.position.distance_to(before))
+	if not ant.moves_store:
+		world.foraging().lay_trail(ant, nest, NestSim.nose_of(ant), ant.position.distance_to(before))
 	if not is_there:
 		return
+	var has_only_moved := ant.moves_store
 	store_piece(ant, world)
 	ant.busy_left = LAYS_DOWN_FOR
+	if has_only_moved:
+		ant.state = Ant.State.IDLE  # It comes from another larder. There is no more of that outside.
+		ant.stride_left = 0.0
+		return
 	# Where that came from there may be more: in the nest, or else outside.
 	ant.state = Ant.State.CLEARING if nest.remains.any(func(body: Remains) -> bool: return body.is_meat()) else Ant.State.FORAGING
 	ant.entrance_id = nest.nearest_entrance(ant).id
 
 
-# An ant lays her piece down in the larder.
-func store_piece(ant: Ant, world: World) -> void:
+# An ant lays her piece down in the larder, or in another one if that is where the player's ant is.
+func store_piece(ant: Ant, world: World, larder: NestSim.Store = null) -> void:
 	ant.carried = Ant.Carried.NOTHING
-	_store_meat(world, larder_of(world.nest), 1)
+	ant.moves_store = false
+	_store_meat(world, larder if larder != null else larder_of(world.nest), 1)
 	world.report(SimEvent.Type.MEAT_STORED, world.nest.id, ant.position, ant.id)
 
 
@@ -600,4 +612,4 @@ func _is_insect_inside(nest: NestSim) -> bool:
 func _clear_old_larders(nest: NestSim) -> void:
 	if nest.larders.size() > 1:
 		var now := larder_of(nest)
-		nest.larders = nest.larders.filter(func(larder: NestSim.Store) -> bool: return larder == now or larder.food >= nest.crumb_size)
+		nest.larders = nest.larders.filter(func(larder: NestSim.Store) -> bool: return larder == now or larder == nest.chosen_larder or larder.yours > 0 or larder.food >= nest.crumb_size)

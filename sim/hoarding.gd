@@ -2,6 +2,8 @@
 # Which store the ants bring their food to (DESIGN.md §8.1). Real ants have no plan of their nest: they lay a thing down where more of the same lies, and seeds are
 # kept in dry chambers. So the largest heap draws all that comes in, and one near the top counts for more. Where the player has laid three crumbs, that one it is. The
 # other heaps are carried over there, crumb by crumb.
+#
+# Meat lies beside the brood (Foods). Since v0.14 the player can choose another place for that as well, in the same way.
 class_name Hoarding
 extends RefCounted
 
@@ -56,7 +58,7 @@ func retune(hoarding_tuning: Dictionary) -> void:
 func update(world: World, dt: float) -> void:
 	if not is_on:
 		return
-	for store in world.nest.stores:
+	for store: NestSim.Store in world.nest.stores + world.nest.larders:
 		if store.left_alone > 0.0:
 			store.left_alone -= dt
 			store.yours = store.yours if store.left_alone > 0.0 else 0
@@ -64,6 +66,7 @@ func update(world: World, dt: float) -> void:
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY
 		_choose(world)
+		_choose_larder(world)
 		_send(world)
 	for ant in world.nest.ants:
 		if ant.state == Ant.State.MOVING_STORE and not ant.is_steered:
@@ -88,6 +91,34 @@ func lay_yours(store: NestSim.Store, world: World) -> void:
 # How many of the player's crumbs it still takes until this store draws the others, or 0 if it does already.
 func still_to_come(store: NestSim.Store, nest: NestSim) -> int:
 	return maxi(int(tips_from) - store.yours, 0) if is_on and store != nest.main_store and nest.stores.size() > 1 else 0
+
+
+# The same with a piece of meat in a larder. The one beside the brood is chosen like any other, and from then on it goes along with the brood again.
+func lay_your_meat(larder: NestSim.Store, world: World) -> void:
+	var nest := world.nest
+	if not is_on or larder == world.foods().larder_of(nest):
+		return
+	larder.yours += 1
+	larder.left_alone = LEFT_ALONE_FOR
+	if larder.yours < tips_from:
+		return
+	for other in nest.larders:
+		other.yours = 0
+		other.left_alone = 0.0
+	nest.main_larder = null
+	nest.chosen_larder = larder if larder != world.foods().larder_by_brood(nest) else null
+	_choose_larder(world)
+
+
+# How many of the player's pieces it still takes until this larder draws the others, or 0 if it does already.
+func meat_still_to_come(larder: NestSim.Store, world: World) -> int:
+	return maxi(int(tips_from) - larder.yours, 0) if is_on and larder != world.foods().larder_of(world.nest) else 0
+
+
+# Whether meat can be kept where the player has chosen. While it cannot, it lies beside the brood.
+func _choose_larder(world: World) -> void:
+	var nest := world.nest
+	nest.main_larder = nest.chosen_larder if nest.chosen_larder != null and _is_fit(nest.chosen_larder, nest) else null
 
 
 # Which one they bring everything to.
@@ -164,10 +195,10 @@ func _begin_one(world: World) -> NestSim.Store:
 
 func _send(world: World) -> void:
 	var nest := world.nest
-	if nest.main_store == null or nest.is_alarmed or nest.is_winter or world.raids().is_about():
+	if (nest.main_store == null and nest.main_larder == null) or nest.is_alarmed or nest.is_winter or world.raids().is_about():
 		return
 	var there := nest.ants.filter(func(one: Ant) -> bool: return one.state == Ant.State.MOVING_STORE or one.moves_store).size()
-	var from := _next_to_empty(world, nest.main_store.place)
+	var from := _next_to_empty(world, nest.main_store.place if nest.main_store != null else nest.main_larder.place)
 	if there >= movers or from == null:
 		return
 	var ant := SpatialIndex.nearest_of(nest.ants, from.place, INF, func(one: Ant) -> bool:
@@ -178,11 +209,17 @@ func _send(world: World) -> void:
 		ant.work_left = PATIENCE
 
 
-# The nearest store with a crumb in it that is not the one where everything goes, or null.
+# The nearest store with a crumb in it that is not the one where everything goes, or the nearest larder like that, or null.
 func _next_to_empty(world: World, place: Vector2) -> NestSim.Store:
+	var nest := world.nest
 	var nearest: NestSim.Store = null
-	for store in world.nest.stores:
-		if store != world.nest.main_store and store.left_alone <= 0.0 and world.colony.is_a_crumb(store.food) and _is_fit(store, world.nest) \
+	var others: Array[NestSim.Store] = []
+	if nest.main_store != null:
+		others.append_array(nest.stores)
+	if nest.main_larder != null:
+		others.append_array(nest.larders)
+	for store in others:
+		if store != nest.main_store and store != nest.main_larder and store.left_alone <= 0.0 and world.colony.is_a_crumb(store.food) and _is_fit(store, nest) \
 				and (nearest == null or store.place.distance_to(place) < nearest.place.distance_to(place)):
 			nearest = store
 	return nearest
@@ -192,7 +229,7 @@ func _next_to_empty(world: World, place: Vector2) -> NestSim.Store:
 func _go_on(ant: Ant, world: World, dt: float) -> void:
 	var nest := world.nest
 	ant.work_left -= dt
-	var from := _next_to_empty(world, ant.position) if nest.main_store != null else null
+	var from := _next_to_empty(world, ant.position)
 	if from == null or ant.work_left <= 0.0 or nest.is_alarmed or ant.carried != Ant.Carried.NOTHING:
 		ant.state = Ant.State.IDLE
 		ant.stride_left = 0.0
@@ -200,6 +237,12 @@ func _go_on(ant: Ant, world: World, dt: float) -> void:
 	if not nest.is_at_store(ant, from) and not world.brood().go_to(ant, nest.floor_below(from.place), world, dt):
 		return
 	if not world.colony.is_a_crumb(from.food):
+		return
+	if from in nest.larders:
+		world.foods().take_piece(from, ant, world)
+		ant.carried = Ant.Carried.MEAT
+		ant.state = Ant.State.BRINGING_MEAT
+		ant.moves_store = true
 		return
 	ant.load_kind = world.colony.take_crumb(from)
 	ant.carried = Ant.Carried.FOOD

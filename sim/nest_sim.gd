@@ -133,6 +133,9 @@ var main_store: Store
 var chosen_store: Store
 # Where meat lies, beside the brood (Foods): one place, and any that the brood has moved away from.
 var larders: Array[Store] = []
+# The one that the player has chosen for that, or null as long as it lies beside the brood. And whether meat can be kept there now: then it is where everybody brings it, or else null (Hoarding).
+var chosen_larder: Store
+var main_larder: Store
 var nursery := Vector2.ZERO
 # Whether the player has chosen where that is (Brood). Then the workers do not move it any deeper.
 var is_nursery_yours := false

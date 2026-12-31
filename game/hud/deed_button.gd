@@ -280,11 +280,16 @@ func _draw() -> void:
 		Handling.Deed.PUT_DOWN_MEAT:
 			_draw_piece(middle - Vector2(0.0, 22.0), PIECE_RADIUS)
 			_draw_arrow(middle + Vector2(0.0, 34.0), 1.0)
-		Handling.Deed.STORE_MEAT:
+		Handling.Deed.STORE_MEAT, Handling.Deed.FOUND_LARDER:
 			_draw_piece(middle - Vector2(0.0, 40.0), PIECE_RADIUS * 0.85)
 			_draw_arrow(middle, 1.0)
-			for crumb in HEAP:
-				_draw_piece(middle + crumb, HEAP_CRUMB_RADIUS * 1.2, meat_colour.darkened(0.12))
+			if _laid >= 0:
+				# As with seeds: with the third the others bring theirs here too. Those that are still to come are pale.
+				for i in range(_wanted()):
+					_draw_piece(middle + Vector2((i - (_wanted() - 1) / 2.0) * LAID_APART, 40.0), LAID_CRUMB_RADIUS, Color(meat_colour.darkened(0.12), 1.0 if i < _laid else 0.3))
+			else:
+				for crumb in HEAP:
+					_draw_piece(middle + crumb, HEAP_CRUMB_RADIUS * 1.2, meat_colour.darkened(0.12))
 		Handling.Deed.TAKE_FUNGUS:
 			Signs.draw_fungus(self, middle + Vector2(0.0, 18.0), FUNGUS_SIZE)
 			_draw_arrow(middle - Vector2(0.0, 44.0), -1.0)

@@ -70,6 +70,7 @@ enum Deed {
 	PUT_DOWN_FUNGUS, # Back into one, or in another chamber.
 	FOUND_GARDEN,    # The last piece that it takes for a garden there. The others go on with it.
 	PLANT_FUNGUS,    # For a young queen in her first chamber (Founding).
+	FOUND_LARDER,    # Putting a piece of meat down in a chamber that has room for a larder of its own.
 }
 
 # The keys this class reads from the "foraging" section of data/tuning.json.
@@ -82,6 +83,9 @@ const STORES_APART := 6.0
 const FROM_BROOD := 4.0
 const ALONG_FLOOR := 0.8
 const MOST_STORES := 4
+# A new larder is at least so far from any other one on the same floor, and from the middle of a heap of seeds, in tiles.
+const LARDERS_APART := 4.0
+const LARDER_FROM_STORE := 1.6
 # A larva takes something from the player when what it has been given last is down to this share.
 const HUNGRY_FROM := 0.8
 # From so far beside a heap on, in tiles from its edge, the button takes up waste rather than food.
@@ -457,7 +461,18 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 			scene.let_fall(ant)
 		Deed.STORE_MEAT:
-			world.foods().store_piece(ant, world)
+			var larder := _nearest_larder(ant, world)
+			world.foods().store_piece(ant, world, larder)
+			world.hoarding().lay_your_meat(larder, world)
+		Deed.FOUND_LARDER:
+			var floor_goes := world.nest.floor_ends(ant.position)
+			var its_place := world.nest.floor_below(Vector2(clampf(ant.position.x, floor_goes.x + STORE_FLOOR / 3.0, floor_goes.y - STORE_FLOOR / 3.0), ant.position.y - 0.4))
+			if world.nest.larders.size() >= MOST_STORES:
+				world.nest.larders.erase(_larder_to_give_up(world))
+			var new_larder := NestSim.Store.new(its_place)
+			world.nest.larders.append(new_larder)
+			world.foods().store_piece(ant, world, new_larder)
+			world.hoarding().lay_your_meat(new_larder, world)
 		Deed.PUT_DOWN_FOOD:
 			ant.carried = Ant.Carried.NOTHING
 			if ant.plant_id >= 0:
@@ -673,7 +688,7 @@ func _where_meat_goes(ant: Ant, world: World) -> Deed:
 		return Deed.PUT_DOWN_MEAT
 	var to_larva := _to_hungry_larva(ant, world)
 	var to_queen := ant.position.distance_to(world.nest.queen.mouth()) if not world.colony.is_queen_dead else INF
-	var to_larder := ant.position.distance_to(world.foods().larder_of(world.nest).place)
+	var to_larder := ant.position.distance_to(_nearest_larder(ant, world).place)
 	var raised := world.rearing().larva_for(ant, world)
 	# She who has had some already gets the next, even if the queen strolls by.
 	if raised != null and (raised.pieces > 0 or raised.place.distance_to(ant.position) < minf(to_larder, to_queen)):
@@ -681,8 +696,39 @@ func _where_meat_goes(ant: Ant, world: World) -> Deed:
 	if to_larva <= take_reach and to_larva < minf(to_larder, to_queen):
 		return Deed.FEED_LARVAE
 	if minf(to_larder, to_queen) > granary_reach:
-		return Deed.PUT_DOWN_MEAT
+		return Deed.FOUND_LARDER if _can_found_larder(ant, world) else Deed.PUT_DOWN_MEAT
 	return Deed.FEED_QUEEN if to_queen < to_larder else Deed.STORE_MEAT
+
+
+# The larder that a piece of meat would go into here: whichever is nearest.
+func _nearest_larder(ant: Ant, world: World) -> NestSim.Store:
+	var nearest := world.foods().larder_of(world.nest)
+	for larder in world.nest.larders:
+		if larder.place.distance_to(ant.position) < nearest.place.distance_to(ant.position):
+			nearest = larder
+	return nearest
+
+
+# Whether a piece of meat that the ant puts down here is the first of a new larder. The brood is not in its way: meat lies beside that anyway.
+func _can_found_larder(ant: Ant, world: World) -> bool:
+	var nest := world.nest
+	if not world.hoarding().is_on or (nest.larders.size() >= MOST_STORES and _larder_to_give_up(world) == null) or ant.is_in_dirt or ant.normal.y > -0.7:
+		return false
+	var ends := nest.floor_ends(ant.position)
+	if ends.y - ends.x < STORE_FLOOR or ant.position.y < Hoarding.BELOW_TOP:
+		return false
+	for larder in nest.larders:
+		if larder.place.distance_to(ant.position) < LARDERS_APART and _is_on_floor(larder.place, ends, ant, nest):
+			return false
+	return not nest.stores.any(func(store: NestSim.Store) -> bool: return store.place.distance_to(ant.position) < LARDER_FROM_STORE and _is_on_floor(store.place, ends, ant, nest))
+
+
+# One that is empty and not in use any more, or null.
+func _larder_to_give_up(world: World) -> NestSim.Store:
+	for larder in world.nest.larders:
+		if larder != world.nest.chosen_larder and larder != world.foods().larder_of(world.nest) and larder.food < world.nest.crumb_size:
+			return larder
+	return null
 
 
 # How many of the three crumbs or larvae lie here already that the player has to lay in a chamber before the others bring theirs, if what the player's ant has in its
@@ -698,8 +744,11 @@ func laid_here(deed: Deed, ant: Ant, world: World) -> int:
 			return world.garden().laid_here(ant, world.nest) if ant.scene_id == SceneSim.SceneId.NEST else -1
 		Deed.PUT_DOWN_LARVA, Deed.FOUND_NURSERY:
 			return world.brood().laid_here(ant, world) if ant.scene_id == SceneSim.SceneId.NEST else -1
-		Deed.FOUND_STORE:
+		Deed.FOUND_STORE, Deed.FOUND_LARDER:
 			return 0
+		Deed.STORE_MEAT:
+			var larder := _nearest_larder(ant, world)
+			return larder.yours if world.hoarding().meat_still_to_come(larder, world) > 0 else -1
 		Deed.STORE_FOOD:
 			var store := world.nest.store_near(ant.position)
 			return store.yours if world.hoarding().still_to_come(store, world.nest) > 0 else -1

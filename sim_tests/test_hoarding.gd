@@ -259,6 +259,99 @@ func test_a_crumb_that_only_changes_its_place_leaves_no_trail():
 	assert_almost_eq(nest.forage_scent.total(), 0.0, 0.01)
 
 
+# --- The same with meat -----------------------------------------------------------------------------
+
+# The player's ant puts so many pieces of meat down there, one after the other. Returns what the button offered for each, and how many lay there already.
+func _lay_meat(count: int, at: Vector2) -> Array[Array]:
+	var ant := world.find_ant(world.possessed_id)
+	var offered: Array[Array] = []
+	for i in range(count):
+		world.movement().place(ant, nest.terrain, nest.floor_below(at))
+		ant.carried = Ant.Carried.MEAT
+		var press := TickInput.new()
+		press.act = true
+		offered.append([world.handling().deed_for(ant, world), world.handling().laid_here(world.handling().deed_for(ant, world), ant, world)])
+		world.tick(press)
+		world.tick(TickInput.new())
+		assert_eq(ant.carried, Ant.Carried.NOTHING)
+	return offered
+
+
+# As much meat beside the brood, for a start.
+func _meat_by_brood(pieces: int) -> NestSim.Store:
+	var larder := world.foods().larder_of(nest)
+	world.colony.meat += pieces * world.colony.food_per_crumb() - larder.food
+	larder.food = pieces * world.colony.food_per_crumb()
+	return larder
+
+
+func test_three_pieces_of_meat_choose_another_place_for_that():
+	var old := _meat_by_brood(12)
+	var said := _lay_meat(2, TOP)
+	assert_eq(said, [[Handling.Deed.FOUND_LARDER, 0], [Handling.Deed.STORE_MEAT, 1]] as Array[Array])
+	var yours := nest.larders[1]
+	_tick(3.0)
+	assert_eq(world.foods().larder_of(nest), old, "two are not enough")
+	assert_eq(_crumbs(yours), 2, "and nobody takes them away meanwhile")
+	assert_eq(_lay_meat(1, TOP), [[Handling.Deed.STORE_MEAT, 2]] as Array[Array])
+	assert_eq(world.foods().larder_of(nest), yours)
+	assert_eq(nest.nursery.distance_to(yours.place) > Handling.STORES_APART, true, "far from the brood")
+	var all := world.colony.pieces_stored()
+	_tick(120.0)
+	assert_lt(_crumbs(old) if old in nest.larders else 0, 4, "the others carry over what lies there")
+	assert_gt(_crumbs(yours), 8)
+	var on_the_way := nest.ants.filter(func(ant: Ant) -> bool: return ant.carried == Ant.Carried.MEAT).size()
+	assert_between(world.colony.pieces_stored() + on_the_way, all - 3, all, "nothing is lost but what somebody has eaten")
+
+
+func test_whoever_brings_meat_home_takes_it_there_and_nurses_fetch_it_there():
+	_meat_by_brood(0)
+	_lay_meat(3, TOP)
+	var yours := nest.larders.back() as NestSim.Store
+	var ant: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one.id != world.possessed_id)[0]
+	world.movement().place(ant, nest.terrain, nest.floor_below(nest.nursery))
+	ant.carried = Ant.Carried.MEAT
+	ant.state = Ant.State.BRINGING_MEAT
+	_tick(25.0)
+	assert_eq(_crumbs(yours), 4)
+	assert_eq(world.foods().larder_with_meat(nest), yours)
+
+
+func test_while_it_is_under_water_meat_lies_beside_the_brood():
+	_meat_by_brood(2)
+	_lay_meat(3, TOP)
+	_tick(1.5)
+	var yours := nest.chosen_larder
+	assert_eq(nest.main_larder, yours)
+	nest.terrain.water = Water.new(nest.terrain.width * nest.terrain.height)
+	nest.terrain.water.cells.fill(Water.FULL)
+	nest.terrain.water.count = nest.terrain.water.cells.size()
+	world.hoarding()._choose_larder(world)
+	assert_null(nest.main_larder)
+	assert_almost_eq(world.foods().larder_of(nest).place.y, nest.floor_below(nest.nursery).y, 1.0)
+	nest.terrain.water = null
+	world.hoarding()._choose_larder(world)
+	assert_eq(world.foods().larder_of(nest), yours, "and there again when it is dry")
+
+
+func test_with_three_pieces_beside_the_brood_it_goes_along_with_that_again():
+	var by_brood := _meat_by_brood(4)
+	_lay_meat(3, TOP)
+	assert_not_null(nest.chosen_larder)
+	_lay_meat(3, by_brood.place)
+	assert_null(nest.chosen_larder)
+	assert_eq(world.foods().larder_of(nest), world.foods().larder_by_brood(nest))
+
+
+func test_the_chosen_larder_is_kept():
+	_lay_meat(3, TOP)
+	_tick(1.5)
+	var kept := WorldState.give_back(WorldState.keep(world))
+	assert_not_null(kept.nest.chosen_larder)
+	assert_true(kept.nest.chosen_larder in kept.nest.larders)
+	assert_eq(kept.nest.main_larder, kept.nest.chosen_larder)
+
+
 func test_it_is_kept_and_without_the_section_each_goes_to_the_nearest():
 	_lay(3, TOP)
 	_tick(2.0)
