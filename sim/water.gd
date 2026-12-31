@@ -23,6 +23,8 @@ const FULL := 255
 # How fast it falls, in cells a tick: at first, and at most. It gets faster by one each tick.
 const FALLS_AT_FIRST := 2
 const FALLS_AT_MOST := 7
+# No more cells than this move in one tick. If more could they take turns, so that a flood never holds everything up.
+const MOST_AT_ONCE := 160
 # How many cells it runs along the ground in a tick. After a fall it does so for as many ticks as it was fast. At the foot of water that is as high as this, in
 # cells, it runs out one cell further each.
 const RUNS := 3
@@ -276,8 +278,12 @@ func _flow() -> void:
 	var list := _moving
 	_moving = PackedInt32Array()
 	list.sort()
+	var turns := ceili(list.size() / float(MOST_AT_ONCE))
 	for k in range(list.size() - 1, -1, -1):
 		var one := list[k]
+		if turns > 1 and (k + _ticks) % turns != 0:
+			_moving.append(one)
+			continue
 		var place := one >> PLACE_FROM
 		_is_listed[place] = 0
 		if cells[place] == 0:
@@ -457,10 +463,10 @@ func _level_out() -> void:
 			var b := _first_of(joined, other)
 			joined[maxi(a, b)] = mini(a, b)
 			other += 1
-		# At both ends of a row it may be able to run on, since something further down has gone on its way.
-		if from % width > 0 and cells[from - 1] == 0 and ground[from - 1] >= Terrain.TileMaterial.OPEN and _way_to_edge(from, ground, false) != 0:
+		# At both ends of a row it may be able to run on, since something further down has gone on its way. What is on its way already needs no looking at.
+		if _is_listed[from] == 0 and from % width > 0 and cells[from - 1] == 0 and ground[from - 1] >= Terrain.TileMaterial.OPEN and _way_to_edge(from, ground, false) != 0:
 			_list(from, 0, -1, TURNS)
-		if to % width > 0 and cells[to] == 0 and ground[to] >= Terrain.TileMaterial.OPEN and _way_to_edge(to - 1, ground, false) != 0:
+		if _is_listed[to - 1] == 0 and to % width > 0 and cells[to] == 0 and ground[to] >= Terrain.TileMaterial.OPEN and _way_to_edge(to - 1, ground, false) != 0:
 			_list(to - 1, 0, 1, TURNS)
 		from = cells.find(FULL, to) if to < cells.size() else -1
 	# For each body of water the row where it stands highest and the one where it stands lowest with air above it, and the cells there.
