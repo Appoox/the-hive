@@ -85,8 +85,8 @@ func _init() -> void:
 		crowded += 1 if world.nest.is_crowded else 0
 		var told := _with_buttons(_steer(trips)) if player else TickInput.away()
 		if family.rivals != null: told.tugs = 1 if tick % 3 == 0 else 0; family.tick(told)  # Whoever is held rubs the thumb.
-		if warnings != null: warnings.note(family, tick)
 		else: world.tick(told)
+		if warnings != null: warnings.note(family, tick)
 		if world.colony.is_dead: line += "  DEAD at %.0f min" % (tick / 1200.0); break
 		if OS.has_environment("TRACE") and tick % 100 == 0 and tick < 4000:
 			var a := world.find_ant(world.possessed_id)

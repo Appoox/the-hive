@@ -27,6 +27,8 @@ class Tuft:
 	# Where it stands on the floor, in tiles, and which one it is from where the garden has begun: 0 there, 1 beside it to the right, -1 to the left.
 	var place := Vector2.ZERO
 	var at := 0
+	# What tells it from the others for the eye. That stays the same if a garden falls into two.
+	var number := 0
 	# How much fungus there is, in pieces as an ant carries them, and how much pulp for it to grow on, in pieces of leaf.
 	var fungus := 0.0
 	var pulp := 0.0
@@ -97,6 +99,9 @@ const FROM_BROOD := 2.3
 const FROM_QUEEN := 1.5
 # The floor may go up or down by so much from one tuft to the next, in tiles.
 const STEP := 0.45
+# Two tufts beside each other are no longer on one floor if one of them stands so much lower. So many of them beyond a hole are a garden of their own.
+const ONE_FLOOR := 0.7
+const LEAST_PART := 3
 # A garden needs room for so many tufts.
 const LEAST_ROOM := 5
 # How often it grows, in ticks, and how often it is looked for work there, in seconds.
@@ -235,7 +240,7 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	if not is_on:
 		to_spare = 0
 		return
-	for plot in nest.plots:
+	for plot: Plot in nest.plots.duplicate():
 		_look_for_room(plot, nest)
 	if world.tick_count % GROWS_EVERY == 0:
 		_go_on(nest, dt * GROWS_EVERY, rng)
@@ -378,6 +383,7 @@ func _look_for_room(plot: Plot, nest: NestSim) -> void:
 	if plot.room_for == now:
 		return
 	plot.room_for = now
+	var floor_y := plot.place.y
 	for tuft: Tuft in plot.tufts.duplicate():
 		var above := tuft.place - Vector2(0.0, 0.3)
 		if nest.terrain.is_solid(nest.terrain.cell_at(above)):
@@ -387,11 +393,76 @@ func _look_for_room(plot: Plot, nest: NestSim) -> void:
 		tuft.place = nest.floor_below(above)
 		if tuft.at == 0:
 			plot.place = tuft.place
+	_hold_together(plot, floor_y, nest)
 	for leaf in plot.leaves:
 		leaf.place.y = leaf.tuft.place.y
 	plot.room = _room_around(plot.place, nest)
 	for tuft in plot.tufts:
 		plot.room = Vector2i(mini(plot.room.x, tuft.at), maxi(plot.room.y, tuft.at))  # Whatever grows there already stays.
+
+
+# A garden is what stands on one floor. If a worm or somebody else has dug a hole through that, the largest part that still stands where the floor was is the garden from now on. Another one that is
+# large enough is a garden of its own, and what has come down into the hole is brought back to the rest.
+func _hold_together(plot: Plot, floor_y: float, nest: NestSim) -> void:
+	var parts: Array[Array] = []
+	for tuft in plot.tufts:
+		var last: Tuft = parts[-1][-1] if not parts.is_empty() else null
+		if last == null or tuft.at != last.at + 1 or absf(tuft.place.y - last.place.y) > ONE_FLOOR:
+			parts.append([])
+		parts[-1].append(tuft)
+	if parts.size() < 2:
+		return
+	var has_fallen := func(part: Array) -> bool: return part.all(func(tuft: Tuft) -> bool: return tuft.place.y - floor_y > ONE_FLOOR)
+	var largest: Array = parts[0]
+	for part in parts:
+		if part.size() - (FURTHEST * 2 if has_fallen.call(part) else 0) > largest.size() - (FURTHEST * 2 if has_fallen.call(largest) else 0):
+			largest = part
+	var brought := 0.0
+	var homeless: Array[Leaf] = []
+	for part in parts:
+		if part == largest:
+			continue
+		var its_leaves := plot.leaves.filter(func(leaf: Leaf) -> bool: return leaf.tuft in part)
+		plot.leaves = plot.leaves.filter(func(leaf: Leaf) -> bool: return not leaf.tuft in part)
+		if part.size() >= LEAST_PART and not has_fallen.call(part):
+			var other := Plot.new()
+			other.is_tended = plot.is_tended
+			other.lives_for = plot.lives_for
+			other.care = plot.care
+			other.tufts.assign(part)
+			other.leaves.assign(its_leaves)
+			_count_from(other, plot.place)
+			nest.plots.append(other)
+			continue
+		homeless.append_array(its_leaves)
+		for tuft: Tuft in part:
+			brought += tuft.fungus if tuft.is_healthy() else 0.0
+	plot.tufts.assign(largest)
+	_count_from(plot, plot.place)
+	# As much of it as there is room for.
+	for tuft in plot.tufts:
+		if tuft.is_healthy():
+			var more := minf(brought, tuft_holds - tuft.fungus)
+			tuft.fungus += more
+			brought -= more
+	for leaf in homeless:
+		leaf.tuft = plot.at(int(_emptiest(plot).x))
+		if leaf.tuft == null:
+			leaf.tuft = plot.tufts[0]
+		leaf.place = leaf.tuft.place
+		plot.leaves.append(leaf)
+
+
+# From now on it begins at the tuft that is nearest to this place, and the others are counted from there.
+func _count_from(plot: Plot, place: Vector2) -> void:
+	var first := plot.tufts[0]
+	for tuft in plot.tufts:
+		if tuft.place.distance_to(place) < first.place.distance_to(place):
+			first = tuft
+	var off := first.at
+	for tuft in plot.tufts:
+		tuft.at -= off
+	plot.place = first.place
 
 
 # From where to where there could be tufts around a place on a floor, counted as Tuft.at is.
@@ -473,6 +544,8 @@ func _tuft_at(plot: Plot, number: int, nest: NestSim) -> Tuft:
 		return found
 	var tuft := Tuft.new()
 	tuft.at = number
+	var beside := plot.at(number - signi(number)) if number != 0 else null
+	tuft.number = beside.number + signi(number) if beside != null else number
 	var on := plot.place
 	for i in range(absi(number)):
 		on = nest.floor_below(on + Vector2(signf(number) * APART, -STEP))
@@ -842,7 +915,7 @@ func _work(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	if ant.garden_job == Job.BRINGS or ant.garden_job == Job.PUTS_BACK:
 		_bring(ant, world, dt)
 		return
-	if ant.work_left <= 0.0 or world.defence().is_unsafe(world) or ant.plot == null or not ant.plot in nest.plots:
+	if ant.work_left <= 0.0 or world.defence().is_unsafe(world) or ant.plot == null or not ant.plot in nest.plots or (ant.tuft != null and not ant.tuft in ant.plot.tufts):
 		stop(ant)
 		return
 	match ant.garden_job:

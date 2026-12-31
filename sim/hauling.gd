@@ -96,7 +96,7 @@ func loads_in(nest: NestSim) -> int:
 # But if the dirt cuts it off from the food or from the way out it takes it up at once, however
 # hungry it is.
 func takes_up(ant: Ant, nest: NestSim, rng: Rng) -> bool:
-	if ant.caste != Ant.Caste.WORKER or not nest.has_dirt_to_fetch():
+	if not (ant.caste == Ant.Caste.WORKER or ant.helps_out) or not nest.has_dirt_to_fetch():
 		return false
 	var is_cut_off := nest.is_cut_off(ant)
 	if nest.is_winter and not is_cut_off and not nest.sites.any(func(site: Walling.Site) -> bool: return site.is_begun):

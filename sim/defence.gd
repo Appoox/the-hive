@@ -157,6 +157,13 @@ func _leave_work(ant: Ant, scene: SceneSim, world: World) -> void:
 		return
 	if ant.larva != null:
 		world.brood().let_go(ant)
+	if ant.carried == Ant.Carried.SPOIL:
+		# If she put it down it could be in everybody's way now.
+		ant.carried = Ant.Carried.NOTHING
+		ant.load_cells = 0
+	elif ant.carried == Ant.Carried.FUNGUS:
+		world.garden().put_back(1.0, world.nest)
+		ant.carried = Ant.Carried.NOTHING
 	scene.let_fall(ant)
 
 

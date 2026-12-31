@@ -160,6 +160,24 @@ func test_they_feed_the_brood():
 		assert_gt(world.colony.growth_share(larva), 0.45)
 
 
+func test_they_clear_dirt_away_that_shuts_them_in():
+	_build(1, 5)
+	nest.put_dirt(Vector2(30.1, 11.5), 300)
+	_wait(1.5)
+	for ant in _of(Ant.Caste.SOLDIER):
+		world.movement().place(ant, nest.terrain, nest.nursery)
+		assert_true(ant.helps_out)
+	# The only worker is on the other side of it, and has nothing to do with that.
+	for ant in _of(Ant.Caste.WORKER):
+		world.surface.ants.erase(ant)
+		nest.ants.erase(ant)
+	_wait(0.2)
+	assert_true(_of(Ant.Caste.SOLDIER).all(func(ant: Ant) -> bool: return nest.is_cut_off(ant)))
+	_wait(60.0)
+	assert_eq(nest.dirt_area(), 0.0)
+	assert_false(_of(Ant.Caste.SOLDIER).any(func(ant: Ant) -> bool: return ant.scene_id == nest.id and nest.is_cut_off(ant)))
+
+
 func test_when_there_is_danger_they_let_go_of_everything_but_a_larva():
 	_build(1, 4)
 	_wait(1.1)

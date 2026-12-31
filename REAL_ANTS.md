@@ -21,12 +21,12 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | **Other harvester ants**, *Messor sancta*, *Messor barbarus* | Around the Mediterranean | The more ants, the more they dig. Seeds that get lost on the way home, and a waste heap on which plants grow |
 | **Red harvester ant**, *Pogonomyrmex barbatus* | Southwest of the USA, Mexico | Climbs plants for their seeds. Patrollers that go out by themselves |
 | **Red ant**, *Myrmica rubra* | Europe | Keeps to its own entrance. Plants violets |
-| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Seeds that some let fall for others. Decided: plant parts that are dropped for others to gather, and the fungus |
+| **Leaf-cutting ants**, *Atta vollenweideri*, *Atta cephalotes*, *Atta texana* | South and Central America, Texas | The garden, leaves for it, and mould that is weeded out. Three sizes, rust brown with spines. Sap that they drink while they cut. Wet soil is easier to dig, and nobody forages in the rain. Walls that are coated with clay. Seeds that some let fall for others. Decided: plant parts that are dropped for others to gather |
 | **Red fire ant**, *Solenopsis invicta* | South America, and now much of the world | Few do most of the digging. How they dig. Insects that several carry, or cut up. A queen who is fed all the time, and whose eggs are carried off |
 | **Wood ant**, *Formica polyctena*, and **thatching ant**, *Formica obscuripes* | Europe; North America | The dead as food when meat is short, and plants that are felled. Decided: a roof of plant pieces |
 | **Another wood ant**, *Formica paralugubris* | The Alps and the Jura | Resin in the store |
 | **Carpenter ants**, *Camponotus sanctus*, *Camponotus pennsylvanicus*, *Camponotus herculeanus* | Middle East; North America; the north of both | Food in the crop, from mouth to mouth. Hunger that sends more of them out. Digging on where somebody has begun. Drumming when there is danger |
-| **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger |
+| **Big-headed ants**, *Pheidole dentata*, *P. obtusospinosa*, *P. pallidula* | North America; Mediterranean | Soldiers: that they are called by scent, wait inside the entrance, and become more when there is danger, that they keep each other from becoming too many, and that they do the work when workers are scarce |
 | **Black garden ant**, *Lasius niger* | Europe and much of Asia | What ours look like. Aphids that they tend, herd and guard. Walls of earth. Fights with strangers of another colony |
 | **A fungus-growing ant**, *Trachymyrmex septentrionalis* | Eastern USA | Chambers that are filled up again |
 | **Honey ant**, *Myrmecocystus mimicus* | Southwest of the USA, Mexico | Larvae that are carried off grow up with the robbers. Raids by the rival colony |
@@ -96,6 +96,21 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | The dead as food, but only when meat is short | Wood ant: [eats its dead when food is short](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7578781/) | A dead worm is always food |
 | Sprouted seeds for the larvae | Florida harvester ant: [cannot open large seeds, waits until they sprout, and gives them to the larvae](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907). What has sprouted too far it throws out | Ours sprout in spring only, and are good for a minute and a half |
 
+### The garden
+
+Since v0.13. In a game with leaf-cutters everything hangs on it, and in the default game it is a second leg to stand on.
+
+| In the game | The real one | Our change |
+|---|---|---|
+| Fungus that grows on chewed leaves, and larvae that eat nothing else | Leaf-cutting ants: [the same](https://en.wikipedia.org/wiki/Fungus-growing_ants) | In the default game insects will do as well. A piece takes less than a minute |
+| Workers live on sap that they drink while they cut | *Atta cephalotes* and *Acromyrmex octospinosus*: [cover most of what they need with it](https://cambridge.org/core/journals/bulletin-of-entomological-research/article/direct-ingestion-of-plant-sap-from-cut-leaves-by-the-leafcutting-ants-atta-cephalotes-l-and-acromyrmex-octospinosus-reich-formicidae-attini/AF32CE2FBBD06C93D5FC3DE8287B1777) | Ours drink at sweet drops, too, and eat a little fungus at home |
+| Mould in the garden, and ants that weed it out and lick it clean | *Escovopsis*, a mould that [lives on nothing but these gardens](https://pmc.ncbi.nlm.nih.gov/articles/PMC22176). Leaf-cutters [lick its spores off, and pull out what it has got hold of](https://pmc.ncbi.nlm.nih.gov/articles/PMC3869688) | A healthy bit always stays, so that nobody loses everything |
+| Several gardens in one nest | Texas leaf-cutting ant: [97 of them in one nest](https://bioone.org/journals/Annals-of-the-Entomological-Society-of-America/volume-99/issue-5/0013-8746(2006)99%5b891:CEAMOA%5d2.0.CO;2/Complete-Excavation-and-Mapping-of-a-Texas-Leafcutting-Ant-Nest/10.1603/0013-8746(2006)99%5b891:CEAMOA%5d2.0.CO;2.short) | You begin one with three pieces |
+| Three sizes: tiny ones in the garden, middle ones that cut, large ones that guard | Leaf-cutting ants: [the smallest tend garden and brood, larger ones cut and carry](https://link.springer.com/article/10.1007/s00265-023-03344-4), [the largest guard the nest](https://en.wikipedia.org/wiki/Leafcutter_ant) | Real ones come in every size in between. The largest are [eight times as long as the smallest](https://texasinsects.tamu.edu/texas-leafcutting-ant/), and ours not quite twice |
+| Rust brown, with spines on the back | Texas leaf-cutting ant: [rust to dark brown, with three pairs of spines](https://texasinsects.tamu.edu/texas-leafcutting-ant/) | |
+| A young queen brings a bit of fungus along in her mouth | Leaf-cutting ants: [the same](https://en.wikipedia.org/wiki/Leafcutter_ant). She plants it in her first chamber | |
+| You carry pieces home from the garden of the rivals | Some fungus-growing ants that have lost theirs [steal one from their neighbours](https://repository.si.edu/handle/10088/1251) | Only you do it. Nobody takes anything out of yours |
+
 ### What is left over
 
 | In the game | The real one | Our change |
@@ -119,7 +134,7 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Ants eat some of their aphids | Black garden ant: [the more larvae it has to feed, the slower its herds grow](https://pmc.ncbi.nlm.nih.gov/articles/PMC4553619) | Only if meat is short, or if there are too many |
 | Aphids' eggs that are kept in the nest over the winter | Yellow meadow ant, *Lasius flavus*: [fetches them, piles them up beside its brood and licks them, which keeps mould and robbers off](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12308343/). Those are aphids that live on roots | Ours live on stems, so the young ones are carried out in spring. In nature they may find their way by themselves |
 | Aphids cost a plant some of its seeds | Nothing that ants do: [42% fewer on plants with aphids](https://doi.org/10.1007/s00442-020-04712-x) | With twelve aphids or more |
-| Half-moons cut out of leaves | Leaf-cutting ants: [one jaw slices through the leaf like a knife, while the ant turns around its hind legs](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10577030/) | Yours does it, and the thumb draws the arc. Of the colony nobody begins by itself |
+| Half-moons cut out of leaves | Leaf-cutting ants: [one jaw slices through the leaf like a knife, while the ant turns around its hind legs](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10577030/) | With yours the thumb draws the arc. Where there is a garden workers do it by themselves. They cut narrow leaves right across |
 | The phone buzzes while you cut | The jaw of a leaf-cutting ant [trembles about 1000 times a second](https://doi.org/10.1126/science.267.5194.84) as it cuts | Ours in short, soft pulses |
 | Stems that are gnawed through at the foot | Thatching ant, *Formica obscuripes*: [chews off the bark at the foot of plants that would shade its nest, and sprays acid into it until they die and fall](https://en.wikipedia.org/wiki/Formica_obscuripes) | Without acid, for seeds, sap and leaves, and only where you have begun |
 | Sweet sap from a cut | Bittersweet, a plant: [bleeds sweet drops where it is hurt, and ants come for them](https://www.nationalgeographic.com/science/article/this-plant-bleeds-sweet-nectar-to-recruit-ant-bodyguards) | Every plant of ours does |
@@ -153,6 +168,8 @@ It is for choosing new behaviour, and for the version in which you choose at the
 | Soldiers are called by scent | *Pheidole dentata*: [workers fetch them with a trail when fire ants come](https://pubmed.ncbi.nlm.nih.gov/1198097/) | |
 | Soldiers wait inside the entrance | *Pheidole obtusospinosa*: [the largest block it with their heads](https://pmc.ncbi.nlm.nih.gov/articles/PMC3014660/) | |
 | More soldiers after more alarm | *Pheidole pallidula*: [raises more of them when strangers are near](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc) | Any alarm counts, a false one too |
+| Fewer are born, the more there are | Big-headed ants, *Pheidole*: [grown soldiers keep larvae from becoming soldiers](https://scholars.duke.edu/individual/pub901318) | Never more than one for two workers |
+| Soldiers that do the work when workers are scarce | Big-headed ants: [within an hour after the small ones had been taken away the large ones cared for the brood, at more than a hundred times their usual rate](https://www.doi.org/10.1007/BF00293108) | With fewer workers than soldiers |
 | Workers carry the larvae to safety | *Stenamma*: [pours out of the nest, each with a larva, and comes back when the raid is over](https://ants.biology.utah.edu/genera/stenamma/species/alas/alas.html) | |
 | An ant that fetches you | *Temnothorax albipennis*: [leads another one, and waits until it has caught up](https://www.scientificamerican.com/article/teacher-ants-show-student/) | The real one leads to food or to a new nest, not to a fight |
 | It drums on the ground, and you feel it | Carpenter ant *Camponotus herculeanus*: [others feel its drumming from 10 to 30 cm away, at most from 90, and then go for ants of other species more often](https://link.springer.com/article/10.1007/BF00299196) | The real one drums on the wood of its nest. Yours feels it through the phone |
@@ -198,13 +215,15 @@ It is for choosing new behaviour, and for the version in which you choose at the
 
 | What | The real one | What will be ours |
 |---|---|---|
-| **The fungus** (v0.13) | [Only leaf-cutting ants and their relatives](https://en.wikipedia.org/wiki/Fungus-growing_ants). In Texas they [move it into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/) | |
+| **Several rival colonies** (later) | Most land that ants live on has many nests on it | One, as now, and then more: "later, if possible" |
+
+**Offered, and left out** (31 December 2026): plants that the fungus cannot stand, a garden that dries out or freezes near the top, and a worm or rivals that eat from it. In Texas leaf-cutters [move their gardens into deeper chambers for the winter](https://news.utexas.edu/2011/02/22/texas-leafcutter-ants-aided-but-also-limited-by-cold-tolerant-fungus-crops-research-shows/). Ours stay where they are.
 
 ---
 
 ## 4. For choosing a kind of ant
 
-Agreed on 26 December 2026 for the version with the fungus: at the start you choose harvester ants, leaf-cutting ants, or ants that do both. What the two real ones have, and what not:
+Since v0.13 you choose at the start: harvester ants, leaf-cutting ants, or ants that do both, which no real ones do. What the two real ones have, and what not:
 
 | | Harvester ants | Leaf-cutting ants |
 |---|---|---|
@@ -212,10 +231,10 @@ Agreed on 26 December 2026 for the version with the fungus: at the start you cho
 | What larvae eat | Seeds that have sprouted, and insects | [Nothing but the fungus](https://en.wikipedia.org/wiki/Fungus-growing_ants) |
 | What they live on when they stay at home | Seeds, perhaps (§2) | The fungus |
 | In the rain | | [Drop their load and go home](https://link.springer.com/article/10.1007/s00040-018-0605-z) |
-| In winter | Sit in the lowest chambers | Carry the fungus into deeper chambers |
+| In winter | Sit in the lowest chambers | Carry the fungus into deeper chambers. Ours leave it where it is |
 | Waste | Husks, on heaps around the nest | What is left of the leaves |
 
-What that means for the game is still to be decided.
+How that is in the game is in `DESIGN.md` §8.10, §8.11 and §15.12.
 
 ### What else ants build with
 

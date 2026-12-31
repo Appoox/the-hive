@@ -130,7 +130,7 @@ func _fungus_high(tuft: Garden.Tuft, shown: Shown) -> float:
 
 # Something about a tuft that is its own, from -1 to 1, and always the same.
 static func _own(tuft: Garden.Tuft, which: int) -> float:
-	return (hash(Vector2i(tuft.at + 50, which)) % 2001) / 1000.0 - 1.0
+	return (hash(Vector2i(tuft.number + 50, which)) % 2001) / 1000.0 - 1.0
 
 
 func _draw() -> void:
@@ -140,7 +140,7 @@ func _draw() -> void:
 			_draw_clump(tuft, _shown.get(tuft))
 		for row in range(2):
 			for tuft in plot.tufts:
-				if posmod(tuft.at, 2) != row:
+				if posmod(tuft.number, 2) != row:
 					_draw_tuft(tuft, _shown.get(tuft), row == 0)
 
 
@@ -151,7 +151,7 @@ func _draw_clump(tuft: Garden.Tuft, shown: Shown) -> void:
 	if high <= 0.0:
 		return
 	var foot := (tuft.place + Vector2(0.0, 0.03)) * tile_render_size
-	GardenPictures.stand(self, GardenPictures.Cell.PULP + posmod(tuft.at * 3, GardenPictures.DIFFERENT), foot, Vector2(CLUMP_HALF_WIDE, high / GardenPictures.PULP_HIGH) * tile_render_size)
+	GardenPictures.stand(self, GardenPictures.Cell.PULP + posmod(tuft.number * 3, GardenPictures.DIFFERENT), foot, Vector2(CLUMP_HALF_WIDE, high / GardenPictures.PULP_HIGH) * tile_render_size)
 
 
 func _draw_tuft(tuft: Garden.Tuft, shown: Shown, is_back: bool) -> void:
@@ -166,11 +166,11 @@ func _draw_tuft(tuft: Garden.Tuft, shown: Shown, is_back: bool) -> void:
 			# It begins with thin threads that creep over the leaves.
 			GardenPictures.stand(self, GardenPictures.Cell.THREADS, foot, Vector2(0.42, 0.3) * tile_render_size, Color(shade, (1.0 - shown.fungus / 0.4) * comes))
 		var half := Vector2(lerpf(HALF_WIDE.x, HALF_WIDE.y, sqrt(shown.fungus)) * (1.0 + DIFFERS * _own(tuft, 3)), high / GardenPictures.FUNGUS_HIGH) * tile_render_size
-		GardenPictures.stand(self, GardenPictures.Cell.FUNGUS + posmod(tuft.at, GardenPictures.DIFFERENT), foot, half, Color(shade, comes))
+		GardenPictures.stand(self, GardenPictures.Cell.FUNGUS + posmod(tuft.number, GardenPictures.DIFFERENT), foot, half, Color(shade, comes))
 	if shown.mould > 0.005:
 		var middle := foot - Vector2(0.06 * _own(tuft, 4), _top_of(tuft, shown) * lerpf(0.55, 0.45, shown.mould)) * tile_render_size
 		var wide := lerpf(PATCH.x, PATCH.y, shown.mould)
-		GardenPictures.draw(self, GardenPictures.Cell.MOULD + posmod(tuft.at * 5, GardenPictures.DIFFERENT), middle, Vector2(wide, minf(wide, maxf(high, 0.3) * 0.62)) * tile_render_size,
+		GardenPictures.draw(self, GardenPictures.Cell.MOULD + posmod(tuft.number * 5, GardenPictures.DIFFERENT), middle, Vector2(wide, minf(wide, maxf(high, 0.3) * 0.62)) * tile_render_size,
 			Color(shade, lerpf(PATCH_SHOWS.x, PATCH_SHOWS.y, minf(shown.mould * 3.0, 1.0)) * smoothstep(0.0, 0.05, shown.mould)))
 
 
@@ -190,7 +190,7 @@ func _draw_leaves() -> void:
 			var size := LEAF_SMALLER * lerpf(1.0, CHEWED_TO, leaf.chewed)
 			var shown: Shown = _shown.get(leaf.tuft)
 			var high := (_top_of(leaf.tuft, shown) if shown != null else 0.0) + 0.06 + below * 0.1
-			var turned := LEANS * sin(leaf.snippet.number * 2.1 + leaf.snippet.moon.x * 9.0 + leaf.tuft.at)
+			var turned := LEANS * sin(leaf.snippet.number * 2.1 + leaf.snippet.moon.x * 9.0 + leaf.tuft.number)
 			# A half-moon lies on its straight side.
 			var upright := -signf(leaf.snippet.moon.y) if leaf.snippet.is_half_moon else 1.0
 			var there := Transform2D(turned, Vector2(size, size * 0.8 * upright), 0.0, leaf.place - Vector2(0.0, high))

@@ -157,6 +157,79 @@ func test_if_the_floor_is_dug_away_it_comes_down():
 
 # --- Who works there --------------------------------------------------------------------------------------
 
+# A hole as wide as a worm's, straight down through the floor below this tuft.
+func _dig_through(tuft: Garden.Tuft) -> void:
+	var from := tuft.place
+	for i in range(12):
+		nest.terrain.hollow_out(from + Vector2(0.0, i * 0.3), 0.55)
+	nest.spoil.clear()
+	_wait(1.0)
+
+
+# In a nest as the game draws them up, where a garden has a chamber of its own.
+func _build_own(tufts: int) -> void:
+	tuning["garden"]["starting_tufts"] = tufts
+	world = World.from_dict(NestPlan.draw_up(4, false, tuning["nest_plan"], true), tuning)
+	nest = world.nest
+	garden = world.garden()
+	plot = nest.plots[0]
+	ant = world.find_ant(world.possessed_id)
+	for tuft in plot.tufts:
+		tuft.fungus = 0.8  # So there is room for what comes back.
+
+
+func test_where_a_hole_goes_through_it_there_are_two():
+	_build_own(11)
+	var there := _fungus()
+	var in_middle := plot.tufts[plot.tufts.size() / 2]
+	var numbers := plot.tufts.map(func(tuft: Garden.Tuft) -> int: return tuft.number)
+	assert_gte(plot.tufts.size(), 9)
+	_dig_through(in_middle)
+	assert_eq(nest.plots.size(), 2)
+	var all := 0.0
+	for one in nest.plots:
+		all += one.total()
+		assert_gte(one.tufts.size(), 3)
+		assert_true(one.is_tended)
+		assert_eq(one.at(0).place, one.place, "each begins at one of its tufts")
+		for i in range(1, one.tufts.size()):
+			assert_eq(one.tufts[i].at, one.tufts[i - 1].at + 1)
+			assert_lt(absf(one.tufts[i].place.y - one.tufts[i - 1].place.y), 0.5, "all on one floor")
+		for tuft in one.tufts:
+			assert_true(tuft.number in numbers, "and each looks as before")
+	assert_almost_eq(all, there, 0.02, "what has fallen has been brought back")
+
+
+func test_what_falls_down_at_its_end_comes_back_to_the_rest():
+	_build_own(9)
+	var there := _fungus()
+	var last := plot.tufts[-1]
+	garden.lay_leaf(_half_moon(), plot, nest)
+	plot.leaves[0].tuft = last
+	plot.leaves[0].place = last.place
+	_dig_through(last)
+	assert_eq(nest.plots.size(), 1)
+	assert_between(plot.tufts.size(), 6, 8)
+	assert_almost_eq(_fungus(), there, 0.02)
+	assert_true(plot.leaves[0].tuft in plot.tufts, "with the leaf that lay there")
+	assert_almost_eq(plot.leaves[0].place.y, plot.place.y, 0.5)
+	# And whoever sees to it gets at that.
+	_wait(60.0)
+	assert_eq(plot.leaves.size(), 0, "it has been chewed")
+
+
+# As it was in a colony of leaf-cutters that starved: a worm had come down through the garden, single tufts lay in its hole, and all gardeners stood where they had been.
+func test_nobody_waits_for_a_tuft_that_is_gone():
+	_build_own(9)
+	var middle := plot.tufts[4]
+	middle.mould = 0.5
+	_wait(3.0)
+	var at_it := nest.ants.filter(func(one: Ant) -> bool: return one.state == Ant.State.GARDENING and one.tuft == middle)
+	assert_gt(at_it.size(), 0)
+	_dig_through(middle)
+	assert_false(nest.ants.any(func(one: Ant) -> bool: return one.state == Ant.State.GARDENING and one.tuft == middle))
+
+
 func test_a_worker_brings_a_leaf_and_others_chew_it():
 	var bearer: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and one != ant)[0]
 	bearer.carried = Ant.Carried.SNIPPET

@@ -124,6 +124,9 @@ res://
     foods.gd                #   Sweet drops, seeds and meat: how each comes home (§8.8)
     insect.gd               #   A dead insect outside, and where ants take hold of it
     waste.gd                #   Husks, bad food, sprouts and the dead, and the heap for them (§8.9)
+    garden.gd               #   The fungus that ants grow in the nest, and mould that eats it (§8.10)
+    harvest.gd              #   Workers that cut leaves for it (§8.11)
+    choice.gd               #   Which ants one plays, and what is in the game (§15.9, §15.12)
     remains.gd              #   What is left of the dead, and buried seeds: food (§7.5, §4.7)
     handling.gd             #   What the player's ant can take up, put down or close
     foraging.gd             #   How workers look for food and find their way
@@ -191,7 +194,7 @@ res://
     nest_view/              #   The game's root, and the main scene since item 11. tipping.gd: how the
                             #   view tips over from the nest to the surface (§10.2)
     surface_view/           #   The ground, food, stones, twigs, plants and wind, seen from above, and how ants stand on them
-    start/                  #   The start picture and its signs (§15.5), and the page where one chooses (§15.9)
+    start/                  #   The start picture and its signs (§15.5), the page where one chooses (§15.9), and the three pictures of ants (§15.12)
     end/                    #   How a colony's life is shown when it is over (§15.5)
     colony_file.gd          #   Keeps the colony in a file on the device
     pictures/               #   The pictures that it draws with: food, leaves and blossoms, bark and needles, small stones, wounds in the bark (§11.3)
@@ -208,6 +211,8 @@ res://
     brood_pictures.gd       #   The pictures of eggs, larvae and pupae, and how larvae are bent
     thief_renderer.gd       #   Draws thief ants and their gallery
     waste_renderer.gd       #   Draws husks, bad food and sprouts (§8.9)
+    garden_renderer.gd      #   Draws the gardens, and how high ants stand on them (§8.10)
+    garden_pictures.gd      #   Where every tuft, every clump and every patch of mould is in pictures/garden.png
     food_pictures.gd        #   Where every crumb is in pictures/food.png
     plant_pictures.gd       #   Where every leaf and blossom is in pictures/plants.png
     pebble_pictures.gd      #   Where every small stone is in pictures/pebbles.png
@@ -377,6 +382,8 @@ Every dug tile produces spoil. Spoil must physically leave the nest.
 **Built in v0.4** (`sim/hauling.gd`). Each bite leaves its spoil where it was dug, seen as loose, lighter soil. An idle worker that has rested takes it up with a chance of `haul_chance`, unless there are ants enough on their way to it, or it is hungry: food comes first. It gathers a load for a moment, carries it out by the nearest entrance at a carrying ant's pace, drops it on the heap there and goes back for more until there is none, where the dirt begins first. Around every entrance the heap grows with each load, by as much ground as there was in it, on the surface as in the nest. The first has all that was dug before the game begins. In real nests spoil goes up [in stages, handed on from ant to ant](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3574050/). Here one ant carries it all the way.
 
 **Whoever is cut off clears the way first** (third round of v0.8, `NestSim.is_cut_off`). When there is loose dirt between a worker and the stores, or between it and every way out, it takes up clearing at once, however hungry it is, and lets go of the crumb in its jaws for that. It can also get at dirt across from where it stands. Until then such ants waited for ever, and whoever was hungry left the dirt lying: the player saw that "the other worker ants are not moving the loose dirt". And **everybody carries more at a time:** a worker half a square tile (`spoil_load`), two and a half times as much as before, and the player's ant 1.6 (`player_load`), three times as much. An idle worker takes it up twice as readily (`haul_chance`). In eight nests in which a thumb had dug here and there for three minutes, none was clean five minutes later before that, and in five there was more than half of the dirt left. Now seven of them are, or nearly.
+
+**Whoever is shut in with a load presses it into the walls** (v0.13). In one test game a worker dug at the foot of the shaft, and there was more loose dirt in it than all who were shut in could take into their jaws. So thirteen workers stood there with a load each, nobody could clear the rest, and the colony starved beside a full store. Now an ant that finds no way out at all waits for three seconds, presses her load into the walls, and goes on clearing, as a young queen does who has shut herself in (§8.7).
 
 **What is dropped outside stays where it was dropped** (third round of v0.8, `sim/earth_field.gd`), and the ground is higher there. The surface has a height at every place, on a grid of quarter tiles. A load lies as a small cone, and never steeper than loose earth can, `earth_steepness`. So one that falls on a heap runs down its sides, and the heap gets wider as well as higher. Outside there are `heap_share` cubic tiles of earth for every square tile that was dug. Ants drop their loads all around the hole, and so they make a crater by themselves, as real ones do. The player's ant can drop its load anywhere, and ten of them are a hill as high as an ant is long. Everybody climbs over it as over a stone (§10.1). None of it lies in a hole: that is kept clear.
 
@@ -693,7 +700,16 @@ Assigned at birth from the current ratio. Not switchable at runtime.
 - She must not be mistaken for one of the others (`game/queen_renderer.gd`): she is two and a half times as long as a worker, reddish brown where they are near-black, and has a heavy thorax and a swollen abdomen with pale stripes across it, which slowly breathes. Black garden ants are the model: their queens are [up to 9 mm long, with brown stripes on the abdomen](https://en.wikipedia.org/wiki/Black_garden_ant), and their workers 3 to 5 mm.
 - In the hand-made nest her own place is beside the brood in the lowest chamber.
 
+**Gardener**, only among leaf-cutters (v0.13, §8.10)
+- The tiny ones, six tenths as long as a worker. They chew leaves, lick the garden clean, pull mould out, and feed the larvae and the queen, day and night
+- Leave the nest only when your thumb steers them, and carry nothing but fungus, leaves that lie in the garden, and larvae
+- In real leaf-cutters [the smallest workers tend the garden and the brood, and larger ones cut and carry](https://link.springer.com/article/10.1007/s00265-023-03344-4), while [the largest defend the nest](https://en.wikipedia.org/wiki/Leafcutter_ant)
+
 **Nobody sets the share of soldiers** (decided on 24 December 2026; the first plan was a slider). It is `soldier_ratio_default` of all new ants, one in five, while all is quiet, and rises to `soldier_ratio_most`, one in two, the more alarm there has been in the last ten minutes or so, false alarms included. So the player steers it by the alarm they lay. Real colonies [raise more soldiers once they have noticed foreign ones nearby](https://agris.fao.org/search/en/records/65de2f320f3e94b9e5cb80bc).
+
+**But soldiers keep each other in check, and help out** (v0.13, `sim/colony.gd`). After many alarms a colony could have 15 soldiers and three workers. Soldiers brought in nothing, so it starved. "How does it work in nature?" was the question, and then: "Both, as in nature".
+- **The more soldiers there are, the fewer are born.** From one soldier for four workers on the share falls, and there are never more than one for two (`soldiers_per_worker_most`). In real big-headed ants [grown soldiers keep larvae from becoming soldiers](https://scholars.duke.edu/individual/pub901318).
+- **When workers are scarce soldiers do their work.** With fewer workers than soldiers (`soldiers_help_below`) those fetch food, feed the larvae and the queen, clear dirt away and look after the garden, as long as there is no alarm. When there are enough workers again they go back to guarding. Wilson took the small workers out of colonies of big-headed ants, and [within an hour the big ones cared for the brood, at more than a hundred times their usual rate](https://www.doi.org/10.1007/BF00293108).
 
 ### 7.3 Behaviour states
 
@@ -736,6 +752,8 @@ Soldiers are idle as long as there is no alarm.
 - The worm hurts the one that is nearest to its head. So it pays to bite its tail. There is no bar for a soldier's health either: the edge that marks your ant gets redder the more it is hurt.
 - A soldier carries nothing, closes no tunnels and does not dig.
 - When your soldier dies you go on as the nearest worker, as ever. Only if there are none left is it another soldier.
+
+**As a gardener** (v0.13). Among leaf-cutters the same button goes on to the next of the three sizes: from a worker to a soldier, on to a tiny gardener, and back to a worker, as far as there is one near. A gardener is small and fits everywhere, but outside she can only drink and carry a larva.
 
 ### 7.5 The dead
 
@@ -902,6 +920,39 @@ Since v0.10 (`sim/waste.gd`), decided by cards on 26 December 2026. Until then f
 **Two workers at a time carry it out** (`tidiers`), a piece at a time, to a **waste heap**. They begin that seven tiles from the entrance (`heap_from`). Your ant can take a piece up with the button as well, and wherever it drops one outside, there the heap is from then on. Real harvester ants throw [the husks on heaps around their nest](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0166907), and [good seeds get spread that way too](https://doi.org/10.1007/s11258-005-9083-2). Outside it bleaches, and is gone after 25 minutes (`rots_in`). In winter, in the rain and during alarm nobody carries anything out, so husks pile up in the nest until spring.
 
 A colony makes 30 to 60 husks in a year, and that costs it a worker for about a quarter of its time. It has as many ants as without.
+
+### 8.10 The garden
+
+Since v0.13 (`sim/garden.gd`), decided by cards on 31 December 2026 (§15.12). Leaf-cutting ants [grow a fungus on chewed leaves, and their larvae eat nothing else](https://en.wikipedia.org/wiki/Fungus-growing_ants). In the default game the garden is a second leg to stand on. In a game with leaf-cutters everything hangs on it.
+
+- **It lies in a chamber of its own beside the brood,** and grows in tufts, half a tile apart, as many as the floor has room for. A colony that does both begins with five of them (`starting_tufts`), leaf-cutters with nine.
+- **It grows on chewed leaves only.** A piece of a leaf that somebody has laid on it has to be chewed to pulp first, and becomes two pieces of fungus (`bits_per_leaf`). On a full tuft one takes fifty seconds (`bit_grows_in`), and longer on one that has hardly anything left. Without leaves it stays as it is.
+- **A piece of it is as good as a piece of meat,** for a larva and for the queen. The number beside the white tuft at the top says how many there are to be had. The last bit of every tuft is never taken (`keeps`).
+- **Workers do all of it by themselves.** Where there are no tiny gardeners (§7.2) two at a time see to it (`tenders`): they chew, they lick the tufts clean, and pull mould out. When it is nearly full they begin another one in the next chamber that has room for it. In a nest of the Texas leaf-cutter that was dug up there were [97 gardens](https://bioone.org/journals/Annals-of-the-Entomological-Society-of-America/volume-99/issue-5/0013-8746(2006)99%5b891:CEAMOA%5d2.0.CO;2/Complete-Excavation-and-Mapping-of-a-Texas-Leafcutting-Ant-Nest/10.1603/0013-8746(2006)99%5b891:CEAMOA%5d2.0.CO;2.short).
+- **Mould is the only thing that harms it.** In a garden that nobody looks after a grey-green patch begins every two and a half minutes on average (`mould_every`), and only a quarter as often on tufts that have just been licked (`care_lasts`). It grows, spreads to the tufts beside it, and eats what is there. **But a bit always stays:** one healthy tuft of each garden never gets any, and the others grow again from there. In nature it is a mould of its own, *Escovopsis*, that [lives on nothing but these gardens](https://pmc.ncbi.nlm.nih.gov/articles/PMC22176), and ants [lick its spores off and weed out what it has got hold of](https://pmc.ncbi.nlm.nih.gov/articles/PMC3869688).
+- **What has been pulled out is waste** (§8.9), and workers carry it out to the heap. In one kind of leaf-cutter that has its heap outside as well [every ninth ant that works out there has to do with waste](https://sro.sussex.ac.uk/id/eprint/27872/).
+
+**All four things that were offered are yours to do,** and quicker than the workers:
+
+1. **Pull mould out** by strokes into it, as when digging. Four of them clear a patch as large as a tuft (`weed_strokes`), where a worker takes six seconds. As long as there is some under your ant strokes do not dig.
+2. **Chew leaves** by rubbing the thumb to and fro where one lies: twelve rubs a leaf (`chew_rubs`), a worker takes ten seconds.
+3. **Feed with it.** The button takes a piece out of the garden, and gives it to a larva or to the queen. Five pieces make a young queen of a larva, as with meat (§8.7).
+4. **Plant another garden.** Lay a piece down in a chamber with room for it, then a second and a third. As with crumbs and larvae (§8.1, §8.2) the others go on with it from the third on, and the sign counts along. One or two alone wither after two minutes.
+
+**In winter** nobody brings leaves, so nothing grows, and the colony lives on what is there. In autumn the ants eat themselves fat on it as others do on seeds (§10.6).
+
+### 8.11 Leaves for the garden
+
+Since v0.13 (`sim/harvest.gd`). They come in "as with food now": now and then a worker begins at a plant by herself, and a piece that you bring home sends many others along your trail to the same plant.
+
+- **A worker climbs up,** walks out on a leaf and cuts a half-moon out of it, with herself as the compass, in nine seconds (`cuts_in`), as real ones do (§10.11). Narrow leaves, such as those of grass and dandelions, she cuts right across. She carries it home upright over her, and lays scent on the way, as with food.
+- **She drinks the sap that comes out,** and has her crop two fifths full when she sets off (`sap_share`). In a study of two kinds of leaf-cutters the workers [covered most of what they need by the sap that they drink while they cut](https://cambridge.org/core/journals/bulletin-of-entomological-research/article/direct-ingestion-of-plant-sap-from-cut-leaves-by-the-leafcutting-ants-atta-cephalotes-l-and-acromyrmex-octospinosus-reich-formicidae-attini/AF32CE2FBBD06C93D5FC3DE8287B1777).
+- **Whoever follows a trail goes up the plant that has just been cut,** three at a time on each (`per_plant`), six in all (`cutters`). Pieces that have fallen or that somebody has dropped are taken along. And one who only looks for food begins at a plant now and then (`begins`).
+- **They leave a weak plant alone** (`leaves_be`): one whose root has less than 45 % of its strength left. So it grows again (§10.11), and nobody eats the land bare.
+- **How many go goes by how full the garden is.** With a full one nobody does, and with an empty one leaf-cutters send as many as they can spare. Tufts that have no leaf under them come first.
+- **Leaf-cutters are more eager** (the section `leafcutters_start` in `data/tuning.json`): up to fourteen at a time, and they set out by themselves. Ten more plants stand near their nest from the beginning (`close_by`).
+
+**What leaf-cutters live on:** as in nature, larvae and queen on nothing but the fungus, and the workers on sap and other sweet things that they find outside, and on a little fungus at home. Seeds and insects are of no use to them. They only take a seed to plant it.
 
 ---
 
@@ -1295,11 +1346,11 @@ If the stem that they sit on is cut (§10.11) a few of them crawl to another pla
 
 Permanently visible: food count, ant count, larva count, carried-item icon. Nothing else.
 
-**Numbers only, no words.** No text anywhere in v1, but for the game's name on the splash screen (§15.5).
+**Numbers only, no words.** No text anywhere in v1, but for the game's name on the splash screen (§15.5). `NOT_IN_V1.md` (25) lists what has come since.
 
 Food running low is communicated by the food number plus larvae visibly weakening.
 
-Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. Since v0.9 that is two numbers, seeds and pieces of meat, and since v0.10 a third beside a drop, for what all ants have in their crops together (§8.8). What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food or meat when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
+Built in v0.4 (`game/hud/colony_numbers.gd`), in the middle at the top of the screen. Each number has a sign that looks like the thing in the nest: a heap of crumbs, an ant, a larva. The food is counted in crumbs, as many as lie in the granary. Since v0.9 that is two numbers, seeds and pieces of meat, and since v0.10 a third beside a drop, for what all ants have in their crops together (§8.8). Since v0.13 there is one more where a garden grows, for the pieces of fungus that there are to be had (§8.10). Leaf-cutters have no seeds and no meat, so there that is the only store. What the ant carries has a frame of its own, empty or with a crumb in it. **A number turns amber if that is what holds the colony back:** food or meat when there is none left, and ants when the nest has no room for another (§8.3). Then digging helps. Hungry larvae get paler and thinner (`game/brood_renderer.gd`).
 
 ### 11.3 Art
 
@@ -1351,7 +1402,7 @@ Since v0.11 (`game/book/`, `data/book.json`), decided by cards on 27 and 28 Dece
 - **What has been met is remembered on the device** and not with a colony (`user://book.json`), as the hands are.
 - **A hand shows each new thing once** (§15.5, `Hands.DEEDS`): the first time that the button can begin a store, raise a queen, take up an aphid and so on, a hand taps on it, until it has been pressed. And one taps on the moon when all is well in winter.
 
-There are 43 pages. That is the third exception from "No text anywhere" (`NOT_IN_V1.md`, 25).
+There are 64 pages since v0.13. That is the third exception from "No text anywhere" (`NOT_IN_V1.md`, 25).
 
 ---
 
@@ -1868,6 +1919,17 @@ Its question: *does it matter which ants you play?* Decided by cards on 31 Decem
 - **The rivals** in the game with leaf-cutters are leaf-cutters in one game and black ones in another, by chance. Leaf-cutters have a garden in their nest, and you can carry pieces of it home. "But later, if possible, I want multiple rival colonies" (§17).
 - **"All in one patch".**
 
+**What was built, in this order:**
+
+1. **Soldiers as in nature** (§7.2).
+2. **The garden** (§8.10) **and the leaves for it** (§8.11).
+3. **Three kinds of ants.** `sim/choice.gd` says which ones this colony has, and what the numbers are for them: those in the section `leafcutters_start` of `data/tuning.json` take the place of the others. In Tune a slider stands for the number of the ants that one plays, and the device remembers both.
+4. **A queen alone in the air** (`Kin.begin_alone`). She comes in from the edge of the land that is furthest from the rivals, already mated, and everything goes on as with a daughter's nest (§8.7). A leaf-cutter queen has a bit of fungus in her mouth, as [real ones do](https://en.wikipedia.org/wiki/Leafcutter_ant). In the default game she has one as well. She plants it with the button as soon as her chamber is wide enough, and when her first worker is there it has become a small garden. The rivals begin with no more than she will have, nothing happens between the two colonies before she has a nest, and within 28 tiles of theirs she finds no place for one. If she dies, by the bird, by strangers or because she has given all that she had, the next one is in the air over another land two seconds and a half later.
+5. **The start pictures** (`game/start/`). On the first one there are three signs: go on, a new colony, and choose. Then come three large pictures of ants with a word below each, and then a large nest, a small one, or a queen alone. The page where one chooses what is in the game (§15.9) leads on to the same two. An arrow goes one page back, and so does the phone's own way back. As long as a colony lives only the very last sign has to be held.
+6. **Nine pages in the small book** (§11.5), signs for the button, two hands that show how to weed and how to chew, a buzz in the phone for both, and a number at the top.
+
+**In the game with leaf-cutters** the rivals are leaf-cutters in half of all games and black ones in the other half (`sim/rivals.gd`). A garden in their nest is as good a goal as their brood: the button takes a piece out of it, and at home that goes onto yours. Nobody else takes anything out of a garden, neither they out of yours nor your followers out of theirs.
+
 ---
 
 ## 16. Assumptions I have filled in
@@ -1937,6 +1999,13 @@ Where the questionnaires did not settle something, I have specified a default ra
 - **Climbing in detail** (§10.10) — the decisions are in §15.9. How the thumb means what it means up there, that one gets up without a button, that an ant is half as fast, that it goes round to the other side of a leaf after a fifth of a second, that a seed is taken from three quarters of a tile away, that two workers climb at a time and every second one lets some fall, that a worker lets go when it hears the alarm, that the worm does not reach anybody up there, and how low the view leans are defaults I added.
 
 ---
+
+- **Soldiers who help, in detail** (§7.2) — the decision was "both, as in nature". From how many on fewer are born, that it is never more than one for two workers, that they help when there are fewer workers than soldiers, that they do everything but cut plants, dig and fetch you, and that they stop when there is alarm are defaults I added.
+- **The garden in detail** (§8.10) — the decisions are in §15.12. How fast it grows, how much a leaf is worth, that nothing grows without leaves, that a colony that does both begins with five tufts and leaf-cutters with nine, that it has a chamber of its own, that the colony begins another one when the first is nearly full, that mould comes seldom where somebody has just licked, that one tuft never gets any, and that three pieces are a garden and fewer wither after two minutes are defaults I added.
+- **Leaves in detail** (§8.11) — the decision was "as with food now". How many go at a time, that they leave a weak plant alone, that the emptier the garden is the more of them go, that they drink their crop two fifths full, that narrow leaves are cut right across, and that ten more plants stand near the nest of leaf-cutters are defaults I added.
+- **The three sizes in detail** (§7.2) — the decision was "like in nature". How large each is, that two in five of their workers are gardeners, that a gardener stays at home unless you steer her, and that leaf-cutters begin with two soldiers instead of four are defaults I added.
+- **A queen alone in detail** (§15.12) — the decisions were that it begins with her flight, for all three kinds of ants, and that one begins again at once if the bird catches her. That this is so whatever kills her, that the next one flies over another land, and that a queen in the default game brings a bit of fungus along as well are defaults I added.
+- **Words on the start pictures** (§15.12) — the decision was which pictures there are, and in which order. That there is a word below the ants and below the ways to begin is a default I added.
 
 ## 17. Open for v2, deliberately
 

@@ -33,6 +33,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 | `game/pictures/thatch.png` | 1024 × 1024 | What roofs are made of, each 256 × 256, with the lower end of the hill to the right. First row: a few needles, four times. Second: leaves that have fallen. Third: pieces cut out of leaves, with their round side down. Fourth: needles that lie over the hole, any way round. How large each is drawn is in `game/surface_view/roof_renderer.gd` |
 | `game/pictures/aphids.png` | 1024 × 1024 | Aphids and those who eat them, each 256 × 256, looking to the right. First row: a green aphid from the side, the same with its hind part up, and twice from above. Second: a ladybird from the side, from above, and flying. Third: its larva from the side and from above, and aphids' eggs, twice. Fourth: the same as the first with a black aphid. Whoever is seen from the side stands with its feet 26 above the lower edge of its cell. How large each is drawn is in `game/aphid_pictures.gd` |
 | `game/pictures/brood.png` | 1024 × 1024 | Eggs, larvae and pupae, each 256 × 256, with their heads to the right. First row: four eggs. Second: a young larva and a grown one, both lying straight, and what a larva that has eaten has in its belly, which is laid over it. The game bends them. Third: a pupa as it gets older, four times. The fourth row is empty. How large each is drawn, and how far it is bent, is in `game/brood_pictures.gd` |
+| `game/pictures/garden.png` | 1024 × 1024 | The garden, each 256 × 256. First row: four tufts of fungus. Second: four clumps of chewed leaves, which lie under it. Both stand on a line at nine tenths of the height of their cell. Third: four patches of mould. Fourth: a piece of fungus as an ant carries it, a lump of mould that has been pulled out, clear beads that stand on the fungus, and the thin threads that it begins with |
 | `art/icon.png` | 512 × 512 | The icon in Godot, and on old phones |
 | `art/icon_foreground.png`, `icon_background.png`, `icon_monochrome.png` | 432 × 432 | The icon on Android, in layers. Only a circle of 264 in the middle is certain to be seen |
 | `art/splash.png` | 2400 × 1080 | What one sees while the game starts. On some screens the sides are cut off |
@@ -42,7 +43,7 @@ What goes with one of these colours gets it by itself. An ant's edge, for exampl
 1. Paint yours over a copy of the old file. **Keep its name, its size and its transparent ground,** and keep everything in the cell that it is in.
 2. Put it in the place of the old one, and open Godot once, so that it takes the new one up.
 3. Commit the `.png` together with its `.import`.
-4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids`, `brood` or `thatch` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
+4. Never run `tools/draw_art.gd` with `food`, `plants`, `bark`, `pebbles`, `wounds`, `aphids`, `brood`, `thatch` or `garden` after that. It would draw over yours. Without a word after it, it draws the icon and the splash screen anew.
 
 **The pictures in the small book** (`game/pictures/book/`, and all of them once more, small, in `game/pictures/book_small.webp`) are photographs of the game. After you have changed how something looks, take them again, and let the editor import them:
 
@@ -89,7 +90,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 
 | What | Where | Colours | What moves |
 |---|---|---|---|
-| Workers, soldiers, young queens and males with wings, strange ants, thief ants | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `stranger_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
+| Workers, soldiers, gardeners, young queens and males with wings, strange ants, thief ants. Leaf-cutters have a shape of their own, with spines | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `cutter_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `stranger_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
 | The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
 | The bird's shadow, and the mark at the edge of the screen | `game/surface_view/bird_renderer.gd` | `shadow_colour`, `alarm_colour` | It beats its wings now and then, and folds them when it goes for you |
 | The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
@@ -104,6 +105,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | Sweet drops, each on a leaf | `game/finds.gdshader` | `drop_colour` |
 | What food outside lies on: an ear, a sunflower's head, hazel leaves, a blueberry twig, a cushion of moss, a slice of bread, a split acorn | `game/surface_view/food_source.gdshader` | In the file |
 | Husks, mould, shoots | `game/waste_renderer.gd`, out of `food.png` | In the file |
+| The garden: how high it stands, how it grows, and the leaves that lie on it | `game/garden_renderer.gd`, out of `garden.png` and `plants.png` | In the pictures |
 
 ### The world outside
 
@@ -157,6 +159,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | The hands that show strokes | `game/hud/hands.gd` | In the file |
 | The small book: its paper, its signs, and the little one that flies | `game/book/book_view.gd`, `game/book/book_button.gd` | In the files |
 | The signs on the start picture, and the picture at the end | `game/start/start_sign.gd`, `game/end/end_picture.gd` | In the files |
+| The three pictures of ants that one chooses from | `game/start/ants_sign.gd`, out of `food.png`, `garden.png` and the ants themselves | `ant_colour`, `cutter_colour`. The words are there too |
 | The thirteen signs on the page where one chooses what is in the game | `game/start/choice_sign.gd`. The sunflower, the aphids and the leaves are from `plants.png`, `aphids.png` and `thatch.png` | In the file. The words are there too, in `WORDS` |
 
 ### Putting a picture in the place of code

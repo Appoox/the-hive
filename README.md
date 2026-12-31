@@ -56,9 +56,20 @@ in `TESTS.md`.
 ## Playing, and watching the colony
 
 Run the project (F5), or deploy it to the phone. It begins with your nest as you left
-it, and three signs: go on, a new colony with a large nest, or one with a small nest.
+it, and three signs: go on, a new colony, or choose what is in the game. For a new
+colony you first choose the ants:
+
+- **Both:** black ants that live on seeds, insects and sweet drops, and grow a garden besides.
+  Whoever just wants to play takes these.
+- **Harvesters:** the same ants without a garden.
+- **Leaf-cutters:** rust brown ants in three sizes, whose larvae and queen eat nothing but the
+  fungus in their garden.
+
+Then you choose how it begins: with a large nest, with a small one, or alone as a queen in the
+air, who has to find a place for her nest first.
+
 A new colony takes the place of the old one, so as long as that lives you have to hold
-the sign until its ring is full. Your colony is kept once a minute and whenever you
+the last sign until its ring is full. Your colony is kept once a minute and whenever you
 leave the app, and stands still until you are back.
 
 You are the ant with the cyan outline, one of the colony's workers. The first time there
@@ -84,6 +95,9 @@ is a use for a stroke, a small hand shows it.
   Take one with the button, and carry it down, or press again and it falls. Workers climb too. At the
   foot pull down to get off. Below a leaf, or at its tip, pull down and your ant lets go and falls. That
   hurts nobody.
+- **Cutting plants:** stand on a leaf and draw an arc with your thumb. The ant turns with it and cuts a half-moon
+  out of the leaf, and the phone buzzes softly. Strokes against a stem gnaw it through, and in the end the plant
+  falls over. A plant whose root has some strength left grows again.
 - **Small stones** lie about outside. Workers lay them on the hill around the entrance by
   themselves, and you can help with the button. Rain washes less of a hill away that is covered
   with them, and no worm digs in there.
@@ -137,6 +151,15 @@ is a use for a stroke, a small hand shows it.
   carry it home, and the others come along your trail and pull with you. Through an entrance
   that is wide enough it falls into the nest whole. The pieces go to the heap beside the
   larvae, or straight to the **queen**, who comes to meet you, or to a larva.
+- **The garden** is the white fungus in the chamber beside the larvae. A piece of it is as good as
+  meat: take one with the button, for a larva or for the queen. It only grows on chewed leaves. So climb
+  a plant, cut a piece out of a leaf, carry it home and lay it on the garden. The others follow
+  your trail to the plant and cut more. They chew the leaves too, but slowly: **rub your thumb to and
+  fro** over one, and it is done at once.
+- **Mould,** grey and green, eats the garden where nobody looks after it. **Pull it out with short
+  strokes** into it, as when you dig, and carry it outside. A little of the garden always stays.
+- **Another garden:** lay three pieces of the fungus in a chamber with enough room, one after the
+  other. Then the others go on there.
 - **Everybody has to eat.** Hungry ants eat a seed at the heap, and feed others from mouth
   to mouth: you see a golden drop between them. Workers bring food to the queen, and
   without it she gets thin, and starves after ten minutes. Your ant eats by
@@ -161,12 +184,15 @@ is a use for a stroke, a small hand shows it.
   them food, and so can you, with the button. One that wriggles a lot is begging.
 - **When a soldier is near** there is a third button with a soldier on it, beside the lower one:
   tap it, and you go on as that soldier. Then hold the lower button to bite the worm. The
-  redder your edge, the more you are hurt. With the same button you become a worker again.
+  redder your edge, the more you are hurt. With the same button you become a worker again. Among
+  leaf-cutters it goes on to the tiny gardeners as well.
+- **There are never many more soldiers than you need:** the more there are, the fewer are born. And when
+  there are fewer workers than soldiers, those fetch food and look after the larvae too.
 - **At night** you see only a few tiles, but the scents shine. Fewer of the others go out,
   and the worm is more likely to come. The sun or the moon at the top says how late it is.
 - **Thief ants** come after 25 minutes: tiny, golden, through a narrow gallery to
   the larvae. Run at them and they drop what they carry. The button closes their hole.
-- **Raise a young queen:** give one larva five pieces of meat, one after the other. The button
+- **Raise a young queen:** give one larva five pieces of meat or fungus, one after the other. The button
   shows how many it has had. After a rain in spring or summer, or on any quiet warm day if there
   is no rain in your game, she comes out on the hill, and a button with wings appears. Tap it within two minutes and you go on as her. If you don't, she flies off
   alone and founds a second nest without you.
@@ -180,6 +206,9 @@ is a use for a stroke, a small hand shows it.
   above you, and dig a chamber. Then each press lays an egg. The larvae need three meals each, out
   of your own body, and the number at the top says how much of that is left. When it changes
   colour it is not enough for all of them. With the first worker you go on in the new nest.
+- **A queen alone** does the same at the very beginning of a game. If she has a bit of fungus with
+  her, the button plants it as soon as her chamber is wide enough. If she dies, the next one is in the air at
+  once, over another land.
 - **A golden notch** beside your outline points to the other nest: walk on over the edge of the
   ground on that side. Bring them crumbs, or a larva. Both live on whether you are there or not.
 - **Rain** washes the trails away and runs into every entrance without a wall of earth around it.
@@ -202,7 +231,7 @@ is a use for a stroke, a small hand shows it.
 - **In the ground** there are seeds too, for whoever digs as far as that.
 - Ants **grow old.** Young ones are pale brown, old ones greyish. Yours does not die of age
   while you steer it.
-- **At the top** you see how many seeds and how many pieces of meat, how many ants and larvae
+- **At the top** you see how many seeds, how many pieces of meat and how many of the fungus, how many ants and larvae
   the colony has, and what your ant carries. Food turns amber when there is none left, and
   ants when the nest has no room for another. So you know what to look for.
 - The buttons in the **top right corner** pause the game and show scent plainly.
@@ -252,7 +281,7 @@ Each colony has a nest of its own, as in the game. After `--` it takes other
 numbers for that run only, for anything in `data/tuning.json`, along with how
 many colonies to play, for how many minutes, and from which minute on no food
 grows back outside. `own_nests=0` puts all of them into the hand-made nest, and
-`small=1` lets them begin with a small one:
+`small=1` lets them begin with a small one. `ants=1` plays harvesters and `ants=2` leaf-cutters:
 
 ```sh
 "$GODOT" --headless --path . -s res://tools/colony_run.gd -- colonies=8 minutes=120 famine=60 colony.egg_interval=40
