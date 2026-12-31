@@ -211,7 +211,7 @@ func _reading() -> String:
 	var ants := world.living_ants()
 	var soldiers := ants.filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER).size()
 	var lines: Array[String] = [
-		"minute %d    %d ants: %d outside, %d soldiers" % [floori(world.tick_count * world.tick_seconds / 60.0),
+		"minute %d    %d ants: %d outside, %d soldiers" % [floori(world.tick_count / float(world.tick_hz) / 60.0),
 			ants.size(), world.surface.ants.size(), soldiers],
 		"%d larvae    %d food    room for %d    lost: %d ants, %d larvae" % [world.colony.larvae.size(),
 			floori(world.colony.food), world.room(), _ants_lost, _larvae_lost],

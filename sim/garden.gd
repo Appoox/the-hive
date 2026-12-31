@@ -242,8 +242,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 		return
 	for plot: Plot in nest.plots.duplicate():
 		_look_for_room(plot, nest)
-	if world.tick_count % GROWS_EVERY == 0:
-		_go_on(nest, dt * GROWS_EVERY, rng)
+	if world.is_every(GROWS_EVERY):
+		_go_on(nest, world.seconds_in(GROWS_EVERY), rng)
 	_until_look -= dt
 	if _until_look <= 0.0:
 		_until_look += LOOKS_EVERY

@@ -124,7 +124,7 @@ func update(world: World, dt: float) -> void:
 			if (entrance.lid >= COVERED) != wants_hole_covered(entrance, world):
 				_send_to_hole(entrance, world)
 		_warm_larvae(world)
-	if world.raids().is_about() and world.tick_count % TEARS_EVERY == 0:
+	if world.raids().is_about() and world.is_every(TEARS_EVERY):
 		for entrance in surface.entrances:
 			_let_worm_tear(entrance, world)
 	_until_send -= dt

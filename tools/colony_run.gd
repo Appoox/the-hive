@@ -13,6 +13,7 @@
 #   own_nests=0        all of them in the hand-made nest, instead of each in one of its own
 #   small=1            each begins with a small nest
 #   ants=0|1|2         some who do both, harvesters, or leaf-cutters (Choice.Ants)
+#   stride=2           steps twice as long, as in a nest where the player is not (Kin)
 #   section.key=value  another number for this run only, for anything in tuning.json
 extends SceneTree
 
@@ -24,7 +25,7 @@ const ROWS := 12
 # The options and what they are when not given. The last two are for the processes
 # this one starts: which part of the colonies to play, out of how many. Given only
 # part=0, this one plays them all itself, slowly, and shows any error they run into.
-var _options := {"colonies": 12, "minutes": 60, "famine": -1, "own_nests": 1, "small": 0, "ants": 0, "part": -1, "parts": 1}
+var _options := {"colonies": 12, "minutes": 60, "famine": -1, "own_nests": 1, "small": 0, "ants": 0, "stride": 1, "part": -1, "parts": 1}
 var _nest_map: Dictionary
 var _tuning: Dictionary
 var _minutes_per_row: int
@@ -127,7 +128,8 @@ func _play(number: int) -> Dictionary:
 			tuning["surface"]["food_per_source_far"] = 0
 			world.retune(tuning)
 		if not world.colony.is_dead:
-			for tick in range(60 * world.tick_hz):
+			world.stride = _options["stride"]
+			for tick in range(floori(60.0 * world.tick_hz / world.stride)):
 				world.tick(nobody_steers)
 			events.append_array(world.drain_events())
 			if world.colony.is_dead:

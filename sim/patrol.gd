@@ -240,7 +240,7 @@ func _go_on(one: Round, ant: Ant, yours: World, theirs: World, dt: float) -> boo
 
 # Whether one who is through with looking at the others, and back on your ground, smells anything that is worth taking home.
 func _has_smelled_food(one: Round, ant: Ant, yours: World, border: Border) -> bool:
-	if ant.caste != Ant.Caste.WORKER or one.looks_at.is_empty() or one.next <= one.looks_at[-1] or yours.tick_count % SNIFFS_EVERY != 0:
+	if ant.caste != Ant.Caste.WORKER or one.looks_at.is_empty() or one.next <= one.looks_at[-1] or not yours.is_every(SNIFFS_EVERY):
 		return false
 	if border != null and border.at(ant.position) < 0.0:
 		return false

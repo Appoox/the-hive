@@ -144,8 +144,8 @@ func update(world: World, dt: float, rng: Rng) -> void:
 	var surface := world.surface
 	if not surface.has_kinds:
 		_mix_kinds(surface, rng)  # A colony from before there were any.
-	if fresh_lasts > 0.0 and world.tick_count % SPOILS_EVERY == 0:
-		_let_spoil(world, dt * SPOILS_EVERY)
+	if fresh_lasts > 0.0 and world.is_every(SPOILS_EVERY):
+		_let_spoil(world, world.seconds_in(SPOILS_EVERY))
 	if not world.is_guest:
 		_bring_new_ones(surface, dt * world.seasons().insects(), rng, world.seasons().year if world.seasons().is_on else 1.5)
 	surface.is_meat_wanted = not has_enough_meat(world.colony)

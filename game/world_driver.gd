@@ -30,9 +30,13 @@ signal others_have_settled
 # where they are. Beyond it they get too far in one step: the straight line
 # between the two places leads through the soil.
 const FASTEST_BLENDED := 4
-# However fast the world should go, it stops ticking for this step after so long.
-# A step is there every 50 ms, and what is left of it goes to drawing. Without
-# this a slow phone would fall further behind with every step, until it froze.
+# However fast the world should go, it stops ticking for this frame after so long.
+# What is left of the frame goes to drawing. Without this a slow phone would fall
+# further behind with every step, until it froze.
+#
+# Until v0.14 it was so long for every physics step, and the longer a frame takes the more
+# of those the engine puts into the next, up to eight. So a colony that was to go 20 times as fast
+# was drawn three times a second, and came no further for it.
 const LONGEST_STEP_USEC := 30_000
 
 # All the colonies there are, and the one where the player is.
@@ -69,6 +73,9 @@ var _their_world: World
 # Whether a tick has been begun in this very frame, and how long all of it has taken so far, in microseconds.
 var _has_just_begun := false
 var _spent := 0
+# In which frame it last went faster than the game does, and how long it has ticked in that so far, in microseconds.
+var _fast_frame := -1
+var _fast_usec := 0
 # And how far it has gone round in an arc on a leaf, in radians.
 var _arc := 0.0
 # Whether the world ticks at all. False when the engine's physics tick rate is
@@ -328,12 +335,18 @@ func _physics_process(_delta: float) -> void:
 		_has_just_begun = true
 		ticked.emit()
 		return
+	if Engine.get_process_frames() != _fast_frame:
+		_fast_frame = Engine.get_process_frames()
+		_fast_usec = 0
 	var spent := 0
 	var made := 0
-	while made < speed and spent < LONGEST_STEP_USEC and kin.home() == _lives_in:
+	while made < speed and _fast_usec + spent < LONGEST_STEP_USEC and kin.home() == _lives_in:
 		kin.tick(_next_input())
 		made += 1
 		spent = Time.get_ticks_usec() - started
+	_fast_usec += spent
+	if made == 0:
+		return  # This frame has had its share. The next one goes on.
 	tick_msec = lerpf(tick_msec, spent / 1000.0 / made, 0.1)
 	ticked.emit()
 	_look_where_they_are()

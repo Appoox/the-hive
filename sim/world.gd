@@ -44,6 +44,12 @@ const COUNTS_EVERY := 20
 # (DESIGN.md §2.6); it reads tick_hz from here to check that.
 var tick_hz: int
 var tick_seconds: float
+# How many ticks of the usual length the next one stands for. In a nest where nobody looks it is 2 (Kin), so that such a nest costs only half as much. Whatever does
+# something on every so-and-so-manieth tick asks is_every(), and not tick_count itself.
+var stride := 1:
+	set(ticks):
+		stride = ticks
+		tick_seconds = stride / float(tick_hz)
 # The seed this world started from, for the debug display (DESIGN.md §3.2).
 var world_seed: int
 # Ticks run so far. With the seed it names a moment: "seed 8471, tick 3300".
@@ -650,7 +656,17 @@ func tick(input: TickInput) -> void:
 		colony.is_dead = ant_count == 0
 	# 9. Emit events. Nothing to do: every step appends to _events as it goes,
 	#    and game/ drains them between ticks with drain_events().
-	tick_count += 1
+	tick_count += stride
+
+
+# Whether something is due now that is done once in so many ticks of the usual length.
+func is_every(ticks: int) -> bool:
+	return tick_count % ticks < stride
+
+
+# How long so many ticks of the usual length are, in seconds.
+func seconds_in(ticks: int) -> float:
+	return ticks / float(tick_hz)
 
 
 # Takes new values from a whole parsed tuning.json, for the debug tuning overlay
@@ -1317,7 +1333,7 @@ func come_in(ant: Ant) -> void:
 # whoever has gone without food for too long dies.
 func _update_colony() -> void:
 	var ants := living_ants()
-	if tick_count % COUNTS_EVERY == 0:
+	if is_every(COUNTS_EVERY):
 		colony.count_castes(ants)
 		nest.has_gardeners = colony.gardeners > 0
 	nest.is_crowded = ants.size() + colony.larvae.size() >= room()

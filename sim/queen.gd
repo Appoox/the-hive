@@ -442,7 +442,7 @@ func _go_on_moving(world: World, dt: float, rng: Rng) -> void:
 func _find_way(world: World) -> void:
 	var nest := world.nest
 	var wanted := Vector3(nest.nursery.x, nest.nursery.y, nest.terrain.changes())
-	if _way == null or wanted.x != _way_is_for.x or wanted.y != _way_is_for.y or (wanted.z != _way_is_for.z and world.tick_count % 20 == 0):
+	if _way == null or wanted.x != _way_is_for.x or wanted.y != _way_is_for.y or (wanted.z != _way_is_for.z and world.is_every(20)):
 		_way = DistanceField.to_any(nest.terrain, PackedVector2Array([nest.nursery]), world.movement().step_across_reach, STEPS_ACROSS_LIKE)
 		_way_is_for = wanted
 

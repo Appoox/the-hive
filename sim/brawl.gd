@@ -95,7 +95,7 @@ func update(one: World, two: World, dt: float) -> void:
 	var ways := _until_way <= 0.0
 	if ways:
 		_until_way += WAYS_EVERY
-	var first := [one, two] if one.tick_count % 2 == 0 else [two, one]
+	var first := [one, two] if floori(one.tick_count / float(one.stride)) % 2 == 0 else [two, one]
 	for world: World in first:
 		_begin(world.surface.ants, dt)
 	_go_on(first[0], first[1], dt, looks)

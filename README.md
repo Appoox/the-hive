@@ -56,6 +56,21 @@ are run by hand, and its README says how. The local check does not run them, and
 Godot does not see that folder. What came out of all of it, with screenshots, is
 in `TESTS.md`.
 
+## The app for the phone
+
+Godot's one-click button makes an app that looks for faults while it runs. For
+playing there is a faster one:
+
+```sh
+tools/apk.sh
+```
+
+It writes `../Sync/The Hive.apk`, as Godot's own export does, or whatever you name after
+it, and `--install` also puts it on the phone that is connected by cable. A step of
+the colony takes about a fifth less time in it. It is signed with the key that Godot has
+made for you, so it takes the place of the other one, and your colony stays. Close the
+editor first.
+
 ## Playing, and watching the colony
 
 Run the project (F5), or deploy it to the phone. It begins with your nest as you left
