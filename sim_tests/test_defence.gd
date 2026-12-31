@@ -229,6 +229,22 @@ func test_a_forager_outside_runs_too_and_then_goes_home():
 	assert_not_null(world.find_ant(ant.id))
 
 
+func test_whoever_runs_from_it_drops_her_load():
+	var ant: Ant = _of(Ant.Caste.WORKER)[1]
+	world.go_out(ant)
+	ant.state = Ant.State.HAULING_SPOIL
+	ant.carried = Ant.Carried.SPOIL
+	ant.load_cells = 5
+	ant.position = Vector2(80, 40)
+	ant.drop_distance = 1e6
+	var worm := _send_close()
+	worm.head.position = Vector2(82.5, 40)
+	worm.drag_body()
+	_tick(0.1)
+	assert_eq(ant.state, Ant.State.FLEEING)
+	assert_eq(ant.carried, Ant.Carried.NOTHING)
+
+
 func test_nobody_goes_out_while_there_is_alarm():
 	world.nest.forage_scent.lay(Vector2(26, 9.4), 1e4)
 	for i in range(20 * 10):

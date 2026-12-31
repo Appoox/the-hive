@@ -75,6 +75,27 @@ func test_a_hungry_ant_walks_to_the_heap_and_eats_a_crumb():
 	assert_eq(ant.position, at, "it stands there while it eats")
 
 
+# A worm that got on very slowly kept a whole colony in alarm for over two minutes, and five of them starved beside a full store.
+func test_while_there_is_alarm_only_those_eat_who_would_starve():
+	var three := _only(3)
+	var soldier := world.living_ants().filter(func(ant: Ant) -> bool: return ant.caste == Ant.Caste.SOLDIER)
+	assert_eq(soldier.size(), 0)
+	three[2].caste = Ant.Caste.SOLDIER
+	var hunger: Array[float] = [0.5, 0.8, 0.8]
+	for i in range(3):
+		_make_hungry(three[i], hunger[i])
+		three[i].is_steered = false
+	world.possessed_id = -1
+	for i in range(400):
+		for ant in three:
+			ant.roused_left = 4.0
+		three[2].state = Ant.State.ATTACKING if three[2].state != Ant.State.EATING and three[2].meal_left <= 0.0 else three[2].state
+		world.tick(TickInput.away())
+	assert_gt(three[0].hunger(), 0.5, "she can wait")
+	assert_lt(three[1].hunger(), 0.7)
+	assert_lt(three[2].hunger(), 0.7, "a soldier too")
+
+
 func test_nobody_eats_from_afar():
 	var ants := _only(4)
 	for ant in ants:

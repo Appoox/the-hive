@@ -132,6 +132,8 @@ func _defend_nest(ant: Ant, world: World, dt: float) -> void:
 	if ant.caste == Ant.Caste.SOLDIER:
 		if ant.state == Ant.State.CARRYING_BROOD and ant.carried == Ant.Carried.LARVA:
 			return  # It helps out (Colony.count_castes), and brings that to safety first, as a worker does.
+		if ant.state == Ant.State.EATING and not sees and ant.hunger() >= Eating.EATS_IN_ALARM_FROM:
+			return  # With an empty stomach it would soon be no help to anybody.
 		if sees or smells:
 			_leave_work(ant, nest, world)
 			ant.state = Ant.State.ATTACKING
@@ -299,6 +301,9 @@ func _defend_outside(ant: Ant, world: World, dt: float) -> void:
 		return
 	if sees:
 		ant.state = Ant.State.FLEEING
+		if ant.carried == Ant.Carried.SPOIL:
+			ant.carried = Ant.Carried.NOTHING  # As in the nest: it is loose soil, and lost among the rest.
+			ant.load_cells = 0
 	if ant.state == Ant.State.FLEEING:
 		_flee_outside(ant, sees, world, dt)
 

@@ -142,6 +142,16 @@ func idle(ant: Ant, nest: NestSim, movement: Movement, hauling: Hauling, digging
 		# The way to the store was closed, and is open again.
 		ant.state = Ant.State.RETURNING
 		return
+	if ant.carried == Ant.Carried.SPOIL and ant.roused_left <= 0.0:
+		# Something has sent it home before it could drop its load outside: a worm, strangers or the rain. Until v0.13 it kept that in its jaws for good, could not eat, and starved beside a full store.
+		# In winter nobody goes out, and it presses it into the wall.
+		if nest.is_winter:
+			ant.carried = Ant.Carried.NOTHING
+			ant.load_cells = 0
+		else:
+			ant.state = Ant.State.HAULING_SPOIL
+			ant.work_left = hauling.spoil_haul_time
+		return
 	ant.discouraged_left = maxf(ant.discouraged_left - dt, 0.0)
 	if nest.is_winter and _huddles(ant, nest, movement, dt):
 		return

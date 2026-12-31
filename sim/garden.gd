@@ -591,11 +591,16 @@ func _emptiest(plot: Plot) -> Vector3:
 	return best
 
 
-# A piece of a leaf comes to lie on it.
-func lay_leaf(snippet: Cutting.Snippet, plot: Plot, nest: NestSim) -> Leaf:
+# A piece of a leaf comes to lie on it: where it is needed most, or on the tuft that is nearest to `here`.
+func lay_leaf(snippet: Cutting.Snippet, plot: Plot, nest: NestSim, here := Vector2.INF) -> Leaf:
 	var leaf := Leaf.new()
 	leaf.snippet = snippet
-	leaf.tuft = _tuft_at(plot, int(_emptiest(plot).x), nest)
+	if here == Vector2.INF:
+		leaf.tuft = _tuft_at(plot, int(_emptiest(plot).x), nest)
+	else:
+		for tuft in plot.tufts:
+			if leaf.tuft == null or tuft.place.distance_to(here) < leaf.tuft.place.distance_to(here):
+				leaf.tuft = tuft
 	if leaf.tuft == null:
 		leaf.tuft = plot.tufts[0]
 	leaf.place = leaf.tuft.place
@@ -924,6 +929,10 @@ func _work(ant: Ant, world: World, dt: float, rng: Rng) -> void:
 	if ant.work_left <= 0.0 or world.defence().is_unsafe(world) or ant.plot == null or not ant.plot in nest.plots or (ant.tuft != null and not ant.tuft in ant.plot.tufts):
 		stop(ant)
 		return
+	if Brood.is_held_up(ant):
+		stop(ant)
+		world.brood().clear_way(ant, world)
+		return
 	match ant.garden_job:
 		Job.WEEDS:
 			if ant.tuft == null or ant.tuft.is_healthy():
@@ -991,10 +1000,13 @@ func _bring(ant: Ant, world: World, dt: float) -> void:
 	var there := _is_there(ant, tuft.place if tuft != null else ant.plot.place + Vector2((goal.x - signf(goal.x)) * APART, 0.0), ant.plot, world, dt)
 	if is_leaf:
 		world.foraging().lay_trail(ant, nest, NestSim.nose_of(ant), ant.position.distance_to(before))
-	if not there:
+	# If there is loose dirt between, she lays it down where she is.
+	var is_held_up := Brood.is_held_up(ant)
+	if not there and not is_held_up:
 		return
+	ant.held_for = 0.0
 	if is_leaf:
-		lay_leaf(ant.snippet, ant.plot, nest)
+		lay_leaf(ant.snippet, ant.plot, nest, ant.position if is_held_up else Vector2.INF)
 		world.report(SimEvent.Type.LEAF_LAID, nest.id, ant.position, ant.id)
 	else:
 		put_back(1.0, nest, ant.position)

@@ -219,6 +219,55 @@ func test_nobody_reaches_for_ever_for_what_is_out_of_reach():
 	assert_eq(other.state, Ant.State.IDLE)
 
 
+func test_what_lies_among_the_brood_is_carried_away_first():
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	nest.put_dirt(TOP_FLOOR - Vector2(0.0, 0.2), 60)
+	nest.put_dirt(nest.nursery + Vector2(3.0, 0.0), 12)
+	nest.build_ways(world.movement())
+	world._movement.place(other, nest.terrain, TOP_FLOOR + Vector2(-3.0, 0.0))
+	other.state = Ant.State.HAULING_SPOIL
+	other.work_left = world.hauling().spoil_haul_time
+	for i in range(1200):
+		if other.carried == Ant.Carried.SPOIL:
+			break
+		world.tick(TickInput.new())
+	assert_eq(other.carried, Ant.Carried.SPOIL)
+	assert_true(Brood.is_in_nursery(other.position, nest), "although there was some right beside her")
+	# With none there any more the other counts as before, and it is no further away than it was.
+	nest.take_dirt(nest.nursery + Vector2(3.0, 0.0), 1000, 4.0)
+	nest.build_ways(world.movement())
+	var here := Surface.nearest(nest.terrain, TOP_FLOOR + Vector2(-3.0, 0.0))
+	assert_lt(nest.way_to_spoil.distance_from(here["square"], here["index"]), 4.0)
+
+
+# Until v0.13 whoever had been sent home with a load by a worm, by strangers or by the rain kept it in her jaws for good. She could not eat with that, and starved.
+func test_whoever_comes_home_with_her_load_goes_out_again_with_it():
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	other.state = Ant.State.IDLE
+	other.carried = Ant.Carried.SPOIL
+	other.load_cells = 5
+	other.roused_left = 1.0
+	world.tick(TickInput.new())
+	assert_eq(other.state, Ant.State.IDLE, "not while there is alarm")
+	var handfuls := nest.entrances[0].heap
+	for i in range(1600):
+		if other.carried == Ant.Carried.NOTHING:
+			break
+		world.tick(TickInput.new())
+	assert_eq(other.carried, Ant.Carried.NOTHING)
+	assert_gt(nest.entrances[0].heap, handfuls, "it lies outside now")
+	# In winter it goes into the wall.
+	other.state = Ant.State.IDLE
+	if other.scene_id != nest.id:
+		world.come_in(other)
+	other.state = Ant.State.IDLE
+	other.carried = Ant.Carried.SPOIL
+	nest.is_winter = true
+	world.foraging().idle(other, nest, world.movement(), world.hauling(), world._digging, 0.05, world._rng)
+	assert_eq(other.carried, Ant.Carried.NOTHING)
+	assert_eq(other.scene_id, nest.id)
+
+
 func test_the_worm_does_not_get_through_either():
 	nest.put_dirt(Vector2(30.7, 11.0), 140)
 	_tick(0.5)

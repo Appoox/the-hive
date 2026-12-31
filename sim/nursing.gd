@@ -59,7 +59,7 @@ func _look(world: World) -> void:
 			if nurse != null and nurse.state == Ant.State.NURSING:
 				continue
 			larva.nurse_id = -1
-		if colony.is_due(larva, DUE_FROM):
+		if colony.is_due(larva, DUE_FROM) and larva.shut_off_for <= 0.0:
 			wards.append(larva)
 	var has_meat := world.nest.has_meat
 	wards.sort_custom(func(a: Colony.Larva, b: Colony.Larva) -> bool:
@@ -124,6 +124,10 @@ func _nurse(ant: Ant, world: World, dt: float) -> void:
 			feed(ant, ward.place, world)
 			ant.busy_left = HANDS_OVER_FOR
 			_stop(ant)
+		elif Brood.is_held_up(ant):
+			ward.shut_off_for = Brood.SHUT_OFF_FOR
+			_stop(ant)
+			world.brood().clear_way(ant, world)
 		return
 	_fetch_crumb(ant, world, dt)
 
@@ -221,6 +225,9 @@ func _serve_queen(ant: Ant, world: World, dt: float) -> void:
 		return
 	var side := signf(ant.position.x - queen.place.x) if world.nest.is_on_floor_of(ant, queen.place) else queen.side
 	world.brood().go_to(ant, queen.place + Vector2(side * (Queen.MOUTH_AHEAD + STANDS_BEFORE), 0.0), world, dt, queen.home)
+	if Brood.is_held_up(ant) and world.nest.has_dirt_near(NestSim.nose_of(ant), Hauling.GRASP_ACROSS):
+		_stop(ant)
+		world.brood().clear_way(ant, world)
 
 
 # She has done what she could. A crumb that she still has goes back to the store.

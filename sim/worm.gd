@@ -95,8 +95,9 @@ var is_digging_out := false
 var goal := Vector2.ZERO
 var dug_at := Vector2.INF
 var detour := 1
-# For how many seconds the coated wall in front of it has held it up so far (Clay).
+# For how many seconds the coated wall in front of it has held it up so far (Clay), and how many such walls it has got through already.
 var held_up := 0.0
+var walls := 0
 var closed: Closing.Plug
 # How fast it gets through that, in tiles a second.
 var pace := 0.0

@@ -214,6 +214,36 @@ func test_a_coated_wall_holds_up_a_worm_that_digs():
 	assert_eq(clay.holds_worm(nest.terrain, from, PI, 0.6), 0.0, "until it has broken through")
 
 
+# Where its way lay along a coated shaft it was held up again and again until v0.13, once for over two minutes, with a whole colony in alarm.
+func test_each_further_wall_takes_it_half_as_long():
+	var send := TickInput.away()
+	send.send_worm = true
+	world.tick(send)
+	var worm := world.raids().worm
+	var from := Vector2(50.0, 3.0)
+	nest.terrain.coat(nest.terrain._walls_in(Rect2(0.0, 0.0, nest.terrain.width_tiles(), 20.0)))
+	# A shaft that is coated on both sides, right along its way down.
+	nest.terrain.hollow_out(from + Vector2(-0.9, 1.0), 0.6)
+	for i in range(14):
+		nest.terrain.hollow_out(from + Vector2(-0.9, 1.0 + i * 0.7), 0.6)
+	nest.terrain.coat(nest.terrain._walls_in(Rect2(from.x - 3.0, 2.0, 6.0, 14.0)))
+	worm.state = Worm.State.DIGGING
+	worm.head.scene_id = nest.id
+	worm.head.position = from
+	worm.head.bearing = PI / 2.0
+	worm.goal = from + Vector2(0.0, 12.0)
+	worm.closed = null
+	var stood := 0.0
+	for i in range(3000):
+		if worm.state != Worm.State.DIGGING or worm.head.position.y > from.y + 9.0:
+			break
+		var before := worm.head.position
+		world.raids()._dig(world, 0.05)
+		stood += 0.05 if worm.head.position == before else 0.0
+	assert_gt(worm.walls, 2, "it comes upon coated walls again and again")
+	assert_between(stood, 5.0, 31.0, "but all of them together hold it up for no more than twice as long as one")
+
+
 func test_without_the_section_there_is_none():
 	tuning.erase("clay")
 	_build()

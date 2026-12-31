@@ -62,6 +62,8 @@ class Larva:
 	var afloat := false
 	# For how much longer nobody carries it back that the player has laid down away from the nursery, in seconds (Brood).
 	var yours_for := 0.0
+	# For how much longer nobody tries again to get to it, because loose dirt is in the way, in seconds (Brood).
+	var shut_off_for := 0.0
 	# How much longer what a nurse has given it lasts, in seconds, and the nurse that is on her way
 	# to it: her id, or -1 (Nursing).
 	var fed_for := 0.0

@@ -336,7 +336,7 @@ How many ants there were, on average. The numbers are as they were measured then
 
 **Second nests** (0.11.1): one that a player founds with six eggs had 34 ants after half an hour, and one that the young queen founds alone 37. Eight nests of each kind.
 
-**Doing anything at all:** a player whose thumb moves by chance, with worms, thieves and nights coming thick and fast, and a colony that is kept and taken up again and again. In v0.8 that was 72 minutes with about 575 walks between the two nests, without an error.
+**Doing anything at all:** a player whose thumb moves by chance, with worms, thieves and nights coming thick and fast, and a colony that is kept and taken up again and again. In v0.8 that was 72 minutes with about 575 walks between the two nests, without an error. In 0.13.1 it was seven games of 8 minutes with a garden, some with leaf-cutters: no error, and no garden that fell apart. But in one of them two ants stood still for good (see [above](#ants-that-starved-or-stood-still)).
 
 ## Single dangers
 

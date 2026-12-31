@@ -25,6 +25,9 @@ enum Way {
 	ACROSS,    # Off it, straight over to landing_from().
 }
 
+# So much further away, in tiles, counts a place that can wait (to_dirt).
+const LATER := 80.0
+
 # The places all ways lead to: points on the outline, in tiles. One, or the two
 # rims of an opening.
 var goals := PackedVector2Array()
@@ -88,15 +91,24 @@ static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float) -
 
 # The way to where the loose dirt begins, wherever that is nearest. Null if there is none that
 # anybody could get at.
-static func to_dirt(terrain: Terrain, reach: float, step_cost: float) -> DistanceField:
+#
+# What lies in one of these areas comes first: whatever else there is counts as if it were LATER tiles further away.
+static func to_dirt(terrain: Terrain, reach: float, step_cost: float, first: Array[Rect2] = []) -> DistanceField:
 	var field := DistanceField.new()
 	field._graph = OutlineGraph.of(terrain, reach)
 	var starts := field._graph.edges_of_dirt()
 	if starts.is_empty():
 		return null
+	var now := PackedInt32Array()
+	var later := PackedInt32Array()
 	for number in starts:
-		field.goals.append(field._graph.middles[number])
-	field._flood(starts, step_cost)
+		var middle := field._graph.middles[number]
+		field.goals.append(middle)
+		if first.any(func(area: Rect2) -> bool: return area.has_point(middle)):
+			now.append(number)
+		else:
+			later.append(number)
+	field._flood(now if not now.is_empty() else later, step_cost, false, later if not now.is_empty() else PackedInt32Array())
 	return field
 
 
@@ -145,7 +157,9 @@ func landing_from(square: Vector2i, index: int) -> Dictionary:
 #
 # Everything is kept in local variables here: this loop goes through thousands of pieces,
 # and it is what a colony's ways cost.
-func _flood(starts: PackedInt32Array, step_cost: float, goes_through_dirt := false) -> void:
+#
+# What is in `later` is a goal too, but only for those who are LATER tiles further from any other, or cannot get there.
+func _flood(starts: PackedInt32Array, step_cost: float, goes_through_dirt := false, later := PackedInt32Array()) -> void:
 	var ahead := _graph.ahead
 	var behind := _graph.behind
 	var facing := _graph.facing
@@ -168,6 +182,11 @@ func _flood(starts: PackedInt32Array, step_cost: float, goes_through_dirt := fal
 	is_waiting.fill(0)
 	for start in starts:
 		distances[start] = 0.0
+		ways[start] = Way.HERE
+		waiting.append(start)
+		is_waiting[start] = 1
+	for start in later:
+		distances[start] = LATER
 		ways[start] = Way.HERE
 		waiting.append(start)
 		is_waiting[start] = 1

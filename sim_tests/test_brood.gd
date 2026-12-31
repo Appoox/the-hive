@@ -351,6 +351,60 @@ func test_they_get_a_larva_past_a_shaft_through_the_nursery():
 	assert_gt((larva.place.x - 16.0) * (nest.nursery.x - 16.0), 0.0, "it lies beside the others")
 
 
+# As it was in one of four long games: for many minutes nobody got to a larva behind loose dirt on the floor of the nursery. Whoever was sent stood in front of it until her patience was at an end, and then the next one did.
+func _pour_dirt(x: float, cells: int) -> void:
+	world.nest.put_dirt(Vector2(x, 8.8), cells)
+	world.nest.build_ways(world.movement())
+
+
+func test_whoever_comes_upon_loose_dirt_on_the_way_to_a_larva_carries_that_away_first():
+	var larva := world.colony.larvae[0]
+	larva.bed = -1
+	larva.place = world.nest.floor_below(Vector2(23.0, 8.8))
+	_pour_dirt(19.5, 40)
+	assert_true(_wait_until(func() -> bool: return larva.shut_off_for > 0.0), "she leaves off")
+	assert_eq(larva.carrier_id, -1)
+	assert_true(world.nest.ants.any(func(other: Ant) -> bool: return other.state == Ant.State.HAULING_SPOIL), "and goes for the dirt")
+	var stood := 0
+	for i in range(4000):
+		if larva.bed >= 0:
+			break
+		world.tick(TickInput.new())
+		for other in world.nest.ants:
+			stood = maxi(stood, roundi(other.held_for * 20))
+	assert_gt(larva.bed, -1, "until the way is free")
+	assert_lt(stood, 35, "nobody stands about for longer than a moment")
+
+
+func test_nobody_stands_in_front_of_it_with_a_larva_in_her_jaws():
+	var other: Ant = world.nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	var larva := world.colony.larvae[0]
+	_pour_dirt(19.5, 40)
+	world.movement().place(other, world.nest.terrain, Vector2(23.0, FLOOR_Y))
+	world.brood().take(other, larva)
+	other.state = Ant.State.CARRYING_BROOD
+	_wait(8.0)
+	assert_ne(other.larva, larva, "she has laid it down")
+	assert_false(larva.is_carried)
+	assert_gt(larva.shut_off_for, 0.0)
+
+
+func test_a_larva_just_beyond_the_edge_of_a_hole_has_a_way_of_its_own():
+	var nest := world.nest
+	for i in range(6):
+		nest.terrain.hollow_out(Vector2(20.5, 9.3 + 0.4 * i), 0.7)
+	world.brood()._look_at_floor(world)
+	var edge := world.brood()._floor.y
+	assert_between(edge, 18.5, 20.5)
+	var larva := world.colony.larvae[0]
+	larva.bed = -1
+	larva.place = Vector2(edge + 0.3, FLOOR_Y)
+	assert_false(world.brood()._is_floor_between(nest.floor_below(nest.nursery), larva.place, nest))
+	var began := world.tick_count
+	assert_true(_wait_until(func() -> bool: return larva.bed >= 0))
+	assert_lt(world.tick_count - began, 500, "nobody waits for it in the middle of the nursery")
+
+
 func test_the_same_seed_and_the_same_touches_give_byte_identical_worlds():
 	var ends: Array[PackedByteArray] = []
 	for run in range(2):

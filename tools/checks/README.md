@@ -56,10 +56,10 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
 | `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 259 scripts" |
 | `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
-| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "49 of 49 passed" |
+| `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "52 of 52 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour, with a raid of the rivals if there are any. **Run it with the version that is on GitHub before a handover** | "it goes on" |
 | `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
-| `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 18 |
+| `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 23 |
 | `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
 | `touch.sh colony_view` | the Colony view, time, restart, both scenes, all sliders, and that no panel is too wide | 42 |
 | `touch.sh hud` | the numbers and the pause | 18 |
@@ -70,7 +70,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh garden` (`out=<dir>`) | the garden by thumb: a piece of fungus out of it and back, a leaf laid on it, rubbing that chews it and walking past that does not, strokes that pull out mould and do not dig, three pieces that begin another one, the hands and the buzz | 25 |
 | `touch.sh leaf_cutters` (`out=<dir>`) | the game with leaf-cutters: the numbers at the top, the button that goes on as each of the three sizes, a gardener who weeds and feeds a larva, and a leaf that is laid down | 18 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |
-| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, that it goes for good, and those for new things: a store, a queen, the moon | 25 |
+| `touch.sh hands` (`out=<dir>`) | the hands that show the strokes: when each comes, that it goes for good, and those for new things: a store, a queen, the moon, mould, a leaf to chew, and climbing a plant | 27 |
 | `touch.sh dirt` (`out=<dir>`) | loose dirt that is taken up and put down, a store of the player's, closing a wide tunnel, and a hill of dirt outside | 11 |
 | `touch.sh walls` (`out=<dir>`) | walls of earth: a wide tunnel that is made narrower while the button is held and one runs along it, workers that go on, and a place that three loads fill up from wall to wall | 11 |
 | `touch.sh rivals` (`out=<dir>`) | a stranger outside: the haze from close by, who is held and rubs the thumb to get loose, biting with the button, the hand that shows how, and the trails of the others | 18 |
@@ -98,7 +98,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh trees` (`out=<dir>`) | the oak and the pine: climbing over a root, being stopped by the bark, and a piece of an acorn taken with the button | 8 |
 | `touch.sh on_plants` (`out=<dir>`) | your ant up on a sunflower: the view that leans over without a jump, out onto a leaf and round to its lower side, a ripe seed taken with the button and let fall, and down again; letting go from below a leaf and from a ceiling, and a drop of nectar | 28 |
 | `touch.sh cutting` (`out=<dir>`) | an arc of the thumb that takes a half-moon out of a leaf, the view that comes closer meanwhile and goes back, a straight drag that still walks, strokes that gnaw through a stem until the sunflower falls over, a thumb that stays out there and goes round the stem, the buzz, the hands that show how, a plant that falls on the worm, and pieces taken up and put down | 37 |
-| `touch.sh choose` (`out=<dir>`) | the page of signs where one chooses what is in the game, a colony without some of it, one that is kept and goes on so, and a page that remembers what was chosen last | 21 |
+| `touch.sh choose` (`out=<dir>`) | the page of signs where one chooses what is in the game, a colony without some of it, one that is kept and goes on so, the three kinds of ants after it, and a page that remembers what was chosen last | 24 |
 | `touch.sh roof` (`out=<dir>`) | needles taken from under the pine and laid on the hill, a hole that a worker covers at night and that your ant pushes through, one that is open in the morning, and three larvae that make a nursery in the warm chamber below | 14 |
 | `touch.sh aphids` (`out=<dir>`) | a herd on a sunflower: drinking drop by drop with the button, taking an aphid to a hazel and setting it down there, a ladybird that flies off when your ant gets to it, its larva that the button throws off the plant, eggs that are taken into the nest, and two workers who stay as guards | 31 |
 | `touch.sh build` (`out=<dir>`) | what ants build with: a stone laid on the hill, clay from deep ground that is pressed into a wall while the button is held, and resin from the pine for the store | 19 |

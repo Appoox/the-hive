@@ -57,6 +57,9 @@ const WIDEST_HOLE := 5.0
 const FROM_HOLE := 0.5
 # A dent in the floor is no hole until it is this deep, in tiles.
 const DENT := 0.5
+# Whoever does not get any further for so long leaves off, and for so long after that nobody tries to get to that larva again, both in seconds.
+const HELD_UP := 1.5
+const SHUT_OFF_FOR := 15.0
 
 var _until_look := 0.0
 var _until_deeper := LOOKS_DEEPER_EVERY
@@ -449,6 +452,7 @@ func update(world: World, dt: float) -> void:
 			_bring_home(ant, world, dt)
 	for larva in world.colony.larvae:
 		larva.yours_for = maxf(larva.yours_for - dt, 0.0)
+		larva.shut_off_for = maxf(larva.shut_off_for - dt, 0.0)
 		if larva.is_carried:
 			_go_along(larva, world)
 
@@ -459,7 +463,7 @@ func update(world: World, dt: float) -> void:
 func _look_after(world: World) -> void:
 	var is_unsafe := world.defence().is_unsafe(world)
 	for larva in _those_in_water_first(world):
-		if larva.is_carried or larva.carrier_id >= 0 or (larva.bed >= 0 and not is_unsafe):
+		if larva.is_carried or larva.carrier_id >= 0 or (larva.bed >= 0 and not is_unsafe) or larva.shut_off_for > 0.0:
 			continue
 		if larva.scene_id == SceneSim.SceneId.NEST:
 			# When there is alarm only those go that have smelled it.
@@ -537,7 +541,32 @@ func fetch(ant: Ant, world: World, dt: float) -> bool:
 	if go_to(ant, larva.place, world, dt):
 		take(ant, larva)
 		return true
+	if is_held_up(ant):
+		larva.shut_off_for = SHUT_OFF_FOR
+		let_go(ant)
+		ant.state = Ant.State.IDLE
+		ant.stride_left = 0.0
+		clear_way(ant, world)
 	return false
+
+
+# Whether an ant does not get to where it wants to go: mostly because there is loose dirt in the way, through which nobody goes but the player and those who dig. Until v0.13 nurses stood in front of
+# that for minutes, with food in their jaws, and the larva behind it went hungry.
+static func is_held_up(ant: Ant) -> bool:
+	return ant.held_for >= HELD_UP
+
+
+# It carries that away first, if it is one of those who do such work.
+func clear_way(ant: Ant, world: World) -> void:
+	var nest := world.nest
+	ant.held_for = 0.0
+	if not (ant.caste == Ant.Caste.WORKER or ant.helps_out) or nest.is_winter or not nest.has_dirt_near(NestSim.nose_of(ant), Hauling.GRASP_ACROSS):
+		return
+	# It needs its jaws. Somebody will take to the store what it had in there.
+	nest.let_fall(ant)
+	if ant.carried == Ant.Carried.NOTHING:
+		ant.state = Ant.State.HAULING_SPOIL
+		ant.work_left = world.hauling().spoil_haul_time
 
 
 # One tick in the life of an ant that brings a larva to the nursery.
@@ -560,18 +589,27 @@ func bring_to_bed(ant: Ant, world: World, dt: float) -> void:
 		ant.work_left -= dt * world.movement().quickness(ant)
 		if ant.work_left <= PATIENCE - WAITS_FOR_WAY:
 			# Loose dirt is in the way. Somebody has to clear that away, and nobody can who has a larva in its jaws.
-			ant.larva.place = nest.floor_below(ant.position + ant.normal * 0.2)
-			let_go(ant)
-			ant.state = Ant.State.IDLE
-			ant.stride_left = 0.0
+			_lay_down_here(ant, nest)
 		return
 	ant.work_left = PATIENCE
-	if go_to(ant, nest.floor_below(nest.nursery), world, dt):
+	if is_held_up(ant):
+		# It is on the floor of the nursery itself.
+		ant.larva.shut_off_for = SHUT_OFF_FOR
+		_lay_down_here(ant, nest)
+		clear_way(ant, world)
+	elif go_to(ant, nest.floor_below(nest.nursery), world, dt):
 		var larva := ant.larva
 		let_go(ant)
 		put_to_bed(larva, world.colony, nest)
 		ant.state = Ant.State.IDLE
 		ant.stride_left = 0.0
+
+
+func _lay_down_here(ant: Ant, nest: NestSim) -> void:
+	ant.larva.place = nest.floor_below(ant.position + ant.normal * 0.2)
+	let_go(ant)
+	ant.state = Ant.State.IDLE
+	ant.stride_left = 0.0
 
 
 # Whether an ant can get to the nursery at all from where it is.
@@ -589,6 +627,14 @@ static func _is_way_open(ant: Ant, nest: NestSim) -> bool:
 # To work out a way takes long. So if a place moves, as the queen does, `by` is one close to it that
 # stays where it is, and until the ant is on the same floor it goes there.
 func go_to(ant: Ant, place: Vector2, world: World, dt: float, by := Vector2.INF) -> bool:
+	var before := ant.position
+	var is_there := _go_toward(ant, place, world, dt, by)
+	# In the cold everything takes longer.
+	ant.held_for = 0.0 if is_there or ant.position != before else ant.held_for + dt * world.movement().quickness(ant)
+	return is_there
+
+
+func _go_toward(ant: Ant, place: Vector2, world: World, dt: float, by: Vector2) -> bool:
 	var nest := world.nest
 	var to := place - ant.position
 	if to.length() <= GRASP or (absf(to.x) <= GRASP * 0.5 and absf(to.y) <= ON_THE_FLOOR):
@@ -599,7 +645,9 @@ func go_to(ant: Ant, place: Vector2, world: World, dt: float, by := Vector2.INF)
 		ant.move_intent = Vector2.ZERO
 		return false
 	var goal := place if by == Vector2.INF else by
-	var is_there := is_in_nursery(goal, nest) and goal.x >= _floor.x - GRASP and goal.x <= _floor.y + GRASP
+	# What hangs just beyond the edge of a hole is no longer on that floor.
+	var is_there := is_in_nursery(goal, nest) and ((goal.x >= _floor.x and goal.x <= _floor.y) \
+		or (goal.x >= _floor.x - GRASP and goal.x <= _floor.y + GRASP and nest.terrain.is_solid(nest.terrain.cell_at(goal + Vector2(0.0, DENT)))))
 	var way := nest.way_to_brood if is_there else nest.way_to_place(goal, world.movement())
 	return world.movement().follow(ant, nest.terrain, way, dt) and not is_there and goal == place
 

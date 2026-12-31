@@ -25,6 +25,8 @@ const MOST_ERRANDS := 8
 const ERRAND_TICKS := 10
 # No cell of a pile of loose dirt is further from its middle than this, in tiles.
 const PILE_REACH := 3.0
+# Loose dirt is in the way of those who tend a garden if it is no further from its ends than this, in tiles.
+const BESIDE_GARDEN := 1.5
 # How wide a crumb is on the heap, and how far from the edge of that ants stand, in tiles.
 const CRUMB_WIDTH := 0.21
 const STANDS_BESIDE := 0.45
@@ -729,9 +731,19 @@ func _way_to_dirt(movement: Movement) -> DistanceField:
 			continue
 		if spoil.any(func(other: Hauling.Pile) -> bool: return other.is_yours):
 			return way_to(pile.place, movement)  # The nearest may be some that nobody is to touch.
-		var way := DistanceField.to_dirt(terrain, movement.step_across_reach, movement.step_cost())
+		var way := DistanceField.to_dirt(terrain, movement.step_across_reach, movement.step_cost(), _where_dirt_is_in_the_way())
 		return way if way != null else way_to(pile.place, movement)
 	return null
+
+
+# On the floor of the nursery, and where a garden grows. While loose dirt lay there nobody got to the larvae behind it, and with a lot of dirt everywhere in the nest it lay there for many minutes: until
+# v0.13 whatever was nearest was carried out first.
+func _where_dirt_is_in_the_way() -> Array[Rect2]:
+	var areas: Array[Rect2] = [Rect2(nursery.x - Brood.ALONG_THE_FLOOR, nursery.y - Brood.ON_THE_FLOOR, Brood.ALONG_THE_FLOOR * 2.0, Brood.ON_THE_FLOOR * 2.0)]
+	for plot in plots:
+		if not plot.tufts.is_empty():
+			areas.append(Rect2(plot.tufts[0].place.x - BESIDE_GARDEN, plot.place.y - Brood.ON_THE_FLOOR, plot.tufts[-1].place.x - plot.tufts[0].place.x + BESIDE_GARDEN * 2.0, Brood.ON_THE_FLOOR * 1.5))
+	return areas
 
 
 # Whether loose dirt cuts an ant off from the stores or from the way out. Then nothing is more

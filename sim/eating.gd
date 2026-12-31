@@ -21,6 +21,8 @@ const WHOLE: Array[String] = ["eggs_per_crumb"]
 # crumb that it carries, and does not go on looking for food outside. As shares.
 const TOPS_UP_FROM := 0.15
 const EATS_ITS_LOAD_FROM := 0.88
+# And one that is this hungry eats even while there is alarm.
+const EATS_IN_ALARM_FROM := 0.75
 const GOES_HOME_FROM := 0.7
 # An ant can have no more in its crop than this, in crumbs.
 const CROP_HOLDS := 2.0
@@ -135,7 +137,7 @@ func update(world: World, dt: float) -> void:
 			_feed_yours(ant, world)
 		elif ant.state == Ant.State.EATING:
 			_go_to_eat(ant, world, dt)
-		elif ant.crop <= 0.0 and (ant.hunger() >= eats_from or world.fat().wants_from_store(ant, world)) and _is_free(ant) \
+		elif ant.crop <= 0.0 and (ant.hunger() >= eats_from or world.fat().wants_from_store(ant, world)) and (_is_free(ant) or _cannot_wait(ant, world)) \
 				and (_can_get_food(ant, world) or _has_to_eat_meat(ant, world) != null or _has_to_eat_fungus(ant, world) != null):
 			ant.state = Ant.State.EATING
 			ant.rest_left = 0.0
@@ -214,6 +216,12 @@ static func _is_free(ant: Ant) -> bool:
 	if ant.busy_left > 0.0 or ant.roused_left > 0.0 or not ant.is_on_surface() or ant.carried != Ant.Carried.NOTHING:
 		return false
 	return ant.is_steered or ant.state < Ant.State.CARRYING_BROOD
+
+
+# But whoever would starve before long eats in spite of it, unless it sees the worm. When a worm dug its way in very slowly, ants starved beside a full store until v0.13.
+static func _cannot_wait(ant: Ant, world: World) -> bool:
+	return ant.hunger() >= EATS_IN_ALARM_FROM and ant.busy_left <= 0.0 and ant.is_on_surface() and ant.carried == Ant.Carried.NOTHING and not ant.is_biting \
+		and (ant.state < Ant.State.CARRYING_BROOD or ant.state == Ant.State.ATTACKING) and not world.raids().is_seen_from(ant.position, world.nest.id)
 
 
 func _can_get_food(ant: Ant, world: World) -> bool:
