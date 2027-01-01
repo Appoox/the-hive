@@ -57,6 +57,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.10 to 0.11.7 | An error when an ant looked for the way to one with a drink whose ground had been dug away in the same moment | Once in 24 games of 40 minutes with two colonies | She looks again a moment later |
 | 0.13.1, not handed over | An error when a worker had cut a leaf off right at its stalk and fell down with it | Twice in the same 24 games | She falls, and goes home with it |
 | up to 0.10.5 | An error when an ant wanted to step across to a wall that had just been dug away | Once in 24 games of 80 minutes | The ant waits until it knows a new way |
+| 0.11.5 to 0.13.1 | In 5 of 18 raids **you became one of the rivals' ants.** Their first worker counted as the one who is steered over there, and when she came into your nest you went on as her. After she had left you were nobody, for about 23 seconds, until the next worker was born | A player who does anything at all, in a family of several nests. Then 18 raids in 0.13.1 | Nobody over there counts as steered. And as long as anybody of your colony lives you are somebody, in colonies from older versions too |
+| 0.11.4 to 0.13.1 | When a wide shaft was filled up, the earth could reach right to the top. Then there was ground in the middle of the hole, no way led to it any more, and every ant that looked for one stood still with an error | The same player | The hole goes on beside that, or it has fallen in if nothing of it is left |
+| 0.14.1, not handed over | An error when a worm died in a nest that a young queen had only just begun when it came | The same player | The chronicle counts it from its end |
 
 ### Ants that starved or stood still
 
@@ -91,6 +94,11 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.13.1, not handed over | In a nest that a leaf-cutter queen had founded alone no larva grew up. The only gardener chewed leaves all the time, beside a garden with plenty in it | Such games: three and five ants after half an hour | Hungry larvae come first. 25 and 30 ants |
 | 0.13.1, not handed over | A worm had come down through the garden. Single tufts lay at the bottom of its hole, and all gardeners stood where these had been, until the garden was eaten up and the colony starved | One of the first long games with leaf-cutters, followed minute by minute | What stands on one floor is a garden. A large part beyond the hole becomes one of its own, and what has fallen comes back to the rest |
 | 0.13.1, not handed over | Hardly any leaves came in: ants ran past a plant within a second and looked for one only now and then | The first games with leaf-cutters | They look four times a second, and go out by themselves when the garden is empty |
+| 0.6 to 0.13.1 | **Each time the app was opened again all loose dirt but for one heap was forgotten.** Nobody could carry it off any more, and it blocked the way for good. In three nests two thirds of it were lost like that, and ten minutes later up to 3,300 of their cells were full of dirt, where there should have been none | A player who does anything at all, whose colony is kept and taken up again, and a comparison of both byte by byte | Every heap has its own again. A colony from an older version gets its lost dirt back into heaps when it is opened |
+| up to 0.13.1 | Where a tunnel led up at a slant from the end of the nursery, its ramp counted as floor. Larvae were laid into the ground below it, and the larder would have been there too | The same player, and a drawing of the ground around each such larva | Nothing is laid or stored where there is only ground |
+| 0.10.5 to 0.13.1 | Waste lay in a part of the nest that loose dirt had shut off. One worker after the other went for the same piece and stood there for two and a half minutes | A look at who had not moved for a minute and a half | She leaves off at once, and the next one takes another piece |
+| 0.14.1, not handed over | An ant that was to go over to another nest when the way out was shut stood there for ever | The same look | She gives it up, and clears the way |
+| up to 0.13.1 | Somebody filled up the tunnel behind them and then dug up to the top from there. The new hole led nowhere, and ants went home by it and stood at its bottom for ever | The same look, and a drawing of that nest | Such a hole falls in as soon as everybody is out |
 
 ### Too hard, too easy, or of no use
 
@@ -127,6 +135,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.6, not handed over | 700 plants took 18 ms of a step | Timing a meadow | 1.1 ms |
 | 0.11.4, not handed over | Two colonies on one land took twice as long as one, all in the same frame | Timing every step | Each has its turn in a frame of its own |
 | 0.11.4, not handed over | The nest of the rivals took 110 ms to be drawn for the first time, just when one goes in | Timing every frame on the way there | It is made ready on the way, a piece in every frame. The longest took 11 ms |
+| 0.14.1, not handed over | One step took 600 ms in a nest beside one where there was alarm. It had got some of that down its shaft, did not know from where, and looked for the wall that is nearest to the corner of the map | A player who does anything at all, with every step timed | It looks where the scent is strongest. And that search takes 5 ms on average now instead of 73, from 280 places all over the ground |
 
 ### Looks
 
