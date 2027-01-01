@@ -361,6 +361,18 @@ func test_nor_on_one_that_leads_down():
 	assert_lt(nest.lies_at(on_floor, 5.0).y, FLOOR_Y + NestSim.RAMP + 0.1)
 
 
+func test_when_the_nursery_is_filled_up_the_brood_goes_elsewhere():
+	_build()
+	var nest := world.nest
+	var was := nest.nursery
+	nest.terrain.fill_cells(nest.terrain.open_cells_in(was, 3.0, func(_off: Vector2) -> bool: return true))
+	assert_true(nest.terrain.is_solid(nest.terrain.cell_at(was)))
+	_wait(1.0)
+	assert_false(nest.terrain.is_solid(nest.terrain.cell_at(nest.nursery)), "it is at %s now" % nest.nursery)
+	for bed in range(4):
+		assert_false(nest.terrain.is_solid(nest.terrain.cell_at(Brood.bed_place(nest, bed) - Vector2(0.0, 0.15))))
+
+
 func test_they_are_not_stacked_up_through_the_ceiling():
 	_build()
 	var nest := world.nest

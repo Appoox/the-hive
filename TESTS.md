@@ -99,6 +99,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.5 to 0.13.1 | Waste lay in a part of the nest that loose dirt had shut off. One worker after the other went for the same piece and stood there for two and a half minutes | A look at who had not moved for a minute and a half | She leaves off at once, and the next one takes another piece |
 | 0.14.1, not handed over | An ant that was to go over to another nest when the way out was shut stood there for ever | The same look | She gives it up, and clears the way |
 | up to 0.13.1 | Somebody filled up the tunnel behind them and then dug up to the top from there. The new hole led nowhere, and ants went home by it and stood at its bottom for ever | The same look, and a drawing of that nest | Such a hole falls in as soon as everybody is out |
+| 0.10.5 to 0.13.1 | Loose dirt lay between the store and the queen in winter, when nobody carries any out. The nurse stood there with food in her jaws, and the queen would have starved within a minute | The same look: a nurse that had not moved for a minute and a half | That dirt is cleared at once, and pressed into the walls in winter |
+| up to 0.13.1 | What was left of less than a whole piece in a larder that was given up was gone from there, but still counted. In the end the number at the top told of meat that lay nowhere | The same player, and a sum of all heaps | It goes to the next larder |
+| up to 0.13.1 | When the nursery had been filled up with earth, the larvae were carried to beds inside of that | The same player, and a drawing of that place | The brood moves to another chamber |
 
 ### Too hard, too easy, or of no use
 

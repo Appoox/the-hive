@@ -219,8 +219,25 @@ func _look_deeper(world: World) -> void:
 
 
 # The ground has changed. The nursery may have a hole in its floor now.
+#
+# Or somebody has filled it up. Then the brood goes to whichever chamber has the most beds, or if there is none to the next open place.
 func _look_at_floor(world: World) -> void:
 	var nest := world.nest
+	if nest.terrain.is_solid(nest.terrain.cell_at(nest.nursery)):
+		var open := Vector2.INF
+		var most := 0
+		for chamber in nest.layout.chambers if nest.layout != null else ([] as Array[Digging.Chamber]):
+			var middle := chamber.middle()
+			if not nest.terrain.is_solid(nest.terrain.cell_at(middle)) and _look_for_beds(nest, middle).size() > most:
+				open = middle
+				most = _look_for_beds(nest, middle).size()
+		if open == Vector2.INF:
+			var wall := Surface.nearest(nest.terrain, nest.nursery)
+			if wall.is_empty():
+				return
+			open = nest.rests_at(wall["point"] + wall["point"].direction_to(nest.nursery) * -0.3) - Vector2(0.0, 0.3)
+		_move_nursery(_above_floor(open, nest), world)
+		return
 	var beside := _above_floor(nest.nursery, nest)
 	if beside != nest.nursery:
 		_move_nursery(beside, world)

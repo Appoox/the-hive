@@ -98,6 +98,10 @@ func _keep() -> void:
 		for i in range(100):
 			var told := _thumb(); var same := TickInput.new(told.move, told.dig, told.aim); for key in ["act", "alarm", "strokes", "tugs", "go_on", "fly", "arc"]: same.set(key, told.get(key))
 			before.tick(told); again.tick(same)
+		for i in range(ones.size()):
+			# What is only there for the eye: how often the water has looked different, and by which shaft the cold gets to the brood.
+			if ones[i].nest.terrain.water != null: others[i].nest.terrain.water.changes = ones[i].nest.terrain.water.changes
+			others[i].frost().gets_to_them = ones[i].frost().gets_to_them
 		if WorldState.keep(before) != WorldState.keep(again) and settled: wrong("the kept one goes on differently", kin.all_here().size())
 	kin = again
 
