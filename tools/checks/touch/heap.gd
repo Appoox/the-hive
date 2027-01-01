@@ -1,5 +1,6 @@
-# Crumbs that are laid on the heap, taken from it and dropped, by touch. args: out=<dir> for pictures: strips of frames
+# Crumbs that are laid on the heap, taken from it and dropped, by touch. And another larder, and an ant that dies on a wall. args: out=<dir> for pictures: strips of frames
 extends SceneTree
+const TOP := Vector2(34.0, 5.0)  # In the top chamber of the hand-made nest.
 var checks := 0; var failed := 0; var out := ""; var view; var world: World
 func ok(yes: bool, what: String, seen = "") -> void:
 	checks += 1; failed += 0 if yes else 1
@@ -19,6 +20,8 @@ func strip(name: String, count: int, every: int, half: Vector2i) -> void:
 		if all == null: all = Image.create(half.x * 2 * count, half.y * 2, false, image.get_format())
 		all.blit_rect(image, Rect2i(middle - half, half * 2), Vector2i(half.x * 2 * i, 0))
 	if all != null: all.save_png("%s/%s.png" % [out, name])
+func pieces(store: NestSim.Store) -> int: return roundi(store.food / world.colony.food_per_crumb())
+func shot(name: String) -> void: if out != "": await frames(2); root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
 func _initialize() -> void: run()
 func run() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("out="): out = a.trim_prefix("out=")
@@ -37,6 +40,24 @@ func run() -> void:
 	ok(ant.carried == Ant.Carried.FOOD and heap._flights.is_empty() and ant.load_kind == Crumb.Kind.BERRY, "and it has it: the berry, because that is fresh", ant.load_kind)
 	put(ant, nest.granary + Vector2(3.4, -1.2)); view._camera.jump(); await frames(20); touch(true); await strip("dropped", 7, 4, Vector2i(130, 120)); touch(false); await frames(20)
 	ok(nest.loose_crumbs.size() == 1 and nest.loose_kinds[0] == Crumb.Kind.BERRY and absf(nest.loose_crumbs[0].y - nest.floor_below(ant.position + ant.normal * 0.3).y) < 0.1, "from the ceiling it falls to the floor", nest.loose_crumbs)
+	print("--- another larder"); while not nest.loose_crumbs.is_empty(): nest.take_loose_crumb(0)
+	var first := world.foods().larder_of(nest); var old := pieces(first)
+	for i in range(3):
+		put(ant, nest.floor_below(TOP)); ant.carried = Ant.Carried.MEAT; if i == 0: view._camera.jump()
+		await frames(20); var shown: int = view._deed_button.shown_deed()
+		ok(shown == (Handling.Deed.FOUND_LARDER if i == 0 else Handling.Deed.STORE_MEAT) and view._deed_button._laid == i, ["with a piece of meat in another chamber the button offers that", "then it shows the one that lies there", "and the two"][i], [Handling.Deed.keys()[shown], view._deed_button._laid])
+		if i == 2: await shot("larder_third")
+		touch(true); await frames(5); touch(false); await frames(20)
+	var larder := world.foods().larder_of(nest); ok(larder != first and larder == nest.chosen_larder and pieces(larder) == 3, "with the third that is the larder", pieces(larder))
+	for other in world.living_ants(): if other != ant: other.rest_left = 0.5
+	view._driver.speed = 4; for i in range(60 * 40): await process_frame; if pieces(larder) >= 3 + old / 2: break
+	view._driver.speed = 1; ok(pieces(larder) >= 3 + old / 2, "and the others carry over what lies beside the brood", [pieces(larder), old]); await frames(30); await shot("larder_others")
+	print("--- what dies on a wall"); var one: Ant = nest.ants.filter(func(other: Ant) -> bool: return other != ant)[0]; var high := 1.0
+	while high < 8.0:
+		put(one, Vector2(nest.entrances[0].x + 0.5, high)); if absf(one.normal.y) < 0.4 and nest.rests_at(one.position + one.normal * 0.2).y > one.position.y + 1.5: break
+		high += 0.25
+	var hung := one.position; put(ant, hung + Vector2(-0.6, 0.4)); view._camera.jump(); await frames(10); world._die(one); await strip("falls", 7, 5, Vector2i(150, 170)); await frames(90)
+	var lies: Vector2 = nest.waste[-1].place if not nest.waste.is_empty() else nest.remains[-1].position; ok(lies.y > hung.y + 1.0 and nest.floor_beside(lies) > 0.2, "drops off, and lies on a floor in the end", lies.y - hung.y)
 	print("--- a shaft straight up from the store"); var up := nest.granary.y
 	while up > -0.5: nest.terrain.hollow_out(Vector2(nest.granary.x, up), 0.5); up -= 0.3
 	await frames(5); ok(heap._height_above(nest.floor_below(nest.granary)) < nest.granary.y + 2.0 and heap._places[0].size() > 0, "the heap ends where the sky begins", heap._height_above(nest.floor_below(nest.granary)))
