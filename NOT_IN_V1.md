@@ -35,6 +35,8 @@ list, say so instead of building it.
    Decided on 25 December 2026: a strong colony raises young queens now, and one of
    them founds a second nest (`DESIGN.md` §8.7).
    Decided on 27 December 2026: the player flies her, and founds it.
+   Decided on 31 December 2026: she founds on the player's own land, and a colony has as
+   many nests there as fit, which workers can begin on foot as well (`DESIGN.md` §8.12).
 8. **No egg or pupa stages.** Larva to adult only.
     Decided on 25 December 2026: both are in now (`DESIGN.md` §8.2).
 9. **No larval caste choice.** Caste is assigned at birth from the ratio.

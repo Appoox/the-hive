@@ -315,9 +315,23 @@ A fungus, and a choice of ants, by the user's word on 29 December 2026. Its ques
 - [x] Item 6 — a game that begins with a queen alone in the air, and the next one at once if she dies (`sim/kin.gd`, `sim/founding.gd`)
 - [x] Item 7 — start pictures, one step after the other: the ants, then the nest (`game/start/`), and ten pages more in the small book (`data/book.json`)
 - [x] Item 8 — old faults that the long games have shown: loose dirt that shut larvae off for minutes, ants that starved in a long alarm or with dirt in their jaws, and a worm that clay held up for too long (`sim/brood.gd`, `sim/hauling.gd`, `sim/eating.gd`, `sim/clay.gd`, `DESIGN.md` §4.3, §4.9, §8.6)
-- [ ] Item 9 — play it
+- [x] Item 9 — played, on 31 December 2026. What was said is v0.14, below
 
-After that comes v0.12, a new look: later, and only after asking again (§15.11). Several rival colonies on one land are for later too (§17).
+### v0.14 — begun
+
+One beginning without a break, and several nests on your land, by the user's word on 31 December 2026 after playing 0.13.1. Its question: *is it one game from the first flight to the third nest?* "All in one patch" (`DESIGN.md` §15.13, with a table of everything that was said)
+
+- [x] Item 1 — faults: water that really runs (`sim/water.gd`, `DESIGN.md` §10.5), three pieces of meat that choose another place for the larder (`sim/hoarding.gd`, §8.8), the dead and crumbs that fall down from walls, and earth that does not hang in the air (`sim/nest_sim.gd`, `sim/terrain.gd`, §4.3, §7.5)
+- [x] Item 2 — speed: leaner GDScript (`sim/distance_field.gd`, `sim/pheromone_field.gd` and others), and a script that builds the faster app for playing (`tools/apk.sh`)
+- [x] Item 3 — a queen who founds a nest and stays the queen of it: her dirt as in nature, three loads that close the shaft, about ten first workers on what her own body gives, and nothing that changes or appears when the first of them hatches (`sim/founding.gd`, `DESIGN.md` §8.7). Only ants that live there attack her
+- [x] Item 4 — you as the queen, whenever you like: you lead her through the nest and lay eggs where you want the brood to be (`sim/queen.gd`, `sim/handling.gd`, `DESIGN.md` §7.4, §8.7)
+- [x] Item 5 — several nests of one colony on your land, as many as fit: founded by a young queen, or on foot with three larvae. Ants carry food, brood and themselves to where they are missing, and golden arrows point there (`sim/kin.gd`, `sim/commuting.gd`, `DESIGN.md` §8.12). A nest that you cannot see takes half as many steps
+- [x] Item 6 — the local check runs all tests on every core (`tools/check.sh`, `DESIGN.md` §13)
+- [ ] Item 7 — play it
+
+After that comes **the same game with its simulation in C++, written by hand, as a second app** beside this one ("do 6 as the seperate version of the game", 31 December 2026, `DESIGN.md` §15.14). "GDScript only" goes on holding for this version of the game.
+
+v0.12, a new look, is for later, and only after asking again (§15.11). Several rival colonies on one land are for later too (§17).
 
 Which real ant each behaviour comes from is in `REAL_ANTS.md`. Whoever adds one adds a line there.
 

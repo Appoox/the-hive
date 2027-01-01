@@ -103,7 +103,9 @@ is a use for a stroke, a small hand shows it.
   against the wind along them, and you get to the food. The further from the first entrance,
   the more there is.
 - **Stores** hold seeds, nuts, berries, mushrooms and bread. Seeds and nuts keep. The others
-  fill more, but turn brown and go bad after five minutes, so the ants eat those first.
+  fill more, but turn brown and go bad after five minutes, so the ants eat those first. **You choose
+  where everything lies:** put down three seeds, three pieces of meat or three larvae in another
+  chamber, one after the other, and the others bring theirs there as well.
 - **Violet strands** are the smell of the worm. On the wind they mean that there is one
   where the wind comes from. On the ground it has been there within the last minute.
 - **Stones and twigs** you climb over: slowly up, at full speed on top, and faster down again.
@@ -202,8 +204,13 @@ is a use for a stroke, a small hand shows it.
   them food, and so can you, with the button. One that wriggles a lot is begging.
 - **When a soldier is near** there is a third button with a soldier on it, beside the lower one:
   tap it, and you go on as that soldier. Then hold the lower button to bite the worm. The
-  redder your edge, the more you are hurt. With the same button you become a worker again. Among
-  leaf-cutters it goes on to the tiny gardeners as well.
+  redder your edge, the more you are hurt. Among leaf-cutters it goes on to the tiny gardeners
+  as well.
+- **Be the queen whenever you like.** The same button shows her when there is nobody else near, and
+  leads to her from anywhere in the nest. Your thumb takes her through the nest, at half the pace
+  of a worker, and each press lays an egg where she stands, as long as she has been fed. With three
+  eggs in another chamber all of the brood moves there. Lead her away from a worm, too. Another tap,
+  and you are the ant that you were before.
 - **There are never many more soldiers than you need:** the more there are, the fewer are born. And when
   there are fewer workers than soldiers, those fetch food and look after the larvae too.
 - **At night** you see only a few tiles, but the scents shine. Fewer of the others go out,
@@ -213,22 +220,32 @@ is a use for a stroke, a small hand shows it.
 - **Raise a young queen:** give one larva five pieces of meat or fungus, one after the other. The button
   shows how many it has had. After a rain in spring or summer, or on any quiet warm day if there
   is no rain in your game, she comes out on the hill, and a button with wings appears. Tap it within two minutes and you go on as her. If you don't, she flies off
-  alone and founds a second nest without you.
+  alone, and a few minutes later there is a nest with four workers somewhere on your land.
 - **As the young queen:** stay among the winged males until the ring on the button is full, then
   press it and fly. The thumb steers. The ring is your strength now, enough for about a minute.
   A red mark at the edge of the screen says where the bird comes from: turn aside when its shadow
-  is close. The golden notch points to where the new land begins, behind the mist. Look for dark
-  ground with food close by, and press the button to land.
-- **On the ground be quick,** strange red ants are coming. Press once to throw off your wings, and
-  then hold the button until the ground breaks open. Dig down, hold the button to close the shaft
-  above you, and dig a chamber. Then each press lays an egg. The larvae need three meals each, out
-  of your own body, and the number at the top says how much of that is left. When it changes
-  colour it is not enough for all of them. With the first worker you go on in the new nest.
+  is close. The golden arrow points to where there is room for a nest, and over such a place your
+  own edge is golden. Look for dark ground with food close by, and press the button to land.
+- **On the ground** press once to throw off your wings, and then hold the button until the ground
+  breaks open. Only near the hill of the other colony somebody will attack you. Dig down by strokes.
+  What you dig lies there as loose dirt: take it up with the button and carry it out, as long as
+  the shaft is open. Then dig a chamber, and put what comes out of it into the shaft, where pale
+  lumps show the place. Three loads close it. Now each press lays an egg, where you stand. The larvae
+  need three meals each, out of your own body, and the number at the top says how much of that is
+  left. When it changes colour it is not enough for all of them.
+- **With the first worker nothing changes:** the nest is as you have dug it, and you are still the
+  queen. She has enough for about ten of them. The small button leads to that worker whenever you
+  like, and back.
 - **A queen alone** does the same at the very beginning of a game. If she has a bit of fungus with
   her, the button plants it as soon as her chamber is wide enough. If she dies, the next one is in the air at
   once, over another land.
-- **A golden notch** beside your outline points to the other nest: walk on over the edge of the
-  ground on that side. Bring them crumbs, or a larva. Both live on whether you are there or not.
+- **Several nests of your own.** You can have as many as there is room for, about five. All of them are one
+  colony: ants carry food, meat and brood to where they are missing, and stay there to live. Golden
+  arrows beside your ant point to the others, smaller ones the further away they are. You get there on foot,
+  and live wherever you walk in. If something happens in one of them, an ant comes running to tell you.
+- **Another nest on foot,** without a young queen: take a worker with nothing in its jaws far away from every
+  hole, and hold the button until the ground breaks open. Carry three larvae down there, and others will
+  move in. Such a nest has no queen, so its brood comes from your other ones.
 - **Rain** washes the trails away and runs into every entrance without a wall of earth around it.
   A cloud before the sun at the top says that it is coming. The first entrance has a wall. One
   that you dig has none at first: drop earth around it, in the gaps where you see water run in,

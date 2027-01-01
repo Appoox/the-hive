@@ -91,7 +91,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | What | Where | Colours | What moves |
 |---|---|---|---|
 | Workers, soldiers, gardeners, young queens and males with wings, strange ants, thief ants. Leaf-cutters have a shape of their own, with spines | Shape: `game/ant_shape.gd`. What each does: `game/ant_renderer.gd` | `ant_colour`, `cutter_colour`, `young_colour`, `possessed_colour`, `kin_colour`, `stranger_colour`, `thief_colour`, `wing_colour` | Every leg, feeler and jaw by itself. They are seen from the side, from above, from the front while they turn, and from everywhere between while the view tips over |
-| The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays |
+| The queen | `game/queen_renderer.gd` | `queen_colour`, `queen_stripe_colour` | She steps, breathes, looks round, cleans her feelers, lays. Since v0.14 also a young one who founds her nest: slender and dark at first, with a lump of earth in her jaws, and with a bright edge while you are her |
 | The bird's shadow, and the mark at the edge of the screen | `game/surface_view/bird_renderer.gd` | `shadow_colour`, `alarm_colour` | It beats its wings now and then, and folds them when it goes for you |
 | The worm | `game/worm_renderer.gd`, `game/worm.gdshader` (its skin), `game/worm_head.gd` (its head from the side) | `worm_colour` and three more | Its whole body bends along tunnels. It eats, strikes, digs, bleeds |
 | Eggs, larvae, pupae | `brood.png`. How they are bent: `game/brood_pictures.gd` | In the picture. On signs `larva_colour` | They grow, lift their heads, breathe and nibble. One that you raise to be a queen swells with every piece of meat, a ring goes out from it when that is enough, and her pupa has wing buds (`game/brood_renderer.gd`). One that starves gets thin and grey, one in the frost blue |
@@ -115,7 +115,7 @@ Instead of `all`, the names of some pages do, as they are in `data/book.json`. T
 | The foot of both trees: roots, the wall of bark, shade with spots of light | `game/surface_view/trunk_renderer.gd`, `trunk.gdshader`, out of the pictures of bark and needles. How the roots run: `sim/trunk.gd` | In the pictures |
 | Stones and twigs | `game/surface_view/obstacle.gdshader` | `stone_colour`, `lichen_colour`, `twig_colour` |
 | Small sticks | `game/surface_view/litter_renderer.gd` | `stick_colour` |
-| Mist where the other land begins, while the young queen flies | `game/surface_view/mist_renderer.gd` | `mist_colour` |
+| Mist where the other land begins, while a young queen flies. Only in a colony from before v0.14, whose second nest lies beyond the edge | `game/surface_view/mist_renderer.gd` | `mist_colour` |
 | Her wings on the ground, and the earth that she breaks open | `game/ant_renderer.gd` | `heap_colour`. The wings: `WING_COLOUR` in `game/hud/signs.gd` |
 | Small stones that lie about or cover a hill | `game/surface_view/pebble_renderer.gd`, out of `pebbles.png` | In the picture |
 | Resin: a broken branch or beetle holes in the bark, how it runs down from there, a drop of it in the jaws, and above a store | `game/resin_shape.gd`, and `wounds.png` for what has hurt the bark. Where they are: `game/resin_renderer.gd` | In the file |

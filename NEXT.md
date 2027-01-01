@@ -1,35 +1,62 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.13.1, of 31 December 2026. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.14.1, of 1 January 2027. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patches of 0.11.6, 0.11.7 and 0.13.1 and push them. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks them the new chat knows nothing of what is in it.
+1. **You** apply the patch of 0.14.1 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks it the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
 
-3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs all unit tests once before changing anything. `tools/check.sh` does that one after another and takes a quarter of an hour. What to do before a patch is given to you is in the same file, under "Before a handover".
+3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs `tools/check.sh` once before changing anything. With four cores that takes about seven minutes. What to do before a patch is given to you is in the same file, under "Before a handover".
 
 ## What is left, in this order
 
-1. **Play 0.13.1** (you). What Claude would like to know:
-   - Is the garden fun, or only one more thing to look after?
-   - Is mould a danger that you notice in time?
-   - Do the leaf-cutters feel like other ants, or like the same in brown? And are they too easy? In the tests they had 39 ants after 40 minutes, and the others about 25.
-   - Is the beginning as a queen alone too hard, too easy or too long?
-   - Can you close every tunnel that a worm has dug, where you want to (0.11.7)?
-   - What do "ms a tick" and "fps" say in the Colony panel with two large colonies?
-2. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
+1. **Play 0.14.1** (you). What Claude would like to know:
+   - Is it one game now, from the queen's flight until she has a colony? Is there anything at which it still feels like two?
+   - Do you lead the queen about once she has workers, and is there a reason to?
+   - Do you want a second nest, and does it help you? Or does it only take ants from the first?
+   - Is the way between two nests too long on foot?
+   - Does the water look like water now?
+   - What does "ms a tick" say in the Colony panel, with the faster app that `tools/apk.sh` builds, and once with High Performance switched on in the phone's battery settings?
+   - Is the garden fun, and do you see mould in time? That was open after 0.13.1 as well.
+2. **The same game with its simulation in C++,** as a second app beside this one: "do 6 as the seperate version of the game", "Written by hand" (31 December 2026). Claude reckons with 15 hours or more. What was measured for it is in `DESIGN.md` §15.14.
 3. **Your friend plays it** (v0.6, item 8).
-4. **Several rival colonies on one land:** "later, if possible" (31 December). What that would cost the phone has to be measured first: two colonies take twice as long as one.
-5. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
+4. **v0.12, a new look: later.** You wrote "later" on 27 December. It is to be asked about again in plain words before anybody begins with it (`DESIGN.md` §15.11).
+5. **Several rival colonies on one land:** "later, if possible" (31 December). Each costs the phone about as much as another nest of your own.
+6. **Some day:** multiplayer and 3D (`DESIGN.md` §17), and what joins two nests to a supercolony.
 
 ## What Claude decided alone
 
 You said: "You can still ask me about previous assumptions as well." None of these has been talked about yet. Say if one of them is wrong.
+
+**About the queen (0.14.1)**
+
+- She is the last in the round of the small button: worker, soldier, gardener, queen. From her it leads back to the ant that you were before.
+- She goes half as fast as a worker, does not leave the nest, carries nothing and does not dig once she has workers. Each piece that she has eaten is good for one egg.
+- Three loads of earth close her shaft. Her own body is good for 40 meals, and the next egg is ripe after seven seconds.
+- She is slender at first, and fills out within five minutes once workers feed her.
+- Her nest needs 26 tiles to the next hole of your colony and 28 to one of the rivals. A golden arrow points to the nearest place with room, and over such a place she has a golden edge.
+- If nobody flies a young queen, there is a nest with four workers somewhere on your land three minutes later. There is one young queen at a time in each nest.
+
+**About several nests (0.14.1)**
+
+- Three larvae make a nest of a hole that you have dug on foot. With one or two others move in after two minutes. If there is none in it, and you are not there, it falls in after one.
+- Whoever walks into a nest lives there from then on, you too. The numbers at the top are those of that nest.
+- Workers go where there is more room, but a small nest gets more than its share. Brood goes where there are workers for it, and food to where there is less for each ant. At most one ant in ten is on the way.
+- Nobody goes over during alarm, in the rain, at night or in winter.
+- The worm goes to the nest that it smells most, the rivals' too. The rivals and your patrol keep to the nest that is nearest to them.
+- A nest that you cannot see takes half as many steps, each twice as long.
+- A hand shows from 25 ants on that you could dig another hole.
+- When all nests have died out the picture at the end is about the one that had been there for the longest.
+- A colony from before 0.14 keeps its second nest beyond the edge, and new ones are founded on its own land.
+
+**About what falls (0.14.1)**
+
+- Ants that die on a wall, crumbs, meat and husks fall to a floor. Small pieces of ground that hang free come down as loose dirt. One of more than a square tile stays as a pillar.
 
 **About the garden and the ants (0.13.1)**
 
@@ -81,4 +108,4 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 ## Questions that are still open
 
-- Should `tools/check.sh` run its tests side by side? It takes a quarter of an hour now, and would take about four minutes. And should it fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.
+- Should `tools/check.sh` also fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.
