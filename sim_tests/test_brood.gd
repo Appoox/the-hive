@@ -331,6 +331,34 @@ func test_a_hole_in_the_floor_of_the_nursery_does_not_take_the_brood_down():
 		assert_almost_eq(larva.place.y, FLOOR_Y, 0.3)
 
 
+func test_nobody_lies_on_a_ramp_that_leads_up_from_the_end_of_the_floor():
+	_build()
+	var nest := world.nest
+	# From the left end of the nursery up to the left.
+	for i in range(60):
+		nest.terrain.hollow_out(Vector2(10.6 - i * 0.1, FLOOR_Y - 0.75 - i * 0.07), 0.75)
+	assert_lt(nest.floor_ends(Vector2(nest.nursery.x, FLOOR_Y)).x, 8.0, "one could take that for the floor")
+	for bed in range(Brood.room_in(nest) * 2):
+		var place := Brood.bed_place(nest, bed)
+		assert_false(nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, 0.15))), "bed %d at %s" % [bed, place])
+
+
+func test_in_a_heap_of_rubble_they_lie_on_top_and_not_inside():
+	_build()
+	var nest := world.nest
+	# What is left of the floor is a small mound, and the nursery's middle is in a hollow beside its top.
+	var middle := Vector2(nest.nursery.x, FLOOR_Y)
+	for side: float in [-1.0, 1.0]:
+		for i in range(12):
+			nest.terrain.hollow_out(middle + Vector2(0.3 + side * (1.4 + i * 0.4), 0.6), 0.6)
+	nest.terrain.hollow_out(middle + Vector2(-0.1, 0.1), 0.3)
+	nest.nursery = nest.floor_below(middle - Vector2(0.1, 0.2)) - Vector2(0.0, 0.05)
+	assert_gt(nest.nursery.y, FLOOR_Y)
+	for bed in range(3):
+		var place := Brood.bed_place(nest, bed)
+		assert_false(nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, 0.15))), "bed %d at %s" % [bed, place])
+
+
 func test_they_get_a_larva_past_a_shaft_through_the_nursery():
 	# As wide as the shafts that ants dig, and it goes down a long way.
 	var nest := world.nest

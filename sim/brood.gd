@@ -19,6 +19,9 @@ const ROWS := 1
 const AT_THE_ENDS := 0.4
 const NARROW := 0.2
 const STORE_ROOM := 1.0
+# The floor under a bed is looked for from so high above that in the middle, at least, in tiles. Where that is in the ground already there is none: a tunnel may lead up there at a slant, and its
+# ramp is no place to lie on.
+const FROM_ABOVE := 0.4
 # A chamber that is at least so much deeper is a better nursery, in tiles, if it has at least so
 # many beds, and one for every larva there is. It is looked for once in so many seconds.
 #
@@ -114,10 +117,12 @@ static func _beds_in(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 	var beds := _look_for_beds(nest, middle)
 	if beds.is_empty():
 		# There is always some place, and be it on top of each other at the bottom of a shaft that has only just been dug.
-		var ends := nest.floor_ends(nest.floor_below(middle))
+		var on_floor := nest.floor_below(middle)
+		var ends := nest.floor_ends(on_floor)
 		var narrow := minf(NARROW, (ends.y - ends.x) / 2.0)
 		for side: float in [-BED_SPACING, BED_SPACING]:
-			beds.append(nest.floor_below(Vector2(clampf(middle.x + side, ends.x + narrow, ends.y - narrow), middle.y)))
+			var above := Vector2(clampf(middle.x + side, ends.x + narrow, ends.y - narrow), minf(middle.y, on_floor.y - FROM_ABOVE))
+			beds.append(nest.floor_below(above) if not nest.terrain.is_solid(nest.terrain.cell_at(above)) else on_floor)
 	nest.beds = beds
 	nest.beds_for = key
 	return beds
@@ -140,6 +145,7 @@ static func _find_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 	var beds := PackedVector2Array()
 	var on_floor := nest.floor_below(middle)
 	var ends := nest.floor_ends(on_floor)
+	var from_above := minf(middle.y, on_floor.y - FROM_ABOVE)
 	var below_stores := PackedVector2Array()
 	for store: NestSim.Store in nest.stores + nest.larders:
 		below_stores.append(nest.floor_below(store.place))
@@ -147,7 +153,9 @@ static func _find_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 		var x := on_floor.x + floori(i / 2.0) * BED_SPACING * (-1.0 if i % 2 == 0 else 1.0)
 		if x < ends.x + AT_THE_ENDS or x > ends.y - AT_THE_ENDS:
 			continue
-		var place := nest.floor_below(Vector2(x, middle.y))
+		if nest.terrain.is_solid(nest.terrain.cell_at(Vector2(x, from_above))):
+			continue
+		var place := nest.floor_below(Vector2(x, from_above))
 		if place.distance_to(nest.queen.home) < QUEEN_ROOM and not nest.queen.home == Vector2.ZERO:
 			continue
 		var is_at_store := false
