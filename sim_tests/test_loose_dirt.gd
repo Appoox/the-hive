@@ -142,6 +142,26 @@ func test_whoever_is_cut_off_clears_the_way_however_hungry_it_is():
 
 
 # As it was in a colony that starved beside a full store: somebody had dug at the foot of the shaft, and there was more dirt in it than all who were shut in could take into their jaws.
+func test_dirt_between_the_store_and_the_brood_is_cleared_in_winter_too():
+	world.seasons().skipped = 3
+	_tick(0.2, TickInput.away())
+	assert_true(nest.is_winter)
+	nest.put_dirt(Vector2(30.6, 11.0), 170)
+	for one in nest.ants:
+		world.movement().place(one, nest.terrain, nest.granary)
+		one.state = Ant.State.IDLE
+		one.rest_left = 1.0
+	_tick(0.5, TickInput.away())
+	assert_eq(_way(nest.granary, nest.nursery), INF, "nobody gets down to the brood")
+	var took := 0.0
+	while took < 120.0 and _way(nest.granary, nest.nursery) == INF:
+		_tick(1.0, TickInput.away())
+		took += 1.0
+		assert_true(world.surface.ants.is_empty(), "nobody goes out with it")
+	assert_lt(took, 120.0)
+	gut.p("free after %.0f s" % took)
+
+
 func test_whoever_is_shut_in_with_more_than_all_can_carry_gets_out():
 	tuning["colony"]["starting_food"] = 400
 	_build()

@@ -930,12 +930,15 @@ func _where_dirt_is_in_the_way() -> Array[Rect2]:
 
 
 # Whether loose dirt cuts an ant off from the stores or from the way out. Then nothing is more
-# urgent than to clear it away.
+# urgent than to clear it away. The same if it lies between an ant and the brood (since v0.14):
+# whoever has the food cannot bring any to the queen and the larvae then. In one winter, when
+# nobody carries dirt out, a queen starved a few tiles from a full store.
 func is_cut_off(ant: Ant) -> bool:
 	if spoil.is_empty() or not ant.is_on_surface():
 		return false
 	# In winter nobody wants to get out, and it is closed on purpose.
-	return way_in.distance_from(ant.square, ant.segment_index) == INF or (not is_winter and distance_to(nearest_entrance(ant), ant) == INF)
+	return way_in.distance_from(ant.square, ant.segment_index) == INF or (not is_winter and distance_to(nearest_entrance(ant), ant) == INF) \
+		or (way_to_brood != null and way_to_brood.distance_from(ant.square, ant.segment_index) == INF)
 
 
 # Whether the brood cannot stay at a place: it is under water, or it is getting too cold.
@@ -1197,6 +1200,9 @@ func _steer(ant: Ant, movement: Movement, dt: float, events: Array[SimEvent]) ->
 # load, on its way to the next, or gathering it. Returns whether it is at the entrance.
 func _haul(ant: Ant, movement: Movement, foraging: Foraging, hauling: Hauling, dt: float, events: Array[SimEvent]) -> bool:
 	if ant.carried == Ant.Carried.SPOIL:
+		if is_winter:
+			hauling.press_into_wall(ant, self, foraging.stride, dt)  # Nobody goes out into the cold with it.
+			return false
 		if ant.is_on_surface() and distance_to(entrance_of(ant), ant) == INF:
 			var nearest := nearest_entrance(ant)
 			if distance_to(nearest, ant) == INF:
