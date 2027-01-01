@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.3 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.4 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -23,7 +23,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 | What | How much | Last result |
 |---|---|---|
-| **The rules** of the colony | 1,465 unit tests in 84 files, which look at 103,024 things | All pass |
+| **The rules** of the colony | 1,469 unit tests in 84 files, which look at 103,041 things | All pass |
 | **Every screen,** by touch | 52 checks, which look at 903 things | All pass |
 | **Whole colonies,** played without a screen | About 1,490 different games since v0.5, 940 hours of colony life | In the last 32 games no colony died within 40 minutes. With a player there were 23 and 27 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 36. Each further nest brings more |
 | **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 1.8 ms on average and 20 ms at worst. 0.13.1 took 2.3 ms on the same computer. Five nests and the rivals take 4 to 6.4 ms together |
@@ -134,6 +134,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.13.1 | A young queen who had landed was attacked by four strangers out of nowhere, two seconds later and wherever that was | You: "4 random ants appear from the edge of the screen to kill her, why?" | Only the rivals, and only if they come across her |
 | 0.13.1 | What you had dug as the young queen was swapped for a ready nest as soon as her first worker hatched | You: "Total disregard to what I built as the alate queen when normal game starts" | It stays as you have built it, and nothing appears. She raises about ten workers on what her own body gives |
 | 0.13.1 | Meat was always stored beside the brood, whatever you did | You: "Can't change the location of meat storage" | Three pieces in another chamber, and the others go on there |
+| 0.11.1 to 0.14.3 | A young queen alone lived for ever if she did nothing: only eggs and meals cost her anything | You: "the queen doesnt seems to starve either" | One of her 50 meals goes every 20 seconds, until her first worker is there |
 | 0.11.4 to 0.13.1 | While a worm was about, whoever bit one of the rivals hurt the worm as well, and could be bitten by it, no matter how far away it was | Reading that part anew, when several nests were to share one worm | Only whoever is close enough to bite it does, and only they are bitten |
 | 0.14.1, not handed over | In nests that nobody looks at only every other step is worked out. What was told in the one between, such as a rain that begins, was lost there | A unit test of the flight | Whatever is told only once reaches all of them |
 | 0.8 to 0.11.6 | You could not close the tunnel of a worm: the workers had it open again after 3 to 19 seconds | You: "Once a tunnel has been dug by a worm, other workers don't allow me to close it". Then five nests | It stays closed, unless they need what is behind it |
@@ -322,7 +323,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,465 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores. With four that takes four minutes, or seven if something else is going on.
+1,469 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores. With four that takes four minutes, or seven if something else is going on.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
@@ -331,7 +332,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 | Digging and building | 186 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
 | Food | 134 | colony, foods, crumbs, eating, sharing, hoarding, waste |
-| Brood, queens and new nests | 190 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
+| Brood, queens and new nests | 194 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
 | Your ant, and the game as a whole | 107 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 101 | daytime, weather, shower, swimming, seasons, winter, rest |
 | Worms, alarm and thieves | 123 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
@@ -378,7 +379,7 @@ How many ants there were, on average. The numbers are as they were measured then
 
 **0.14.1:** harvesters had 21 and 25 ants after 20 and 40 minutes, and leaf-cutters 32 and 36. Nobody died out, and five of 24 queens were killed by worms. So as long as one has a single nest the game is as hard as it was.
 
-**A queen who begins alone** (0.14.1, `alone=1`), with no rivals: 22 ants half an hour after her first worker in the default game, 20 with harvesters and 16 with leaf-cutters, in nests 1 to 5 each. That is about half of what it was while her nest was swapped for a ready one. None of the 15 colonies died out. Worms killed three of the queens, all leaf-cutters.
+**A queen who begins alone** (0.14.1, `alone=1`), with no rivals: 22 ants half an hour after her first worker in the default game, 20 with harvesters and 16 with leaf-cutters, in nests 1 to 5 each. That is about half of what it was while her nest was swapped for a ready one. None of the 15 colonies died out. Worms killed three of the queens, all leaf-cutters. Since 0.14.4 she lives on her own body herself as well, and begins with more of it. A quick player gets eight or nine first workers, as before, one who is two minutes slower seven, and one who is four minutes slower six.
 
 **Several nests** (0.14.1, `measure.sh nests`), with rivals, and nobody steering, in nests 1 to 6: 24 ants after 40 minutes with one nest, 33 with a second one that a young queen had founded after 15 minutes, and 26 with one that had been begun on foot then. Where nobody looks a step stands for two. Eight colonies that lived like that for 25 minutes did as well as with single steps.
 
@@ -498,6 +499,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.14.1 | 1 January | 1,460 | 54 | Several nests of one colony, a queen who founds one and stays the queen, water that runs, and steps that take a quarter to a third less time |
 | 0.14.2 | 1 January | 1,460 | 54 | The version in the name of the app's file. The game itself is 0.14.1, so its tests were not run again. Godot's export and `tools/apk.sh` were tried |
 | 0.14.3 | 1 January | 1,465 | 54 | A young queen who looks the same everywhere, can always take up dirt, and is shut in however her shaft was closed |
+| 0.14.4 | 1 January | 1,469 | 54 | A young queen who lives on her own body herself, and starves if it takes too long |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 
