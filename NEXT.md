@@ -58,6 +58,13 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 - Ants that die on a wall, crumbs, meat and husks fall to a floor. Small pieces of ground that hang free come down as loose dirt. One of more than a square tile stays as a pillar.
 
+**About holes, dirt and who you are (0.14.1)**
+
+- A hole that somebody digs up from a place without a way to the rest of the nest falls in as soon as nobody is in it.
+- In winter loose dirt is carried away only where it lies between the ants and their food, the brood or the queen. It is pressed into the walls then, and nobody goes out with it.
+- When the nursery is filled up with earth the brood goes to the chamber with the most room for it.
+- If your ant dies and nobody is left in that nest, you go on as somebody in another one, and if there is no other ant at all as the queen.
+
 **About the garden and the ants (0.13.1)**
 
 - A colony that does both begins with five tufts, leaf-cutters with nine. A piece of leaf becomes two pieces of fungus, and nothing grows without leaves.

@@ -327,7 +327,8 @@ One beginning without a break, and several nests on your land, by the user's wor
 - [x] Item 4 — you as the queen, whenever you like: you lead her through the nest and lay eggs where you want the brood to be (`sim/queen.gd`, `sim/handling.gd`, `DESIGN.md` §7.4, §8.7)
 - [x] Item 5 — several nests of one colony on your land, as many as fit: founded by a young queen, or on foot with three larvae. Ants carry food, brood and themselves to where they are missing, and golden arrows point there (`sim/kin.gd`, `sim/commuting.gd`, `DESIGN.md` §8.12). A nest that you cannot see takes half as many steps
 - [x] Item 6 — the local check runs all tests on every core (`tools/check.sh`, `DESIGN.md` §13)
-- [ ] Item 7 — play it
+- [x] Item 7 — old faults that a player who does anything at all has found (`tools/checks/measure/anything_nests.gd`, `TESTS.md`): loose dirt that was forgotten each time the app was opened again, going on as one of the rivals' ants, and a dozen smaller ones
+- [ ] Item 8 — play it
 
 After that comes **the same game with its simulation in C++, written by hand, as a second app** beside this one ("do 6 as the seperate version of the game", 31 December 2026, `DESIGN.md` §15.14). "GDScript only" goes on holding for this version of the game.
 
