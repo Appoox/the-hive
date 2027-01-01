@@ -575,4 +575,13 @@ func _is_insect_inside(nest: NestSim) -> bool:
 func _clear_old_larders(nest: NestSim) -> void:
 	if nest.larders.size() > 1:
 		var now := larder_of(nest)
-		nest.larders = nest.larders.filter(func(larder: NestSim.Store) -> bool: return larder == now or larder == nest.chosen_larder or larder.yours > 0 or larder.food >= nest.crumb_size)
+		for larder: NestSim.Store in nest.larders.duplicate():
+			if larder != now and larder != nest.chosen_larder and larder.yours <= 0 and larder.food < nest.crumb_size:
+				give_up_larder(larder, nest)
+
+
+# This one is no larder any more. What is left in it is less than a piece, but it still counts, so it goes to the one that is in use. Until v0.14 it was simply gone, and in the end the number at the top told of a piece that lay nowhere.
+func give_up_larder(larder: NestSim.Store, nest: NestSim) -> void:
+	nest.larders.erase(larder)
+	if larder.food > 0.0:
+		larder_of(nest).food += larder.food

@@ -1639,6 +1639,8 @@ func settle_on_foot() -> void:
 	nest.granary = Vector2(ends.x + 0.6 if nest.layout.chambers[0].side < 0 else ends.y - 0.6, at.y - 0.4)
 	nest.stores = [NestSim.Store.new(nest.granary)] as Array[NestSim.Store]
 	nest.larders.clear()
+	if colony.meat > 0.0:
+		_foods.larder_of(nest).food = colony.meat  # Somebody has brought some already.
 	nest.share_out(0.0)
 	nest.queen.home = at
 	nest.queen.place = at

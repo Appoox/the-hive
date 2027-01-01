@@ -334,6 +334,19 @@ func test_while_it_is_under_water_meat_lies_beside_the_brood():
 	assert_eq(world.foods().larder_of(nest), yours, "and there again when it is dry")
 
 
+func test_what_is_left_in_a_larder_that_is_given_up_is_not_lost():
+	var by_brood := _meat_by_brood(0)
+	by_brood.food = world.colony.food_per_crumb() * 0.6
+	world.colony.meat = by_brood.food
+	_lay_meat(3, TOP)
+	_tick(3.0)
+	assert_false(by_brood in nest.larders, "there is no whole piece in it any more")
+	var lying := 0.0
+	for larder in nest.larders:
+		lying += larder.food
+	assert_almost_eq(lying, world.colony.meat, 0.01)
+
+
 func test_with_three_pieces_beside_the_brood_it_goes_along_with_that_again():
 	var by_brood := _meat_by_brood(4)
 	_lay_meat(3, TOP)

@@ -488,7 +488,7 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			var floor_goes := world.nest.floor_ends(ant.position)
 			var its_place := world.nest.floor_below(Vector2(clampf(ant.position.x, floor_goes.x + STORE_FLOOR / 3.0, floor_goes.y - STORE_FLOOR / 3.0), ant.position.y - 0.4))
 			if world.nest.larders.size() >= MOST_STORES:
-				world.nest.larders.erase(_larder_to_give_up(world))
+				world.foods().give_up_larder(_larder_to_give_up(world), world.nest)
 			var new_larder := NestSim.Store.new(its_place)
 			world.nest.larders.append(new_larder)
 			world.foods().store_piece(ant, world, new_larder)
