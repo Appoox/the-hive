@@ -58,7 +58,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
 | `touch_all.sh` (`out=<dir>`) | every check by touch below, three side by side and `rest` by itself at the end, with one line for each. With `out=` they take their pictures too | "52 of 52 passed" |
 | `old_colony.sh <commit>` (`seed=7 minutes=24 second=1`) | lets an older version, from v0.8 on, play a colony and keep it, and the present one go on with it for a quarter of an hour, with a raid of the rivals if there are any. **Run it with the version that is on GitHub before a handover** | "it goes on" |
-| `touch.sh touch_nest` | crawling, digging, the stick, by touch | 34 checks |
+| `touch.sh touch_nest` | crawling, digging, the stick, by touch, and that the colony is not written down while one steers | 36 checks |
 | `touch.sh touch_tuning touch` and `… values` | the sliders, and that each value arrives | 34 and 23 |
 | `touch.sh camera fps=60` | the camera follows, and stops at the edges | 8 |
 | `touch.sh colony_view` | the Colony view, time, restart, both scenes, all sliders, and that no panel is too wide | 42 |

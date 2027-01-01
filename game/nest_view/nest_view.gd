@@ -65,6 +65,8 @@ const REST_FADES_IN := 1.2
 const WINGS_ASIDE := 24.0
 # The colony is written to its file after every so many seconds, and whenever the app is left.
 const KEEPS_EVERY := 60.0
+# That takes a moment, the longer the more nests there are, and one sees it in an ant that is being steered. So for so many seconds it waits for the thumb to let go.
+const WAITS_FOR_THUMB := 15.0
 
 # Placeholder colours (DESIGN.md §11.3: coloured shapes, no final art), for the
 # cross-section look. Exported so they can be changed in the Inspector on this
@@ -1091,7 +1093,7 @@ func _process(delta: float) -> void:
 		_buzz.go_on(delta)
 	_tip_on(delta)
 	_until_keep -= delta
-	if _until_keep <= 0.0:
+	if _until_keep <= 0.0 and (_until_keep <= -WAITS_FOR_THUMB or not is_instance_valid(_thumb_input) or not _thumb_input.is_down()):
 		_keep()
 	if is_instance_valid(_terrain_renderer) and is_instance_valid(_driver):
 		_show_weather(delta)

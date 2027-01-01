@@ -213,6 +213,11 @@ func _lift(pointer: int) -> void:
 	_tell_driver()
 
 
+# Whether there is a thumb on the screen that does something.
+func is_down() -> bool:
+	return _gesture != Gesture.NONE
+
+
 func _is_stroking() -> bool:
 	return _since_stroke < DIGS_ON_FOR
 

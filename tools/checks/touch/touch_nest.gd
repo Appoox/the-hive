@@ -183,5 +183,12 @@ func _run():
 	Input.emulate_mouse_from_touch = true
 	Input.emulate_touch_from_mouse = false
 
+	# Writing the colony down takes a moment. So it waits for the thumb to let go, but not for ever.
+	_touch(0, true, c); await _frames(1); _drag(0, c + Vector2(135, 0)); await _frames(2); _view._until_keep = 0.01; await _frames(10)
+	var waits: bool = _view._until_keep < 0.0
+	_touch(0, false, c); await _frames(3); _ok("the colony is kept as soon as the thumb lets go", waits and _view._until_keep > 50.0, _view._until_keep)
+	_touch(0, true, c); await _frames(1); _drag(0, c + Vector2(135, 0)); await _frames(2); _view._until_keep = -14.95; await _frames(10)
+	_ok("and after a while also while it steers", _view._until_keep > 50.0, _view._until_keep); _touch(0, false, c); await _frames(2)
+
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
