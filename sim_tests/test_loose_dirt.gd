@@ -427,6 +427,28 @@ func test_the_heaps_are_kept_and_an_older_colony_gets_some():
 	assert_eq(again.surface.height_at(again.surface.entrances[0].place), 0.0)
 
 
+func test_nothing_stays_in_the_air_above_the_ground():
+	var entrance := nest.entrances[0]
+	var lowest := nest.terrain.materials().slice(nest.terrain.width * (nest.terrain.height - 1))
+	var cells := nest.put_dirt(Vector2(entrance.x, -0.06), 12)
+	assert_eq(cells.size(), 12)
+	assert_true(cells.all(func(cell: Vector2i) -> bool: return cell.y >= 0))
+	assert_eq(nest.terrain.materials().slice(nest.terrain.width * (nest.terrain.height - 1)), lowest, "and the lowest row of the map is as it was")
+
+
+func test_a_high_heap_in_a_narrow_shaft_is_two_of_them():
+	# A shaft three cells wide, where the dirt stands four tiles high.
+	for i in range(80):
+		nest.terrain.hollow_out(Vector2(56.0, 4.0 + i * 0.1), 0.2)
+	var place := Vector2(56.0, 11.8)
+	var cells := nest.put_dirt(place, 110)
+	assert_eq(cells.size(), 110)
+	assert_gt(nest.spoil.size(), 1)
+	for pile in nest.spoil:
+		for cell in pile.cells:
+			assert_lt(nest.terrain.cell_centre(cell).distance_to(pile.place), NestSim.PILE_REACH)
+
+
 func test_a_piece_that_hangs_free_comes_down_as_loose_dirt():
 	var chamber := nest.layout.chambers[0].middle()
 	var middle := Vector2(chamber.x, nest.floor_below(chamber).y - 2.4)

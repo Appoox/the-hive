@@ -982,9 +982,35 @@ func forget_dirt(cells: Array[Vector2i]) -> void:
 func put_dirt(place: Vector2, count: int, clay_cells := 0) -> Array[Vector2i]:
 	var cells := terrain.put_spoil(place, count)
 	terrain.mark_clay(cells, clay_cells)
-	if not cells.is_empty():
-		spoil.append(Hauling.Pile.new(place, cells))
+	# In a narrow shaft it can stand so high that nobody up there would find it as a part of this heap. Then it is two.
+	var near := cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(place) < PILE_REACH)
+	var far := cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(place) >= PILE_REACH)
+	if not near.is_empty():
+		spoil.append(Hauling.Pile.new(place, near))
+	if not far.is_empty():
+		spoil.append(Hauling.Pile.new(terrain.cell_centre(far[far.size() / 2]), far))
 	return cells
+
+
+# Every cell of loose dirt belongs to one heap, and nobody can carry off what belongs to none. In a colony that had been kept and taken up again that was so with most of it until
+# v0.14: all heaps had got the cells of the last one. So here each cell gets back to a heap. Those that are lost make new ones, one for each tile of ground.
+func put_dirt_in_order() -> void:
+	var lying := terrain.spoil_cells()
+	var is_left := {}
+	for cell in lying:
+		is_left[cell] = true
+	for pile in spoil:
+		pile.cells = pile.cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(pile.place) < PILE_REACH and is_left.erase(cell))
+	spoil = spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.cells.is_empty())
+	var new_ones := {}
+	for cell in lying:
+		if not is_left.has(cell):
+			continue
+		var tile := cell / terrain.cells_per_tile
+		if not new_ones.has(tile):
+			new_ones[tile] = Hauling.Pile.new(Vector2(tile) + Vector2(0.5, 0.5), [] as Array[Vector2i])
+			spoil.append(new_ones[tile])
+		(new_ones[tile] as Hauling.Pile).cells.append(cell)
 
 
 # Small pieces of ground that hang free since somebody has dug around them come down, as loose dirt. Returns places on what is open there now, no two of them closer

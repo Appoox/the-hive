@@ -254,7 +254,8 @@ static func _whole_of(bytes: PackedByteArray) -> Object:
 	for noted: Array in kept["objects"]:
 		if not classes.has(noted[0]):
 			return null
-		objects.append(classes[noted[0]][0].callv("new", classes[noted[0]][1]))
+		# Each with a list of its own, if its _init takes one. Until v0.14 all heaps of loose dirt had one and the same after this, that of the last of them (NestSim.put_dirt_in_order).
+		objects.append(classes[noted[0]][0].callv("new", (classes[noted[0]][1] as Array).duplicate(true)))
 	for i in range(objects.size()):
 		var class_id: String = kept["objects"][i][0]
 		var variables: PackedStringArray = kept["names"][class_id]

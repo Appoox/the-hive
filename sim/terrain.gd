@@ -624,6 +624,16 @@ func hollow_out(centre: Vector2, radius: float) -> int:
 	return opened.size()
 
 
+# All cells with loose dirt in them, from the top down.
+func spoil_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var i := _materials.find(TileMaterial.SPOIL_PILE)
+	while i >= 0:
+		cells.append(Vector2i(i % width, floori(i / float(width))))
+		i = _materials.find(TileMaterial.SPOIL_PILE, i + 1)
+	return cells
+
+
 # Clears these cells of spoil: somebody has carried it away. The ground stays as it is, but
 # where the dirt was in the way there is a way again (OutlineGraph).
 func clear_spoil(cells: Array[Vector2i]) -> void:
@@ -648,7 +658,8 @@ func put_spoil(place: Vector2, count: int) -> Array[Vector2i]:
 	while next < waiting.size() and filled.size() < count:
 		var cell := waiting[next]
 		next += 1
-		if material_at(cell) == TileMaterial.OPEN:
+		# The first may be in the open air above the ground, where nothing stays. (Until v0.14 that made a hole in the lowest row instead.)
+		if in_bounds(cell) and material_at(cell) == TileMaterial.OPEN:
 			_materials[_index(cell)] = TileMaterial.SPOIL_PILE
 			filled.append(cell)
 		for step: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:

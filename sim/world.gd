@@ -513,6 +513,7 @@ func take_up_again() -> void:
 		field.spread_in(nest.terrain.open_tiles)
 	if not nest.notes_worms:
 		nest.recall_worms(chronicle)
+	nest.put_dirt_in_order()
 	if nest.queen.ant_id < 0:
 		# A colony from before the player could steer her.
 		nest.queen.ant_id = floori(_next_ant_id / float(FIRST_OF_GUESTS)) * FIRST_OF_GUESTS + Queen.IDS_FROM

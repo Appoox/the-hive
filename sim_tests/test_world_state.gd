@@ -110,6 +110,50 @@ func test_two_that_are_taken_up_from_the_same_bytes_go_on_alike():
 	assert_true(Fingerprint.of(worlds[0]) == Fingerprint.of(worlds[1]))
 
 
+# Loose dirt in three chambers.
+func _dirt_in_three_places() -> void:
+	for place: Vector2 in [Vector2(34.0, 5.0), world.nest.granary + Vector2(1.5, 0.0), world.nest.nursery]:
+		assert_gt(world.nest.put_dirt(world.nest.floor_below(place) - Vector2(0.0, 0.2), 30).size(), 20)
+
+
+# The cells of every heap in this nest.
+func _heaps(nest: NestSim) -> Array:
+	return nest.spoil.map(func(pile: Hauling.Pile) -> Array: return pile.cells.duplicate())
+
+
+func test_every_heap_of_dirt_has_its_own_again():
+	_dirt_in_three_places()
+	assert_eq(world.nest.spoil.size(), 3)
+	var again := _kept_and_given_back()
+	assert_eq(_heaps(again.nest), _heaps(world.nest))
+	var left: int = again.nest.spoil[1].cells.size()
+	again.nest.take_dirt(again.nest.spoil[0].place, 10, 2.0)
+	assert_eq(again.nest.spoil[1].cells.size(), left, "and nobody takes from two of them at once")
+
+
+func test_dirt_that_an_older_version_has_lost_gets_into_heaps_again():
+	_dirt_in_three_places()
+	var all := world.nest.terrain.spoil_cells()
+	# As it was after a colony had been kept and taken up again: all have the cells of the last one.
+	for pile in world.nest.spoil:
+		pile.cells = world.nest.spoil[-1].cells
+	var again := _kept_and_given_back()
+	var known := {}
+	for pile in again.nest.spoil:
+		assert_false(pile.cells.is_empty())
+		for cell in pile.cells:
+			assert_false(known.has(cell), "in one heap only")
+			assert_lt(again.nest.terrain.cell_centre(cell).distance_to(pile.place), NestSim.PILE_REACH)
+			known[cell] = true
+	assert_eq(known.size(), all.size())
+	again.colony.food = 500.0
+	for i in range(20 * 240):
+		again.tick(TickInput.away())
+		if again.nest.terrain.spoil_cells().is_empty():
+			break
+	assert_eq(again.nest.terrain.spoil_cells().size(), 0, "and all of it is carried out")
+
+
 func test_a_world_without_a_worm_or_an_ant_can_be_kept_too():
 	for ant in world.living_ants():
 		world._die(ant)
