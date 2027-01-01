@@ -51,7 +51,7 @@ func _let_in(ant: Ant, guests: World, host: World) -> void:
 	host.nest.visitors.append(ant)
 	if ant.is_steered:
 		ant.drag_in = ant.move_intent
-	if ant.id == guests.possessed_id:
+	if ant.id == guests.possessed_id and not guests.is_rival():
 		host.possessed_id = ant.id
 
 

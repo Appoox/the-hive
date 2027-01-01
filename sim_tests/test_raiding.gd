@@ -415,6 +415,38 @@ func test_in_your_nest_they_take_larvae_and_food():
 	assert_true(yours.nest.visitors.is_empty(), "and all of them go home again")
 
 
+func test_the_player_never_becomes_one_of_them():
+	var you := yours.possessed_id
+	_raid_with(5, 1)
+	# The very one that counted as steered with them until v0.14: their first worker.
+	var first: Ant = theirs.leading().row.filter(func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER)[0]
+	theirs.possessed_id = first.id
+	var was_in := false
+	for i in range(20 * 90):
+		kin.tick(TickInput.new())
+		was_in = was_in or first in yours.nest.visitors
+		if yours.find_ant(you) != null:
+			assert_eq(yours.possessed_id, you)
+		if yours.possessed_id < 0 or yours.possessed_id >= World.FIRST_OF_GUESTS:
+			fail_test("you are %d after %.1f s" % [yours.possessed_id, i / 20.0])
+			return
+		if was_in and not first in yours.nest.visitors:
+			break
+	assert_true(was_in, "she has been in there")
+	assert_lt(theirs.possessed_id, 0)
+
+
+func test_and_whoever_was_one_or_nobody_is_somebody_again():
+	_make(yours, 4, 0)
+	for who: int in [-1, 12345, theirs.nest.ants[0].id]:
+		yours.nest.visitors.clear()
+		if who >= World.FIRST_OF_GUESTS:
+			yours.nest.visitors.append(theirs.nest.ants.pop_front())
+		yours.possessed_id = who
+		kin.tick(TickInput.new())
+		assert_true(yours.nest.ants.any(func(one: Ant) -> bool: return one.id == yours.possessed_id), "it was %d and is %d" % [who, yours.possessed_id])
+
+
 func test_hungry_ones_go_for_the_food_first():
 	_make(yours, 2, 0)
 	_keep_in(yours)

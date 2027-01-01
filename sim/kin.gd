@@ -451,6 +451,20 @@ func _look_back_on_tick(input: TickInput) -> void:
 	_look_after_young_queens()
 	if not _go_where_there_is_life() and worlds.size() > 1:
 		_go_over(input)
+	_stay_somebody()
+
+
+# The player is somebody as long as anybody lives here. In a colony from before v0.14 that can be one of the rivals, who has come along on a raid, or nobody since she has left (Rivals.tick).
+func _stay_somebody() -> void:
+	var one := home()
+	var who := one.possessed_id
+	if one.founding != null or (who == one.nest.queen.ant_id and not one.colony.is_queen_dead):
+		return
+	var is_this_one := func(ant: Ant) -> bool: return ant.id == who
+	if who >= 0 and (one.abroad.any(is_this_one) or (one.find_ant(who) != null and not one.nest.visitors.any(is_this_one))):
+		return
+	one.possessed_id = -1
+	one.take_anybody()
 
 
 # Whoever the worm of another nest has swallowed or bitten to death outside (Raids).

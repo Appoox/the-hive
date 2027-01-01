@@ -217,6 +217,9 @@ static func _place_for_nest(host: World, distance: float, chance: Rng) -> Vector
 func tick(yours: Array[World], home: World, input: TickInput) -> void:
 	introduce(yours)
 	world.weather().follow(yours[0].weather())  # It is the same sky.
+	if not is_player_there(home):
+		# None of them is the player's. Until v0.14 their first worker was, and when she came along on a raid the player went on as her (Visits).
+		world.possessed_id = -1
 	var told := input if is_player_there(home) else TickInput.away()
 	told.send_season = input.send_season
 	world.tick(told)

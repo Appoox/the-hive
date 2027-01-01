@@ -1303,7 +1303,7 @@ func _add_colony_ant(caste: Ant.Caste, place: Vector2) -> Ant:
 	var ant := colony.new_ant(_take_ant_id(), caste, _rng)
 	ant.health = _raids.soldier_health
 	_enter_nest(ant, place)
-	if possessed_id < 0 and caste == Ant.Caste.WORKER:
+	if possessed_id < 0 and caste == Ant.Caste.WORKER and not is_rival():
 		possessed_id = ant.id
 	return ant
 
