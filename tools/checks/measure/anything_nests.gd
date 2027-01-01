@@ -93,6 +93,9 @@ func _keep() -> void:
 	# is alarm or a row, the two do not go on quite alike.
 	var settled := true; var ones := before.all_here() + ([before.rivals.world] if before.rivals != null else []); var others := again.all_here() + ([again.rivals.world] if again.rivals != null else [])
 	for i in range(ones.size()): settled = settled and ones[i].nest._ways_outdated == 0 and ones[i].nest._ways_changes == ones[i].nest.terrain.changes() and not ones[i].nest.is_alarmed and not ones[i].raids().is_about() and ones[i].leading().row.is_empty(); others[i].nest.ways_built = ones[i].nest.ways_built
+	for i in range(ones.size()):
+		# Which beds are free is only looked at again when the ground has changed.
+		others[i].nest.beds = ones[i].nest.beds.duplicate(); others[i].nest.beds_for = ones[i].nest.beds_for; others[i].nest.beds_at = ones[i].nest.beds_at.duplicate(true); others[i].nest.beds_at_for = ones[i].nest.beds_at_for.duplicate()
 	if settled and WorldState.keep(before) != WorldState.keep(again): wrong("the kept one differs at once")
 	if rng.randf() < 0.5:
 		for i in range(100):

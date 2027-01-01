@@ -293,21 +293,21 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,367 tests in `sim_tests/` try each rule by itself, without a screen, in about a quarter of an hour. The project's own check (`tools/check.sh`) runs all of them.
+1,458 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores, which takes about seven minutes with four.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
 | The garden, leaf-cutters, a queen alone, and soldiers who help | 83 | garden, harvest, leaf_cutters, alone, soldiers |
-| The ground, and how ants find their way | 174 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
-| Digging and building | 176 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
+| The ground, and how ants find their way | 177 | terrain, surface, map_shapes, outline_graph, distance_field, movement, nest_plan |
+| Digging and building | 186 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
-| Food | 127 | colony, foods, crumbs, eating, sharing, hoarding, waste |
-| Brood, queens and new nests | 122 | brood, brood_stages, queen, queen_moves, rearing, flight, founding, kin |
-| Your ant, and the game as a whole | 104 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
-| Weather and the year | 98 | daytime, weather, shower, swimming, seasons, winter, rest |
-| Worms, alarm and thieves | 122 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
+| Food | 134 | colony, foods, crumbs, eating, sharing, hoarding, waste |
+| Brood, queens and new nests | 183 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
+| Your ant, and the game as a whole | 107 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
+| Weather and the year | 101 | daytime, weather, shower, swimming, seasons, winter, rest |
+| Worms, alarm and thieves | 123 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
 | Scouts and trails | 77 | pheromone_field, foraging, surface_sim, obstacles, litter |
-| The rivals | 138 | rivals, brawl, border, visits, leading, raiding, patrol, plugging |
+| The rivals | 141 | rivals, brawl, border, visits, leading, raiding, patrol, plugging |
 
 Three of them matter most. **The same seed gives the same game,** byte for byte, also with worms and rain in it. **A colony that is kept and taken up again** goes on as if nothing had been. And **nothing in `sim/` knows about the screen,** which `tools/check.sh` looks for before it runs the tests.
 

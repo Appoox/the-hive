@@ -603,6 +603,27 @@ func test_when_the_first_nest_dies_the_player_goes_on_in_another():
 	assert_gt(first.daytime.hour, hour, "the land goes on living")
 
 
+func test_if_only_a_young_queen_is_left_here_you_go_on_in_another_nest_or_as_the_queen():
+	_with_two()
+	_nobody_moves()
+	for ant: Ant in first.living_ants():
+		if ant.id != first.possessed_id:
+			first._die(ant)
+	first._add_colony_ant(Ant.Caste.WINGED, first.nest.granary)
+	first._die(_yours())
+	_tick(0.2, TickInput.new())
+	assert_same(kin.home(), second)
+	assert_not_null(_yours())
+	# And if there is no other ant at all.
+	kin.lives_with = null
+	for ant: Ant in second.living_ants():
+		second._die(ant)
+	first.possessed_id = -1
+	_tick(0.2, TickInput.new())
+	assert_eq(first.possessed_id, first.nest.queen.ant_id)
+	assert_true(first.nest.queen.is_led())
+
+
 func test_it_is_over_when_nobody_lives_anywhere():
 	_with_two()
 	for world: World in [first, second]:

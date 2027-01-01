@@ -455,6 +455,8 @@ func _look_back_on_tick(input: TickInput) -> void:
 
 
 # The player is somebody as long as anybody lives here. In a colony from before v0.14 that can be one of the rivals, who has come along on a raid, or nobody since she has left (Rivals.tick).
+#
+# If there is no ant to go on as in this nest, such as when only a young queen is left who waits on the hill, it is one in another nest, and if there is none at all it is the queen.
 func _stay_somebody() -> void:
 	var one := home()
 	var who := one.possessed_id
@@ -465,6 +467,10 @@ func _stay_somebody() -> void:
 		return
 	one.possessed_id = -1
 	one.take_anybody()
+	if one.possessed_id < 0 and here == 0:
+		_take_somebody()
+	if home().possessed_id < 0 and not one.colony.is_queen_dead and not one.colony.is_dead:
+		one.possessed_id = one.nest.queen.ant_id
 
 
 # Whoever the worm of another nest has swallowed or bitten to death outside (Raids).
