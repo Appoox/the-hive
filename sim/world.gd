@@ -526,6 +526,14 @@ func take_up_again() -> void:
 					nest.ants.erase(ant)
 					nest.queen.begin_with(ant)
 	nest.build_ways(_movement)
+	# The net of the walls begins anew, and holds only what some way leads to. Whoever is shut in elsewhere, such as a queen in her first chamber, has to know where
+	# loose dirt is, too. Until v0.14 she went through that as if there were none.
+	var all: Array[Ant] = nest.ants.duplicate()
+	if nest.queen.walker != null and not nest.queen.walker in all:
+		all.append(nest.queen.walker)
+	for ant in all:
+		if ant.is_on_surface() and ant.segment_index < Surface.segments_in(nest.terrain, ant.square).size():
+			OutlineGraph.of(nest.terrain, _movement.step_across_reach).include(nest.terrain, ant.square, ant.segment_index)
 
 
 # Whether the "sim" section holds what this class reads from it. Reports what is

@@ -495,6 +495,22 @@ func test_it_is_kept_in_the_middle_of_it():
 	assert_eq(again.world().colony.larvae[0].growth, land.colony.larvae[0].growth)
 
 
+func test_loose_dirt_slows_her_down_after_it_has_been_kept_even_where_no_way_leads_to():
+	_shut_in(0)
+	# She has dug herself into a part of the nest from which there is no way to her first chamber. In that there is some dirt as well: otherwise the way to it would lead here.
+	land.nest.put_dirt(Vector2(land.nest.entrances[0].x - 1.5, 5.0), 40)
+	var there: Vector2 = Vector2(land.nest.entrances[0].x + 9.0, 5.0)
+	land.nest.terrain.hollow_out(there, 1.0)
+	land.nest.put_dirt(there + Vector2(0.0, 0.5), 60)
+	_place(there + Vector2(0.0, 0.9))
+	_tick(0.5)
+	var again := WorldState.give_back_kin(WorldState.keep(kin)).world()
+	var her := again.nest.queen.walker
+	again.movement().step(her, again.nest.terrain, 0.05)
+	assert_true(her.is_in_dirt)
+	assert_eq(again.nest.way_to_brood.distance_from(her.square, her.segment_index), INF)  # Last, because whoever asks for a way from a place puts that into the net.
+
+
 func test_the_first_brood_is_kept_too():
 	_colony()
 	_tick(3.0)
