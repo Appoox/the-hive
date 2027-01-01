@@ -24,21 +24,22 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | What | How much | Last result |
 |---|---|---|
 | **The rules** of the colony | 1,459 unit tests in 84 files, which look at 102,984 things | All pass |
-| **Every screen,** by touch | 52 checks, which look at 873 things | All pass |
+| **Every screen,** by touch | 52 checks, which look at 903 things | All pass |
 | **Whole colonies,** played without a screen | About 1,490 different games since v0.5, 940 hours of colony life | In the last 32 games no colony died within 40 minutes. With a player there were 23 and 27 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 36. Each further nest brings more |
 | **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 1.8 ms on average and 20 ms at worst. 0.13.1 took 2.3 ms on the same computer. Five nests and the rivals take 4 to 6.4 ms together |
-| **Colonies that older versions have kept** | 12, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, 0.11.3 to 0.11.5, and 0.11.7 | All go on without an error |
+| **Colonies that older versions have kept** | 13, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, 0.11.3 to 0.11.5, 0.11.7 and 0.13.1 | All go on without an error |
 | **The app** as the phone gets it | Packed and started. The Android app is built, 49 MB | Starts without an error |
-| **Warnings** of the engine | All 269 scripts | None |
+| **Warnings** of the engine | All 272 scripts | None |
 
 ## What nobody has tested yet
 
-- **Speed on a real phone.** The Colony panel shows "ms a tick" and "fps". What counts is what they say on the OnePlus 12 with about 50 ants, and since 0.11.4 with a second colony on the same land. For a while you could not get at the panel there. Now you can, but nobody has said yet what it shows.
+- **Speed of this version on a real phone.** The Colony panel shows "ms a tick" and "fps". In your pictures of 0.13.1 it says 3 to 17 ms for a step, with one nest of yours and that of the rivals. What it says in 0.14.1, with several nests, and with the app that `tools/apk.sh` builds, is not known yet.
 - **Hours on end on a phone:** whether it gets warm, and how long the battery lasts.
 - **The buzz** while a plant is cut, and when an ant drums because there is danger. The tests only see that the app asks the phone for it.
 - **Phones with another shape of screen.** All checks run at the shape of the OnePlus 12.
 - **Colonies older than 100 minutes.** The longest games since v0.5 were that long.
-- **A player who uses everything.** The scripted player scouts, digs, eats, cuts leaves and raises the alarm. It does not found stores or gardens, pull out mould, raise queens, look after aphids, steal larvae or sleep through the winter.
+- **A player who uses everything.** The scripted player scouts, digs, eats, cuts leaves and raises the alarm. It does not found stores or gardens, pull out mould, raise queens, look after aphids, steal larvae or sleep through the winter. The one whose thumb moves by chance does anything, but none of it on purpose.
+- **Whether one wants a second nest,** and whether one leads the queen about once she has workers. The tests only say that both work.
 - **Whether the garden is fun,** and whether leaf-cutters feel like other ants. The tests only say that a colony can live on it.
 
 ## What the tests have found
@@ -445,8 +446,9 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.4, with a second nest and rivals | 24 and 18 | 27 and 20, in 0.11.5. The rivals had 19, and 15 after a raid |
 | 0.11.5, with rivals | 15 | 17, in 0.11.6. The rivals had 15, and 13 after a raid |
 | 0.11.7, with a second nest and rivals | 18 and 19 | 18 and 21, in 0.13.1. The rivals had 24, and 21 after a raid |
+| 0.13.1, with a second nest and rivals | 20 and 14 | 25 and 23, in 0.14.1. The rivals had 18, and 20 a quarter of an hour later |
 
-With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, with 0.11.5 those from 0.10.13 and 0.11.3, with 0.11.6 the one from 0.10.13, and with 0.13.1 the one from 0.11.5. They go on as well. A colony from before 0.13.1 gets a small garden, if there is room for one. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
+With 0.11.4 those from 0.10.13 and 0.11.1 were tried once more, with 0.11.5 those from 0.10.13 and 0.11.3, with 0.11.6 the one from 0.10.13, with 0.13.1 the one from 0.11.5, and with 0.14.1 those from 0.10.8, 0.10.13 and 0.11.7, each with a second nest. They go on as well. In 0.14.1 such a second nest stays beyond the edge of the land. A colony from before 0.13.1 gets a small garden, if there is room for one. No rivals come to a colony that was begun without them. To one that 0.11.4 has begun with them they come with their raids too.
 
 A colony from before 0.11.7 has not noted where worms have dug. It knows the holes of worms all the same, by when they were dug. That was tried with nine colonies that 0.11.5 had kept right after a raid: in each the tunnel of the worm could be closed, and was still closed two minutes later.
 
