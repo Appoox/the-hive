@@ -85,6 +85,8 @@ func go_on(world: World, dt: float) -> void:
 			if ant.state != Ant.State.COMMUTING:
 				if ant.bound_for != null:
 					ant.bound_for = null  # It has something more urgent to do.
+					if ant.larva != null and ant.carried != Ant.Carried.LARVA and ant.state != Ant.State.CARRYING_BROOD:
+						world.brood().let_go(ant)
 				continue
 			if ant.is_steered or ant.bound_for == null:
 				_give_up(ant, world)
@@ -103,6 +105,8 @@ func go_on(world: World, dt: float) -> void:
 func _give_up(ant: Ant, world: World) -> void:
 	ant.bound_for = null
 	ant.fetches = Cargo.NOTHING
+	if ant.larva != null and ant.carried != Ant.Carried.LARVA:
+		world.brood().let_go(ant)
 	if ant.state == Ant.State.COMMUTING:
 		world.foraging().take_over(ant)
 		if ant.scene_id == world.surface.id:

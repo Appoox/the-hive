@@ -747,7 +747,7 @@ func is_going_in(ant: Ant) -> bool:
 			ant.pushes_for = 0.0
 			ant.entrance_id = entrance.id
 			return true
-	if ant.pushes_for > 0.0 and not others_entrances.any(func(entrance: Entrance) -> bool: return entrance.place.distance_to(ant.position) <= entrance.radius):
+	if ant.pushes_for > 0.0 and not (others_entrances + friends_entrances).any(func(entrance: Entrance) -> bool: return entrance.place.distance_to(ant.position) <= entrance.radius):
 		ant.pushes_for = 0.0
 	return false
 
@@ -775,8 +775,7 @@ func waste_of_colony() -> Array[Waste.Piece]:
 # The hole of another nest of its own colony that an ant is on its way down, or null. It is up to Kin what comes of that.
 func going_in_at_friends(ant: Ant) -> Entrance:
 	for entrance in friends_entrances:
-		var to_middle := entrance.place - ant.position
-		if not entrance.is_fallen_in and to_middle.length() <= entrance.radius and Vector2.from_angle(ant.bearing).dot(to_middle) > 0.0:
+		if entrance.place.distance_to(ant.position) <= entrance.radius and is_going_in_there(ant, [entrance] as Array[Entrance]):
 			return entrance
 	return null
 

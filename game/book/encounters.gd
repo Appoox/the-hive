@@ -91,7 +91,8 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 		"sweet":
 			return is_outside and surface.drops.any(func(drop: SurfaceSim.FoodSource) -> bool: return drop.crumbs > 0 and drop.position.distance_to(at) < SEES)
 		"worm":
-			return world.raids().is_about() and (nest.is_alarmed or world.raids().is_seen_from(at, ant.scene_id) or (is_outside and world.raids().is_smelled_from(at, surface)))
+			var raids := world.raids_for(ant.scene_id)
+			return raids.is_about() and (nest.is_alarmed or raids.is_seen_from(at, ant.scene_id) or (is_outside and raids.is_smelled_from(at, surface)))
 		"closing":
 			return deed == Handling.Deed.CLOSE_TUNNEL
 		"walls":

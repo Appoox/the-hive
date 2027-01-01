@@ -323,6 +323,8 @@ func introduce() -> void:
 		one.surface.friends.clear()
 		one.surface.friends_entrances.clear()
 		one.commuting = commuting
+		if one != home():
+			one.possessed_id = -1  # Nobody there is the player's, not even the next one that is born.
 		one.yours_elsewhere = yours if one != home() else null
 		one.you_live_in = home() if one != home() else null
 		one.worm_is_with = null
@@ -525,6 +527,10 @@ func _begin_nest(ant: Ant, from: World) -> void:
 # Workers move into a hole that has been dug on foot as soon as enough of the brood lies there. And if nobody goes on with it, it falls in.
 func _wait_for_brood(one: World) -> void:
 	var there := one.colony.larvae.filter(func(larva: Colony.Larva) -> bool: return larva.is_at_home()).size()
+	if one == home() and one.living_ants().is_empty():
+		# The player's ant has died there, all alone.
+		lives_with = null
+		_take_somebody()
 	if there >= MOVES_IN_FROM:
 		one.settle_on_foot()
 		return

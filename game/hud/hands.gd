@@ -237,8 +237,9 @@ func _is_useful(lesson: Lesson) -> bool:
 	var ant := driver.possessed_ant()
 	if ant == null:
 		return false
-	var worm := world.raids().worm
-	var is_worm_about := world.raids().is_about() and not worm.is_in_ground() and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING
+	var raids := world.raids_for(ant.scene_id)
+	var worm := raids.worm
+	var is_worm_about := raids.is_about() and not worm.is_in_ground() and worm.state != Worm.State.LEAVING and worm.state != Worm.State.SINKING
 	var deed := world.deed()
 	match lesson:
 		Lesson.TUG:
@@ -263,8 +264,8 @@ func _is_useful(lesson: Lesson) -> bool:
 			return deed == Handling.Deed.TAKE_HOLD or (ant.insect_id >= 0 and driver.input.move == Vector2.ZERO)
 		Lesson.ALARM:
 			# As soon as the player could know of it: by its smell, or because it is close.
-			return is_worm_about and (world.raids().is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
-				or (ant.scene_id == SceneSim.SceneId.SURFACE and world.raids().is_smelled_from(ant.position, world.surface)))
+			return is_worm_about and (raids.is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
+				or (ant.scene_id == SceneSim.SceneId.SURFACE and raids.is_smelled_from(ant.position, world.surface)))
 		Lesson.CLOSE:
 			return deed == Handling.Deed.CLOSE_TUNNEL and is_worm_about and is_done(Lesson.ALARM)
 		Lesson.FLY:

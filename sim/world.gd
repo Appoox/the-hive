@@ -994,8 +994,9 @@ func raids_for(scene_id: SceneSim.SceneId) -> Raids:
 
 # The player's ant, wherever it lives, or null: it may be in another nest of this colony now.
 func yours() -> Ant:
-	var ant := find_ant(possessed_id) if possessed_id >= 0 else null
-	return ant if ant != null else yours_elsewhere
+	if you_live_in != null:
+		return yours_elsewhere
+	return find_ant(possessed_id) if possessed_id >= 0 else null
 
 
 func raids() -> Raids:
@@ -1590,6 +1591,8 @@ func let_leave(ant: Ant) -> Colony.Larva:
 	var larva := ant.larva if ant.carried == Ant.Carried.LARVA else null
 	if larva != null:
 		colony.larvae.erase(larva)
+	elif ant.larva != null:
+		_brood.let_go(ant)  # It was only going to fetch that one.
 	surface.ants.erase(ant)
 	if ant.id == possessed_id:
 		possessed_id = -1

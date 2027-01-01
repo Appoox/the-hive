@@ -367,6 +367,17 @@ func test_a_hole_that_nobody_wants_falls_in():
 	assert_false(second.nest.entrances[0] in first.surface.land.holes)
 
 
+func test_if_your_ant_dies_there_alone_you_go_on_at_home():
+	_on_foot()
+	var ant := _yours()
+	second._die(ant)
+	_tick(0.2, TickInput.new())
+	assert_same(kin.home(), first)
+	assert_not_null(_yours())
+	_tick(Kin.FALLS_IN_AFTER + 1.0, TickInput.new())
+	assert_eq(kin.nests.size(), 0)
+
+
 func test_whoever_is_left_there_goes_home():
 	_on_foot()
 	var ant := _yours()
@@ -542,6 +553,39 @@ func test_news_reach_you_in_the_other_nest():
 	assert_gt(took, 3.0)
 	var way := first.messenger().points_to(first)
 	assert_almost_eq(way.x, second.nest.entrances[0].x, 0.01, "out of this nest first")
+	assert_same(kin.who_told(), first)
+
+
+func test_and_the_other_way_round_even_when_somebody_has_been_born_there():
+	_with_two()
+	_nobody_moves()
+	second._add_colony_ant(Ant.Caste.WORKER, second.nest.granary)
+	_outside(first.surface.entrances[0].place + Vector2(3.0, 0.0))
+	kin.tick(TickInput.new())
+	assert_eq(second.possessed_id, -1, "nobody there is yours")
+	assert_same(second.yours(), _yours())
+	var ant := second.nest.ants[0]
+	var took := 0.0
+	while took < 60.0 and second.messenger().told != Messenger.News.ALARM:
+		second.alarm().raise(ant, second)
+		_tick(0.25, TickInput.new())
+		took += 0.25
+	assert_eq(second.messenger().told, Messenger.News.ALARM, "after %.0f s" % took)
+	assert_eq(second.messenger().points_to(second), second.surface.nearest_entrance(_yours().position).place, "to its hole")
+
+
+func test_what_happens_to_somebody_elses_ant_is_no_news():
+	_with_two()
+	_nobody_moves()
+	kin.tick(TickInput.new())
+	var ant := second.nest.ants[0]
+	second.go_out(ant)
+	first.drain_events()
+	second.kill(ant)
+	kin.tick(TickInput.new())
+	var told := first.drain_events().map(func(event: SimEvent) -> int: return event.type)
+	assert_true(SimEvent.Type.ANT_DIED in told, "one sees it on the shared ground")
+	assert_false(SimEvent.Type.POSSESSED_ANT_DIED in told)
 
 
 # --- The end, and keeping them ---------------------------------------------------------------------------
@@ -557,6 +601,29 @@ func test_when_the_first_nest_dies_the_player_goes_on_in_another():
 	var hour := first.daytime.hour
 	_tick(5.0)
 	assert_gt(first.daytime.hour, hour, "the land goes on living")
+
+
+func test_it_is_over_when_nobody_lives_anywhere():
+	_with_two()
+	for world: World in [first, second]:
+		for ant: Ant in world.living_ants():
+			world._die(ant)
+	_tick(0.3, TickInput.new())
+	assert_true(kin.is_over())
+
+
+func test_a_covered_hole_takes_a_moment_there_too():
+	_with_two()
+	_nobody_moves()
+	var hole := second.surface.entrances[0]
+	hole.lid = 1.0
+	first.surface.pushes_through = 0.5
+	var ant := _outside(hole.place + Vector2(-hole.radius - 0.3, 0.0))
+	_until(func() -> bool: return ant.pushes_for > 0.0, 2.0, TickInput.new(Vector2.RIGHT))
+	assert_gt(ant.pushes_for, 0.0)
+	assert_eq(ant.scene_id, SceneSim.SceneId.SURFACE)
+	assert_lt(_until(func() -> bool: return ant.scene_id == SceneSim.SceneId.NEST, 3.0, TickInput.new(Vector2.RIGHT)), INF)
+	assert_same(kin.home(), second)
 
 
 func test_one_that_dies_out_is_gone():
