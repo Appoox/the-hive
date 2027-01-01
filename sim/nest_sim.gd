@@ -1044,24 +1044,24 @@ func _note_heap(place: Vector2, cells: Array[Vector2i]) -> void:
 		if near.size() == cells.size():
 			return
 		cells = cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(around) >= PILE_REACH)
-		place = terrain.cell_centre(cells[cells.size() / 2])
+		place = terrain.cell_centre(cells[floori(cells.size() / 2.0)])
 
 
 # Every cell of loose dirt belongs to one heap, and nobody can carry off what belongs to none. In a colony that had been kept and taken up again that was so with most of it until
 # v0.14: all heaps had got the cells of the last one. So here each cell gets back to a heap. Those that are lost make new ones, one for each tile of ground.
 func put_dirt_in_order() -> void:
-	var lying := terrain.spoil_cells()
+	var all := terrain.spoil_cells()
 	var is_left := {}
-	for cell in lying:
+	for cell in all:
 		is_left[cell] = true
 	for pile in spoil:
 		pile.cells = pile.cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(pile.place) < PILE_REACH and is_left.erase(cell))
 	spoil = spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.cells.is_empty())
 	var new_ones := {}
-	for cell in lying:
+	for cell in all:
 		if not is_left.has(cell):
 			continue
-		var tile := cell / terrain.cells_per_tile
+		var tile := Vector2i((Vector2(cell) / terrain.cells_per_tile).floor())
 		if not new_ones.has(tile):
 			new_ones[tile] = Hauling.Pile.new(Vector2(tile) + Vector2(0.5, 0.5), [] as Array[Vector2i])
 			spoil.append(new_ones[tile])
