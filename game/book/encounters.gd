@@ -80,6 +80,8 @@ static func has_met(id: String, driver: WorldDriver, played: float) -> bool:
 			return deed == Handling.Deed.RAISE_QUEEN
 		"flight":
 			return world.swarming().offered(world) != null
+		"room":
+			return ant.caste == Ant.Caste.WINGED and ant.altitude > 0.0 and ant.mated >= 1.0
 		"second":
 			return is_outside and not ant.is_abroad and (driver.kin.worlds.size() > 1 or not surface.friends_entrances.is_empty())
 		"on_foot":

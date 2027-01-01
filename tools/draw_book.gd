@@ -317,6 +317,34 @@ func _queen() -> void:
 	await _photograph("queen", nest.id, queen.place + Vector2(-0.6, -0.9), 7.4)
 
 
+# The player goes on as the queen, here in a chamber where she has laid some eggs.
+func _as_queen() -> void:
+	world.colony.larvae.clear()
+	nest.plots.clear()
+	var some := _others(2)
+	var there := _top_chamber()
+	_away(some)
+	await _be_queen(Vector2(there.x + 4.2, there.z - 0.2), 1.0)
+	nest.ants.erase(yours)
+	for i in range(5):
+		_larva([3.0, 7.0, 11.0, 16.0, 22.0][i], Vector2(there.x + 1.5 + i * 0.36, there.z - 0.2))
+	_put(some[0], Vector2(there.x + 6.4, there.z - 0.2), -1, Ant.Carried.MEAT)
+	await _frames(20)
+	view._driver.speed = 0
+	await _photograph("as_queen", nest.id, Vector2(there.x + 3.9, there.z - 1.0), 7.4)
+
+
+# From now on the player is the queen, who stands here on the floor, as large as this share of one that has filled out.
+func _be_queen(at: Vector2, filled_out: float) -> void:
+	nest.queen.filled_out = filled_out
+	view._driver.input = TickInput.new()
+	world.go_on_as(nest.queen.as_ant())
+	await _until(func() -> bool: return nest.queen.walker != null and nest.queen.is_led(), 60)
+	var she := nest.queen.walker
+	_put(she, at, 1)
+	await _frames(6)
+
+
 # A garden of so many tufts here, each of them full to this share, and nothing else that grows in the nest.
 func _plot(at: Vector2, tufts: int, full := 0.9) -> Garden.Plot:
 	nest.plots.clear()
@@ -1252,18 +1280,56 @@ func _messenger() -> void:
 	await _photograph("messenger", surface.id, there + Vector2(-0.6, -0.3), 7.4)
 
 
+# Another nest on the same land, whose golden arrow the player's ant follows with something to eat, and somebody else with a larva.
 func _second() -> void:
 	var kin: Kin = view._driver.kin
-	world.flown = 1
-	kin.founds_in = 0.05
-	await _frames(30)
-	var x := surface.size.x - 3.4 if kin.side_from(0) > 0 else 3.4
-	var there := Vector2(x, home.y + 4.0)
-	_clear(there, 5.0)
-	_away()
-	_put_out(yours, there, 0.0 if kin.side_from(0) > 0 else PI, Ant.Carried.FOOD)
-	await _frames(20)
-	await _photograph("second", surface.id, there + Vector2(0.4 * kin.side_from(0), 0.0), 9.0, [Vector3(there.x + 0.63 * kin.side_from(0), there.y, 0.36)])
+	kin.commuting.is_on = false
+	kin._found()
+	await _frames(10)
+	var there: Vector2 = kin.nests[0].surface.entrances[0].place
+	var way := home.direction_to(there)
+	var at := home + way * 12.0
+	_clear(at, 5.0)
+	var some := _others(1)
+	_away(some)
+	_put_out(yours, at, way.angle(), Ant.Carried.FOOD)
+	var larva := _larva(200.0, nest.nursery)
+	_put_out(some[0], at - way.rotated(0.35) * 2.6, way.angle())
+	world.brood().take(some[0], larva)
+	larva.scene_id = surface.id
+	some[0].state = Ant.State.CARRYING_BROOD
+	await _frames(14)
+	view._driver.speed = 0
+	await _photograph("second", surface.id, at - way * 0.6, 7.4, [Vector3(at.x + way.x * 0.98, at.y + way.y * 0.98, 0.34)])
+
+
+# A hole that a worker has dug far from home, with three larvae at the bottom, and others who are coming in.
+func _on_foot() -> void:
+	var kin: Kin = view._driver.kin
+	kin.commuting.is_on = false
+	var place := Founding.nearest_room(home, surface)
+	_clear(place, 4.0)
+	var some := _others(2)
+	_put_out(yours, place, 0.0)
+	kin.introduce()
+	kin._begin_nest(yours, world)
+	await _frames(40)
+	var first := world
+	world = kin.nests[0]
+	nest = world.nest
+	var hole := nest.entrances[0]
+	for one in some:
+		first.go_out(one)
+		kin._move(one, first, world, hole)
+	var deep := nest.floor_below(Vector2(hole.x, 1.0))
+	for i in range(3):
+		_larva([190.0, 120.0, 230.0][i], Vector2(hole.x - 0.32 + i * 0.32, 1.0)).place.y -= 0.12 * (i % 2)
+	world.movement().place(yours, nest.terrain, Vector2(hole.x - 0.5, deep.y - 1.0))
+	world.movement().place(some[0], nest.terrain, Vector2(hole.x + 0.5, 0.7))
+	some[0].facing_sign = -some[0].facing_sign if some[0].along().y < 0.0 else some[0].facing_sign
+	await _frames(4)
+	view._driver.speed = 0
+	await _photograph("on_foot", nest.id, Vector2(hole.x, 1.0), 7.6)
 
 
 func _faint() -> void:
@@ -1431,6 +1497,26 @@ func _flight() -> void:
 	await _photograph("flight", surface.id, (queen.position + world.swarming().bird.position) / 2.0 + Vector2(0.0, -1.2), 3.6, [], true)
 
 
+# A young queen in the air over her own land, with the golden arrow.
+func _room() -> void:
+	world.daytime.days = 1
+	view._driver.send_queen()
+	await _until(func() -> bool: return world.swarming().offered(world) != null, 600)
+	view._driver.fly()
+	await _frames(10)
+	var queen := world.find_ant(world.possessed_id)
+	queen.mated = 1.0
+	world.swarming().take_off(queen, world)
+	world.swarming().bird_in = 1e9
+	queen.position = home + Vector2(4.0, 1.5)
+	var to := Founding.nearest_room(queen.position, surface) - queen.position
+	queen.bearing = to.angle()
+	view._driver.input = TickInput.new(to.normalized() * 0.6)
+	await _frames(44)
+	view._driver.speed = 0
+	await _photograph("room", surface.id, queen.position + Vector2(-1.6, -0.4), 3.8, [], true)
+
+
 # A queen alone comes in over land where nobody lives.
 func _arrival() -> void:
 	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
@@ -1468,17 +1554,13 @@ func _arrival() -> void:
 
 func _bit() -> void:
 	var there := _top_chamber()
-	_away()
+	var some := _others(1)  # Without anybody the colony would be at its end.
+	_away(some)
+	_put(some[0], nest.granary)
 	world.colony.larvae.clear()
-	nest.queen.place = nest.queen.place + Vector2(60.0, 0.0)
 	nest.plots.clear()
 	var middle := (there.x + there.y) / 2.0
-	var queen := world._add_colony_ant(Ant.Caste.WINGED, Vector2(middle - 1.4, there.z - 0.2))
-	queen.is_wingless = true
-	queen.age = 0.0
-	_put(queen, Vector2(middle - 1.4, there.z - 0.2), 1)
-	world.possessed_id = queen.id
-	_put(yours, nest.granary)
+	await _be_queen(Vector2(middle - 1.4, there.z - 0.2), 0.0)
 	nest.ants.erase(yours)
 	world.garden().begin_with(nest.floor_below(Vector2(middle + 0.7, there.z - 0.2)), 2, nest)
 	nest.plots[0].tufts[0].fungus = 1.5
@@ -1489,15 +1571,12 @@ func _bit() -> void:
 
 func _founding() -> void:
 	var there := _top_chamber()
-	_away()
+	var some := _others(1)  # Without anybody the colony would be at its end.
+	_away(some)
+	_put(some[0], nest.granary)
 	world.colony.larvae.clear()
-	nest.queen.place = nest.queen.place + Vector2(60.0, 0.0)
-	var queen := world._add_colony_ant(Ant.Caste.WINGED, Vector2(there.x + 3.4, there.z - 0.2))
-	queen.is_wingless = true
-	queen.age = 0.0
-	_put(queen, Vector2(there.x + 3.4, there.z - 0.2), 1)
-	world.possessed_id = queen.id
-	_put(yours, nest.granary)
+	nest.plots.clear()
+	await _be_queen(Vector2(there.x + 3.4, there.z - 0.2), 0.0)
 	nest.ants.erase(yours)
 	for i in range(6):
 		_larva([8.0, 14.0, 60.0, 120.0, 90.0, 20.0][i], Vector2(there.x + 4.6 + i * 0.5, there.z - 0.2))
