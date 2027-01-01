@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.1 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.2 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -492,6 +492,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.7 | 30 | 1,272 | 51 | Tunnels of worms that stay closed |
 | 0.13.1 | 31 | 1,367 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
 | 0.14.1 | 1 January | 1,460 | 54 | Several nests of one colony, a queen who founds one and stays the queen, water that runs, and steps that take a quarter to a third less time |
+| 0.14.2 | 1 January | 1,460 | 54 | The version in the name of the app's file. The game itself is 0.14.1, so its tests were not run again. Godot's export and `tools/apk.sh` were tried |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 
