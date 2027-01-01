@@ -890,7 +890,7 @@ Since 25 December 2026 (`sim/swarming.gd`, `sim/kin.gd`), and since v0.11 you fl
 
 If she dies on the way you are back at home, and you can raise another one. In nature [up to 99 of 100 young queens of harvester ants die](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2803755/). The first nest lives on without you all the while.
 
-**The numbers.** @@FOUNDING_NUMBERS@@ In the first numbers of 0.11 she came late: a colony has 30 ants in autumn at the earliest, and she flies in the warm half of the year, so she waited on the hill from minute 40 on, in half of the colonies. Since you raise her yourself you choose when. The larder lies beside the larvae, so five pieces take about a quarter of a minute, and a large nest begins with sixteen. One that comes out of her pupa in autumn or winter waits in the nest until spring. (The harvester ant of Spain, *Messor barbarus*, flies [only after rain too](https://pmc.ncbi.nlm.nih.gov/articles/PMC13234191), and is said to do so in September and October.)
+**The numbers.** A scripted player who does it well has the first worker a little more than two minutes after she has shut herself in, and eight or nine in the end. Half an hour after that first worker a colony that has begun with a queen alone, without rivals, has 22 ants in the default game, 20 with harvesters and 16 with leaf-cutters, in five nests each. None of them died out, but worms killed three of the 15 queens, all of them leaf-cutters. That is about half as many ants as in v0.13, when her nest was swapped for a ready one (38 to 40, 28, and 25 to 30), and was to be expected: "isnt A closer to nature?" In the first numbers of 0.11 she came late: a colony has 30 ants in autumn at the earliest, and she flies in the warm half of the year, so she waited on the hill from minute 40 on, in half of the colonies. Since you raise her yourself you choose when. The larder lies beside the larvae, so five pieces take about a quarter of a minute, and a large nest begins with sixteen. One that comes out of her pupa in autumn or winter waits in the nest until spring. (The harvester ant of Spain, *Messor barbarus*, flies [only after rain too](https://pmc.ncbi.nlm.nih.gov/articles/PMC13234191), and is said to do so in September and October.)
 
 In the tuning file these are the sections `flight`, `founding` and `queen`. Without the first two she flies off by herself on any quiet day. The Colony panel has a button that sends a young queen at once.
 
@@ -991,7 +991,7 @@ Since v0.14 (`sim/kin.gd`, `sim/commuting.gd`). "New queen doesn't need to go to
 
 **A family from before v0.14** whose second nest lies beyond the edge goes on as it was: one still walks over there, and new nests are founded on the first one's land.
 
-@@NESTS_NUMBERS@@
+**The numbers.** Six colonies with rivals, which nobody steered, had 24 ants after 40 minutes with a single nest. With another one that a young queen had founded after 15 minutes they had 33, and with one begun on foot then 26, which can be chance: a queen brings eggs of her own, and the other way the same brood is only shared out. Begun too early, after five minutes, a nest on foot holds a colony back for long: 17 ants after half an hour, where it had been 34. Five nests with rivals had 44 to 58 ants after half an hour, and 106 with leaf-cutters. A step then takes 4 to 6.4 ms on average, on the computer that it was measured on (`TESTS.md`).
 
 ---
 
