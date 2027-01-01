@@ -119,6 +119,17 @@ func test_alarm_that_comes_from_outside_is_known_to():
 	assert_eq(world.nest.alarm_entrance, world.nest.entrances[0])
 
 
+func test_if_nobody_knows_where_it_comes_from_it_is_where_its_scent_is_strongest():
+	# As in a nest beside one where there is alarm: some of it has come down the shaft, and outside it has faded already.
+	assert_eq(world.nest.alarm_place, Vector2.ZERO)
+	var there := Vector2(29.5, 4.5)
+	world.nest.alarm_scent.lay(there, 20.0)
+	_tick(0.5)
+	assert_true(world.nest.is_alarmed)
+	assert_lt(world.nest.alarm_place.distance_to(there), 1.5)
+	assert_not_null(world.nest.way_to_alarm)
+
+
 # --- Passing it on --------------------------------------------------------------------
 
 func test_a_second_alarm_elsewhere_does_not_call_soldiers_away():

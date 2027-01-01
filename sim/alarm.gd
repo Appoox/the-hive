@@ -179,7 +179,8 @@ func look(nest: NestSim, surface: SurfaceSim, movement: Movement, dt: float) -> 
 	if _until_look > 0.0:
 		return
 	_until_look = LOOK_INTERVAL
-	nest.is_alarmed = nest.alarm_scent.strongest().z >= threshold
+	var strongest := nest.alarm_scent.strongest()
+	nest.is_alarmed = strongest.z >= threshold
 	if not nest.is_alarmed:
 		nest.way_to_alarm = null
 		nest.alarm_entrance = null
@@ -188,6 +189,9 @@ func look(nest: NestSim, surface: SurfaceSim, movement: Movement, dt: float) -> 
 	for entrance in nest.entrances:
 		if nest.alarm_entrance == null and not entrance.is_fallen_in and surface.alarm_scent.at(entrance.place) >= maxf(threshold, nest.alarm_scent.at(Vector2(entrance.x, LINK_DEPTH))):
 			hear_from_outside(nest, entrance)
+	if nest.alarm_place == Vector2.ZERO:
+		# It has come down the shaft, and nobody in here has ever raised or heard any. That happens in a nest beside one where there is alarm (Kin).
+		nest.alarm_place = Vector2(strongest.x, strongest.y)
 	if nest.way_to_alarm == null or nest.alarm_place.distance_to(_way_leads_to) > MOVED:
 		_way_leads_to = nest.alarm_place
 		nest.way_to_alarm = nest.way_to(nest.alarm_place, movement)

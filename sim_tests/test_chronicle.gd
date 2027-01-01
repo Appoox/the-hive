@@ -56,6 +56,17 @@ func test_it_hears_of_larvae_crumbs_and_worms():
 	assert_eq(chronicle.worms_killed(), 1)
 
 
+func test_the_end_of_a_visit_that_began_before_it_listened_counts_as_well():
+	var chronicle := Chronicle.new()
+	chronicle.seconds = 50.0
+	chronicle.hear(SimEvent.new(SimEvent.Type.WORM_DIED, SceneSim.SceneId.NEST, Vector2.ZERO, 1))
+	assert_eq(chronicle.worms_killed(), 1)
+	assert_eq(chronicle.worms_at.size(), chronicle.worms_ended.size())
+	chronicle.hear(SimEvent.new(SimEvent.Type.WORM_SPAWNED, SceneSim.SceneId.SURFACE, Vector2.ZERO, 2))
+	chronicle.hear(SimEvent.new(SimEvent.Type.WORM_LEFT, SceneSim.SceneId.SURFACE, Vector2.ZERO, 2))
+	assert_eq(chronicle.worms_ended, PackedInt32Array([Chronicle.Visit.KILLED, Chronicle.Visit.LEFT]))
+
+
 func test_the_nest_can_be_shown_as_it_was_and_grown_again():
 	var terrain := world.nest.terrain
 	var ant := world.find_ant(world.possessed_id)

@@ -189,9 +189,8 @@ static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
 	var last_ring := maxi(terrain.width, terrain.height) + 2
 	for ring in range(last_ring + 1):
 		for dy in range(-ring, ring + 1):
-			for dx in range(-ring, ring + 1):
-				if maxi(absi(dx), absi(dy)) != ring:
-					continue
+			# Above and below all of the row, and in between only both ends of it. (Until v0.14 it went over all that lies inside as well, every time.)
+			for dx in range(-ring, ring + 1, 1 if absi(dy) == ring else ring * 2):
 				var square := centre + Vector2i(dx, dy)
 				if not _square_can_have_outline(terrain, square):
 					continue

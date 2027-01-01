@@ -58,9 +58,18 @@ func hear(event: SimEvent) -> void:
 			worms_at.append(roundi(seconds))
 			worms_ended.append(Visit.STILL_HERE)
 		SimEvent.Type.WORM_DIED:
-			worms_ended[-1] = Visit.KILLED
+			_note_end_of_visit(Visit.KILLED)
 		SimEvent.Type.WORM_LEFT:
-			worms_ended[-1] = Visit.LEFT
+			_note_end_of_visit(Visit.LEFT)
+
+
+func _note_end_of_visit(how: Visit) -> void:
+	if worms_ended.is_empty() or worms_ended[-1] != Visit.STILL_HERE:
+		# It came before there was anything to tell here: a young queen was still digging this nest.
+		worms_at.append(roundi(seconds))
+		worms_ended.append(how)
+		return
+	worms_ended[-1] = how
 
 
 # A bite has opened these cells of a grid that is `width` cells wide.

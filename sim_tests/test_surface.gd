@@ -109,6 +109,18 @@ func test_nearest_point_from_the_air_drops_onto_the_floor():
 	assert_almost_eq(found["distance"], 0.4, 1e-6)
 
 
+func test_the_nearest_point_is_found_from_far_away_too():
+	# One chamber, and places all over the ground around it.
+	var terrain := _terrain({"width_tiles": 40, "height_tiles": 30, "chambers": [{"centre_x": 30, "floor_y": 24.0, "width": 6, "height": 2.0}]})
+	for place: Vector2 in [Vector2(2.0, 2.0), Vector2(30.0, 6.3), Vector2(8.0, 27.0), Vector2(29.0, 23.1), Vector2(36.5, 28.0)]:
+		var nearest := INF
+		for y in range(-1, terrain.height + 1):
+			for x in range(-1, terrain.width + 1):
+				for segment in Surface.segments_in(terrain, Vector2i(x, y)):
+					nearest = minf(nearest, segment.closest_point(place).distance_to(place))
+		assert_almost_eq(float(Surface.nearest(terrain, place)["distance"]), nearest, 1e-5, str(place))
+
+
 func test_nearest_point_on_the_surface_is_itself():
 	var terrain := _terrain(FLOOR_MAP)
 	var found := Surface.nearest(terrain, Vector2(2.3, 1.0))
