@@ -671,8 +671,8 @@ func _place_for_nest() -> Vector2:
 
 
 # The numbers for another nest: those of one that begins with a single queen. Thief ants only come to the first.
-func _tuning_of_nest(number: int, of := _tuning) -> Dictionary:
-	var tuning := with_starts(of, ["small_start", Rivals.SETTLERS_START])
+func _tuning_of_nest(number: int, whole := _tuning) -> Dictionary:
+	var tuning := with_starts(whole, ["small_start", Rivals.SETTLERS_START])
 	if rivals != null:
 		tuning = Rivals.widened(tuning)
 	tuning.erase("thieves")

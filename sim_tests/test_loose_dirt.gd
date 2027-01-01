@@ -444,23 +444,23 @@ func test_a_piece_that_hangs_free_comes_down_as_loose_dirt():
 
 func test_whoever_dies_on_the_wall_of_a_shaft_drops_off_and_so_does_a_crumb():
 	var entrance := nest.entrances[0]
-	var ant: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.id != world.possessed_id)[0]
+	var one_there: Ant = nest.ants.filter(func(one: Ant) -> bool: return one.id != world.possessed_id)[0]
 	var high := 1.0
 	while high < 8.0:
 		# Half a tile to the right of the shaft, so that it gets hold of that wall.
-		world.movement().place(ant, nest.terrain, Vector2(entrance.x + 0.5, high))
-		if absf(ant.normal.y) < 0.4 and nest.rests_at(ant.position + ant.normal * 0.2).y > ant.position.y + 1.5:
+		world.movement().place(one_there, nest.terrain, Vector2(entrance.x + 0.5, high))
+		if absf(one_there.normal.y) < 0.4 and nest.rests_at(one_there.position + one_there.normal * 0.2).y > one_there.position.y + 1.5:
 			break
 		high += 0.25
-	assert_lt(absf(ant.normal.y), 0.4, "it hangs on the wall")
-	var from := ant.position
-	world._die(ant)
+	assert_lt(absf(one_there.normal.y), 0.4, "it hangs on the wall")
+	var from := one_there.position
+	world._die(one_there)
 	for i in range(50):
 		world.tick(TickInput.away())
 	var place: Vector2 = nest.waste[-1].place if not nest.waste.is_empty() else nest.remains[-1].position
 	assert_gt(place.y, from.y + 1.0)
 	assert_gt(nest.floor_beside(place), 0.2, "it lies on a floor")
-	nest.drop_crumb(from + ant.normal * 0.3)
+	nest.drop_crumb(from + one_there.normal * 0.3)
 	assert_gt(nest.loose_crumbs[-1].y, from.y + 1.0)
 	assert_gt(nest.floor_beside(nest.loose_crumbs[-1]), 0.2)
 

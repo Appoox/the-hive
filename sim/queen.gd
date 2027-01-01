@@ -38,6 +38,8 @@ const HEADROOM := 0.7
 # Where her mouth is, ahead of her middle and above the floor, and how high the middle of her
 # body is, in tiles.
 const MOUTH_AHEAD := 0.8
+# In how many steps a young queen gets as large as an old one, for whatever is only worked out again now and then.
+const GROWS_BY := 20.0
 const MOUTH_HEIGHT := 0.4
 const BODY_HEIGHT := 0.45
 # How far behind her middle a larva comes to lie that she has laid, in tiles.
@@ -146,6 +148,8 @@ var _goal := 0.0
 var _meets_in := 0.0
 # Terrain.changes() as it was when she last looked at her floor.
 var _floor_changes := -1
+# And how much she had filled out then, in so many steps.
+var _floor_grown := -1
 # While she moves to another chamber the body of an ant goes along the walls for her (Movement), or null. How far she leans there, in radians, and which way she faces
 # along the wall is `facing`. Who goes with her, by their ids. How close she has got to where the brood is, in tiles of the way, and for how long no closer.
 var walker: Ant
@@ -507,7 +511,7 @@ func _come_to(ant: Ant, dt: float) -> void:
 	if absf(ant.position.x - mouth().x) <= FACE_TO_FACE:
 		_turn(dt)
 		return
-	_goal = ant.position.x - signf(gap) * (MOUTH_AHEAD + FACE_TO_FACE - 0.05)
+	_goal = ant.position.x - signf(gap) * (MOUTH_AHEAD * size() + FACE_TO_FACE - 0.05)
 	if signf(gap) != side and absf(gap) > NOT_WORTH_TURNING:
 		side = signf(gap)  # Even if she has no way to go.
 	if signf(clampf(_goal, left, right) - place.x) == side:
@@ -526,7 +530,7 @@ func _choose_goal(world: World, rng: Rng) -> float:
 		0:
 			# So that she has it before her mouth.
 			var larva_x := brood[mini(floori(rng.next_float() * brood.size()), brood.size() - 1)].place.x
-			return larva_x - signf(larva_x - place.x) * MOUTH_AHEAD
+			return larva_x - signf(larva_x - place.x) * MOUTH_AHEAD * size()
 		1:
 			return home.x
 	return rng.float_between(left, right)
@@ -666,7 +670,7 @@ func _lead(nest: NestSim, movement: Movement, to_go: float, speed: float, dt: fl
 
 func _meets_somebody(nest: NestSim) -> bool:
 	return SpatialIndex.nearest_of(nest.ants, mouth(), MEETS_WITHIN,
-		func(ant: Ant) -> bool: return (ant.position.x - place.x) * side > MOUTH_AHEAD) != null
+		func(ant: Ant) -> bool: return (ant.position.x - place.x) * side > MOUTH_AHEAD * size()) != null
 
 
 # Whether something is in the same chamber as she is.
@@ -708,7 +712,7 @@ func _danger(world: World) -> Vector2:
 # The end of her chamber where she is furthest from it. If it has come in already, that is the
 # one on her side of it: she cannot get past.
 func _far_end(danger: Vector2) -> float:
-	if absf(danger.y - place.y) <= HEADROOM * 2.0 and danger.x > left - LENGTH and danger.x < right + LENGTH:
+	if absf(danger.y - place.y) <= HEADROOM * 2.0 and danger.x > left - length() and danger.x < right + length():
 		return right if danger.x < place.x else left
 	return right if absf(danger.x - left) < absf(danger.x - right) else left
 
@@ -716,18 +720,20 @@ func _far_end(danger: Vector2) -> float:
 # Whether the way to where she flees to leads right to it.
 func _is_in_the_way(danger: Vector2) -> bool:
 	return absf(danger.y - place.y) <= HEADROOM * 2.0 and signf(danger.x - place.x) == signf(_goal - place.x) \
-		and absf(danger.x - place.x) > LENGTH / 4.0
+		and absf(danger.x - place.x) > length() / 4.0
 
 
 # --- Her floor ------------------------------------------------------------------------------
 
-# Looks how far she can go, whenever something has been dug or filled in. If there is no floor
+# Looks how far she can go, whenever something has been dug or filled in, or she has grown a little. If there is no floor
 # left under her, or no room, it is the nearest there is at the same height.
 func _look_at_floor(nest: NestSim) -> void:
 	var terrain := nest.terrain
-	if terrain.changes() == _floor_changes:
+	var grown := floori(filled_out * GROWS_BY)
+	if terrain.changes() == _floor_changes and grown == _floor_grown:
 		return
 	_floor_changes = terrain.changes()
+	_floor_grown = grown
 	var footing := INF
 	var away := 0.0
 	while footing == INF and away <= LOOKS_FOR_FLOOR:

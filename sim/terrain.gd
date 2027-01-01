@@ -683,12 +683,12 @@ func dig_progress_snapshot() -> PackedFloat64Array:
 
 # A terrain of the same size, made of these materials: this one as it was when they were noted
 # (Chronicle). It is only for showing.
-func as_it_was(materials: PackedByteArray) -> Terrain:
+func as_it_was(made_of: PackedByteArray) -> Terrain:
 	var past := Terrain.new()
 	past.cells_per_tile = cells_per_tile
 	past.width = width
 	past.height = height
-	past._materials = materials.duplicate()
+	past._materials = made_of.duplicate()
 	past._dig_progress.resize(width * height)
 	return past
 

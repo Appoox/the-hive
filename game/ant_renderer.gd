@@ -140,9 +140,6 @@ const HAZE_COMES_IN := 0.25
 const WRESTLES_FAR := 0.055
 const WRESTLES_TURNED := 0.16
 const WRESTLES_FAST := Vector2(23.0, 17.0)
-# How far she bends down behind to lay an egg, in radians, and for how long, in seconds.
-const DIP := 0.3
-const DIPS_FOR := 0.7
 # How much larger the notch is in the air that points to the other land.
 const NOTCH_IN_AIR := 1.7
 # Those that point to other nests of the colony have their full size up to so far away, in tiles, and are never smaller than this share of it.
@@ -333,8 +330,6 @@ class Gait:
 	var carried := Ant.Carried.NOTHING
 	var carried_for := INF
 	var bows_for := 0.0
-	# How much longer she bends her abdomen down who lays an egg (Founding), in seconds.
-	var dips_for := 0.0
 	# Up on a plant while the view leans over: how it was drawn last, in space.
 	var is_perched := false
 	var perched := Transform3D.IDENTITY
@@ -500,7 +495,7 @@ func _process(delta: float) -> void:
 		if ant.carried == Ant.Carried.SPOIL:
 			drawn.clay_share = Clay.share_of(ant)
 			drawn.load_size = clampf(sqrt(ant.load_cells / float(driver.world.hauling().cells_per_load(driver.world.nest.terrain))), 0.8, LARGEST_LOAD)
-		drawn.bow = (BOW * sin(PI * gait.bows_for / BOWS_FOR) - DIP * sin(PI * gait.dips_for / DIPS_FOR)) * drawn.side
+		drawn.bow = BOW * sin(PI * gait.bows_for / BOWS_FOR) * drawn.side
 		drawn.drop = drop
 		drawn.full = clampf(ant.crop / (Eating.CROP_HOLDS * driver.world.colony.food_per_crumb()), 0.0, 1.0)
 		# It does not get round all at once.
@@ -569,17 +564,6 @@ func _waste() -> Array[Waste.Piece]:
 	return (scene_sim as SurfaceSim).waste_of_colony() if scene_sim is SurfaceSim else scene_sim.waste
 
 
-# The young queen has laid an egg behind her, or gives something to a larva in front of her.
-func show_deed(ant_id: int, is_laying: bool) -> void:
-	var gait: Gait = _gaits.get(ant_id)
-	if gait == null:
-		return
-	if is_laying:
-		gait.dips_for = DIPS_FOR
-	else:
-		gait.bows_for = BOWS_FOR
-
-
 # One frame further. How far an ant has gone is measured on the drawn, blended position, which
 # moves evenly from frame to frame, rather than on the sim's, which jumps once a tick.
 #
@@ -594,7 +578,6 @@ func _go_on(gait: Gait, ant: Ant, pose: AntPose, delta: float, level := 1.0) -> 
 		gait.yaw = PI - gait.yaw
 	gait.carried_for += delta
 	gait.bows_for = maxf(gait.bows_for - delta, 0.0)
-	gait.dips_for = maxf(gait.dips_for - delta, 0.0)
 	if ant.carried != gait.carried:
 		gait.carried = ant.carried
 		gait.carried_for = 0.0

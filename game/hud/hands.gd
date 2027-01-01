@@ -177,7 +177,7 @@ func _notice(delta: float) -> void:
 		if _pulled_for >= WALKED_FOR:
 			_learn(Lesson.PULL)
 	if deed_button.is_held() and not _was_held:
-		if deed_button.shown_deed() in DEEDS:
+		if _is_a_tap(deed_button.shown_deed()):
 			_note(Handling.Deed.keys()[deed_button.shown_deed()])
 		match deed_button.shown_deed():
 			Handling.Deed.TAKE_FOOD, Handling.Deed.TAKE_LARVA, Handling.Deed.TAKE_MEAT, Handling.Deed.DRINK:
@@ -207,7 +207,7 @@ func _hear(events: Array[SimEvent]) -> void:
 			var plant := driver.world.surface.plants.find(ant.plant_id) if ant != null and ant.plant_id >= 0 else null
 			if plant == null or Cutting.notch_to_go_on_with(plant) >= 0:
 				_learn(Lesson.GNAW)  # One stroke may have been an accident.
-		elif event.type == SimEvent.Type.TILE_COLLAPSED:
+		elif event.type == SimEvent.Type.TILE_COLLAPSED and driver.world.founding == null:
 			_learn(Lesson.CLOSE)
 		elif event.type == SimEvent.Type.GROUND_BROKEN:
 			_learn(Lesson.BREAK)
@@ -222,9 +222,14 @@ func _next_lesson() -> int:
 		if not is_done(lesson) and _is_useful(lesson):
 			return lesson
 	var deed := driver.world.deed()
-	if deed in DEEDS and not is_deed_done(deed) and deed_button.visible and driver.input.move == Vector2.ZERO:
+	if _is_a_tap(deed) and not is_deed_done(deed) and deed_button.visible and driver.input.move == Vector2.ZERO:
 		return FIRST_DEED + deed
 	return -1
+
+
+# Whether this deed has a lesson of its own. A young queen closes her shaft load by load, each with a tap, and only later on that takes a while (Closing).
+func _is_a_tap(deed: Handling.Deed) -> bool:
+	return deed in DEEDS or (deed == Handling.Deed.CLOSE_TUNNEL and driver.world.founding != null)
 
 
 func _is_useful(lesson: Lesson) -> bool:
@@ -261,7 +266,7 @@ func _is_useful(lesson: Lesson) -> bool:
 			return is_worm_about and (world.raids().is_seen_from(ant.position, ant.scene_id) or world.nest.is_alarmed \
 				or (ant.scene_id == SceneSim.SceneId.SURFACE and world.raids().is_smelled_from(ant.position, world.surface)))
 		Lesson.CLOSE:
-			return deed == Handling.Deed.CLOSE_TUNNEL and ((is_worm_about and is_done(Lesson.ALARM)) or world.founding != null)
+			return deed == Handling.Deed.CLOSE_TUNNEL and is_worm_about and is_done(Lesson.ALARM)
 		Lesson.FLY:
 			return wings_button.visible
 		Lesson.REST:
