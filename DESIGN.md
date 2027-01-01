@@ -285,7 +285,7 @@ Set once, during pipeline setup. Changing any of these later is expensive, so th
 - **Scenes are mounting points.** One root node plus a script; every other node is created in code. `.tscn` files merge badly, are easy to corrupt, and cannot be meaningfully authored by Claude Code.
 - **Commit `.uid` files.** Ignore `.godot/` and `android/`.
 - **Pictures that the game draws with lie in `game/pictures/`, never in `art/`.** The export leaves `art/` out of the app, but for the icon and the splash screen. Until 26 December 2026 the picture of the food lay there. In the editor all was well, and in the app not even the main script loaded. `tools/check.sh` looks for that now, and `tools/checks/exported.sh` runs what the phone would get.
-- **The app has a version,** which every patch raises with `tools/set_version.sh` (README, "Version numbers"). Decided on 26 December 2026, first with 0.10.7.
+- **The app has a version,** which every patch raises with `tools/set_version.sh` (README, "Version numbers"). Decided on 26 December 2026, first with 0.10.7. Since 0.14.2 it is in the name of the file as well, `The Hive 0.14.2.apk` ("Version in name", 1 January 2027): the script writes it into the export settings, and Godot's export window suggests what is there.
 - **Stale UID caches break Android silently.** After deleting or renaming a scene or script, delete `.godot/` (and `android/build/`) before the next Android export. Desktop runs from source with a live cache and never notices; the exported build carries the stale ID and draws nothing.
 
 ---

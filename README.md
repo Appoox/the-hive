@@ -65,7 +65,7 @@ playing there is a faster one:
 tools/apk.sh
 ```
 
-It writes `../Sync/The Hive.apk`, as Godot's own export does, or whatever you name after
+It writes `../Sync/The Hive 0.14.2.apk`, as Godot's own export does, or whatever you name after
 it, and `--install` also puts it on the phone that is connected by cable. A step of
 the colony takes about a fifth less time in it. It is signed with the key that Godot has
 made for you, so it takes the place of the other one, and your colony stays. Close the
@@ -350,6 +350,10 @@ tools/set_version.sh 0.10.8
 
 That sets the name, and the number that Android compares: a new app is only installed over an old one if its
 number is not smaller. Close the Godot editor first, or it may write its own version over that.
+
+It also puts the version into the name of the file, so that Godot's export window suggests
+`The Hive 0.10.8.apk` by itself, in the folder that you chose last. If you type another name there, it
+stays until the next version. The files of older versions stay where they are until you delete them.
 
 ## After deleting or renaming a scene or script
 

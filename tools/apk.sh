@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/apk.sh — makes the app for playing (README.md, "On the phone").
 #
-#   tools/apk.sh                  writes it where Godot's export writes it: ../Sync/The Hive.apk
+#   tools/apk.sh                  writes it where Godot's export writes it: ../Sync/The Hive 0.14.2.apk, or whichever version it is (tools/set_version.sh)
 #   tools/apk.sh some/where.apk   writes it there
 #   tools/apk.sh --install        also puts it on the phone that is connected by cable, if adb is there
 #
