@@ -52,7 +52,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,367 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,459 pass |
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
 | `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 269 scripts" |
 | `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |
@@ -66,7 +66,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | `touch.sh touch_dig case=floor` (`wall`, `slope`, `ceiling`) | digging by thumb every way | "equals a full rebuild: true" |
 | `touch.sh touch_through` | a dig stops when it breaks through | 3 |
 | `touch.sh start` (`out=<dir>`) | the start pictures one after the other, the way back by the arrow and by the phone, the hidden tools, and that a colony is kept when the app is left | 35 |
-| `touch.sh alone` (`out=<dir>`) | a game that begins with a queen alone: the sign for it, flying in, a game that is left in the air, a bird that catches her and the next one who is in the air at once, planting her bit of fungus, and the first worker | 25 |
+| `touch.sh alone` (`out=<dir>`) | a game that begins with a queen alone: the sign for it, flying in, a game that is left in the air, a bird that catches her and the next one who is in the air at once, dirt that lies there until three loads of it close the shaft, planting her bit of fungus, her first worker, and going over to that one and back without a break | 36 |
 | `touch.sh garden` (`out=<dir>`) | the garden by thumb: a piece of fungus out of it and back, a leaf laid on it, rubbing that chews it and walking past that does not, strokes that pull out mould and do not dig, three pieces that begin another one, the hands and the buzz | 25 |
 | `touch.sh leaf_cutters` (`out=<dir>`) | the game with leaf-cutters: the numbers at the top, the button that goes on as each of the three sizes, as the queen, and back to a worker, a gardener who weeds and feeds a larva, and a leaf that is laid down | 20 |
 | `touch.sh end minutes=6` (`out=<dir>`) | a colony without its queen, and what is shown when its last ant is gone | 11 |

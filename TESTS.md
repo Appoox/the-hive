@@ -204,7 +204,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 ## Every screen, by touch
 
-A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, those of the rivals and of walls from 0.11.4 and 0.11.5, those of the patrol and the arrows from 0.11.6, those of the worm's tunnel from 0.11.7, and those of the start, the garden, leaf-cutters and the queen alone from 0.13.1.
+A script moves the finger over a screen that nobody sees, and looks whether the right thing happens. The number says how many things it looks at. The pictures are from 0.11.2, those of the rivals and of walls from 0.11.4 and 0.11.5, those of the patrol and the arrows from 0.11.6, those of the worm's tunnel from 0.11.7, those of the start, the garden and leaf-cutters from 0.13.1, and those of the queen alone, of several nests, of running water, of another larder and of what falls from 0.14.1.
 
 **Beginning, end and help**
 
@@ -213,12 +213,14 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 | `start` (35): the three signs, a colony that is kept when the app is left, and tools that are hidden at first | then the ants, on three large pictures |
 | ![The three ways to begin](docs/tests/start-nests.jpg) | ![The page of twelve signs](docs/tests/choose.jpg) |
 | and then the ways to begin. An arrow goes one page back, and so does the phone | `choose` (24): what is in the game, a colony without some of it, and a page that remembers what was chosen |
-| ![A queen in the air](docs/tests/alone-air.jpg) | ![Her first worker beside her](docs/tests/alone-settled.jpg) |
-| `alone` (25): a queen alone comes flying in. If the bird catches her the next one is in the air at once | and her first worker, beside the garden that has grown from her bit of fungus |
+| ![A queen in the air](docs/tests/alone-air.jpg) | ![The queen in her chamber, full of loose dirt](docs/tests/alone-fills.jpg) |
+| `alone` (36): a queen alone comes flying in. If the bird catches her the next one is in the air at once | What she digs lies there. She carries it into the shaft until that is closed |
+| ![Her first worker beside her](docs/tests/alone-settled.jpg) | ![The queen again, with a worker and her brood](docs/tests/alone-queen.jpg) |
+| and her first worker, in the same chamber, beside the garden that has grown from her bit of fungus | One tap leads to that worker, and one back to the queen |
 | ![A page of the book](docs/tests/book.jpg) | ![A hand that shows a stroke](docs/tests/hands.jpg) |
 | `book` (25): pages that come by themselves, turning them, the overview, and what it remembers | `hands` (27): when each hand comes, and that it goes for good |
 | ![The end of a colony](docs/tests/end.jpg) | ![The tools for tuning](docs/tests/tools.jpg) |
-| `end` (11): a colony without its queen, and what is shown when its last ant is gone | `colony_view` (41) and `touch_tuning` (52): the Colony panel, time, and that every slider arrives in the game |
+| `end` (11): a colony without its queen, and what is shown when its last ant is gone | `colony_view` (42) and `touch_tuning` (57): the Colony panel, time, and that every slider arrives in the game |
 
 **Digging and building**
 
@@ -241,15 +243,19 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 |---|---|
 | `brood` (3): eggs, larvae and pupae, nurses, and feeding | and three larvae that make a new nursery |
 | ![A young queen in the nest](docs/tests/young-queen.jpg) | ![Winged males on the hill](docs/tests/flight-males.jpg) |
-| `kin` (9): young queens, and walking over to the second nest and back | `flight` (29): the males on the hill, flying, the bird, landing, |
-| ![The young queen in her chamber](docs/tests/flight-chamber.jpg) | |
-| the first chamber, eggs and meals, until the first worker is there | |
+| Young queens, and raising one | `flight` (29): the males on the hill, flying, the bird, |
+| ![A young queen in the air with a golden edge](docs/tests/flight-room.jpg) | ![The young queen in her chamber](docs/tests/flight-chamber.jpg) |
+| landing where there is room for another nest, which is where she has a golden edge, | and the first chamber, eggs and meals, until the first worker is there |
+| ![An ant with a blue arrow and a golden one](docs/tests/nests-arrow.jpg) | ![A hole with larvae and two ants](docs/tests/nests-foot.jpg) |
+| `kin` (18): the golden arrow points to your second nest, and the blue one home. Walking over there and back | and another one that was founded on foot, with three larvae and the first ant that has moved in |
 
 **Food**
 
 | ![Ants that drag a beetle](docs/tests/drag.jpg) | ![A piece of an acorn](docs/tests/acorn.jpg) |
 |---|---|
-| `foods` (21): drinking, biting pieces off an insect, and dragging it home with others. Also `eating` (9) and `heap` (9) | `trees` (8): climbing over a root, the bark, and a piece of an acorn |
+| `foods` (21): drinking, biting pieces off an insect, and dragging it home with others. Also `eating` (9) | `trees` (8): climbing over a root, the bark, and a piece of an acorn |
+| ![Ants bring meat to a new larder](docs/tests/larder.jpg) | ![Seven moments of a dead ant that falls down a shaft](docs/tests/falls.jpg) |
+| `heap` (15): your third piece of meat makes a larder of another chamber, and the others go on | and whoever dies on the wall of a shaft falls down it |
 | ![Up on a sunflower](docs/tests/on-plants.jpg) | ![A stem that leans over](docs/tests/cutting.jpg) |
 | `on_plants` (28): up the stem, onto a leaf and below it, seeds, nectar, and falling | `cutting` (37): a half-moon out of a leaf, and gnawing through a stem until the plant falls |
 | ![A ladybird that flies off](docs/tests/aphids.jpg) | ![A plant that gets see-through](docs/tests/plants.jpg) |
@@ -261,7 +267,7 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 |---|---|
 | `garden` (25): strokes pull mould out, and do not dig | rubbing the thumb over a leaf chews it, and walking past does not |
 | ![The third piece makes a garden](docs/tests/garden-third.jpg) | ![The three sizes of leaf-cutters in their garden](docs/tests/leaf-cutters.jpg) |
-| With the third piece the others go on with a new garden | `leaf_cutters` (18): going on as each of the three sizes, and what a tiny gardener can do |
+| With the third piece the others go on with a new garden | `leaf_cutters` (20): going on as each of the three sizes, and what a tiny gardener can do |
 | ![A leaf-cutter with a leaf beside a hazel](docs/tests/leaf-cutters-outside.jpg) | ![Your ant in the garden of the rivals](docs/tests/garden-theirs.jpg) |
 | One of them with her leaf, full of sap | Your ant in the garden of rivals who are leaf-cutters, too. One brings a leaf, and a tiny one takes a bit of fungus to the brood |
 
@@ -298,6 +304,8 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 | ![Rain runs into the entrance](docs/tests/rain.jpg) | ![Ants swim in the nest](docs/tests/swimming.jpg) |
 |---|---|
 | `rain` (10): clouds, rain, and water that runs in where the wall has a gap | and water in the nest, in which ants float |
+| ![Water runs down the wall of the shaft](docs/tests/water-shaft.jpg) | ![Water spreads over the floor of a chamber](docs/tests/water-pool.jpg) |
+| It runs down along the wall, and over whoever hangs there | and spreads over the floor in waves |
 | ![The four seasons at one place](docs/tests/seasons.jpg) | ![Night outside](docs/tests/night.jpg) |
 | `year` (10): the four seasons at the same place | `night` (4): the sky, and the dark outside, in which scents shine |
 | ![Frost in the nest](docs/tests/frost.jpg) | ![A stiff ant is carried home](docs/tests/snow.jpg) |
