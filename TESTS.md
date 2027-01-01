@@ -105,6 +105,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | up to 0.13.1 | What was left of less than a whole piece in a larder that was given up was gone from there, but still counted. In the end the number at the top told of meat that lay nowhere | The same player, and a sum of all heaps | It goes to the next larder |
 | up to 0.13.1 | When the nursery had been filled up with earth, the larvae were carried to beds inside of that | The same player, and a drawing of that place | The brood moves to another chamber |
 | 0.14.1, not handed over | The garden of a new nest was planted into solid ground, where nobody could get at it | The same games | There is one only where there is a floor for it |
+| 0.14.1 and 0.14.2 | A young queen could not take up again what she had put down herself | You: "The button to pick up dirt doesnt always appear for the new queen", with a picture | She can. What she closes her shaft with she still leaves there |
+| 0.14.1 and 0.14.2 | She got no button for her fungus or for an egg, although her shaft was full of earth. Only three full loads in one certain place counted, and that could be far up and out of sight | You: "Even when the hive was closed, there was no button to lay the fungus or eggs" | It counts however the shaft was closed. The place is right above her chamber, and one sees it with empty jaws, too |
+| 0.14.1 and 0.14.2 | Less than a third of a load did not count at all when she closed her shaft. Whoever took up little each time went on for ever | The check of a queen alone, as soon as she could reach dirt from further away | All of it adds up |
 | 0.14.1, not handed over | When somebody died alone in a hole that was to become another nest you were nobody, although many lived at home. The same when only a young queen was left in a nest | A player who does anything at all | You go on as somebody in another nest, or as the queen if there is no other ant |
 
 ### Too hard, too easy, or of no use
@@ -158,6 +161,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | up to 0.13.1 | Dead ants stuck to the walls of the shafts, and crumbs and meat to slopes | Your pictures of 0.13.1, looked at closely | They drop off and tumble down to a floor |
 | up to 0.13.1 | Small pieces of earth hung in the air where somebody had dug around them | The same pictures | They come down as loose dirt |
 | 0.11.1 to 0.13.1 | The screen went dark when the first worker of a young queen hatched, and then you were somebody else | You: "a cutseen, better if that's continuous" | Nothing changes. A button leads from the queen to the workers, and back whenever you like |
+| 0.8 to 0.14.2 | A young queen was drawn as a large worker outside, and as another ant in her nest | You: "The new queen inside and outside the hive looks differet" | The same body, size and stripes in both |
 | 0.6 to 0.11.5 | The buttons Tune and Colony were white on white when there was snow | A look at them in every season, after you wrote that you could not get at them | They have a dark ground like the game's own buttons |
 | 0.8 to 0.11.3 | Some of the cracks around a digging worm were missing for a moment, and each time that wrote an error | In the log of another check | They are drawn in another way |
 | 0.10.6 to 0.11.4 | The Tune panel covered up to two thirds of the screen in groups with many pages of sliders | The check that nothing lies on top of anything else, after a group had grown | It shows only as many tabs as fit, and one that goes on to the others |

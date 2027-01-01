@@ -37,7 +37,7 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 - She is the last in the round of the small button: worker, soldier, gardener, queen. From her it leads back to the ant that you were before.
 - She goes half as fast as a worker, does not leave the nest, carries nothing and does not dig once she has workers. Each piece that she has eaten is good for one egg.
-- Three loads of earth close her shaft. Her own body is good for 40 meals, and the next egg is ripe after seven seconds.
+- Three loads of earth close her shaft, right above her chamber, or three tiles of loose dirt anywhere on the way in (0.14.3). Her own body is good for 40 meals, and the next egg is ripe after seven seconds.
 - She is slender at first, and fills out within five minutes once workers feed her.
 - Her nest needs 26 tiles to the next hole of your colony and 28 to one of the rivals. A golden arrow points to the nearest place with room, and over such a place she has a golden edge.
 - If nobody flies a young queen, there is a nest with four workers somewhere on your land three minutes later. There is one young queen at a time in each nest.
