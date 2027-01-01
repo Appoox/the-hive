@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.13.1 (31 December 2026). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.1 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -57,9 +57,10 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.10 to 0.11.7 | An error when an ant looked for the way to one with a drink whose ground had been dug away in the same moment | Once in 24 games of 40 minutes with two colonies | She looks again a moment later |
 | 0.13.1, not handed over | An error when a worker had cut a leaf off right at its stalk and fell down with it | Twice in the same 24 games | She falls, and goes home with it |
 | up to 0.10.5 | An error when an ant wanted to step across to a wall that had just been dug away | Once in 24 games of 80 minutes | The ant waits until it knows a new way |
-| 0.11.5 to 0.13.1 | In 5 of 18 raids **you became one of the rivals' ants.** Their first worker counted as the one who is steered over there, and when she came into your nest you went on as her. After she had left you were nobody, for about 23 seconds, until the next worker was born | A player who does anything at all, in a family of several nests. Then 18 raids in 0.13.1 | Nobody over there counts as steered. And as long as anybody of your colony lives you are somebody, in colonies from older versions too |
+| 0.11.5 to 0.13.1 | In 5 of 18 raids **you became one of the rivals' ants.** Their first worker counted as the one who is steered over there, and when she came into your nest you went on as her. After she had left you were nobody until the next worker was born, which took 52 seconds on average | A player who does anything at all, in a family of several nests. Then 18 raids in 0.13.1 | Nobody over there counts as steered. And as long as anybody of your colony lives you are somebody, in colonies from older versions too |
 | 0.11.4 to 0.13.1 | When a wide shaft was filled up, the earth could reach right to the top. Then there was ground in the middle of the hole, no way led to it any more, and every ant that looked for one stood still with an error | The same player | The hole goes on beside that, or it has fallen in if nothing of it is left |
 | 0.14.1, not handed over | An error when a worm died in a nest that a young queen had only just begun when it came | The same player | The chronicle counts it from its end |
+| 0.14.1, not handed over | Errors in every step of a nest without a queen: she counted as being far beyond the edge of the map | Games with one nest and with two, compared | Where there is no queen, the foot of the shaft stands in for her |
 
 ### Ants that starved or stood still
 
@@ -102,6 +103,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.10.5 to 0.13.1 | Loose dirt lay between the store and the queen in winter, when nobody carries any out. The nurse stood there with food in her jaws, and the queen would have starved within a minute | The same look: a nurse that had not moved for a minute and a half | That dirt is cleared at once, and pressed into the walls in winter |
 | up to 0.13.1 | What was left of less than a whole piece in a larder that was given up was gone from there, but still counted. In the end the number at the top told of meat that lay nowhere | The same player, and a sum of all heaps | It goes to the next larder |
 | up to 0.13.1 | When the nursery had been filled up with earth, the larvae were carried to beds inside of that | The same player, and a drawing of that place | The brood moves to another chamber |
+| 0.14.1, not handed over | The garden of a new nest was planted into solid ground, where nobody could get at it | The same games | There is one only where there is a floor for it |
+| 0.14.1, not handed over | When somebody died alone in a hole that was to become another nest you were nobody, although many lived at home. The same when only a young queen was left in a nest | A player who does anything at all | You go on as somebody in another nest, or as the queen if there is no other ant |
 
 ### Too hard, too easy, or of no use
 
@@ -124,6 +127,11 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | 0.11.5, not handed over | A queen that had been bitten never got over it, so the second raid would have killed her | Single raids, eight of each kind | Her wounds heal in two minutes, as those of any ant |
 | 0.10.12 | Worms of random strength wore every colony down in the end: 23 ants after 100 minutes | Eight nests for 100 minutes | How strong a worm can be goes by how many ants there are. 30 ants |
 | 0.13.1, not handed over | In four of eleven games with leaf-cutters the queen was killed, once after five and a half minutes. They began with two soldiers, and both fell against the first worm | Games of 40 minutes in the same eight nests | They begin with as many as the others |
+| 0.13.1 | A young queen who had landed was attacked by four strangers out of nowhere, two seconds later and wherever that was | You: "4 random ants appear from the edge of the screen to kill her, why?" | Only the rivals, and only if they come across her |
+| 0.13.1 | What you had dug as the young queen was swapped for a ready nest as soon as her first worker hatched | You: "Total disregard to what I built as the alate queen when normal game starts" | It stays as you have built it, and nothing appears. She raises about ten workers on what her own body gives |
+| 0.13.1 | Meat was always stored beside the brood, whatever you did | You: "Can't change the location of meat storage" | Three pieces in another chamber, and the others go on there |
+| 0.11.4 to 0.13.1 | While a worm was about, whoever bit one of the rivals hurt the worm as well, and could be bitten by it, no matter how far away it was | Reading that part anew, when several nests were to share one worm | Only whoever is close enough to bite it does, and only they are bitten |
+| 0.14.1, not handed over | In nests that nobody looks at only every other step is worked out. What was told in the one between, such as a rain that begins, was lost there | A unit test of the flight | Whatever is told only once reaches all of them |
 | 0.8 to 0.11.6 | You could not close the tunnel of a worm: the workers had it open again after 3 to 19 seconds | You: "Once a tunnel has been dug by a worm, other workers don't allow me to close it". Then five nests | It stays closed, unless they need what is behind it |
 | 0.11.5 and 0.11.6 | In a tunnel the button took an ant along instead of closing it, whenever one with nothing to do stood close by. With 24 ants that was so at every fifth moment | The same tunnels in eight nests, looked at once a second for four minutes | Closing comes first. A tap takes the ant along |
 | 0.10.5 to 0.11.6 | In three of twelve nests the button did not offer to close the tunnel of a worm anywhere: it runs into the shaft right below the top | Closing it in twelve nests | It can be closed right below its hole |
@@ -145,6 +153,10 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 | Version | What was wrong | How it came out | Now |
 |---|---|---|---|
 | 0.10.2 to 0.10.13 | Stones, twigs and later the roof were gone for up to eight seconds when an ant turned round at the entrance | You: "graphics around the entrance disappears randomely" | The check `coming_out` compares two pictures place by place |
+| 0.10.5 to 0.13.1 | Water in the nest did not run. Each bit of it was put where it would come to lie, so some of it hung in the air above a shaft that had been opened | You: "fluid dinamics is broken", with pictures. Then single steps of it, drawn one after the other | It falls faster and faster, spreads along the floor, and stands equally high in two shafts that meet below |
+| up to 0.13.1 | Dead ants stuck to the walls of the shafts, and crumbs and meat to slopes | Your pictures of 0.13.1, looked at closely | They drop off and tumble down to a floor |
+| up to 0.13.1 | Small pieces of earth hung in the air where somebody had dug around them | The same pictures | They come down as loose dirt |
+| 0.11.1 to 0.13.1 | The screen went dark when the first worker of a young queen hatched, and then you were somebody else | You: "a cutseen, better if that's continuous" | Nothing changes. A button leads from the queen to the workers, and back whenever you like |
 | 0.6 to 0.11.5 | The buttons Tune and Colony were white on white when there was snow | A look at them in every season, after you wrote that you could not get at them | They have a dark ground like the game's own buttons |
 | 0.8 to 0.11.3 | Some of the cracks around a digging worm were missing for a moment, and each time that wrote an error | In the log of another check | They are drawn in another way |
 | 0.10.6 to 0.11.4 | The Tune panel covered up to two thirds of the screen in groups with many pages of sliders | The check that nothing lies on top of anything else, after a group had grown | It shows only as many tabs as fit, and one that goes on to the others |
@@ -184,6 +196,9 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 - **0.11.5:** `touch_all.sh` counted a check as passed as soon as it had come to its end, even if a point in it had failed. That only came out because Claude read the lines above its sum. It counts such a check as failed now. The one that failed was `rest`, which looks at how fast time goes by: with two others beside it the computer was too slow. So it runs last and by itself.
 - **0.11.4:** five checks by touch went by a plant, a stone or a puddle at a certain place. On the wider land something else is there, so they look for what they mean now.
 - **0.13.1, not handed over:** with the rivals on the land the scripted player let its own colony live twice as fast as theirs, unless it was also asked about warnings. So the first games with leaf-cutters said nothing, and were played again. It came out because winter came after fifteen minutes. The games for 0.11.6 and 0.11.7 had all been played with warnings, so they were right.
+- **0.14.1, not handed over:** the sum of 24 long games said that five colonies had died out, and it was only their queens. The same script had counted right as long as nobody lived on without one.
+- **0.14.1, not handed over:** the check of winter waited 40 seconds for a stiff ant to be carried home, and that depends on who is about. It waits three minutes now. And the check of the Colony view moved your ant while it was up on a plant, which the game never does.
+- **0.14.1, not handed over:** a player who does anything at all said that a kept colony goes on differently. Most of the time that was so: see above. But sometimes it was only that ways or beds are looked for anew on that occasion, and the other one still had those from a moment ago. It compares them with that taken out.
 - **0.11.2:** Claude said that nine colonies from older versions go on. For this record the files were compared, and three were copies of others. It had been six. Now it is eight, all different.
 
 ## Every screen, by touch
@@ -343,8 +358,15 @@ How many ants there were, on average. The numbers are as they were measured then
 | 0.11.6 | 8, 8 | 20 | | 21 | | A patrol. Nests 1 to 8 (`seed=1` and so on). 0.11.5 had 19 and 15 in them, and one colony died out. In which nests the rows above were measured has not been written down |
 | 0.11.7 | 8 | 20 | | 21 | | Nests 1 to 8 again, and the very same games to the last ant: the scripted player closes no tunnels |
 | 0.13.1 | 8, 8, 8 | 23 | | 26 | | A garden, in nests 1 to 8 again, each kind of ants in all of them. This is the default game |
+| 0.14.1 | 8, 8, 8 | 23 | 27 | 27 | | The same nests and kinds, with a single nest of one's own |
 
 **The three kinds** (0.13.1): with harvesters, who live as all did before, it was 20 and 24 ants, and with leaf-cutters 32 and 39. No colony died out. Three of 24 queens were killed. A queen who begins alone has, half an hour after her first worker and without rivals, 38 to 40 ants in the default game, 28 with harvesters and 25 to 30 with leaf-cutters, in five games.
+
+**0.14.1:** harvesters had 21 and 25 ants after 20 and 40 minutes, and leaf-cutters 32 and 36. Nobody died out, and five of 24 queens were killed by worms. So as long as one has a single nest the game is as hard as it was.
+
+**A queen who begins alone** (0.14.1, `alone=1`), with no rivals: 22 ants half an hour after her first worker in the default game, 20 with harvesters and 16 with leaf-cutters, in nests 1 to 5 each. That is about half of what it was while her nest was swapped for a ready one. None of the 15 colonies died out. Worms killed three of the queens, all leaf-cutters.
+
+**Several nests** (0.14.1, `measure.sh nests`), with rivals, and nobody steering, in nests 1 to 6: 24 ants after 40 minutes with one nest, 33 with a second one that a young queen had founded after 15 minutes, and 26 with one that had been begun on foot then. Where nobody looks a step stands for two. Eight colonies that lived like that for 25 minutes did as well as with single steps.
 
 **Leaf-cutters left alone,** without worms and rivals, had 33 ants after 40 minutes and 56 after 80, in one nest. Around it there were 164 plants then, and 47 at the beginning.
 
@@ -453,6 +475,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.11.6 | 29 | 1,252 | 50 | A patrol, and an arrow and a buzz when there is danger |
 | 0.11.7 | 30 | 1,272 | 51 | Tunnels of worms that stay closed |
 | 0.13.1 | 31 | 1,367 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
+| 0.14.1 | 1 January | 1,459 | 54 | Several nests of one colony, a queen who founds one and stays the queen, water that runs, and steps that take a quarter to a third less time |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 
