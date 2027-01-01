@@ -6,7 +6,7 @@ func make(world: World, workers: int, soldiers: int) -> void:
 	var places := [world.nest.granary, world.nest.nursery]
 	for i in range(workers + soldiers):
 		var one := world._add_colony_ant(Ant.Caste.WORKER if i < workers else Ant.Caste.SOLDIER, places[i % places.size()] + Vector2(-2.0 + (i % 8) * 0.5, 0.0)); one.age = one.life * 0.2
-	kin.rivals.introduce(yours)
+	kin.rivals.introduce([yours] as Array[World])
 func _initialize() -> void:
 	var o := {"yw": 12, "ys": 4, "w": 5, "s": 4, "n": 6, "log": 0}; for a in OS.get_cmdline_user_args(): if not "." in a.get_slice("=", 0): o[a.get_slice("=", 0)] = int(a.get_slice("=", 1))
 	var sum := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; var each := []

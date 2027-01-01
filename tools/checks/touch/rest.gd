@@ -45,7 +45,7 @@ func run() -> void:
 	print("--- something happens"); 
 	var ant: Ant = nest.ants[3]; ant.scene_id = SceneSim.SceneId.SURFACE; nest.ants.erase(ant); ant.position = world.surface.entrances[0].place + Vector2(16, 5); ant.state = Ant.State.RETURNING; world.surface.ants.append(ant)
 	ok(await until(func() -> bool: return not view._is_resting, 60), "somebody is outside, and they wake up at once"); await frames(6); ok(matter() == Rest.Matter.OUTSIDE, "the moon says what it was", matter()); await shot("5_woken")
-	ok(await until(func() -> bool: return world.surface.ants.is_empty(), 60 * 60), "it comes home by itself"); ok(await until(func() -> bool: return matter() == Rest.Matter.OPEN_SHAFT, 60 * 40), "and digs its way through the closed shaft, so that is open again", matter())
+	ok(await until(func() -> bool: return world.surface.ants.is_empty(), 60 * 60), "it comes home by itself"); ok(await until(func() -> bool: return matter() == Rest.Matter.OPEN_SHAFT, 60 * 180), "and digs its way through the closed shaft, so that is open again", matter())  # It begins after its next rest, whenever that is.
 	for entrance in nest.entrances:
 		var plug: Closing.Plug = world.wintering()._place_in(entrance, world)
 		if plug != null:

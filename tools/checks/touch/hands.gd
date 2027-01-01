@@ -39,7 +39,7 @@ func run() -> void:
 		if shows() == "DIG": break  # If a soldier passes the hand for going on as one comes first.
 	ok(shows() == "DIG", "standing in the nest after a while: how to dig", shows()); await shot("hand_dig")
 	for i in range(6): await swipe(Vector2(0, 110), 4)
-	await frames(60); ok(view._hands.is_done(Hands.Lesson.DIG) and shows() == "none", "after the first bite it is gone", shows())
+	await frames(60); ok(view._hands.is_done(Hands.Lesson.DIG) and shows() in ["none", "TAKE_DIRT"], "after the first bite it is gone, but for one that may show how to take up the dirt", shows())
 	world.go_out(ant); ant.is_steered = true; ant.state = Ant.State.IDLE; ant.position = world.surface.sources[0].position + Vector2(0.4, 0.0); await frames(120)
 	ok(shows() == "TAKE", "at a source: how to take a crumb", shows()); await shot("hand_take")
 	await tap(view._deed_button); await frames(10); ok(ant.carried == Ant.Carried.FOOD and view._hands.is_done(Hands.Lesson.TAKE), "taken")

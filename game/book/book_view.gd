@@ -18,7 +18,7 @@ const CORNER_RADIUS := 26
 # The overview: how much room there is for the small pictures, how far they are apart, and how many there are in a row for so many pages at most.
 const OVERVIEW := Vector2(1640.0, 990.0)
 const GAP := 18.0
-const IN_A_ROW: Array[Vector2i] = [Vector2i(12, 4), Vector2i(20, 5), Vector2i(30, 6), Vector2i(49, 7), Vector2i(56, 8)]
+const IN_A_ROW: Array[Vector2i] = [Vector2i(12, 4), Vector2i(20, 5), Vector2i(30, 6), Vector2i(49, 7), Vector2i(56, 8), Vector2i(72, 9)]
 # The round buttons beside the sheet.
 const BUTTON := 118.0
 const BESIDE := 44.0
