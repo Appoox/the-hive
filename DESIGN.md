@@ -1490,7 +1490,7 @@ Representative tests:
 - The same seed produces byte-identical colony state after 10,000 ticks
 - An ant on a surface that is dug away re-attaches rather than falling out of the world
 
-For now, checks run **locally**, not on a hosted CI runner: one script, `tools/check.sh`, runs the `sim/` boundary grep and the headless GUT suite, and is wired into a git pre-commit hook so it can't be forgotten. Since v0.14 it runs every file of tests by itself, as many at the same time as the computer has cores ("Only faster", §15.13), which takes about seven minutes on four of them, where it was 19 to 26 one after the other. An error of the engine that no test expects fails it now, too. Moving the same script onto a self-hosted runner (tests on push, APK build on tag) is a later step and needs no change to the script itself.
+For now, checks run **locally**, not on a hosted CI runner: one script, `tools/check.sh`, runs the `sim/` boundary grep and the headless GUT suite, and is wired into a git pre-commit hook so it can't be forgotten. Since v0.14 it runs every file of tests by itself, as many at the same time as the computer has cores ("Only faster", §15.13), which takes four to seven minutes on four of them, where it was 19 to 26 one after the other. An error of the engine that no test expects fails it now, too. Moving the same script onto a self-hosted runner (tests on push, APK build on tag) is a later step and needs no change to the script itself.
 
 ---
 

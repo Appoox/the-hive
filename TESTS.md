@@ -23,7 +23,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 | What | How much | Last result |
 |---|---|---|
-| **The rules** of the colony | 1,367 unit tests in 82 files, which look at 101,889 things | All pass |
+| **The rules** of the colony | 1,459 unit tests in 84 files, which look at 102,984 things | All pass |
 | **Every screen,** by touch | 52 checks, which look at 873 things | All pass |
 | **Whole colonies,** played without a screen | About 1,290 different games since v0.5, 870 hours of colony life | In the last 24 games no colony died within 40 minutes. With a player there were 23 and 26 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 39 |
 | **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and up to half as much again on a slower computer. 0.13.1 is as fast as 0.11.7. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
@@ -308,7 +308,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,458 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores, which takes about seven minutes with four.
+1,459 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores. With four that takes four minutes, or seven if something else is going on.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
@@ -317,7 +317,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 | Digging and building | 186 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
 | Food | 134 | colony, foods, crumbs, eating, sharing, hoarding, waste |
-| Brood, queens and new nests | 183 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
+| Brood, queens and new nests | 184 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
 | Your ant, and the game as a whole | 107 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 101 | daytime, weather, shower, swimming, seasons, winter, rest |
 | Worms, alarm and thieves | 123 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |

@@ -45,7 +45,7 @@ git config core.hooksPath tools/git-hooks
 The check starts a headless Godot import before running the tests, which
 rebuilds caches under `.godot/` but changes no tracked file. Every file of tests
 runs in a Godot of its own, and as many at the same time as your computer has
-cores. With four cores that takes about seven minutes, where one after the other
+cores. With four cores that takes four to seven minutes, where one after the other
 took 26. `CORES=2 tools/check.sh` leaves the rest of them to you. For a few files
 there is `tools/checks/tests.sh`. Hosted CI is deferred; the same script will move
 onto a runner unchanged.

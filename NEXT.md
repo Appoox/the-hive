@@ -11,7 +11,7 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
 
-3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs `tools/check.sh` once before changing anything. With four cores that takes about seven minutes. What to do before a patch is given to you is in the same file, under "Before a handover".
+3. **Claude** sets Godot up as `tools/checks/README.md` says under "Setting up", and runs `tools/check.sh` once before changing anything. With four cores that takes four to seven minutes. What to do before a patch is given to you is in the same file, under "Before a handover".
 
 ## What is left, in this order
 
