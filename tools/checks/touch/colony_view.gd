@@ -106,7 +106,7 @@ func run() -> void:
 	ok(view._driver.input.is_away == false, "and the thumb steers again")
 	# Out through the entrance and in again, by thumb.
 	if ant.scene_id == 0: world.go_out(ant)
-	ant.position = world.surface.entrances[0].place + Vector2(0, 5); ant.carried = Ant.Carried.NOTHING; ant.insect_id = -1
+	ant.position = world.surface.entrances[0].place + Vector2(0, 5); ant.carried = Ant.Carried.NOTHING; ant.insect_id = -1; ant.plant_id = -1; ant.altitude = 0.0  # It may be up on a plant, where it looks after aphids.
 	print("        it faced %.0f degrees, with up at -90" % rad_to_deg(ant.bearing)); ant.bearing = -PI / 2.0; ant.wanted_bearing = ant.bearing
 	await frames(12)
 	ok(view._shown_scene == 1 and ground.is_visible_in_tree(), "the view goes along to the surface")
