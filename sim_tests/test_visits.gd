@@ -159,6 +159,22 @@ func test_whoever_notices_it_runs_after_it_and_takes_hold():
 	assert_lt(ant.position.distance_to(from), 1.6)
 
 
+func test_whoever_fights_does_not_hang_in_the_air_when_the_floor_is_dug_away():
+	_go_in()
+	_only()
+	var place := theirs.nest.floor_below(theirs.nest.granary) - Vector2(0.0, 0.1)
+	var one := _one_of_theirs(place)
+	theirs.movement().place(ant, theirs.nest.terrain, place + Vector2(0.9, 0.0))
+	_tick(1.0)
+	assert_eq(one.state, Ant.State.BRAWLING)
+	one.dazed_left = 5.0
+	ant.dazed_left = 5.0
+	theirs.nest.terrain.hollow_out(theirs.nest.floor_below(theirs.nest.granary) + Vector2(0.4, 0.5), 1.4)
+	_tick(0.1)
+	for who: Ant in [one, ant]:
+		assert_lt(float(Surface.nearest(theirs.nest.terrain, who.position)["distance"]), 0.02, "%d at %s" % [who.id, who.position])
+
+
 func test_strokes_get_it_loose_there_too():
 	_go_in()
 	_only()

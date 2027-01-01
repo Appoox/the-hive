@@ -423,6 +423,12 @@ func is_going_out(ant: Ant, terrain: Terrain) -> bool:
 	return ant.position == end and Surface.next_segment(terrain, ant.square, segment, ant.facing_sign > 0).is_empty()
 
 
+# An ant that stays just where it is, such as one that bites another, keeps hold of the wall: if that has been dug away below it, it takes the nearest.
+func keep_hold(ant: Ant, terrain: Terrain) -> void:
+	if not ant.crossing and not ant.afloat:
+		_stay_on_surface(ant, terrain)
+
+
 # Takes an ant that is in no hurry one tick of `dt` seconds along the outline, the
 # way it faces, at `share` of its full speed; at 0 it stays where it is. Where the
 # outline ends, at the rim of an opening, it turns round.

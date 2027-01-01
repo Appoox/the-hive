@@ -405,6 +405,7 @@ func _go_on_inside(host: World, dt: float, looks: bool, ways: bool) -> void:
 		if ant.state == Ant.State.BRAWLING:
 			_chase(ant, host, dt)
 	for ant in visitors:
+		host.movement().keep_hold(ant, nest.terrain)
 		if ant.is_steered:
 			_obey(ant, host, nest.ants, dt)
 			if ant.bites_strangers and ant.foe_id < 0:
@@ -451,6 +452,7 @@ static func _is_free(ant: Ant, host: World) -> bool:
 # After the stranger, along whatever leads there, until it has hold of it. It gives up if that has got too far away.
 func _chase(ant: Ant, host: World, dt: float) -> void:
 	var nest := host.nest
+	host.movement().keep_hold(ant, nest.terrain)
 	if ant.dazed_left > 0.0:
 		ant.is_biting = false
 		return

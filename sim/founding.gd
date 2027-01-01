@@ -46,6 +46,8 @@ const EGGS_APART := 0.45
 const MOST_EGGS := 12
 # And an egg comes to lie no further from the end of her body than this, in tiles.
 const LAID_WITHIN := 1.0
+# And the ceiling is at least so high there, in tiles.
+const LEAST_HEIGHT := 0.25
 # A larva takes something when what she has given it last is down to this share. And she feeds the one that is this close to her, in tiles.
 const HUNGRY_FROM := 0.4
 const FEEDS_WITHIN := 1.1
@@ -398,6 +400,8 @@ static func place_for_egg(stands: Vector2, along: Vector2, world: World) -> Vect
 		if nest.terrain.is_solid(nest.terrain.cell_at(above)):
 			continue  # She stands on a slope, and there is only ground at this height.
 		var place := nest.floor_below(above)
+		if nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, LEAST_HEIGHT))):
+			continue  # There is hardly a crack.
 		if not world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.place.distance_to(place) < EGGS_APART * 0.9) and _is_clear(place, world):
 			return place
 	return Vector2.INF
