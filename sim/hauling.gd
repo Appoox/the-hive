@@ -37,6 +37,8 @@ class Pile:
 	var cells: Array[Vector2i]
 	# Whether the player has put it down where more is to come (Walling). As long as that is so no worker takes it.
 	var is_yours := false
+	# Whether a young queen has put it into the shaft above her, which she is closing (Founding). She does not take it out of there again.
+	var is_in_shaft := false
 
 	func _init(centre: Vector2, dug: Array[Vector2i]) -> void:
 		place = centre

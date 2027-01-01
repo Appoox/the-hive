@@ -47,6 +47,11 @@ const CUTTER_LEGS: Array[Array] = [
 	[Vector3(0.12, 0.245, 0.05), Vector3(0.07, 0.475, 0.3), Vector3(0.02, 0.0, 0.48)],
 	[Vector3(0.03, 0.245, 0.04), Vector3(-0.19, 0.455, 0.255), Vector3(-0.465, 0.0, 0.42)],
 ]
+# A YOUNG QUEEN has the body that QueenRenderer draws in the nest while she is still slender, so she looks the same outside as below the ground (see _queen_body). Her feet stand further to the side than they
+# seem to from there, by so much, or from above one would hardly see her legs. Until v0.14.3 she was a large worker outside, and another ant as soon as she was in her hole.
+const QUEEN_FEET_ASIDE := 1.55
+# How light her parts are in their middle and at their edge, as shares of the colour that she has.
+const QUEEN_LIGHT := Vector2(1.12, 0.62)
 # From their root to their tip.
 const SPINES: Array[Array] = [
 	[Vector3(0.22, 0.345, 0.03), Vector3(0.272, 0.46, 0.066)],
@@ -126,6 +131,8 @@ const MOST_NEW := 4
 # In a key, that it is without its legs, and that it is a leaf-cutter.
 const WITHOUT_LEGS := 4
 const CUTTER := 8
+# And a young queen.
+const QUEEN := 16
 
 # How an ant lies to someone who looks on from anywhere, between the side and above: while the view tips over
 # (Tipping). At either end of that it looks just like its mesh.
@@ -174,13 +181,16 @@ var length_tiles := 0.75
 
 static var _circle := _unit_circle()
 var _meshes: Dictionary[Vector4i, ArrayMesh] = {}
+# What a young queen is made of, once it has been worked out.
+static var _queens_body: Array[Array] = []
+static var _queens_legs: Array[Array] = []
 var _made := 0
 
 
 # Which mesh an ant needs, as a key. `frame` counts within its pose. `yaw` is how far it has
 # turned round, from 0 for facing +x to PI for facing the other way; `roll` how far it is from
 # standing upright, up to PI for upside down; and `lean`, from 0 to 1, how steeply it digs.
-static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, yaw := 0.0, roll := 0.0, lean := 0.0, is_cutter := false) -> Vector3i:
+static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, yaw := 0.0, roll := 0.0, lean := 0.0, is_cutter := false, is_queen := false) -> Vector3i:
 	var yaw_step := 0 if is_from_above else roundi(yaw / PI * YAWS)
 	var roll_step := 0 if is_from_above else roundi(roll / PI * ROLLS)
 	var lean_step := roundi(lean * (LEANS - 1)) if pose == Pose.DIG else 0
@@ -195,7 +205,7 @@ static func look(is_from_above: bool, is_soldier: bool, pose: Pose, frame: int, 
 		var skipped := frames_in(pose) / FRAMES_WHILE_TURNING
 		@warning_ignore("integer_division")
 		frame = frame / skipped * skipped
-	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0) + (CUTTER if is_cutter else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
+	return Vector3i((1 if is_from_above else 0) + (2 if is_soldier else 0) + (QUEEN if is_queen else CUTTER if is_cutter else 0), pose * 100 + frame, (yaw_step * LEANS + lean_step) * (ROLLS + 1) + roll_step)
 
 
 # The same look, but without its legs. On a slope those are drawn one by one (AntRenderer).
@@ -226,7 +236,7 @@ func mesh(of_look: Vector3i, edge_px := 0.0) -> ArrayMesh:
 	if _made >= MOST_NEW:
 		var view := _view(of_look)
 		var plain := look(of_look.x & 1 == 1, of_look.x & 2 == 2, Pose.REST, 0, 0.0 if view.x * 2.0 <= PI else PI, 0.0, 0.0, of_look.x & CUTTER != 0)
-		plain.x |= of_look.x & WITHOUT_LEGS
+		plain.x |= of_look.x & (WITHOUT_LEGS | QUEEN)
 		found = _meshes.get(Vector4i(plain.x, plain.y, plain.z, key.w))
 		if found != null:
 			return found
@@ -264,7 +274,7 @@ func legs(of_look: Vector3i) -> Array[PackedVector3Array]:
 	var pose := of_look.y / 100 as Pose
 	for side: float in [1.0, -1.0]:
 		for i in range(LEGS.size()):
-			var leg := _leg(i, side, pose, of_look.y % 100, of_look.x & CUTTER != 0)
+			var leg := _leg(i, side, pose, of_look.y % 100, _legs_of(of_look))
 			all.append(PackedVector3Array([(leg[0] + bob) * _scale(of_look), (leg[1] + bob * 0.5) * _scale(of_look), leg[2] * _scale(of_look)]))
 	return all
 
@@ -334,7 +344,7 @@ static func ellipse(centre: Vector2, radii: Vector2) -> PackedVector2Array:
 func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 	var view := _view(of_look)
 	# A black one is black all over. Of a brown one one sees that it is round.
-	var is_lit := of_look.x & CUTTER != 0 and edge <= 0.0
+	var is_lit := of_look.x & (CUTTER | QUEEN) != 0 and edge <= 0.0
 	for line: Array in _lines(of_look, view.z):
 		var points := PackedVector2Array()
 		for point: Vector3 in line[0]:
@@ -342,16 +352,41 @@ func _build(shape: Silhouette, of_look: Vector3i, edge: float) -> void:
 		shape.add_line(points, _width(line[1], edge), CUTTER_THIN_LIGHT if is_lit else 1.0)
 	var parts := _parts(of_look)
 	for i in range(parts.size()):
-		_add_part(shape, parts[i], of_look, view, Vector3(0.0, _bob(of_look), 0.0), edge, Vector2.ONE if not is_lit else CUTTER_HIND_LIGHT if i == CUTTER_BODY.size() - 1 else CUTTER_LIGHT)
+		_add_part(shape, parts[i], of_look, view, Vector3(0.0, _bob(of_look), 0.0), edge, Vector2.ONE if not is_lit else QUEEN_LIGHT if of_look.x & QUEEN != 0 else CUTTER_HIND_LIGHT if i == CUTTER_BODY.size() - 1 else CUTTER_LIGHT)
 
 
 # The parts of its body, the hind part last, and then its head.
 static func _body(of_look: Vector3i) -> Array[Array]:
+	if of_look.x & QUEEN != 0:
+		return _queen_body()
 	return CUTTER_BODY if of_look.x & CUTTER != 0 else BODY
+
+
+# That of a young queen, out of the same numbers as in the nest. She is so much narrower there than one who has filled out, and a little longer for that.
+static func _queen_body() -> Array[Array]:
+	if _queens_body.is_empty():
+		var hind := QueenRenderer.ABDOMEN
+		var slender := QueenRenderer.SLENDER
+		_queens_body = [QueenRenderer.THORAX, QueenRenderer.WAIST,
+			[hind[0], hind[1], hind[2] * (1.0 - (slender - 1.0) * QueenRenderer.SHORTER), hind[3] * slender, hind[4] * slender]]
+	return _queens_body
+
+
+# The hips, knees and feet of whoever has this look.
+static func _legs_of(of_look: Vector3i) -> Array[Array]:
+	if of_look.x & QUEEN == 0:
+		return CUTTER_LEGS if of_look.x & CUTTER != 0 else LEGS
+	if _queens_legs.is_empty():
+		for leg: Array in QueenRenderer.LEGS:
+			var foot := Vector3(leg[1].x, 0.0, leg[1].z * QUEEN_FEET_ASIDE)
+			_queens_legs.append([leg[0], QueenRenderer.knee(leg[0], foot), foot])
+	return _queens_legs
 
 
 static func _parts(of_look: Vector3i) -> Array:
 	var is_soldier := of_look.x & 2 == 2
+	if of_look.x & QUEEN != 0:
+		return _queen_body() + [QueenRenderer.HEAD]
 	if of_look.x & CUTTER == 0:
 		return BODY + [SOLDIER_HEAD if is_soldier else HEAD]
 	var lobe: Array = CUTTER_SOLDIER_LOBE if is_soldier else CUTTER_LOBE
@@ -385,7 +420,7 @@ func _lines(of_look: Vector3i, lean: float) -> Array[Array]:
 				points.append(_leaned(Vector3(point.x + with_head.x, point.y + with_head.y, (point.z + with_head.z) * side) + bob, lean))
 			lines.append([points, SPINE_WIDTH])
 		for i in range(LEGS.size() if of_look.x & WITHOUT_LEGS == 0 else 0):
-			var leg := _leg(i, side, pose, frame, is_cutter)
+			var leg := _leg(i, side, pose, frame, _legs_of(of_look))
 			# The body rises and leans, and the feet stay on the ground.
 			var hip := _leaned(leg[0] + bob, lean)
 			var knee := leg[1] + bob * 0.5
@@ -437,9 +472,9 @@ func _seen_ellipse(part: Array, of_look: Vector3i, view: Vector3, bob: Vector3, 
 
 
 # A leg as hip, knee and foot, where it is in this frame of what the ant does.
-func _leg(i: int, side: float, pose: Pose, frame: int, is_cutter := false) -> Array[Vector3]:
+func _leg(i: int, side: float, pose: Pose, frame: int, standing: Array[Array]) -> Array[Vector3]:
 	var leg: Array[Vector3] = []
-	for point: Vector3 in CUTTER_LEGS[i] if is_cutter else LEGS[i]:
+	for point: Vector3 in standing[i]:
 		leg.append(Vector3(point.x, point.y, point.z * side))
 	# Which of the two threes it belongs to.
 	var is_second := (i % 2 == 0) != (side > 0.0)

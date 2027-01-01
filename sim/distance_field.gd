@@ -83,12 +83,12 @@ static func to_either(terrain: Terrain, places: PackedVector2Array, reach: float
 
 
 # The way out of the opening to the outside around `x`, to whichever of its rims
-# is nearer. Returns null if the ground is closed there.
-static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float) -> DistanceField:
+# is nearer. Returns null if the ground is closed there. With `goes_through_dirt` it is as if there were no loose dirt: for whoever wants to know how much of it lies on the way.
+static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float, goes_through_dirt := false) -> DistanceField:
 	var rims := Surface.rims_at(terrain, x)
 	if rims.is_empty():
 		return null
-	return _leading_to(terrain, rims, reach, step_cost)
+	return _leading_to(terrain, rims, reach, step_cost, goes_through_dirt)
 
 
 # One that leads nowhere, from wherever it is asked.
@@ -146,6 +146,41 @@ func way_from(square: Vector2i, index: int) -> Way:
 func distance_from(square: Vector2i, index: int) -> float:
 	var number: int = _graph.numbers.get(Vector3i(square.x, square.y, index), -1)
 	return _distances[number] if number >= 0 and number < _distances.size() else INF
+
+
+# The pieces of outline that the way from one of them leads along, from there to the goal, by their numbers in the graph. None if there is no way.
+func _numbers_to_goal(square: Vector2i, index: int) -> PackedInt32Array:
+	var numbers := PackedInt32Array()
+	var number: int = _graph.numbers.get(Vector3i(square.x, square.y, index), -1)
+	while number >= 0 and number < _ways.size() and _ways[number] != Way.NONE and numbers.size() < _ways.size():
+		numbers.append(number)
+		match _ways[number]:
+			Way.HERE:
+				return numbers
+			Way.FORWARD:
+				number = _graph.ahead[number]
+			Way.BACKWARD:
+				number = _graph.behind[number]
+			_:
+				number = _landings[number]
+	return PackedInt32Array()
+
+
+# The same, each as Surface.nearest() returns a place.
+func places_to_goal(square: Vector2i, index: int) -> Array[Dictionary]:
+	var places: Array[Dictionary] = []
+	for number in _numbers_to_goal(square, index):
+		places.append({"square": _graph.squares[number], "index": _graph.indices[number], "point": _graph.middles[number]})
+	return places
+
+
+# For how many tiles the way from a piece of outline to the goal leads through loose dirt, or INF if there is no way. Only for one that goes through that.
+func dirt_on_way(square: Vector2i, index: int) -> float:
+	var numbers := _numbers_to_goal(square, index)
+	var lies_there := 0.0
+	for number in numbers:
+		lies_there += _graph.half_lengths[number] * 2.0 if _graph.is_filled[number] == 1 else 0.0
+	return lies_there if not numbers.is_empty() else INF
 
 
 # Where to step over to from a piece whose way is ACROSS, as Surface.nearest()

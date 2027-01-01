@@ -109,20 +109,22 @@ const CALL_WIDTH := 0.075
 const DEAD_PALER := 0.38
 const LIES_HIGH := 0.56
 const DEAD_FADE_FOR := 6.0
-# WINGED. A young queen is so much larger than a worker. Her wings: how long and how wide they are,
+# WINGED. Her wings: how long and how wide they are,
 # half across, how far apart they stand and how far they swing when she flies, in radians, and how
 # often in a second.
 #
 # In the air she is drawn so far up for every tile that she is high, in tiles, and larger by this share for each, because she is closer to whoever looks on.
-# Once she has nothing left to give she is only so much larger than a worker (Founding), and a male is smaller. And she has a little of the queen's colour.
-const QUEEN_LARGER := 1.42
+# A young queen is as long as in the nest, where QueenRenderer draws her, and has the same body and stripes, which are bowed by so much. A male is smaller than a worker. And she has a little of the queen's colour.
+const STRIPE_POINTS := 10
+const STRIPES_BOW := 0.07
+const WING_ROOT := Vector2(0.26, 0.32)
+const MALES_WING_ROOT := Vector2(0.08, 0.36)
 const WING := Vector2(0.52, 0.12)
 const WINGS_APART := 0.42
 const WINGS_SWING := 0.5
 const WINGBEATS := 11.0
 const UP_PER_TILE := 0.32
 const LARGER_PER_TILE := 0.09
-const QUEEN_WORN_OUT := 1.16
 const MALE_SMALLER := 0.8
 # Her wings where she has thrown them off, as [where, which way, how long], and the lumps around the hole that she breaks open.
 const FALLEN_WINGS: Array[Array] = [[Vector2(-0.1, 0.34), 0.7, 0.98], [Vector2(-0.35, -0.26), -2.2, 0.98], [Vector2(-0.55, 0.3), 2.5, 0.72], [Vector2(0.12, -0.34), -0.5, 0.72]]
@@ -260,6 +262,7 @@ var shadow_colour := Color(0.0, 0.0, 0.0, 0.3)
 var kin_colour := Color.WHITE
 # What young queens have something of, and what ants of other colonies look like (Founding).
 var queen_colour := Color.BLACK
+var stripe_colour := Color.WHITE
 var stranger_colour := Color.BLACK
 # Of leaf-cutters (Choice.Ants), where they are lit.
 var cutter_colour := Color.BROWN
@@ -396,6 +399,7 @@ class DrawnAnt:
 	var seen: AntShape.Seen = null  # How it lies to whoever looks on, while the view tips over.
 	# Whether it has wings, and for how long it has been in the air, in seconds.
 	var is_winged := false
+	var is_queen := false  # A young one, who has another body.
 	var flight := 0.0
 	# How large it is, as a share of others of its caste.
 	var size := 1.0
@@ -513,6 +517,7 @@ func _process(delta: float) -> void:
 			drawn.meal = ant.meal_left / driver.world.eating().meal_time
 			drawn.bow += NODS * absf(sin(drawn.meal * BITES * PI)) * drawn.side
 		drawn.is_winged = (ant.caste == Ant.Caste.WINGED or ant.caste == Ant.Caste.MALE) and not ant.is_wingless
+		drawn.is_queen = ant.caste == Ant.Caste.WINGED
 		drawn.flight = ant.flight
 		drawn.size = _size_of(ant)
 		if drawn.is_marked:
@@ -666,7 +671,7 @@ func _look(gait: Gait, ant: Ant) -> Vector3i:
 		round_share = _seconds * FEELS_PER_SECOND * (FEELS_FASTER if ant.share_left > 0.0 else 1.0) + sin(_seconds * UNEVEN_RHYTHM + ant.id * 1.7) * FEELS_UNEVENLY + ant.id * 0.37
 	var frame := floori(fposmod(round_share, 1.0) * AntShape.frames_in(pose))
 	return AntShape.look(scene_sim.id == SceneSim.SceneId.SURFACE, ant.caste == Ant.Caste.SOLDIER, pose, frame,
-		gait.yaw, acos(clampf(gait.pose.height, -1.0, 1.0)), gait.work_lean, _is_cutter(ant))
+		gait.yaw, acos(clampf(gait.pose.height, -1.0, 1.0)), gait.work_lean, _is_cutter(ant), ant.caste == Ant.Caste.WINGED)
 
 
 # Whether it is a leaf-cutter, and so looks different: one of yours, or of the rivals (Choice.Ants).
@@ -703,8 +708,8 @@ func _draw_all() -> void:
 	if _drawn.is_empty():
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		return
-	var edge_px := maxf(MARK_WIDTH * length_px, MIN_MARK_PX)
 	var last := _drawn[_drawn.size() - 1]
+	var edge_px := _edge_of(last, length_px)  # Only the last one can have one.
 	if last.is_marked:
 		# The player's own ant is the one that is looked at, so it goes first if there are more
 		# new meshes to make than there is time for in one frame.
@@ -741,6 +746,8 @@ func _draw_all() -> void:
 			if length_px < RING_BELOW_PX:
 				draw_arc(Vector2.ZERO, RING_RADIUS_PX, 0.0, TAU, RING_POINTS, Color(mark_colour, drawn.mark.a), RING_WIDTH_PX, true)
 		_draw_ant(drawn, length_px, drawn.tint)
+		if drawn.is_queen:
+			_draw_stripes(drawn, length_px)
 		if maxf(drawn.full, drawn.fat) > SHOWS_FROM:
 			_draw_crop(drawn, length_px, edge_px)
 		if drawn.wet > 0.0:
@@ -822,6 +829,8 @@ func _draw_tipping(length_px: float, edge_px: float, zoom: float) -> void:
 		if drawn.is_marked:
 			_shape.draw_from(self, drawn.look, drawn.seen, drawn.mark, edge_px)
 		_shape.draw_from(self, drawn.look, drawn.seen, tint)
+		if drawn.is_queen:
+			_draw_stripes(drawn, length_px * drawn.size, tint.a)
 		if tint.a < 1.0:
 			continue
 		if maxf(drawn.full, drawn.fat) > SHOWS_FROM:
@@ -923,14 +932,35 @@ func _held(drawn: DrawnAnt) -> Vector2:
 	return _shape.held_at(drawn.look) if drawn.footing == null else drawn.footing.seen(_shape.held_in_space(drawn.look))
 
 
-# How large an ant is, as a share of what one of its caste measures as a rule. A young queen gets thinner while she gives her body to her brood.
+# How large an ant is, as a share of what one of its caste measures as a rule.
 func _size_of(ant: Ant) -> float:
 	if ant.caste == Ant.Caste.MALE:
 		return MALE_SMALLER
-	if ant.caste != Ant.Caste.WINGED:
-		return ant.build
-	var founding := driver.world.founding
-	return lerpf(QUEEN_WORN_OUT, QUEEN_LARGER, clampf(founding.body_left / founding.queen_body, 0.0, 1.0)) if founding != null else QUEEN_LARGER
+	return ant.build if ant.caste != Ant.Caste.WINGED else _queens_size()
+
+
+# The same for a young queen: what she measures in the nest (Queen), in body lengths of a worker.
+func _queens_size() -> float:
+	return Queen.LENGTH * Queen.SLENDER / body_length
+
+
+# How wide the edge of the player's ant is, in pixels of her own size. That of a young queen is as thin as in the nest.
+func _edge_of(drawn: DrawnAnt, length_px: float) -> float:
+	return maxf(MARK_WIDTH * length_px, MIN_MARK_PX) if not drawn.is_queen else maxf(QueenRenderer.MARK_WIDTH * length_px * 0.5, MIN_MARK_PX / drawn.size)
+
+
+# The pale stripes across the hind part of a young queen, where its plates have been pushed apart.
+func _draw_stripes(drawn: DrawnAnt, length_px: float, opacity := 1.0) -> void:
+	var there := _shape.hind_part(drawn.look) if drawn.seen == null else _shape.hind_part_from(drawn.look, drawn.seen)
+	if drawn.footing != null and drawn.seen == null:
+		there = drawn.footing.of_body(length_px) * there
+	for along in QueenRenderer.STRIPES:
+		var half := sqrt(1.0 - along * along) * 0.97
+		var points := PackedVector2Array()
+		for i in range(STRIPE_POINTS + 1):
+			var across := i / float(STRIPE_POINTS) * 2.0 - 1.0
+			points.append(there * Vector2(along + STRIPES_BOW * (1.0 - across * across), across * half))
+		draw_polyline(points, Color(stripe_colour, stripe_colour.a * opacity), maxf(QueenRenderer.STRIPE_WIDTH * length_px, AntShape.MIN_LINE_PX), true)
 
 
 # What colour an ant has at its age, and when it is cold.
@@ -1223,7 +1253,7 @@ func _draw_what_she_leaves(length_px: float, zoom: float) -> void:
 			draw_texture_rect(CrumbTexture.get_texture(), CrumbTexture.rect(at, length_px * (0.035 + (one >> 9) % 60 / 1000.0)), false, loose_earth_colour.darkened(0.25 * ((one >> 4) % 10) / 10.0))
 	if founding.wings_at == Vector3.INF:
 		return
-	_set_out_from(Vector2(founding.wings_at.x, founding.wings_at.y) * tile_render_size, founding.wings_at.z, zoom, QUEEN_LARGER)
+	_set_out_from(Vector2(founding.wings_at.x, founding.wings_at.y) * tile_render_size, founding.wings_at.z, zoom, _queens_size())
 	for wing: Array in FALLEN_WINGS:
 		Signs.draw_wing(self, wing[0] * length_px, Vector2.from_angle(wing[1]), wing[2] * length_px, wing[2] * 0.21 * length_px)
 
@@ -1255,10 +1285,13 @@ func _draw_winged(drawn: DrawnAnt, length_px: float, edge_px: float, zoom: float
 		if drawn.is_marked:
 			_draw_ant(drawn, length_px, drawn.mark, edge_px)
 		_draw_ant(drawn, length_px, Color(drawn.tint, fades))
+	if drawn.is_queen:
+		_draw_stripes(drawn, length_px, fades)
 	var is_flying := drawn.pose.altitude > 0.0
 	var beat := sin(_seconds * WINGBEATS * TAU + drawn.number) * WINGS_SWING if is_flying else 0.0
 	var facing := 1.0 if is_from_above or drawn.side > 0.0 else -1.0
-	var root := Vector2(0.08 * facing, 0.0 if is_from_above else -0.36) * length_px
+	var joint := WING_ROOT if drawn.is_queen else MALES_WING_ROOT
+	var root := Vector2(joint.x * facing, 0.0 if is_from_above else -joint.y) * length_px
 	for side: float in [1.0, -1.0]:
 		var way := PI + side * ((1.15 if is_flying else WINGS_APART) + beat) if is_from_above else PI + 0.18 + side * 0.09 + beat * 0.6
 		var outline := PackedVector2Array()

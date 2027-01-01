@@ -67,6 +67,18 @@ func include(terrain: Terrain, square: Vector2i, index: int) -> int:
 	return number
 
 
+# The middles of all pieces that are level enough to be a floor, and that lie at least so deep down, in tiles.
+func floors(terrain: Terrain, from_depth: float) -> PackedVector2Array:
+	var places := PackedVector2Array()
+	for number in range(middles.size()):
+		if is_gone[number] == 1 or middles[number].y < from_depth:
+			continue
+		var segments := Surface.segments_in(terrain, squares[number])
+		if indices[number] < segments.size() and segments[indices[number]].normal().y < -0.9:
+			places.append(middles[number])
+	return places
+
+
 # Whether loose dirt fills the way along a piece, named as Surface.nearest() names one.
 static func is_loose(terrain: Terrain, square: Vector2i, index: int) -> bool:
 	if terrain.outline_graph == null:

@@ -178,7 +178,7 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 			input.move = Vector2.DOWN
 		return input
 	# What she has dug out lies all around her.
-	var is_any_left := world.nest.spoil.any(func(pile: Hauling.Pile) -> bool: return not pile.is_yours)
+	var is_any_left := world.nest.spoil.any(func(pile: Hauling.Pile) -> bool: return not pile.is_in_shaft)
 	if is_any_left and world.nest.plugs.is_empty():
 		if deed == Handling.Deed.TAKE_DIRT:
 			_note("takes")
@@ -186,7 +186,7 @@ func _below(she: Ant, world: World, deed: Handling.Deed, input: TickInput) -> Ti
 		_was_held = false
 		var nearest := Vector2.INF
 		for pile in world.nest.spoil:
-			for cell in pile.cells if not pile.is_yours else ([] as Array[Vector2i]):
+			for cell in pile.cells if not pile.is_in_shaft else ([] as Array[Vector2i]):
 				var place := world.nest.terrain.cell_centre(cell)
 				if place.distance_to(she.position) < nearest.distance_to(she.position):
 					nearest = place

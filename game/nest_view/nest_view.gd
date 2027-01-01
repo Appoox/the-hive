@@ -1749,6 +1749,7 @@ func _add_ants(layer: Node2D, scene_sim: SceneSim) -> AntRenderer:
 	renderer.shadow_colour = shadow_colour
 	renderer.kin_colour = kin_colour
 	renderer.queen_colour = queen_colour
+	renderer.stripe_colour = queen_stripe_colour
 	renderer.stranger_colour = stranger_colour
 	renderer.cutter_colour = cutter_colour
 	if _driver.rivals() != null and scene_sim == _driver.land.surface:

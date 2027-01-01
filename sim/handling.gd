@@ -505,7 +505,8 @@ func _do(deed: Deed, ant: Ant, world: World) -> void:
 			scene.drop_crumb(scene.jaws_place(ant), ant.load_kind, true)
 			world.report(SimEvent.Type.CRUMB_DROPPED, ant.scene_id, scene.jaws_place(ant), ant.id)
 		Deed.TAKE_DIRT:
-			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true), Hauling.GRASP, world.founding == null)
+			var taken := world.nest.take_dirt(NestSim.nose_of(ant), world.hauling().cells_per_load(world.nest.terrain, true),
+				Hauling.GRASP if world.founding == null else Founding.GATHERS_WITHIN, true, world.founding == null)
 			if not taken.is_empty():
 				ant.carried = Ant.Carried.SPOIL
 				ant.load_cells = taken.size()

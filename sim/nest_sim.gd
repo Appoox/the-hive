@@ -758,7 +758,12 @@ func drop_meat(place: Vector2) -> void:
 
 # The way out by an entrance. If the ground is closed there it leads nowhere.
 func _way_out_by(entrance: Entrance, movement: Movement) -> DistanceField:
-	var way := DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+	return way_out_by(entrance, movement)
+
+
+# The same, and with `goes_through_dirt` as if no loose dirt lay about.
+func way_out_by(entrance: Entrance, movement: Movement, goes_through_dirt := false) -> DistanceField:
+	var way := DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost(), goes_through_dirt)
 	return way if way != null else DistanceField.nowhere(terrain, movement.step_across_reach)
 
 
@@ -946,10 +951,10 @@ func is_unfit(place: Vector2) -> bool:
 	return terrain.is_under_water(place) or (frost != null and frost.is_too_cold(place))
 
 
-# Whether there is any loose dirt within reach of a place.
-func has_dirt_near(place: Vector2, reach: float, counts_yours := true) -> bool:
+# Whether there is any loose dirt within reach of a place. What a young queen closes her shaft with counts only if `counts_shaft`.
+func has_dirt_near(place: Vector2, reach: float, counts_yours := true, counts_shaft := true) -> bool:
 	for pile in spoil:
-		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not counts_yours):
+		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not counts_yours) or (pile.is_in_shaft and not counts_shaft):
 			continue
 		for cell in pile.cells:
 			if terrain.cell_centre(cell).distance_to(place) <= reach:
@@ -986,11 +991,11 @@ func is_clay_near(place: Vector2, reach: float) -> bool:
 # Takes so many cells of loose dirt away, those that are nearest to a place and no further than
 # `reach` from it. Returns them.
 #
-# Workers do not touch what the player has put down for a purpose, unless `takes_yours`.
-func take_dirt(place: Vector2, count: int, reach: float, takes_yours := true) -> Array[Vector2i]:
+# Workers do not touch what the player has put down for a purpose, unless `takes_yours`. And a young queen leaves in her shaft what she closes it with, unless `takes_shaft`.
+func take_dirt(place: Vector2, count: int, reach: float, takes_yours := true, takes_shaft := true) -> Array[Vector2i]:
 	var near: Array[Array] = []
 	for pile in spoil:
-		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not takes_yours):
+		if pile.place.distance_to(place) > reach + PILE_REACH or (pile.is_yours and not takes_yours) or (pile.is_in_shaft and not takes_shaft):
 			continue
 		for cell in pile.cells:
 			var distance := terrain.cell_centre(cell).distance_to(place)

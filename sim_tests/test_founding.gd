@@ -269,6 +269,11 @@ func test_a_few_crumbs_of_earth_are_no_load():
 		_hold(0.05)
 	assert_eq(land.founding.loads, 0)
 	assert_eq(land.nest.plugs.size(), 0)
+	# But they add up.
+	for i in range(20):
+		_bring(10)
+		_hold(0.05)
+	assert_eq(land.nest.plugs.size(), 1)
 
 
 func test_she_does_not_take_out_again_what_she_has_put_into_the_shaft():
@@ -278,6 +283,103 @@ func test_she_does_not_take_out_again_what_she_has_put_into_the_shaft():
 	assert_eq(land.nest.spoil.size(), 1)
 	assert_ne(land.deed(), Handling.Deed.TAKE_DIRT)
 	assert_almost_eq(land.founding.goal_for_dirt(land).distance_to(land.founding.loads_at), 0.0, 1e-4, "that is where the next belongs")
+
+
+# A shaft that goes on below the chamber, which lies deep down and to one side of it, as in the nest of somebody who digs without a plan.
+func _in_deep_nest() -> Vector2:
+	_landed()
+	land.founding.shed_wings(queen, land)
+	land.break_ground(queen)
+	var x: float = land.nest.entrances[0].x
+	for i in range(28):
+		land.nest.terrain.hollow_out(Vector2(x + 0.06 * i, 2.0 + 0.3 * i), 0.62)
+	for i in range(13):
+		land.nest.terrain.hollow_out(Vector2(x + 1.4 + 0.4 * i, 7.6), 0.8)
+	land.nest.let_pieces_fall(1.0)
+	land.nest.spoil.clear()
+	land.nest.build_ways(land.movement())
+	var floor_there := land.nest.floor_below(Vector2(x + 4.0, 7.6))
+	_place(floor_there)
+	return floor_there
+
+
+func test_the_shaft_is_closed_right_above_the_chamber_however_deep_that_is():
+	var floor_there := _in_deep_nest()
+	var goal := land.founding.goal_for_dirt(land)
+	assert_ne(goal, Vector2.INF)
+	assert_lt(goal.y, floor_there.y - 1.4, "above the chamber")
+	assert_gt(goal.y, floor_there.y - 3.0, "but not far above it")
+	assert_true(land.founding.shows_goal(queen, land))
+	# From the end of the chamber that is nearest to the shaft.
+	for i in range(3):
+		assert_false(land.founding.is_shut_in(queen, land))
+		_place(land.nest.floor_below(Vector2(land.nest.entrances[0].x + 2.6, 7.6)))
+		queen.carried = Ant.Carried.SPOIL
+		queen.load_cells = 100
+		assert_eq(land.deed(), Handling.Deed.CLOSE_TUNNEL)
+		_hold(0.05)
+	_tick(0.5)
+	assert_eq(land.nest.plugs.size(), 1)
+	_place(floor_there)
+	assert_true(land.founding.is_shut_in(queen, land))
+	assert_false(land.founding.shows_goal(queen, land))
+	assert_lt(_until(func() -> bool: return land.deed() == Handling.Deed.LAY_EGG, 4.0), INF)
+
+
+func test_there_is_nothing_to_close_before_there_is_a_chamber():
+	_landed()
+	land.founding.shed_wings(queen, land)
+	land.break_ground(queen)
+	_tick(0.5)
+	assert_eq(land.founding.goal_for_dirt(land), Vector2.INF)
+
+
+func test_she_feeds_her_brood_also_if_the_shaft_is_open_again():
+	_shut_in(1)
+	_tick(11.0)
+	assert_eq(land.deed(), Handling.Deed.FEED_LARVAE)
+	var was: Vector2 = land.nest.plugs[0].middle
+	land.nest.plugs.clear()
+	for i in range(5):
+		land.nest.terrain.hollow_out(was + Vector2(0.0, i * 0.4 - 0.8), 0.62)
+	land.nest.build_ways(land.movement())
+	assert_false(land.founding.is_shut_in(queen, land))
+	assert_eq(land.deed(), Handling.Deed.FEED_LARVAE)
+	_hold(0.05)
+	assert_ne(land.deed(), Handling.Deed.LAY_EGG, "but she lays no more")
+
+
+func test_what_she_has_put_down_she_can_take_up_again():
+	_in_chamber()
+	_place(Vector2(land.nest.entrances[0].x + 2.4, 5.2))
+	queen.carried = Ant.Carried.SPOIL
+	queen.load_cells = 100
+	assert_eq(land.deed(), Handling.Deed.PUT_DOWN_DIRT, "too far from the shaft")
+	_hold(0.05)
+	assert_eq(queen.carried, Ant.Carried.NOTHING)
+	for wait in range(3):
+		_tick(0.4)
+		assert_eq(land.deed(), Handling.Deed.TAKE_DIRT)
+	_hold(0.05)
+	assert_eq(queen.carried, Ant.Carried.SPOIL)
+	assert_gt(queen.load_cells, 80)
+
+
+func test_loose_dirt_closes_the_shaft_as_well_if_there_is_as_much_as_three_loads():
+	_in_chamber()
+	var x: float = land.nest.entrances[0].x
+	for cells: int in [100, 200]:
+		land.nest.put_dirt(Vector2(x, 2.0), 100)
+		_tick(0.5)
+		assert_false(land.founding.is_shut_in(queen, land), "%d cells are not enough" % cells)
+	land.nest.put_dirt(Vector2(x, 2.0), 150)
+	_tick(0.5)
+	assert_true(land.founding.is_shut_in(queen, land))
+	assert_eq(land.nest.plugs.size(), 0)
+	_place(Vector2(x + 2.0, 5.2))
+	assert_lt(_until(func() -> bool: return land.deed() == Handling.Deed.LAY_EGG, 4.0), INF, "so she can lay")
+	_hold(0.05)
+	assert_eq(land.colony.larvae.size(), 1)
 
 
 func test_she_lays_no_egg_into_loose_dirt():

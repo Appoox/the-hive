@@ -142,6 +142,7 @@ const LOAD_RADIUS := 0.2
 const LUMP_RADIUS := 0.13
 const LUMPS_APART := 0.36
 const LUMPS_BECKON := 0.18
+const LUMPS_FAINT := 0.45
 # How fast she fills out again when she has eaten, as a share of the whole in a second.
 const FILLS_OUT := 0.55
 const LIES_FOR := 90.0
@@ -522,12 +523,17 @@ func _draw() -> void:
 		_tint = own
 	_draw_all_of_her()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	if world.founding != null and queen.is_led() and queen.walker.carried == Ant.Carried.SPOIL:
-		_draw_where_it_goes()
+	if world.founding != null and queen.is_led():
+		if queen.walker.carried == Ant.Carried.SPOIL:
+			_draw_where_it_goes(true)
+		elif world.founding.shows_goal(queen.walker, world):
+			_draw_where_it_goes(false)
 
 
 # With earth in her jaws, while the shaft over her chamber is still open: the place where that belongs, as so many lumps as it takes. Those that lie there already are full, and the others beckon.
-func _draw_where_it_goes() -> void:
+#
+# As soon as she has a chamber one sees them faintly with nothing in her jaws as well, until she is shut in. So one knows what is still missing.
+func _draw_where_it_goes(has_some: bool) -> void:
 	var goal := world.founding.goal_for_dirt(world)
 	if goal == Vector2.INF:
 		return
@@ -535,9 +541,10 @@ func _draw_where_it_goes() -> void:
 	for i in range(needed):
 		var at := (goal + Vector2((i - (needed - 1) / 2.0) * LUMPS_APART, 0.0)) * tile_render_size
 		var is_there := i < world.founding.loads
-		var radius := LUMP_RADIUS * tile_render_size * (1.0 if is_there else 1.0 + LUMPS_BECKON * sin(_seconds * 4.0 - i * 0.7))
-		draw_circle(at, radius, Color(mark_colour, 0.85 if is_there else 0.16), true, -1.0, true)
-		draw_arc(at, radius, 0.0, TAU, 24, Color(mark_colour, 0.9), 0.035 * tile_render_size, true)
+		var radius := LUMP_RADIUS * tile_render_size * (1.0 if is_there or not has_some else 1.0 + LUMPS_BECKON * sin(_seconds * 4.0 - i * 0.7))
+		var plain := 1.0 if has_some else LUMPS_FAINT
+		draw_circle(at, radius, Color(mark_colour, (0.85 if is_there else 0.16) * plain), true, -1.0, true)
+		draw_arc(at, radius, 0.0, TAU, 24, Color(mark_colour, 0.9 * plain), 0.035 * tile_render_size, true)
 
 
 func _draw_all_of_her() -> void:
@@ -594,13 +601,13 @@ func _draw_leg(leg: Leg, leg_colour: Color, edge_colour: Color) -> void:
 		var feeler := _feeler(0, leg.side)
 		foot = foot.lerp(_turned(feeler[1].lerp(feeler[2], along)), _cleaning())
 	foot = hip + (foot - hip).limit_length(LONGEST_LEG)
-	var points := [_seen_at(hip), _seen_at(_knee(hip, foot)), _seen_at(foot)]
+	var points := [_seen_at(hip), _seen_at(knee(hip, foot)), _seen_at(foot)]
 	_draw_line(points, edge_colour, (LEG_WIDTH + EDGE_WIDTH) * _length_px)
 	_draw_line(points, leg_colour, (LEG_WIDTH - EDGE_WIDTH * 0.5) * _length_px)
 
 
 # Where the knee is between a hip and a foot: as far up as the two pieces of the leg let it.
-static func _knee(hip: Vector3, foot: Vector3) -> Vector3:
+static func knee(hip: Vector3, foot: Vector3) -> Vector3:
 	var reach := foot - hip
 	var distance := clampf(reach.length(), LOWER_LEG - UPPER_LEG + 0.01, LONGEST_LEG)
 	var way := reach.normalized()

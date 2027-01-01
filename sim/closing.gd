@@ -134,6 +134,11 @@ func plug_in_shaft(entrance: Entrance, depth: float, world: World, is_first := f
 	return _plug_across(there, world, is_first)
 
 
+# The same from any place on a wall, as Surface.nearest() returns one, in a nest that has only just been begun (Founding).
+func plug_from(place: Dictionary, world: World) -> Plug:
+	return _plug_across(place, world, true)
+
+
 # From this place on a wall across to the other side, if that is a tunnel.
 func _plug_across(behind: Dictionary, world: World, is_first := false) -> Plug:
 	var nest := world.nest

@@ -11,6 +11,9 @@
 class_name Founding
 extends RefCounted
 
+# What can be worked out again (WorldState).
+const NOT_KEPT: Array[String] = ["_goal", "_goal_for", "_ways_out", "_ways_out_for"]
+
 # The keys this class reads from the "founding" section of data/tuning.json: those that must be above 0, those that may be 0 too, and those that are whole
 # numbers.
 const ABOVE_ZERO: Array[String] = ["breaks_in", "queen_body", "eggs_ripen_in", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take", "loads_to_close"]
@@ -29,15 +32,23 @@ const SAME_HOLE := 1.0
 const FIRST_HOLE := 2.1
 const HOLE_RADIUS := 0.62
 const HOLE_STEP := 0.3
-# She closes the shaft above her: at this depth at first, and in such steps further down, but at least so far above her, in tiles. For that she has to be no further away from there than this.
+# She closes the shaft above her: no higher up than this depth, as close to her chamber as it goes, or so far above its floor if that has no ceiling, in tiles. For that she has to be no further away from there than this.
+# Until v0.14.3 it was as far up as possible. In a deep nest that was out of her reach, and nobody saw where it was.
 const CLOSES_FROM := 1.4
-const CLOSES_STEP := 0.25
 const CLOSES_ABOVE := 0.9
 const REACHES := 2.7
-const LOWEST_PLUG := 5.0
-# Earth that she puts down there belongs to what is there already if that is so close, in tiles. And only what is at least such a share of a full load counts as one.
+# A chamber is a place with so much floor, in tiles. Before there is one there is nothing to close.
+const CHAMBER_FLOOR := 2.0
+const HIGHEST_CHAMBER := 4.0
+# So much of a shaft one load of earth fills, in tiles. If loose dirt lies in the way for as long as all the loads would that it takes, she is shut in as well.
+const LOAD_FILLS := 1.0
+# Earth that she puts down there belongs to what is there already if that is so close, in tiles. And such a share of a full load counts as one. All of it adds up: until v0.14.3 less than a third of a load did
+# not count at all, and whoever took up little each time went on for ever.
 const SAME_PLACE := 1.3
-const COUNTS_FROM := 0.3
+const COUNTS_FROM := 0.7
+# She takes up loose dirt that is so close to her, and gathers a load from as far away as this, in tiles.
+const TAKES_WITHIN := 1.2
+const GATHERS_WITHIN := 2.0
 # She lays no egg into loose dirt: none may lie so close to it, in tiles.
 const CLEAR_OF_DIRT := 0.3
 # She lays once her chamber has so much floor, in tiles. Eggs lie so far apart, no more than so many of them.
@@ -85,9 +96,10 @@ var health := 1.0
 # Where her wings lie since she has thrown them off, and which way they point (z), or Vector3.INF. And how far she has got with breaking the ground, from 0
 # to 1, and where that is.
 var wings_at := Vector3.INF
-# How much longer until the next egg is ripe, in seconds. And how many loads of earth she has put into the shaft, and where they lie.
+# How much longer until the next egg is ripe, in seconds. And how many loads of earth she has put into the shaft, how many cells that is in all, and where they lie.
 var ripe_in := 0.0
 var loads := 0
+var cells_there := 0
 var loads_at := Vector2.INF
 var broken := 0.0
 var broken_at := Vector2.INF
@@ -97,6 +109,9 @@ var _until_tends := 0.0
 # What goal_for_dirt() has found out, and Terrain.changes() as it was then.
 var _goal := Vector2.INF
 var _goal_for := -1
+# The ways out by each of the holes as if there were no loose dirt, and Terrain.changes() as it was then.
+var _ways_out: Array[DistanceField] = []
+var _ways_out_for := -1
 # How long after her first worker is there the first worm comes, in seconds.
 var worm_in := 0.0
 
@@ -180,9 +195,21 @@ func _tend(world: World) -> void:
 		lay_egg(null, world)
 
 
+# Whether nobody can get in to her any more: the shaft is closed or filled up, or there is so much loose dirt on the way as it takes to close it, no matter where that lies and how it got there. Until
+# v0.14.3 only three loads in one certain place counted. Whoever had filled the shaft in any other way waited in vain for the button with the egg.
 func is_shut_in(queen: Ant, world: World) -> bool:
-	return queen.scene_id == world.nest.id and queen.is_on_surface() and not world.nest.plugs.is_empty() \
-		and world.nest.distance_to(world.nest.entrances[0], queen) == INF
+	var nest := world.nest
+	if queen.scene_id != nest.id or not queen.is_on_surface():
+		return false
+	if _ways_out_for != nest.terrain.changes() or _ways_out.size() != nest.entrances.size():
+		_ways_out_for = nest.terrain.changes()
+		_ways_out.clear()
+		for entrance in nest.entrances:
+			_ways_out.append(nest.way_out_by(entrance, world.movement(), true))
+	for i in range(nest.entrances.size()):
+		if not nest.entrances[i].is_fallen_in and _ways_out[i].dirt_on_way(queen.square, queen.segment_index) < loads_to_close * LOAD_FILLS:
+			return false
+	return true
 
 
 # What the button does for her on her own land.
@@ -200,16 +227,16 @@ func deed_for(queen: Ant, world: World) -> Handling.Deed:
 
 
 # What she can do inside with nothing in her jaws, also later among her workers as long as the player has been steering her ever since.
+#
+# For planting and laying she has to be shut in. But her larvae she feeds also if she has opened the shaft again meanwhile.
 func deed_inside(queen: Ant, world: World) -> Handling.Deed:
-	if world.founding == null or is_shut_in(queen, world):
-		if has_bit:
-			if floor_length(queen, world) >= FLOOR_TO_LAY and not queen.is_on_its_way() and _is_clear(queen.position, world):
-				return Handling.Deed.PLANT_FUNGUS
-		elif hungry_larva_near(queen, world) != null:
-			return Handling.Deed.FEED_LARVAE if body_left >= 1.0 else Handling.Deed.NONE
-		elif can_lay(queen, world):
-			return Handling.Deed.LAY_EGG
-	return Handling.Deed.TAKE_DIRT if world.nest.has_dirt_near(NestSim.nose_of(queen), world.handling().take_reach, false) else Handling.Deed.NONE
+	if not has_bit and hungry_larva_near(queen, world) != null:
+		return Handling.Deed.FEED_LARVAE if body_left >= 1.0 else Handling.Deed.NONE
+	var can_plant := has_bit and floor_length(queen, world) >= FLOOR_TO_LAY and not queen.is_on_its_way() and _is_clear(queen.position, world)
+	if (can_plant or (not has_bit and can_lay(queen, world))) and (world.founding == null or is_shut_in(queen, world)):
+		return Handling.Deed.PLANT_FUNGUS if can_plant else Handling.Deed.LAY_EGG
+	# Whatever lies within her reach, and what she has put down herself as well. Until v0.14.3 she could not take that up again.
+	return Handling.Deed.TAKE_DIRT if world.nest.has_dirt_near(NestSim.nose_of(queen), TAKES_WITHIN, true, false) else Handling.Deed.NONE
 
 
 # Whether there is room for a nest here: no stone, no tree and no water close by, and not the edge of the land.
@@ -273,44 +300,83 @@ func is_at_loose_ground(queen: Ant) -> bool:
 	return broken_at.distance_to(queen.position) <= SAME_HOLE
 
 
-# Where the shaft could be closed above her, or null.
-func plug_above(queen: Ant, world: World) -> Closing.Plug:
-	var depth := CLOSES_FROM
-	while depth <= queen.position.y - CLOSES_ABOVE:
-		var plug := world.closing().plug_in_shaft(world.nest.entrances[0], depth, world, true)
-		if plug != null and plug.middle.distance_to(queen.position) > world.closing().plug_radius:
+# Where the shaft can be closed: on the way out from her chamber, above its ceiling, and as close to that as it goes. Or as close to `near` as it goes, if there is earth already. Null if it cannot, or if she
+# has no chamber yet.
+func _plug_on_way(world: World, near := Vector2.INF) -> Closing.Plug:
+	var nest := world.nest
+	var way := nest.way_out_by(nest.entrances[0], world.movement(), true)
+	var chamber := chamber_in(nest)
+	if chamber == Vector3.INF or nest.entrances[0].is_fallen_in:
+		return null
+	var here := Surface.nearest(nest.terrain, Vector2(chamber.x, chamber.y))
+	var best: Closing.Plug = null
+	for place in way.places_to_goal(here["square"], here["index"]):
+		if place["point"].y > chamber.z or place["point"].y < CLOSES_FROM - 0.3:
+			continue
+		var plug := world.closing().plug_from(place, world)
+		if plug == null or plug.middle.y > chamber.z:
+			continue
+		if near == Vector2.INF:
 			return plug
-		depth += CLOSES_STEP
-	return null
+		if plug.middle.distance_to(near) <= SAME_PLACE and (best == null or plug.middle.distance_to(near) < best.middle.distance_to(near)):
+			best = plug
+	return best
 
 
-# Where the load that she has goes if she puts it into the shaft from where she is, or Vector2.INF if she is not right below that.
+# The middle of the longest floor in her nest, and how deep down the ceiling is above it (z), or Vector3.INF if none is long enough for a chamber.
+static func chamber_in(nest: NestSim) -> Vector3:
+	var longest := CHAMBER_FLOOR
+	var found := Vector3.INF
+	# What has been looked at, as where it begins, where it ends, and how deep down it is.
+	var seen: Array[Vector3] = []
+	for place in nest.terrain.outline_graph.floors(nest.terrain, CLOSES_FROM + 0.3) if nest.terrain.outline_graph != null else PackedVector2Array():
+		if seen.any(func(one: Vector3) -> bool: return place.x > one.x - 0.2 and place.x < one.y + 0.2 and absf(place.y - one.z) < 0.5):
+			continue
+		var ends := nest.floor_ends(nest.floor_below(place - Vector2(0.0, 0.2)))
+		seen.append(Vector3(ends.x, ends.y, place.y))
+		if ends.y - ends.x > longest:
+			longest = ends.y - ends.x
+			var middle := nest.floor_below(Vector2((ends.x + ends.y) / 2.0, place.y - 0.3))
+			found = Vector3(middle.x, middle.y, middle.y - _lowest_ceiling(ends, middle, nest))
+	return found
+
+
+# How high it is above a floor, in tiles, where it is lowest: not right at a wall, and not where a shaft leads up from it.
+static func _lowest_ceiling(ends: Vector2, middle: Vector2, nest: NestSim) -> float:
+	var lowest := INF
+	for share: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		var there := nest.floor_below(Vector2(lerpf(ends.x, ends.y, share), middle.y - 0.3))
+		var above := Surface.first_hit(nest.terrain, there - Vector2(0.0, 0.1), Vector2.UP, HIGHEST_CHAMBER)
+		if not above.is_empty():
+			lowest = minf(lowest, above["distance"] + 0.1)
+	return lowest if lowest < INF else CLOSES_ABOVE
+
+
+# Where the load that she has goes if she puts it into the shaft from where she is, or Vector2.INF if that is not within her reach, or not above her.
 func place_in_shaft(queen: Ant, world: World) -> Vector2:
-	var place := Vector2.INF
-	if not world.nest.plugs.is_empty():
-		place = world.nest.plugs[0].middle
-	else:
-		var plug := plug_above(queen, world)
-		if plug != null:
-			place = plug.middle
-	return place if place != Vector2.INF and queen.position.y > place.y and queen.position.distance_to(place) <= REACHES else Vector2.INF
+	var place := world.nest.plugs[0].middle if not world.nest.plugs.is_empty() else goal_for_dirt(world)
+	if place == Vector2.INF or queen.position.y <= place.y:
+		return Vector2.INF
+	var away := queen.position.distance_to(place)
+	return place if away <= REACHES and away > world.closing().plug_radius else Vector2.INF
 
 
-# Where she is to bring the earth that she has dug, as long as the shaft is open: Vector2.INF if it cannot be closed anywhere. For whoever shows it to the player.
+# Where she is to bring the earth that she has dug, as long as the shaft is open: Vector2.INF if it cannot be closed anywhere, or if she has no chamber yet. For whoever shows it to the player.
 func goal_for_dirt(world: World) -> Vector2:
 	if not world.nest.plugs.is_empty():
 		return Vector2.INF
-	if loads > 0:
+	if cells_there > 0:
 		return loads_at
 	if _goal_for != world.nest.terrain.changes():
 		_goal_for = world.nest.terrain.changes()
-		_goal = Vector2.INF
-		var depth := CLOSES_FROM
-		while _goal == Vector2.INF and depth < LOWEST_PLUG:
-			var plug := world.closing().plug_in_shaft(world.nest.entrances[0], depth, world, true)
-			_goal = plug.middle if plug != null else Vector2.INF
-			depth += CLOSES_STEP
+		var plug := _plug_on_way(world)
+		_goal = plug.middle if plug != null else Vector2.INF
 	return _goal
+
+
+# Whether the player is to be shown where the earth belongs: there is a chamber, and it is not shut in yet.
+func shows_goal(queen: Ant, world: World) -> bool:
+	return goal_for_dirt(world) != Vector2.INF and not is_shut_in(queen, world)
 
 
 # She pushes what she has in her jaws into the shaft above her. It lies there loosely until there is enough of it. Then it is closed. Whatever comes later makes it only thicker.
@@ -319,28 +385,34 @@ func fill_shaft(queen: Ant, world: World) -> void:
 	var place := place_in_shaft(queen, world)
 	if place == Vector2.INF:
 		return
-	var is_worth_it := queen.load_cells >= COUNTS_FROM * world.hauling().cells_per_load(nest.terrain, true)
 	if nest.plugs.is_empty():
-		if not nest.put_dirt(place, queen.load_cells, queen.load_clay).is_empty():
-			nest.spoil.back().is_yours = true  # She does not want to take it up again.
-		if loads == 0 or loads_at.distance_to(place) > SAME_PLACE:
-			loads = 0
+		var before := nest.spoil.size()
+		nest.put_dirt(place, queen.load_cells, queen.load_clay)
+		for i in range(before, nest.spoil.size()):
+			nest.spoil[i].is_in_shaft = true  # She does not want to take it up again.
+		if cells_there == 0 or loads_at.distance_to(place) > SAME_PLACE:
+			cells_there = 0
 			loads_at = place
-		loads += 1 if is_worth_it else 0
+		cells_there += queen.load_cells
+		loads = floori(cells_there / (COUNTS_FROM * world.hauling().cells_per_load(nest.terrain, true)))
 	queen.carried = Ant.Carried.NOTHING
 	queen.load_cells = 0
 	world.report(SimEvent.Type.DIRT_PUT_DOWN, nest.id, place, queen.id)
 	if not nest.plugs.is_empty() or loads < loads_to_close:
 		return
 	loads = 0
-	world.closing().close(plug_above(queen, world), world, queen.id)
+	cells_there = 0
+	var plug := _plug_on_way(world, place)
+	if plug == null:
+		return  # She has dug there meanwhile, and it cannot be closed in this place any more.
+	world.closing().close(plug, world, queen.id)
 	# All of it is in there now, and what is too much is pressed into the walls.
 	nest.take_dirt(place, 100_000, SAME_PLACE + world.closing().plug_radius)
 	for pile in nest.spoil:
-		if pile.is_yours:
+		if pile.is_in_shaft:
 			nest.terrain.clear_spoil(pile.cells)
 			world.report(SimEvent.Type.SPOIL_TAKEN, nest.id, pile.place)
-	nest.spoil = nest.spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.is_yours)
+	nest.spoil = nest.spoil.filter(func(pile: Hauling.Pile) -> bool: return not pile.is_in_shaft)
 
 
 # How far she has got with closing the shaft, from 0 to 1.
