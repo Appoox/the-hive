@@ -2015,6 +2015,24 @@ Its question: *is it one game from the first flight to the third nest?* It comes
 - **As many nests as fit,** which is about five. "Graphic intensive games like Asphalt can run on a smartphone, why can't a calculation intense game?" It can: what slows this one down is GDScript, on one core. Eight ways out of that were measured and listed ("think thoroughly and list the options"), and three of them were taken: a release build for playing, leaner GDScript, and half as many steps for nests that you are not in. The other five are in §15.14.
 - **"All in one patch",** and the check before a commit is to become "only faster": all tests every time, but on all cores at once.
 
+**What was built, in this order:**
+
+1. **The faults.** Water that runs (§10.5), three pieces of meat that choose the larder (§8.8), the dead and crumbs that fall down from walls, and earth that does not hang in the air (§4.3, §7.5). The last two came from looking closely at the screenshots.
+2. **Speed.** The same calculations in leaner GDScript: four kept colonies, which play on exactly as before, take a quarter to a third less time for a step, and the longest winter steps 13 ms instead of 21. `tools/apk.sh` builds the app without the help for finding faults, which makes a step another fifth faster.
+3. **The queen** who founds a nest and stays the queen of it, and who can be led whenever one likes (§7.4, §8.7).
+4. **Several nests** (§8.12).
+5. **A player who does anything at all,** now in a family of several nests that is kept and taken up again and again (`tools/checks/measure/anything_nests.gd`). In some forty games it has found about twenty faults, and eight of them are older than this version. Two must have spoiled real games: all loose dirt but for one heap was forgotten each time that the app was opened again, and in some raids one went on as one of the rivals' ants. Each is in `TESTS.md`.
+
+**The numbers.** In the same eight nests as before, with worms and rivals and a single nest, a player now has:
+
+| | After 20 minutes | After 40 | 0.13.1 |
+|---|---|---|---|
+| Both | 23 ants | 27 | 23 and 26 |
+| Harvesters | 21 | 25 | 20 and 24 |
+| Leaf-cutters | 32 | 36 | 32 and 39 |
+
+No colony died out, and five of 24 queens were killed, where it had been three. Both differences can be chance. What a queen alone and a second nest come to is in §8.7 and §8.12.
+
 ### 15.14 The same game with its simulation in C++
 
 "do 6 as the seperate version of the game" (31 December 2026), and for how: "Written by hand", although a tool that translates GDScript was offered as well. It becomes a second app beside this one, with a name and a colony of its own, and begins once v0.14 is there. So the rule "GDScript only" (`CLAUDE.md`) goes on holding for this version of the game, and not for that one.
