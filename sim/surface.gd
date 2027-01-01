@@ -25,6 +25,8 @@ extends RefCounted
 
 # Solid above this density, open below. Densities are k/9, never exactly 0.5.
 const LEVEL := 0.5
+# Smoothed as it is, it runs no further than so many cells beside the nearest open one.
+const SMOOTHED_BY := 3
 # Shorter than anything on the outline, in tiles. A line that starts on the
 # outline meets it there, give or take float error, and that does not count.
 const LINE_START := 1e-3
@@ -187,7 +189,7 @@ static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
 	var centre := _square_at(terrain, pos)
 	var best := {}
 	var last_ring := maxi(terrain.width, terrain.height) + 2
-	for ring in range(last_ring + 1):
+	for ring in range(_first_ring(terrain, pos), last_ring + 1):
 		for dy in range(-ring, ring + 1):
 			# Above and below all of the row, and in between only both ends of it. (Until v0.14 it went over all that lies inside as well, every time.)
 			for dx in range(-ring, ring + 1, 1 if absi(dy) == ring else ring * 2):
@@ -204,6 +206,23 @@ static func nearest(terrain: Terrain, pos: Vector2) -> Dictionary:
 		if not best.is_empty() and best["distance"] <= ring * cell_size:
 			break
 	return best
+
+
+# In which ring of squares around a place there can be any outline at the earliest. Where no cell of a tile is open there is none, so from deep in the ground most rings need not be looked at.
+static func _first_ring(terrain: Terrain, pos: Vector2) -> int:
+	var across := terrain.width_tiles()
+	var down := terrain.height_tiles()
+	var tile := Vector2i(floori(pos.x), floori(pos.y))
+	for ring in range(across + down):
+		for dy in range(-ring, ring + 1):
+			var y := tile.y + dy
+			if y < 0 or y >= down:
+				continue
+			for dx in range(-ring, ring + 1, 1 if absi(dy) == ring else ring * 2):
+				var x := tile.x + dx
+				if x >= 0 and x < across and terrain.open_tiles[y * across + x] == 1:
+					return maxi((ring - 1) * terrain.cells_per_tile - SMOOTHED_BY, 0)
+	return 0
 
 
 # The two rims of the opening to the outside around `x`, the left one first, as

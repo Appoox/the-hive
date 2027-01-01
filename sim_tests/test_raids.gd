@@ -145,6 +145,8 @@ func test_without_a_trail_it_goes_straight_to_the_nearest_entrance():
 func test_it_follows_a_trail_to_the_entrance_that_the_trail_leads_to():
 	# A second entrance 20 tiles to the right of the first, and a trail that comes from above
 	# and ends there. The worm comes from the left, over the first one's side of it.
+	for i in range(40):
+		world.nest.terrain.hollow_out(Vector2(50.0, 2.4).lerp(Vector2(38.0, 4.7), i / 39.0), 0.65)  # It leads into the top chamber.
 	for i in range(30):
 		world.nest.terrain.hollow_out(Vector2(50.0, -0.4 + 0.1 * i), 0.65)
 	_tick(0.3)

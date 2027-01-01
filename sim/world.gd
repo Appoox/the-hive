@@ -571,6 +571,7 @@ func tick(input: TickInput) -> void:
 		entrance.is_worms = absf(entrance.x - _raids.hole_at) <= HOLE_IS_THERE
 		entrance.made_by_worm = entrance.is_worms
 		_raids.hole_at = INF if entrance.is_worms else _raids.hole_at
+		_closing.look_at_new_hole(entrance, self)
 	surface.keep_holes_clear()
 	for place in nest.let_pieces_fall(dig_bite_radius() * 0.5):
 		report(SimEvent.Type.TILE_DUG, nest.id, place)

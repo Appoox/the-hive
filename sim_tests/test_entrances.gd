@@ -123,6 +123,40 @@ func test_one_that_is_filled_up_in_its_middle_goes_on_beside_it():
 	assert_lt(hole.way.distance_from(ant.square, ant.segment_index), INF, "and there is a way out")
 
 
+# A chamber of its own in the ground, 2 tiles high, that is not joined to the other.
+func _bunker(x: float) -> void:
+	nest.terrain.fill_cells(nest.terrain.open_cells_in(Vector2(x, 2.8), 3.0, func(off: Vector2) -> bool: return absf(off.x) < 2.0))
+	nest.terrain.hollow_out(Vector2(x, 2.6), 0.9)
+
+
+func test_one_that_is_dug_up_from_a_place_without_a_way_to_the_nest_is_gone_as_soon_as_everybody_is_out():
+	_bunker(5.0)
+	for other: Ant in nest.ants.duplicate():
+		world.movement().place(other, nest.terrain, Vector2(12.0, 3.8))
+	world.movement().place(ant, nest.terrain, Vector2(5.0, 3.0))
+	_dig_shaft(5.0)
+	assert_eq(nest.entrances.size(), 2)
+	var hole := nest.entrances[1]
+	assert_true(hole.is_fallen_in, "nobody goes in there any more")
+	assert_true(hole.is_falling_in, "but yours is still inside")
+	assert_lt(nest.distance_to(hole, ant), INF, "and can get out")
+	world.go_out(ant)
+	ant.position = hole.place + Vector2(4.0, 0.0)
+	_run(3.0, TickInput.new())
+	assert_false(hole.is_falling_in)
+	assert_eq(nest.distance_to(hole, nest.ants[0]), INF)
+
+
+func test_but_not_if_something_is_kept_there():
+	_bunker(5.0)
+	var store := NestSim.Store.new(Vector2(5.0, 3.0))
+	store.food = 20.0
+	nest.stores.append(store)
+	_dig_shaft(5.0)
+	assert_eq(nest.entrances.size(), 2)
+	assert_false(nest.entrances[1].is_fallen_in)
+
+
 func test_one_that_is_filled_up_altogether_is_gone():
 	_dig_shaft(6.0)
 	var hole := nest.entrances[1]

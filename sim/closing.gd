@@ -318,6 +318,22 @@ func shut(entrance: Entrance, world: World) -> void:
 	_fall_in(entrance, world)
 
 
+# Somebody has just dug up to the top from below. If that is from a place that is shut off from the brood, and nothing is kept there, the hole leads nowhere, and is gone again as soon as everybody is out. Until v0.14
+# ants went home by it, and stood at the bottom for ever.
+func look_at_new_hole(entrance: Entrance, world: World) -> void:
+	var nest := world.nest
+	if entrance.made_by_worm or world.founding != null or world.is_unsettled or world.surface.is_wild or is_joined(joined_to_brood(nest), hole_of(entrance), nest):
+		return
+	var shaft: Array[PackedByteArray] = [nest.terrain.cells_joined_to(hole_of(entrance))]
+	if not world.colony.is_queen_dead and is_joined(shaft, nest.queen.place, nest):
+		return
+	if (nest.stores + nest.larders).any(func(store: NestSim.Store) -> bool: return store.food > 0.0 and is_joined(shaft, store.place, nest)):
+		return
+	if world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.is_at_home() and is_joined(shaft, larva.place, nest)):
+		return
+	shut(entrance, world)
+
+
 # Whether a worm has dug this tunnel: most of the way across, or it leads to nothing but holes that worms have made.
 func _is_worms(plug: Plug, nest: NestSim, cut_off: Array[Entrance]) -> bool:
 	return _has_worm_dug(plug.middle, plug.way.orthogonal(), plug.width, nest) or (not cut_off.is_empty() and cut_off.all(func(entrance: Entrance) -> bool: return entrance.made_by_worm))

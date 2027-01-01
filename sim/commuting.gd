@@ -154,6 +154,8 @@ func _fetch(ant: Ant, world: World, dt: float) -> void:
 				world.foods().take_piece(larder, ant, world)
 				ant.carried = Ant.Carried.MEAT
 		Cargo.LARVA:
+			if ant.larva != null and (ant.larva.is_carried or ant.larva.carrier_id != ant.id or not ant.larva in world.colony.larvae):
+				world.brood().let_go(ant)  # It is an ant by now, or somebody else has it.
 			if ant.larva == null:
 				var larva := _larva_for(world)
 				if larva == null:
