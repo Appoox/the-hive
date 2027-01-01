@@ -394,7 +394,10 @@ static func place_for_egg(stands: Vector2, along: Vector2, world: World) -> Vect
 		var x := behind.x + ceili(i / 2.0) * EGGS_APART * (1.0 if i % 2 == 0 else -1.0)
 		if absf(x - behind.x) > LAID_WITHIN or x < ends.x + 0.25 or x > ends.y - 0.25:
 			continue
-		var place := nest.floor_below(Vector2(x, stands.y - 0.25))
+		var above := Vector2(x, stands.y - 0.25)
+		if nest.terrain.is_solid(nest.terrain.cell_at(above)):
+			continue  # She stands on a slope, and there is only ground at this height.
+		var place := nest.floor_below(above)
 		if not world.colony.larvae.any(func(larva: Colony.Larva) -> bool: return larva.place.distance_to(place) < EGGS_APART * 0.9) and _is_clear(place, world):
 			return place
 	return Vector2.INF

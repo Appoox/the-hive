@@ -91,6 +91,11 @@ static func out_at(terrain: Terrain, x: float, reach: float, step_cost: float) -
 	return _leading_to(terrain, rims, reach, step_cost)
 
 
+# One that leads nowhere, from wherever it is asked.
+static func nowhere(terrain: Terrain, reach: float) -> DistanceField:
+	return _leading_to(terrain, [] as Array[Dictionary], reach, 0.0)
+
+
 # The way to where the loose dirt begins, wherever that is nearest. Null if there is none that
 # anybody could get at.
 #

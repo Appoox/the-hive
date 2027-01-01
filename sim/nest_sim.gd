@@ -286,7 +286,7 @@ func _init(nest_terrain: Terrain) -> void:
 # Works out the ways out and to the granary for ants that move as `movement` has it.
 func build_ways(movement: Movement) -> void:
 	for entrance in entrances:
-		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+		entrance.way = _way_out_by(entrance, movement)
 	way_in = way_to_store(movement)
 	way_to_food = way_in  # Until somebody has looked where there is any (look_for_food).
 	_food_way_from = []
@@ -756,6 +756,31 @@ func drop_meat(place: Vector2) -> void:
 	loose_meat.append(rests_at(place))
 
 
+# The way out by an entrance. If the ground is closed there it leads nowhere.
+func _way_out_by(entrance: Entrance, movement: Movement) -> DistanceField:
+	var way := DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+	return way if way != null else DistanceField.nowhere(terrain, movement.step_across_reach)
+
+
+# Where a shaft has been filled up right to the top (Walling) there may be ground now in the middle of a hole. Then that goes on beside it, where it is still open. If nothing of it is left it has
+# fallen in. Until v0.14 it stayed where it was, without any way to it, and no ant knew what to do any more.
+func _follow_holes() -> void:
+	for entrance in entrances:
+		if entrance.is_fallen_in or not Surface.rims_at(terrain, entrance.x).is_empty():
+			continue
+		var beside := INF
+		for opening in Surface.openings(terrain):
+			var middle := (opening.x + opening.y) / 2.0
+			var is_taken := entrances.any(func(other: Entrance) -> bool: return other != entrance and other.x >= opening.x and other.x <= opening.y)
+			if opening.y >= entrance.x - entrance.radius and opening.x <= entrance.x + entrance.radius and not is_taken and absf(middle - entrance.x) < absf(beside - entrance.x):
+				beside = middle
+		if beside < INF and Surface.rims_at(terrain, beside).size() == 2:
+			entrance.x = beside
+			_measure(entrance)
+		else:
+			entrance.is_fallen_in = true
+
+
 # DESIGN.md §3.3 step 4: builds the ways again if the terrain has changed since. Returns
 # the entrances that this has opened.
 #
@@ -771,10 +796,11 @@ func update_ways(movement: Movement) -> Array[Entrance]:
 		errand.unasked_for += 1
 	if terrain.changes() != _ways_changes:
 		_ways_changes = terrain.changes()
+		_follow_holes()
 		if terrain.cells_opened_at_top != _top_cells_opened:
 			opened = look_for_entrances()
 			for entrance in opened:
-				entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+				entrance.way = _way_out_by(entrance, movement)
 		_ways_outdated = entrances.size() + OTHER_WAYS
 		way_to_remains = null
 		_look_for_finds()
@@ -1000,14 +1026,22 @@ func forget_dirt(cells: Array[Vector2i]) -> void:
 func put_dirt(place: Vector2, count: int, clay_cells := 0) -> Array[Vector2i]:
 	var cells := terrain.put_spoil(place, count)
 	terrain.mark_clay(cells, clay_cells)
-	# In a narrow shaft it can stand so high that nobody up there would find it as a part of this heap. Then it is two.
-	var near := cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(place) < PILE_REACH)
-	var far := cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(place) >= PILE_REACH)
-	if not near.is_empty():
-		spoil.append(Hauling.Pile.new(place, near))
-	if not far.is_empty():
-		spoil.append(Hauling.Pile.new(terrain.cell_centre(far[far.size() / 2]), far))
+	_note_heap(place, cells)
 	return cells
+
+
+# There is loose dirt in these cells now, around a place. In a narrow shaft, or where there is a lot of it already, some of it can lie so far off that nobody there would find it as a part of this
+# heap. Then there are several.
+func _note_heap(place: Vector2, cells: Array[Vector2i]) -> void:
+	while not cells.is_empty():
+		var around := place
+		var near := cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(around) < PILE_REACH)
+		if not near.is_empty():
+			spoil.append(Hauling.Pile.new(place, near))
+		if near.size() == cells.size():
+			return
+		cells = cells.filter(func(cell: Vector2i) -> bool: return terrain.cell_centre(cell).distance_to(around) >= PILE_REACH)
+		place = terrain.cell_centre(cells[cells.size() / 2])
 
 
 # Every cell of loose dirt belongs to one heap, and nobody can carry off what belongs to none. In a colony that had been kept and taken up again that was so with most of it until
@@ -1054,7 +1088,7 @@ func _build_next_way(movement: Movement) -> void:
 	_last_way = (_last_way + 1) % (entrances.size() + OTHER_WAYS)
 	if _last_way < entrances.size():
 		var entrance := entrances[_last_way]
-		entrance.way = DistanceField.out_at(terrain, entrance.x, movement.step_across_reach, movement.step_cost())
+		entrance.way = _way_out_by(entrance, movement)
 	elif _last_way == entrances.size():
 		way_in = way_to_store(movement)
 		_look_for_pockets()
@@ -1077,7 +1111,7 @@ func _dug(ant: Ant, centre: Vector2, cells: Array[Vector2i], events: Array[SimEv
 		Digging.note_begun(self, centre, ant.is_through)
 		# Whoever digs there does not want it any more.
 		sites = sites.filter(func(site: Walling.Site) -> bool: return centre.distance_to(Geometry2D.get_closest_point_to_segment(centre, site.root, site.root + site.across * site.width)) > Walling.WALL_REACHES)
-	spoil.append(Hauling.Pile.new(centre, cells))
+	_note_heap(centre, cells)
 	if chronicle != null:
 		chronicle.note_bite(cells, terrain.width)
 
@@ -1238,4 +1272,4 @@ func entrance_at(ant: Ant) -> Entrance:
 
 
 func _is_at(entrance: Entrance, ant: Ant) -> bool:
-	return entrance.way.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE
+	return entrance.way != null and entrance.way.way_from(ant.square, ant.segment_index) == DistanceField.Way.HERE

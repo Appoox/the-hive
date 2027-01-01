@@ -106,6 +106,39 @@ func test_an_opening_dug_wider_is_still_the_same_entrance():
 	assert_gt(nest.entrances[1].radius, before + 0.2, "but a larger hole")
 
 
+func test_one_that_is_filled_up_in_its_middle_goes_on_beside_it():
+	for x: float in [5.0, 5.8, 6.6, 7.4]:
+		_dig_shaft(x)
+	assert_eq(nest.entrances.size(), 2)
+	var hole := nest.entrances[1]
+	var was := hole.x
+	nest.terrain.fill_in(Vector2(was, 0.1), 0.5)
+	assert_true(Surface.rims_at(nest.terrain, was).is_empty(), "there is ground where its middle was")
+	_run(0.5)
+	assert_eq(nest.entrances.size(), 2)
+	assert_false(hole.is_fallen_in)
+	assert_ne(hole.x, was)
+	assert_eq(Surface.rims_at(nest.terrain, hole.x).size(), 2)
+	world.movement().place(ant, nest.terrain, Vector2(hole.x, 1.8))
+	assert_lt(hole.way.distance_from(ant.square, ant.segment_index), INF, "and there is a way out")
+
+
+func test_one_that_is_filled_up_altogether_is_gone():
+	_dig_shaft(6.0)
+	var hole := nest.entrances[1]
+	for other in nest.ants:
+		world.movement().place(other, nest.terrain, Vector2(6.0, 1.8))
+		other.entrance_id = hole.id
+	nest.terrain.fill_cells(nest.terrain.open_cells_in(Vector2(6.0, 0.5), 1.2, func(off: Vector2) -> bool: return off.y < 0.6))
+	_run(3.0, TickInput.new(Vector2.UP))
+	assert_true(hole.is_fallen_in)
+	assert_not_null(hole.way, "nobody has to know that there is none")
+	assert_eq(hole.way.distance_from(ant.square, ant.segment_index), INF)
+	_dig_shaft(6.0)
+	_run(4.0)
+	assert_lt(nest.entrances[1].way.distance_from(ant.square, ant.segment_index), INF, "until somebody digs there again")
+
+
 func test_the_player_digs_up_and_walks_out_there():
 	# The player's ant hangs from the chamber's roof at x = 6, under 1.6 tiles of ground.
 	for i in range(200):
