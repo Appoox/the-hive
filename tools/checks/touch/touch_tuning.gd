@@ -295,6 +295,8 @@ func _values():
 		"sees_worm_from": func(): return _driver.world.nest.queen.sees_worm_from,
 		"sees_crumb_from": func(): return _driver.world.nest.queen.sees_crumb_from,
 		"moves_speed": func(): return _driver.world.nest.queen.moves_speed,
+		"led_pace": func(): return _driver.world.nest.queen.led_pace,
+		"fills_out_in": func(): return _driver.world.nest.queen.fills_out_in,
 		"crosswind_pull": func(): return _driver.world._foraging.crosswind_pull,
 		"stroke_length": func(): return _view._thumb_input.stroke_length,
 		"stroke_angle_deg": func(): return rad_to_deg(_view._thumb_input.stroke_angle),
@@ -336,6 +338,8 @@ func _values():
 		users[name] = func(): return float(_driver.world.swarming().get(name))
 	for name in Founding.ABOVE_ZERO + Founding.ZERO_OR_MORE:
 		users[name] = func(): return float(_driver.kin._tuning["founding"][name])
+	for name in Commuting.ABOVE_ZERO + Commuting.ZERO_OR_MORE:
+		users[name] = func(): return float(_driver.kin.commuting.get(name))
 	for name in ["yields_least", "yields_most", "trails_smell"]:
 		users[name] = func(): return float(_driver.rivals().get(name))
 	for name in Border.ABOVE_ZERO + Border.ZERO_OR_MORE:
