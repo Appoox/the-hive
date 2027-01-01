@@ -260,7 +260,7 @@ func _ready() -> void:
 	_at = world.nest.queen.place
 	_along = _at.x
 	_yaw = acos(clampf(_now.y, -1.0, 1.0))
-	_hunger = world.nest.queen.hunger()
+	_hunger = _how_hungry()
 	if world.nest.queen.is_starved():
 		_dead_for = LIES_FOR  # In a colony that was kept: nobody has to see her lie there again.
 	for side: float in [1.0, -1.0]:
@@ -325,7 +325,7 @@ func _process(delta: float) -> void:
 	_shift = Vector2(sin(_seconds * SWAY_RATE) * SWAY.x + sin(_seconds * SWAY_RATE * 2.3 + 1.0) * SWAY.x * 0.4,
 		-absf(sin(_seconds * SWAY_RATE * 0.5)) * SWAY.y)
 	_feel_bites(delta)
-	_hunger = maxf(queen.hunger(), _hunger - FILLS_OUT * delta)
+	_hunger = maxf(_how_hungry(), _hunger - FILLS_OUT * delta)
 	if delta > 0.0:
 		_step(delta)
 		_clean(delta)
@@ -444,6 +444,12 @@ func _clean(delta: float) -> void:
 		_cleans_in = CLEANS_EVERY
 		_cleans_for = CLEANS_FOR
 	_cleans_for = maxf(_cleans_for - delta, 0.0)
+
+
+# From 0 to 1. One who founds a nest lives on her own body, so she gets thinner the less is left of that.
+func _how_hungry() -> float:
+	var founding := world.founding
+	return clampf(1.0 - founding.body_left / founding.queen_body, 0.0, 1.0) if founding != null else world.nest.queen.hunger()
 
 
 # How far her front foot is up at her feeler, from 0 to 1.

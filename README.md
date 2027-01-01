@@ -232,7 +232,7 @@ is a use for a stroke, a small hand shows it.
   the shaft is open. Then dig a chamber, and put what comes out of it into the shaft, where pale
   lumps show the place. Three loads close it, or as much loose dirt anywhere on the way in. Now each press lays an egg, where you stand and the floor is clear. The larvae
   need three meals each, out of your own body, and the number at the top says how much of that is
-  left. When it changes colour it is not enough for all of them.
+  left. You live on it yourself as well: one goes every 20 seconds, so do not take too long. When it changes colour it is not enough for all of them.
 - **With the first worker nothing changes:** the nest is as you have dug it, and you are still the
   queen. She has enough for about ten of them. The small button leads to that worker whenever you
   like, and back.

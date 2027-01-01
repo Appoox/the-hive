@@ -21,7 +21,7 @@ func before_each():
 	tuning["weather"]["first_rain"] = 1e9
 	tuning["flight"].merge({"bird_every": 0.0, "flies_at": 11.0}, true)
 	tuning["founding"].merge({"breaks_in": 2.0, "rich_softer": 0.0, "loads_to_close": 3, "queen_body": 24, "eggs_ripen_in": 0.5, "first_eggs_take": 10.0,
-		"first_meals": 3, "meal_keeps": 10.0, "goes_without": 15.0, "first_pupae_take": 10.0, "manures": 0.0}, true)
+		"first_meals": 3, "meal_keeps": 10.0, "goes_without": 15.0, "first_pupae_take": 10.0, "manures": 0.0, "keeps_her_for": 0.0}, true)
 	_build()
 
 
@@ -525,6 +525,69 @@ func test_with_nothing_left_and_no_brood_she_dies():
 	assert_false(kin.is_lost())
 	_tick(2.0)
 	assert_true(kin.is_lost())
+
+
+# --- What she lives on herself -----------------------------------------------------------------------
+
+func _gets_hungry(keeps_her_for: float, queen_body: int) -> void:
+	tuning["founding"].merge({"keeps_her_for": keeps_her_for, "queen_body": queen_body}, true)
+	_build()
+
+
+func test_time_alone_uses_her_up_from_when_she_has_landed():
+	_gets_hungry(2.0, 24)
+	_tick(4.0, TickInput.new(Vector2.RIGHT))
+	assert_gt(queen.altitude, 0.0)
+	assert_eq(land.founding.body_left, 24.0, "in the air it is her wings that tire")
+	_landed()
+	_tick(4.0)
+	assert_almost_eq(land.founding.body_left, 22.0, 0.05)
+	_in_chamber()
+	_tick(4.0)
+	assert_almost_eq(land.founding.body_left, 20.0, 0.05, "and below the ground as well")
+
+
+func test_whoever_does_nothing_starves_in_the_end_and_the_next_one_comes():
+	_gets_hungry(1.0, 6)
+	_landed()
+	var she := queen
+	assert_between(_until(func() -> bool: return land.find_ant(she.id) == null, 60.0), 25.0, 35.0)
+	assert_true(kin.is_lost() or kin.worlds[0].founding != null)
+
+
+func test_one_sees_that_it_will_not_do_for_herself_too():
+	_shut_in(1)
+	land.founding.body_left = 4.0
+	assert_false(land.founding.is_short(land), "the egg needs three")
+	land.founding.keeps_her_for = 10.0
+	assert_true(land.founding.is_short(land), "and it takes fifty seconds, in which she needs five herself")
+	land.founding.body_left = 9.0
+	assert_false(land.founding.is_short(land))
+	# Without any brood it has to do for one worker at least, with some time to spare: an egg, three meals, and the fifty seconds.
+	land.colony.larvae.clear()
+	land.founding.body_left = 14.0
+	assert_false(land.founding.is_short(land))
+	land.founding.body_left = 13.0
+	assert_true(land.founding.is_short(land))
+
+
+func test_once_she_has_a_worker_time_alone_costs_her_nothing_more():
+	_in_real_time()
+	tuning["founding"]["keeps_her_for"] = 20.0
+	_build()
+	var founder := Founder.new(kin)
+	founder.eggs = 3
+	while land.founding != null and founder.queen() != null:
+		founder.go_on()
+	assert_not_null(land.first_brood)
+	assert_lt(land.first_brood.body_left, 40.0 - 3.0 - 5.0)
+	var fed := 0
+	var had: float = land.first_brood.body_left
+	land.drain_events()
+	for i in range(20 * 10):
+		kin.tick(TickInput.new())
+		fed += land.drain_events().filter(func(event: SimEvent) -> bool: return event.type == SimEvent.Type.LARVA_FED).size()
+	assert_almost_eq(land.first_brood.body_left + fed, had, 0.01)
 
 
 func test_eggs_fall_when_the_floor_below_them_is_dug_away():

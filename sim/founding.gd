@@ -17,7 +17,7 @@ const NOT_KEPT: Array[String] = ["_goal", "_goal_for", "_ways_out", "_ways_out_f
 # The keys this class reads from the "founding" section of data/tuning.json: those that must be above 0, those that may be 0 too, and those that are whole
 # numbers.
 const ABOVE_ZERO: Array[String] = ["breaks_in", "queen_body", "eggs_ripen_in", "first_eggs_take", "first_meals", "meal_keeps", "goes_without", "first_pupae_take", "loads_to_close"]
-const ZERO_OR_MORE: Array[String] = ["rich_softer", "manures"]
+const ZERO_OR_MORE: Array[String] = ["rich_softer", "manures", "keeps_her_for"]
 const WHOLE: Array[String] = ["queen_body", "first_meals", "loads_to_close"]
 # Her nest needs so much room around it: from stones, twigs, trees and puddles, and from the edge of the land, in tiles.
 const FROM_THINGS := 1.7
@@ -64,6 +64,8 @@ const HUNGRY_FROM := 0.4
 const FEEDS_WITHIN := 1.1
 # So many meals a larva is worth that has died.
 const MEAL_OF_DEAD := 1.0
+# When she has nothing but herself left to look after, the number at the top warns when it is so many times as much as one worker would take.
+const WARNS_EARLY := 1.5
 # When she has nothing left and there is no brood any more she lives for so many seconds.
 const LIVES_ON_FOR := 25.0
 # How large and how strong the first workers are: one that has gone hungry all the time as a larva, as a share of one that never has.
@@ -86,6 +88,9 @@ var eggs_ripen_in := 1.0
 var loads_to_close := 1
 # How much of a meal she gives the fungus that she has planted in a second, as long as nobody brings it any leaves. Real ones manure it, too.
 var manures := 0.0
+# And for how many seconds a meal keeps herself alive, until somebody brings her anything. Real ones lose about half their weight while they are shut in, and only half of that goes into their brood. At 0 she lives
+# on nothing: until v0.14.4 whoever did nothing at all lived for ever.
+var keeps_her_for := 0.0
 # Whether she still has the bit of fungus that she has brought along in her mouth, as young queens of leaf-cutters do (Garden).
 var has_bit := false
 
@@ -145,6 +150,12 @@ func update(world: World, dt: float, _rng: Rng) -> void:
 		return
 	queen.reserve = queen.full_reserve  # She lives on her own body, and how much of that is left is counted in meals.
 	health = clampf(queen.health / world.raids().soldier_health, 0.0, 1.0)
+	if keeps_her_for > 0.0 and queen.altitude <= 0.0:
+		body_left = maxf(body_left - dt / keeps_her_for, 0.0)  # In the air it is her wings that tire.
+	_starves_for = _starves_for + dt if body_left < 1.0 and world.colony.larvae.is_empty() else 0.0
+	if _starves_for >= LIVES_ON_FOR:
+		world.lose_young_queen(queen)
+		return
 	if queen.scene_id != world.nest.id:
 		return
 	ripe_in = maxf(ripe_in - dt, 0.0)
@@ -154,10 +165,6 @@ func update(world: World, dt: float, _rng: Rng) -> void:
 		world.begin_colony(grown[0])
 		for i in range(1, grown.size()):
 			world.let_first_hatch(grown[i], self)
-	elif body_left < 1.0 and world.colony.larvae.is_empty():
-		_starves_for += dt
-		if _starves_for >= LIVES_ON_FOR:
-			world.lose_young_queen(queen)
 
 
 # One tick once there is a colony. The rest of her first brood goes on growing on what she gives it. Returns false when there is nothing left of that.
@@ -515,12 +522,21 @@ func _give(larva: Colony.Larva, world: World) -> void:
 	world.report(SimEvent.Type.LARVA_FED, world.nest.id, larva.place, larva.id)
 
 
-# Whether she has not enough left for all of her brood, because she has laid too many eggs. Or whether she would not have if she gave so much more to somebody.
+# Whether she has not enough left for all of her brood, because she has laid too many eggs. Or whether she would not have if she gave so much more to somebody. What she needs herself until the first of them
+# is there counts as well.
+#
+# As long as she has no brood at all it is what a single one would take, and half as much again, so that one sees it while there is still time.
 func is_short(world: World, and_more := 0) -> bool:
-	var needed := and_more
+	var needed := float(and_more)
+	var first_in := INF
+	if and_more == 0 and world.founding != null and keeps_her_for > 0.0 and world.colony.larvae.is_empty():
+		needed = WARNS_EARLY * (1.0 + first_meals + (first_eggs_take + first_meals * meal_keeps + first_pupae_take) / keeps_her_for)
 	for larva in world.colony.larvae:
 		if larva.is_first:
 			needed += world.colony.meals_to_come(larva, first_meals * meal_keeps, meal_keeps)
+			first_in = minf(first_in, world.colony.seconds_to_come(larva, first_eggs_take, first_meals * meal_keeps, first_pupae_take))
+	if world.founding != null and keeps_her_for > 0.0 and first_in < INF:
+		needed += first_in / keeps_her_for
 	return body_left < needed
 
 

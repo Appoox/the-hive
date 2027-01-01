@@ -528,6 +528,14 @@ func meals_to_come(larva: Larva, as_larva: float, meal_keeps: float) -> int:
 	return ceili(maxf((1.0 - grown) * as_larva / meal_keeps - larva.fed_for / _fed_lasts, 0.0) - 0.05)
 
 
+# And how many seconds it takes until it is an ant, if it never goes hungry.
+func seconds_to_come(larva: Larva, as_egg: float, as_larva: float, as_pupa: float) -> float:
+	var grown := growth_share(larva)
+	var pupa_from := 1.0 - _pupa_share
+	return clampf(1.0 - grown / maxf(_egg_share, 1e-6), 0.0, 1.0) * as_egg + clampf((pupa_from - grown) / maxf(pupa_from - _egg_share, 1e-6), 0.0, 1.0) * as_larva \
+		+ clampf((1.0 - grown) / maxf(_pupa_share, 1e-6), 0.0, 1.0) * as_pupa
+
+
 # It has got so far already, from 0 to 1.
 func give_growth(larva: Larva, share: float) -> void:
 	larva.growth = share * _larva_maturation_time

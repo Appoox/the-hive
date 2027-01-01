@@ -634,8 +634,11 @@ const SLIDERS := {
 		],
 		"her body": [
 			["founding", "queen_body", 4, 120, 1, " meals"],
+			["founding", "keeps_her_for", 0.0, 120.0, 1.0, " s"],
 			["founding", "eggs_ripen_in", 0.5, 60.0, 0.5, " s"],
 			["founding", "manures", 0.0, 0.5, 0.01, " a second"],
+		],
+		"as the queen": [
 			["queen", "led_pace", 0.1, 1.0, 0.05, "x"],
 			["queen", "fills_out_in", 10.0, 900.0, 10.0, " s"],
 		],

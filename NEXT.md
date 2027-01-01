@@ -1,12 +1,12 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.14.3, of 1 January 2027. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.14.4, of 1 January 2027. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patch of 0.14.3 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks it the new chat knows nothing of what is in it.
+1. **You** apply the patch of 0.14.4 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks it the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
@@ -15,7 +15,7 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 
 ## What is left, in this order
 
-1. **Play 0.14.3** (you). What Claude would like to know:
+1. **Play 0.14.4** (you). What Claude would like to know:
    - Is it one game now, from the queen's flight until she has a colony? Is there anything at which it still feels like two?
    - Do you lead the queen about once she has workers, and is there a reason to?
    - Do you want a second nest, and does it help you? Or does it only take ants from the first?
@@ -37,7 +37,7 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 - She is the last in the round of the small button: worker, soldier, gardener, queen. From her it leads back to the ant that you were before.
 - She goes half as fast as a worker, does not leave the nest, carries nothing and does not dig once she has workers. Each piece that she has eaten is good for one egg.
-- Three loads of earth close her shaft, right above her chamber, or three tiles of loose dirt anywhere on the way in (0.14.3). Her own body is good for 40 meals, and the next egg is ripe after seven seconds.
+- Three loads of earth close her shaft, right above her chamber, or three tiles of loose dirt anywhere on the way in (0.14.3). Her own body is good for 50 meals, one of which she needs herself every 20 seconds (0.14.4). The next egg is ripe after seven seconds.
 - She is slender at first, and fills out within five minutes once workers feed her.
 - Her nest needs 26 tiles to the next hole of your colony and 28 to one of the rivals. A golden arrow points to the nearest place with room, and over such a place she has a golden edge.
 - If nobody flies a young queen, there is a nest with four workers somewhere on your land three minutes later. There is one young queen at a time in each nest.
@@ -115,5 +115,4 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 ## Questions that are still open
 
-- Should a young queen starve with time alone, before she has any workers? Now only eggs and meals cost her anything. You noticed it on 1 January 2027. Real ones [lose about half their weight while they are shut in, and only about half of that goes into their brood](https://pmc.ncbi.nlm.nih.gov/articles/PMC355912).
 - Should `tools/check.sh` also fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.

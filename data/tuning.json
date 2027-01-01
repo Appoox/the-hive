@@ -538,11 +538,12 @@
     "bird_catches": 0.8
   },
   "founding": {
-    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). She breaks the ground open in breaks_in seconds, by up to rich_softer as a share sooner where it is rich and dark, and sooner when it is wet. What she digs out of her chamber she carries into the shaft, and loads_to_close loads of it close that. Her body is worth queen_body meals. An egg costs one of them, the next is ripe eggs_ripen_in seconds later, and it hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there everything stays as it is, and she goes on raising the others on what she has left. If she has planted a garden she gives it manures of a meal a second until then.",
+    "_comment": "How a young queen founds a nest by your thumb (DESIGN.md §8.7). She breaks the ground open in breaks_in seconds, by up to rich_softer as a share sooner where it is rich and dark, and sooner when it is wet. What she digs out of her chamber she carries into the shaft, and loads_to_close loads of it close that. Her body is worth queen_body meals, and she uses up one of them herself every keeps_her_for seconds (0: none), from when she has landed until her first worker is there. An egg costs one of them, the next is ripe eggs_ripen_in seconds later, and it hatches after first_eggs_take seconds. A larva is grown after first_meals meals, each of which keeps it going for meal_keeps seconds. After goes_without seconds without one it is dead. As a pupa it takes first_pupae_take seconds. When the first worker is there everything stays as it is, and she goes on raising the others on what she has left. If she has planted a garden she gives it manures of a meal a second until then.",
     "breaks_in": 5.0,
     "rich_softer": 0.6,
     "loads_to_close": 3,
-    "queen_body": 40,
+    "queen_body": 50,
+    "keeps_her_for": 20.0,
     "eggs_ripen_in": 7.0,
     "first_eggs_take": 18.0,
     "first_meals": 3,
