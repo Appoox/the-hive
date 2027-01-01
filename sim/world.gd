@@ -89,6 +89,8 @@ var breaks_in := 5.0
 var leaving: Array[Ant] = []
 # The worker that is the player's, or -1 while there is none alive.
 var possessed_id := -1
+# Whom the player was before the queen, as an id, or -1: the way back from her leads there.
+var left_for_queen := -1
 # The colony: its food, its brood and what the queen does.
 var colony: Colony
 # What time of the day it is.
@@ -1778,6 +1780,7 @@ func go_on_as(other: Ant) -> void:
 	else:
 		_foraging.take_over(before)
 	if other.id == nest.queen.ant_id:
+		left_for_queen = before.id
 		other = nest.queen.begin_to_be_led(self)
 	possessed_id = other.id
 	_leading.hand_over(before, other)

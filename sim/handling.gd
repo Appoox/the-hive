@@ -646,12 +646,17 @@ func _queen_for(ant: Ant, world: World) -> Ant:
 	return world.nest.queen.as_ant()
 
 
-# The nearest to the queen, however far away: rather somebody with nothing in her jaws, and rather one that is at home.
+# After the queen it is the worker again that the player was before, wherever she has got to. If that was a soldier, or a tiny one, it is the nearest to where that one is. And if
+# there was nobody before her, or nobody is left of that, it is the nearest to her, however far away: rather somebody with nothing in her jaws, and rather one that is at home.
 func _next_after_queen(her: Ant, world: World) -> Ant:
+	var before := world.find_ant(world.left_for_queen) if world.left_for_queen >= 0 else null
+	if before != null and before.caste == Ant.Caste.WORKER and not before.is_abroad:
+		return before
+	var near := before.position if before != null and before.scene_id == world.nest.id and not before.is_abroad else her.position
 	for scene: SceneSim in world.scenes:
 		for caste: Ant.Caste in [Ant.Caste.WORKER, Ant.Caste.GARDENER, Ant.Caste.SOLDIER]:
 			for is_free: bool in [true, false]:
-				var place := her.position if scene == world.nest else (scene as SurfaceSim).entrances[0].place
+				var place := near if scene == world.nest else (scene as SurfaceSim).entrances[0].place
 				var other := SpatialIndex.nearest_of(scene.ants, place, INF, func(one: Ant) -> bool: return one.caste == caste and (not is_free or one.carried == Ant.Carried.NOTHING))
 				if other != null:
 					return other

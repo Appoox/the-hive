@@ -78,6 +78,44 @@ func test_the_button_leads_to_her_from_anywhere_in_the_nest_and_back():
 	assert_eq(world.find_ant(world.possessed_id).caste, Ant.Caste.WORKER)
 
 
+func test_the_way_back_leads_to_the_ant_that_you_were():
+	var ant := world.find_ant(world.possessed_id)
+	world.movement().place(ant, nest.terrain, nest.floor_below(nest.granary) - Vector2(0.0, 0.2))
+	_go_on()
+	for i in range(100):
+		world.tick(TickInput.new())
+	# Somebody else is right beside the queen, and nothing in her jaws.
+	var other: Ant = nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)[0]
+	world.movement().place(other, nest.terrain, her.place)
+	other.carried = Ant.Carried.NOTHING
+	assert_same(world.other_to_go_on_as(), ant)
+	world.go_out(ant)
+	assert_same(world.other_to_go_on_as(), ant, "wherever she is")
+	_go_on()
+	assert_eq(world.possessed_id, ant.id)
+	_go_on()
+	world._die(ant)
+	assert_not_null(world.other_to_go_on_as())
+	assert_ne(world.other_to_go_on_as(), ant)
+
+
+func test_after_a_soldier_it_is_the_worker_nearest_to_that_one():
+	var ant := world.find_ant(world.possessed_id)
+	var soldier := world._add_colony_ant(Ant.Caste.SOLDIER, nest.granary)
+	var others := nest.ants.filter(func(one: Ant) -> bool: return one != ant and one.caste == Ant.Caste.WORKER)
+	for one: Ant in others:
+		world.movement().place(one, nest.terrain, her.place)
+		one.carried = Ant.Carried.NOTHING
+	for one: Ant in [ant, soldier]:
+		world.movement().place(one, nest.terrain, nest.floor_below(nest.granary) - Vector2(0.0, 0.2))
+	world.go_on_as(soldier)
+	world.go_on_as(nest.queen.as_ant())
+	world.tick(TickInput.new())
+	assert_true(her.is_led())
+	ant.carried = Ant.Carried.NOTHING
+	assert_same(world.other_to_go_on_as(), ant, "she is where the soldier is, and all others are beside the queen")
+
+
 func test_outside_there_is_no_way_to_her_but_on_foot():
 	var ant := world.find_ant(world.possessed_id)
 	world.tick(TickInput.new())
