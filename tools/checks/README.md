@@ -52,7 +52,7 @@ What Claude does before each patch, in this order. It takes about half an hour, 
 | Run | What it does | Result |
 |---|---|---|
 | `exported.sh` | runs what the phone would get: the game as it is exported, with everything missing that the export leaves out. **Run it before every handover** | "ok, it runs with what is in the pack" |
-| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,460 pass |
+| `tests.sh digging movement` | unit tests by file, side by side (a name also runs the files that begin with it) | all 1,465 pass |
 | `one_test.sh raiding many_more_they_come` | single unit tests by a part of their names, side by side | |
 | `warnings.sh` (`sim game tools sim_tests`) | every warning of the engine about a script, as the editor would show them | "0 warnings in 269 scripts" |
 | `patches.sh <folder> 0.11.8 <last commit>` | the patch files of a handover, each tried on a copy with `git am` and `git am -3` | "0 lines differ" |

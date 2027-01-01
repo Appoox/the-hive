@@ -1,12 +1,12 @@
 # What comes next
 
-Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.14.2, of 1 January 2027, which is the same game as 0.14.1. Whoever finishes something here takes it out, and adds what is new.
+Written on 28 December 2026, after version 0.11.5, because the work went on in a new chat, and brought up to date with every version since. This is for 0.14.3, of 1 January 2027. Whoever finishes something here takes it out, and adds what is new.
 
 What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`, and what has been tested in `TESTS.md`. This page only says what is left.
 
 ## How a new chat begins
 
-1. **You** apply the patch of 0.14.2 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks it the new chat knows nothing of what is in it.
+1. **You** apply the patch of 0.14.3 and push it. A new chat starts from what is on GitHub, and Claude never pushes. As long as `master` lacks it the new chat knows nothing of what is in it.
 2. Then paste this into the new chat:
 
    > Read CLAUDE.md, NEXT.md and DESIGN.md. Then tell me in a few words where we are, and ask me about the next thing in NEXT.md before you build it.
@@ -15,7 +15,7 @@ What is built is in `CLAUDE.md` (the list of items), why it is so in `DESIGN.md`
 
 ## What is left, in this order
 
-1. **Play 0.14.2** (you). What Claude would like to know:
+1. **Play 0.14.3** (you). What Claude would like to know:
    - Is it one game now, from the queen's flight until she has a colony? Is there anything at which it still feels like two?
    - Do you lead the queen about once she has workers, and is there a reason to?
    - Do you want a second nest, and does it help you? Or does it only take ants from the first?
@@ -115,4 +115,5 @@ You said: "You can still ask me about previous assumptions as well." None of the
 
 ## Questions that are still open
 
+- Should a young queen starve with time alone, before she has any workers? Now only eggs and meals cost her anything. You noticed it on 1 January 2027. Real ones [lose about half their weight while they are shut in, and only about half of that goes into their brood](https://pmc.ncbi.nlm.nih.gov/articles/PMC355912).
 - Should `tools/check.sh` also fail when the engine has a warning about a script? Now only `tools/checks/warnings.sh` looks for them, before each patch.

@@ -2,7 +2,7 @@
 
 Asked for on 28 December 2026: "You ran a lot of tests this chat, maybe keep a record of it like a doc or something in the repo with the details and screenshots?"
 
-This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.2 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
+This is the record of the tests that Claude has run from v0.5 (24 December 2026) to 0.14.3 (1 January 2027). New ones are added with every patch (see [Keeping this up to date](#keeping-this-up-to-date)). How to run them is in `README.md` and in `tools/checks/README.md`.
 
 **Where they ran:** on a computer in the cloud, without a phone and without a graphics card. So nothing here says how the game feels in the hand. Only playing shows that, and playing has found many of the faults below.
 
@@ -23,7 +23,7 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 
 | What | How much | Last result |
 |---|---|---|
-| **The rules** of the colony | 1,460 unit tests in 84 files, which look at 102,988 things | All pass |
+| **The rules** of the colony | 1,465 unit tests in 84 files, which look at 103,024 things | All pass |
 | **Every screen,** by touch | 52 checks, which look at 903 things | All pass |
 | **Whole colonies,** played without a screen | About 1,490 different games since v0.5, 940 hours of colony life | In the last 32 games no colony died within 40 minutes. With a player there were 23 and 27 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 36. Each further nest brings more |
 | **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 1.8 ms on average and 20 ms at worst. 0.13.1 took 2.3 ms on the same computer. Five nests and the rivals take 4 to 6.4 ms together |
@@ -322,7 +322,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 
 ## The rules
 
-1,460 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores. With four that takes four minutes, or seven if something else is going on.
+1,465 tests in `sim_tests/` try each rule by itself, without a screen. The project's own check (`tools/check.sh`) runs all of them, since 0.14.1 as many files at a time as the computer has cores. With four that takes four minutes, or seven if something else is going on.
 
 | About | Tests | In (`sim_tests/test_….gd`) |
 |---|---|---|
@@ -331,7 +331,7 @@ And `hud` (18) looks at the numbers and the pause, `coming_out` (7) at whether e
 | Digging and building | 186 | digging, further_digging, hauling, loose_dirt, closing, walling, entrances, earth_field, paving, clay, resin, roof |
 | Plants, and what lives on them | 146 | plants, trees, climbing, cutting, nectar, aphids |
 | Food | 134 | colony, foods, crumbs, eating, sharing, hoarding, waste |
-| Brood, queens and new nests | 185 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
+| Brood, queens and new nests | 190 | brood, brood_stages, queen, queen_moves, queen_led, rearing, flight, founding, kin, nests |
 | Your ant, and the game as a whole | 107 | possession, soldier_and_seeds, world, world_colony, world_state, scene_sim, rng, chronicle, choice |
 | Weather and the year | 101 | daytime, weather, shower, swimming, seasons, winter, rest |
 | Worms, alarm and thieves | 123 | alarm, defence, raids, digging_worm, worms_tunnels, messenger, worm_scent, thieves |
@@ -497,6 +497,7 @@ Before every handover, on a fresh copy of the repository:
 | 0.13.1 | 31 | 1,367 | 54 | A garden, three kinds of ants, a queen alone, new start pictures, soldiers who help |
 | 0.14.1 | 1 January | 1,460 | 54 | Several nests of one colony, a queen who founds one and stays the queen, water that runs, and steps that take a quarter to a third less time |
 | 0.14.2 | 1 January | 1,460 | 54 | The version in the name of the app's file. The game itself is 0.14.1, so its tests were not run again. Godot's export and `tools/apk.sh` were tried |
+| 0.14.3 | 1 January | 1,465 | 54 | A young queen who looks the same everywhere, can always take up dirt, and is shut in however her shaft was closed |
 
 What was measured before v0.5 is in `DESIGN.md` §15.1 to §15.3.
 
