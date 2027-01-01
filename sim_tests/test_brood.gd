@@ -361,6 +361,33 @@ func test_nor_on_one_that_leads_down():
 	assert_lt(nest.lies_at(on_floor, 5.0).y, FLOOR_Y + NestSim.RAMP + 0.1)
 
 
+func test_they_are_not_stacked_up_through_the_ceiling():
+	_build()
+	var nest := world.nest
+	# A hole that is no wider than a shaft, with a ceiling.
+	nest.terrain.hollow_out(Vector2(3.0, 9.0), 0.6)
+	nest.terrain.hollow_out(Vector2(3.0, 9.5), 0.6)
+	nest.nursery = Vector2(3.0, 9.3)
+	for bed in range(20):
+		var place := Brood.bed_place(nest, bed)
+		assert_false(nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, 0.15))), "bed %d at %s" % [bed, place])
+
+
+func test_a_queen_with_her_back_to_a_wall_lays_at_the_foot_of_it():
+	_build()
+	var nest := world.nest
+	var her := nest.queen
+	for side: float in [-1.0, 1.0]:
+		for off: float in [0.1, 0.4, 0.8, 3.0]:
+			her.place = Vector2(23.9 - off, FLOOR_Y)
+			her.side = side
+			her.facing = side
+			var place := Brood.birth_place(nest)
+			assert_false(nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, 0.15))), "%s from %s" % [place, her.place])
+			if off == 3.0:
+				assert_almost_eq(place, nest.floor_below(her.tail()), Vector2(1e-4, 1e-4), "and else where it always was")
+
+
 func test_in_a_heap_of_rubble_they_lie_on_top_and_not_inside():
 	_build()
 	var nest := world.nest

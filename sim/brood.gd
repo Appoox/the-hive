@@ -98,9 +98,15 @@ func put_to_bed(larva: Colony.Larva, colony: Colony, nest: NestSim) -> void:
 
 # Where a bed is, in tiles. The middle itself is left free, because that is where ants come
 # in and out.
+#
+# If there are more larvae than beds they lie on top of each other, but no higher than there is room for.
 static func bed_place(nest: NestSim, bed: int) -> Vector2:
 	var beds := _beds_in(nest, nest.nursery)
-	return beds[bed % beds.size()] - Vector2(0.0, floori(float(bed) / beds.size()) * BED_ROW_HEIGHT)
+	var place := beds[bed % beds.size()]
+	var row := floori(float(bed) / beds.size())
+	while row > 0 and nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, row * BED_ROW_HEIGHT + BED_ROW_HEIGHT / 2.0))):
+		row -= 1
+	return place - Vector2(0.0, row * BED_ROW_HEIGHT)
 
 
 # How many larvae the nursery has room for. A wider floor has room for more.
@@ -427,9 +433,9 @@ static func is_in_nursery(place: Vector2, nest: NestSim) -> bool:
 	return absf(place.y - nest.nursery.y) <= ON_THE_FLOOR and absf(place.x - nest.nursery.x) <= ALONG_THE_FLOOR
 
 
-# Where a larva comes to lie that the queen lays: right behind her, wherever she is.
+# Where a larva comes to lie that the queen lays: right behind her, wherever she is, or if there is a wall closer than that at the foot of it.
 static func birth_place(nest: NestSim) -> Vector2:
-	return nest.floor_below(nest.queen.tail())
+	return nest.lies_at(nest.floor_below(nest.queen.place - Vector2(0.0, 0.2)), nest.queen.tail().x)
 
 
 # An ant takes a larva in its jaws.

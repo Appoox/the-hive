@@ -122,6 +122,9 @@ func _set_out(ant: Ant, world: World, dt: float) -> void:
 		else:
 			_fetch(ant, world, dt)
 			return
+	if ant.is_on_surface() and nest.is_cut_off(ant):
+		_give_up(ant, world)  # Loose dirt is in the way, or earth, and that has to be cleared first.
+		return
 	var entrance := nest.nearest_entrance(ant)
 	ant.entrance_id = entrance.id
 	if world.movement().follow(ant, nest.terrain, entrance.way, dt) and nest.entrance_at(ant) != null:

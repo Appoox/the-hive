@@ -21,6 +21,8 @@ const TAKES_FROM := 0.5
 const DROPS_WITHIN := 0.35
 # A worker that has not got rid of its piece after so many seconds drops it where it is.
 const PATIENCE := 150.0
+# If there is no way to a piece somebody tries again after so many seconds.
+const TRIES_AGAIN_AFTER := 45.0
 # On the heap each piece lies this much further round than the one before, and a little further out, in tiles.
 const GOLDEN_ANGLE := 2.39996
 const HEAP_SPACING := 0.24
@@ -53,6 +55,8 @@ class Piece:
 	var is_soldier := false
 	# How fast it falls, in tiles a second, or 0 if it lies there (NestSim.tumble).
 	var falls := 0.0
+	# Somebody has found no way to it. Until it is this old nobody tries again.
+	var left_until := 0.0
 
 	func _init(what: Waste.Of, where: Vector2, of_kind := Crumb.Kind.GRASS_SEED) -> void:
 		of = what
@@ -218,7 +222,7 @@ func _send(world: World) -> void:
 	if at_it >= roundi(tidiers):
 		return
 	for piece in nest.waste:
-		if piece.carrier_id >= 0 or (piece.of == Of.SPROUT and piece.age < sprout_keeps):
+		if piece.carrier_id >= 0 or (piece.of == Of.SPROUT and piece.age < sprout_keeps) or piece.age < piece.left_until:
 			continue
 		var ant := SpatialIndex.nearest_of(nest.ants, piece.place, INF, func(one: Ant) -> bool: return one.caste == Ant.Caste.WORKER and not one.is_steered \
 			and one.state == Ant.State.IDLE and one.carried == Ant.Carried.NOTHING and one.is_on_surface() and one.hunger() < nest.hungry_from)
@@ -229,6 +233,7 @@ func _send(world: World) -> void:
 		ant.state = Ant.State.TIDYING
 		ant.piece = piece
 		ant.work_left = PATIENCE
+		ant.held_for = 0.0
 		ant.entrance_id = nest.nearest_entrance(ant).id
 		piece.carrier_id = ant.id
 		return
@@ -247,6 +252,11 @@ func _carry_out(ant: Ant, world: World, dt: float) -> void:
 		_stop(ant, world)
 	elif world.brood().go_to(ant, ant.piece.place, world, dt, _by(ant.piece, nest)) or ant.position.distance_to(ant.piece.place) <= TAKES_FROM:
 		take(ant, ant.piece, nest)
+	elif Brood.is_held_up(ant):
+		# Loose dirt is in the way, or earth. Until v0.14 it stood there until its patience was at an end, and then another went for the very same piece.
+		ant.piece.left_until = ant.piece.age + TRIES_AGAIN_AFTER
+		ant.held_for = 0.0
+		_stop(ant, world)
 
 
 # Most of it lies at the stores. The way there is known already, and it takes long to find another.

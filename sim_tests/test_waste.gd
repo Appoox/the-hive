@@ -77,6 +77,19 @@ func test_workers_carry_it_out_to_a_heap_near_the_entrance():
 	assert_eq(surface.ants.size(), 0, "and they come home again")
 
 
+func test_nobody_waits_for_a_piece_that_there_is_no_way_to():
+	# It lies in a hollow of its own, and all others lie where one gets at them.
+	var apart := Vector2(6.0, 24.0)
+	nest.terrain.hollow_out(apart, 0.8)
+	var lost := waste.add(Waste.Of.HUSK, nest, nest.floor_below(apart), Crumb.Kind.NUT)
+	var others: Array[Waste.Piece] = [_husk(), _husk(), _husk()]
+	waste.tidiers = 1.0
+	_tick(100.0)
+	assert_true(lost in nest.waste)
+	for piece in others:
+		assert_false(piece in nest.waste, "those are out")
+
+
 func test_where_the_player_drops_a_husk_there_is_the_heap():
 	var ant := world.find_ant(world.possessed_id)
 	var piece := _husk()
