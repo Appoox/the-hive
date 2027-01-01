@@ -25,8 +25,8 @@ This is the record of the tests that Claude has run from v0.5 (24 December 2026)
 |---|---|---|
 | **The rules** of the colony | 1,459 unit tests in 84 files, which look at 102,984 things | All pass |
 | **Every screen,** by touch | 52 checks, which look at 873 things | All pass |
-| **Whole colonies,** played without a screen | About 1,290 different games since v0.5, 870 hours of colony life | In the last 24 games no colony died within 40 minutes. With a player there were 23 and 26 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 39 |
-| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 2.4 ms on average, 20 to 25 ms at worst, and up to half as much again on a slower computer. 0.13.1 is as fast as 0.11.7. Two colonies of 30 and 20 ants take 3.5 to 4 ms together, and 5 in a raid |
+| **Whole colonies,** played without a screen | About 1,490 different games since v0.5, 940 hours of colony life | In the last 32 games no colony died within 40 minutes. With a player there were 23 and 27 ants after 20 and 40 minutes, beside a rival colony that raids, and with leaf-cutters 32 and 36. Each further nest brings more |
+| **One step** of the simulation (there are 20 in a second) | Timed over some minutes | With 50 ants 1.8 ms on average and 20 ms at worst. 0.13.1 took 2.3 ms on the same computer. Five nests and the rivals take 4 to 6.4 ms together |
 | **Colonies that older versions have kept** | 12, one each from 0.10.6 to 0.10.10, 0.10.12, 0.10.13, 0.11.1, 0.11.3 to 0.11.5, and 0.11.7 | All go on without an error |
 | **The app** as the phone gets it | Packed and started. The Android app is built, 49 MB | Starts without an error |
 | **Warnings** of the engine | All 269 scripts | None |
@@ -226,7 +226,7 @@ A script moves the finger over a screen that nobody sees, and looks whether the 
 
 | ![Loose dirt that is carried](docs/tests/loose-dirt.jpg) | ![A hill of dirt outside](docs/tests/hill.jpg) |
 |---|---|
-| `dirt` (11): loose dirt that is taken up and put down, closing a wide tunnel. Also `strokes` (12), `touch_nest` (34) and `touch_through` (3) | and a hill of dirt outside, which ants climb over |
+| `dirt` (11): loose dirt that is taken up and put down, closing a wide tunnel. Also `strokes` (12), `touch_nest` (36) and `touch_through` (3) | and a hill of dirt outside, which ants climb over |
 | ![Clay from deep down](docs/tests/clay.jpg) | ![Resin that drips from the pine](docs/tests/resin.jpg) |
 | `build` (19): clay from deep ground, and pressing it into a wall | and resin from a wound of the pine, for the store |
 | ![A roof of needles](docs/tests/roof.jpg) | ![The view tips over](docs/tests/tipping.jpg) |
@@ -393,6 +393,8 @@ And all of these numbers are a little too low. When the ant of the scripted play
 
 **Doing anything at all:** a player whose thumb moves by chance, with worms, thieves and nights coming thick and fast, and a colony that is kept and taken up again and again. In v0.8 that was 72 minutes with about 575 walks between the two nests, without an error. In 0.13.1 it was seven games of 8 minutes with a garden, some with leaf-cutters: no error, and no garden that fell apart. But in one of them two ants stood still for good (see [above](#ants-that-starved-or-stood-still)).
 
+**The same in a family of several nests** (0.14.1, `measure.sh anything_nests`): 96 games of eight to nine and a half minutes each, with one to seven nests, all three kinds of ants and a queen alone. They found about twenty faults, each of which is above, and eight of them were older than several nests. In the last 16 games there was no error, nobody stood still for good, and one fault of a moment's length came out, which is mended.
+
 ## Single dangers
 
 - **Raids** (0.5): a ready-made colony of 11 ants and the second worm, ten times each. Far out it cost 2.1 larvae, at home with the alarm raised 0.3, and none if the shaft was closed as well. The whole table is in `DESIGN.md` §15.4.
@@ -419,6 +421,9 @@ The simulation takes 20 steps in a second, so there are 50 ms for each, together
 | 0.11.5 | 50 | 2.4 ms | 20 to 25 ms | One colony. Two of 30 and 20 ants take 3.5 to 4 ms together, 3.5 to 5 in a raid, and 39 at worst, spread over several frames |
 | 0.11.6 | 50 | 3.6 to 4.2 ms | 33 to 43 ms | One colony. The computer was slower this time: 0.11.5 took 3.6 to 3.9 ms on it, and 33 at worst |
 | 0.13.1 | 50 | 3.1 to 3.7 ms | 26 to 30 ms | One colony with a garden, in three nests. 0.11.7 took 3.0 to 3.4 ms on the same computer, and 25 to 30 at worst |
+| 0.14.1 | 50 | 1.7 to 1.9 ms | 19 to 20 ms | The same three nests on a faster computer. 0.13.1 took 2.2 to 2.4 ms on it, and 20 to 21 at worst. Of 100 steps 99 took less than 4.8 ms, where it was 7.5 to 9.5 |
+
+**Several nests** (0.14.1): five of them and the rivals take 4 to 6.4 ms a step, with 44 to 106 ants in all. A nest that nobody looks at takes half as many steps. To write such a family down takes 40 to 50 ms, once a minute, and since 0.14.1 the game waits for a moment without a thumb on the screen for that.
 
 **What is drawn** (0.11.1): about 80 draw calls in the nest and 160 outside. In the air, where one sees more of the land, it is about 510, and 650 for the whole surface at once, as the Colony view shows it.
 

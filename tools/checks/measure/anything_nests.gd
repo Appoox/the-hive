@@ -105,6 +105,8 @@ func _keep() -> void:
 			# What is only there for the eye: how often the water has looked different, and by which shaft the cold gets to the brood.
 			if ones[i].nest.terrain.water != null: others[i].nest.terrain.water.changes = ones[i].nest.terrain.water.changes
 			others[i].frost().gets_to_them = ones[i].frost().gets_to_them
+			# Somebody has dug in between, and then the two renew their ways in another order.
+			settled = settled and ones[i].nest._ways_outdated == 0 and others[i].nest._ways_outdated == 0
 		if WorldState.keep(before) != WorldState.keep(again) and settled: wrong("the kept one goes on differently", kin.all_here().size())
 	kin = again
 
