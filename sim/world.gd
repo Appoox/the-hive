@@ -456,7 +456,7 @@ func begin_colony(grown: Colony.Larva) -> void:
 	her.time_left = 0.0
 	# Her chamber is the floor that the brood lies on.
 	var at := nest.floor_below(grown.place - Vector2(0.0, 0.2))
-	var ends := nest.floor_ends(at)
+	var ends := nest.floor_ends(at, NestSim.RAMP)
 	nest.layout = _digging.layout_around(nest.terrain, nest.entrances[0].x, ends, at.y)
 	# The store is at the end that is further from the shaft, and she has her own place at the other. The brood lies where she has laid it.
 	var far := -1.0 if nest.layout.chambers[0].side < 0 else 1.0
@@ -1631,7 +1631,7 @@ func begin_on_foot(ant: Ant) -> void:
 func settle_on_foot() -> void:
 	is_unsettled = false
 	var at := nest.floor_below(colony.larvae[-1].place - Vector2(0.0, 0.2))
-	var ends := nest.floor_ends(at)
+	var ends := nest.floor_ends(at, NestSim.RAMP)
 	nest.layout = _digging.layout_around(nest.terrain, nest.entrances[0].x, ends, at.y)
 	nest.nursery = Vector2((ends.x + ends.y) / 2.0, at.y - 0.4)
 	nest.is_nursery_yours = false

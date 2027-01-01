@@ -156,6 +156,8 @@ static func _find_beds(nest: NestSim, middle: Vector2) -> PackedVector2Array:
 		if nest.terrain.is_solid(nest.terrain.cell_at(Vector2(x, from_above))):
 			continue
 		var place := nest.floor_below(Vector2(x, from_above))
+		if place.y - on_floor.y > NestSim.RAMP:
+			continue
 		if place.distance_to(nest.queen.home) < QUEEN_ROOM and not nest.queen.home == Vector2.ZERO:
 			continue
 		var is_at_store := false

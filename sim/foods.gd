@@ -493,7 +493,7 @@ func larder_by_brood(nest: NestSim) -> NestSim.Store:
 		var room := absf(x - floor_there.x) + minf(nest.store_near(Vector2(x, floor_there.y)).place.distance_to(Vector2(x, floor_there.y)), 3.0)
 		if room > most:
 			most = room
-			best = nest.floor_below(Vector2(x, floor_there.y - 0.3))
+			best = nest.lies_at(floor_there, x)
 	var larder := NestSim.Store.new(best)
 	nest.larders.append(larder)
 	return larder

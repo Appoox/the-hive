@@ -813,7 +813,7 @@ static func _heap_for(nest: NestSim) -> Heap:
 			off = minf(off, larder.place.distance_to(Vector2(x, floor_there.y)))
 		if minf(off, 50.0) > most:
 			most = minf(off, 50.0)
-			best = nest.floor_below(Vector2(x, floor_there.y - 0.3))
+			best = nest.lies_at(floor_there, x)
 	return _begin_heap(nest, best)
 
 

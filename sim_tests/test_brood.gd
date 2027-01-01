@@ -341,6 +341,24 @@ func test_nobody_lies_on_a_ramp_that_leads_up_from_the_end_of_the_floor():
 	for bed in range(Brood.room_in(nest) * 2):
 		var place := Brood.bed_place(nest, bed)
 		assert_false(nest.terrain.is_solid(nest.terrain.cell_at(place - Vector2(0.0, 0.15))), "bed %d at %s" % [bed, place])
+	# Nor is anything stored there.
+	var on_floor := Vector2(nest.nursery.x, FLOOR_Y)
+	assert_lt(absf(nest.lies_at(on_floor, 5.0).y - FLOOR_Y), 0.8, "at the foot of it")
+	assert_almost_eq(nest.lies_at(on_floor, 5.0).x, 9.5, 1.0)
+	assert_almost_eq(nest.lies_at(on_floor, 20.0), Vector2(20.0, FLOOR_Y), Vector2(0.01, 0.01), "and elsewhere just where it should")
+	assert_gt(nest.floor_ends(on_floor, NestSim.RAMP).x, 8.0)
+
+
+func test_nor_on_one_that_leads_down():
+	_build()
+	var nest := world.nest
+	for i in range(40):
+		nest.terrain.hollow_out(Vector2(10.9 - i * 0.1, FLOOR_Y - 0.6 + i * 0.06), 0.6)
+	var on_floor := Vector2(nest.nursery.x, FLOOR_Y)
+	assert_lt(nest.floor_ends(on_floor).x, 8.5)
+	for bed in range(Brood.room_in(nest) * 2):
+		assert_lt(Brood.bed_place(nest, bed).y, FLOOR_Y + NestSim.RAMP + 0.1)
+	assert_lt(nest.lies_at(on_floor, 5.0).y, FLOOR_Y + NestSim.RAMP + 0.1)
 
 
 func test_in_a_heap_of_rubble_they_lie_on_top_and_not_inside():

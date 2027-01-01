@@ -44,6 +44,8 @@ const FIND_SIDES := 8
 const FLOOR_STEP := 0.1
 const LONGEST_FLOOR := 14.0
 const HEADROOM := 0.3
+# Where a floor gets so much higher or lower than it is elsewhere, in tiles, a tunnel leads away from it at a slant.
+const RAMP := 0.8
 
 
 # The way to a single place that somebody has to get to.
@@ -393,18 +395,34 @@ func share_out(food: float) -> void:
 
 # How far the floor goes on to the left (x) and to the right (y) of a place on it, in tiles from
 # the left of the map: up to a wall, a hole or a step.
-func floor_ends(place: Vector2) -> Vector2:
-	return Vector2(_end_of_floor(place, -1.0), _end_of_floor(place, 1.0))
+#
+# That goes up and down with it, and where a tunnel leads away from it at a slant its ramp counts as floor as well. With `varies` it ends where it has got so much higher or lower than here.
+func floor_ends(place: Vector2, varies := INF) -> Vector2:
+	return Vector2(_end_of_floor(place, -1.0, varies), _end_of_floor(place, 1.0, varies))
 
 
-func _end_of_floor(place: Vector2, way: float) -> float:
+# Where something can lie that is to lie at `x` on the same floor as this place: there, or if the floor is a ramp by then, at its foot.
+func lies_at(place: Vector2, x: float) -> Vector2:
+	var at := place
+	while absf(x - at.x) > 0.001:
+		var next := Vector2(move_toward(at.x, x, FLOOR_STEP), place.y - HEADROOM)
+		if terrain.is_solid(terrain.cell_at(next)):
+			break
+		var ground := floor_below(next)
+		if ground.y - place.y > RAMP:
+			break
+		at = ground
+	return at
+
+
+func _end_of_floor(place: Vector2, way: float, varies: float) -> float:
 	var at := place
 	while absf(at.x - place.x) < LONGEST_FLOOR:
 		var next := at + Vector2(way * FLOOR_STEP, -HEADROOM)
 		if terrain.is_solid(terrain.cell_at(next)):
 			break
 		var ground := floor_below(next)
-		if absf(ground.y - at.y) > HEADROOM:
+		if absf(ground.y - at.y) > HEADROOM or absf(ground.y - place.y) > varies:
 			break
 		at = ground
 	return at.x
